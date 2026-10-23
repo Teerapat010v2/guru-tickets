@@ -413,12 +413,15 @@ const EN = {
   'พาร์ทเนอร์': 'Partners', 'ลูกค้า / พาร์ทเนอร์': 'Customers / partners', 'บริษัทลูกค้าและพาร์ทเนอร์': 'Customer companies and partners', 'พาร์ทเนอร์ คือผู้ที่นำงานมาให้เรา · บริษัทลูกค้า คือที่ที่เราไปให้บริการ (เช่น งาน MA)': 'A partner is someone who brings us work · a customer company is where we provide the service (e.g. MA jobs)', 'ยังไม่มีพาร์ทเนอร์ — กด + เพื่อเพิ่ม': 'No partners yet — press + to add one', 'เพิ่มพาร์ทเนอร์': 'Add partner', 'แก้ไขพาร์ทเนอร์': 'Edit partner', 'กรุณากรอกชื่อพาร์ทเนอร์': 'Please enter the partner name', 'บันทึกแล้ว': 'Saved', 'ลบแล้ว': 'Deleted',
   /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
   'อุปกรณ์': 'Equipment', 'อุปกรณ์ของบริษัท': 'Company equipment', 'คอมพิวเตอร์ตั้งโต๊ะ': 'Desktop computer', 'โน้ตบุ๊ก': 'Laptop', 'อุปกรณ์เครือข่าย': 'Network equipment', 'เซิร์ฟเวอร์': 'Server', 'ใช้งานอยู่': 'In use', 'ซ่อม': 'Under repair', 'เลิกใช้': 'Retired', 'ยังไม่มีข้อมูลอุปกรณ์': 'No equipment recorded yet', 'ไม่มีรายการในหมวดนี้': 'No items in this category', 'เพิ่มอุปกรณ์': 'Add equipment', 'แก้ไขอุปกรณ์': 'Edit equipment', 'ยี่ห้อ / รุ่น': 'Brand / model', 'ผู้ใช้งาน': 'User', 'ใครใช้เครื่องนี้': 'Who uses this device', 'กรุณากรอกยี่ห้อ / รุ่น': 'Please enter the brand / model', 'ดูอย่างเดียว': 'view only', 'ไม่ระบุ': 'Not specified',
+  /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
+  'สัญญาบำรุงรักษา': 'Maintenance Agreement', '(สัญญาบำรุงรักษา)': '(Maintenance Agreement)', '(MA = สัญญาบำรุงรักษา)': '(MA = Maintenance Agreement)', 'ยังไม่มอบหมายช่าง': 'No technician assigned yet', 'ตารางยังไม่มีช่างประจำ': 'Schedule has no regular technician', 'ยังไม่ตั้งตารางงาน MA': 'No MA schedule set up', 'บันทึกแล้ว — ยังไม่ได้เลือกช่างประจำ ระบบจะเตือนหัวหน้าทีมก่อนถึงวันที่กำหนด': 'Saved — no regular technician chosen; the team leaders will be reminded before the due date', 'งาน MA เดือนนี้ยังไม่ได้มอบหมายช่าง': 'This month\'s MA job has no technician assigned',
 };
 
 /* คำสั้นแปลเฉพาะทั้งก้อน · ส่วนที่ประกอบจากตัวเลข ("5 งาน" "2 วัน") ใช้กฎด้านล่างแทน */
 for (const k of Object.keys(EN)) if (k.replace(/[^฀-๿]/g, '').length <= 5) WHOLE_ONLY.add(k);
 const RULES = [
   [/แจ้ง (?=เมื่อ|\d+ (?:นาที|ชั่วโมง|วัน))/g, 'reported '],
+  [/ตารางงาน MA ยังไม่มีช่างประจำ — ถึงกำหนดอีก (\d+) วัน/g, 'MA schedule has no regular technician — due in $1 day(s)'],
   [/ผู้ใช้: /g, 'User: '], [/— รวม /g, '— total '], [/(\d+) รายการ/g, '$1 items'],
   [/(\d+) พาร์ทเนอร์ที่นำงานมาให้/g, '$1 partners who bring us work'],
   [/ค้างส่งอีเมลยืนยัน (\d+) งาน — กดเพื่อส่ง/g, '$1 job(s) still need the confirmation email — tap to send'], [/ค้างส่งอีเมลยืนยัน \((\d+)\)/g, 'Confirmation emails pending ($1)'], [/ยังค้างอีก (\d+) งาน/g, '$1 more job(s) pending'],

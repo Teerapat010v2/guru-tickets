@@ -180,6 +180,14 @@ async function runMaSchedules(now = new Date()) {
   const ym = monthKey(now), months = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   const hasPlan = (await pool.query("select 1 from information_schema.columns where table_name = 'tickets' and column_name = 'planned_on'")).rowCount > 0;
   let made = 0;
+  // เตือนล่วงหน้า 3 วัน: ตารางที่ยังไม่มีช่างประจำและเดือนนี้ยังไม่ถึงวันสร้างงาน (เตือนครั้งเดียวต่อตารางต่อเดือน)
+  for (const sch of rows) {
+    if (sch.assignee_id || isDue(now, sch.day_of_month)) continue;
+    const days = Math.ceil((new Date(`${dueDateThisMonth(now, sch.day_of_month)}T00:00:00+07:00`) - now) / 86400000);
+    if (days < 0 || days > 3) continue;
+    const body = `${sch.cname}${sch.sname ? ' · ' + sch.sname : ''} — ${sch.name} (ตาราง #${sch.id} เดือน ${ym})`, title = 'ตารางงาน MA ยังไม่มีช่างประจำ — ถึงกำหนดอีก ' + days + ' วัน';
+    try { if (!(await pool.query('select 1 from notifications where body = $1 and title like $2 limit 1', [body, 'ตารางงาน MA ยังไม่มีช่างประจำ%'])).rowCount) await inTx(async c => notify(c, await dispatchers(c), title, body)); } catch (err) { console.error('ma remind:', err.message); }
+  }
   for (const sch of rows) {
     if (!isDue(now, sch.day_of_month)) continue;
     try {
@@ -199,6 +207,7 @@ async function runMaSchedules(now = new Date()) {
         if (sch.description) await c.query("insert into comments (ticket_id, by_user, vis, text) values ($1, $2, 'internal', $3)", [tid, by, sch.description]);
         await c.query('update ma_runs set ticket_id = $3 where schedule_id = $1 and ym = $2', [sch.id, ym, tid]);
         await notify(c, [sch.assignee_id], 'งาน MA ประจำเดือน', subject, tid);
+        if (!sch.assignee_id) await notify(c, await dispatchers(c), 'งาน MA เดือนนี้ยังไม่ได้มอบหมายช่าง', subject, tid);   // กันลืม: เดิมไม่มีใครถูกแจ้งเลยเมื่อไม่มีช่างประจำ
         if (plan) await notify(c, await companyUsers(c, sch.customer_id), 'ช่างจะเข้าไปที่สถานที่ของคุณ', `${subject} — ${plan[0]} ${String(plan[1]).slice(0, 5)}–${plan[2]}`, tid);
         await audit(c, { name: 'ระบบ', role: 'system' }, `สร้างงาน MA ประจำเดือน ${tid}`, `ตาราง #${sch.id} เดือน ${ym}`);
         made++;

@@ -479,7 +479,7 @@ function homeCustomer(u) {
 const isMAJob = tk => /^ตรวจเช็ก MA/.test(tk.subject) || !!tk.report?.checklist;
 const typeOf = tk => tk.type === 'complaint' ? 'complaint' : isMAJob(tk) ? 'ma' : 'service';
 /* ป้ายประเภทงานให้ทีมงานแยกออกทันที: MA (น้ำเงินเข้ม) · แจ้งเหตุ (เทา) · ร้องเรียนมีป้ายของตัวเอง */
-const typeTag = tk => tk.type === 'complaint' ? '' : isMAJob(tk) ? '<span class="tag ma">MA</span>' : '<span class="tag">แจ้งเหตุ</span>';
+const typeTag = tk => tk.type === 'complaint' ? '' : isMAJob(tk) ? '<span class="tag ma" title="MA = Maintenance Agreement (สัญญาบำรุงรักษา)">MA</span>' : '<span class="tag">แจ้งเหตุ</span>';
 const ofType = (u, arr) => isStaff(u) ? arr.filter(tk => typeOf(tk) === jobType) : arr;
 function setJobType(k) { jobType = k; homeTab = null; filter = 'all'; renderAll(); }
 function typeChips(u) {
@@ -541,14 +541,17 @@ function renderHistory() {
 }
 /* ลูกค้าสัญญา MA: เดือนนี้มีงาน MA แล้วหรือยัง ทำถึงไหน — คนที่ยังไม่มีงานขึ้นก่อน */
 function maMonthFold(key) {
+  if (!maLoaded && canManagePartners(currentUser)) { maLoaded = true; loadMaSchedules().then(renderAll); }   // ตารางงาน MA โหลดครั้งเดียว เพื่อรู้ว่าตารางไหนยังไม่มีช่างประจำ
   const ym = monthKey(new Date());
   const rows = Object.values(customers).filter(c => c.contract === 'ma').map(c => {
     const t = tickets.filter(x => x.customer === c.id && isMAJob(x) && monthKey(x.history[0].at) === ym).sort((a, b) => b.history[0].at - a.history[0].at)[0];
-    return { c, t, rank: !t ? 0 : ['resolved', 'closed'].includes(t.status) ? 2 : 1 };
+    const sch = maSchedules.filter(x => x.customerId === c.id && x.active), noSched = maLoaded && !maErr && !sch.length, noTech = sch.some(x => !x.assignee);
+    const flags = [!t && 'ยังไม่มีงานเดือนนี้', t && !t.assignee && !['resolved', 'closed'].includes(t.status) && 'ยังไม่มอบหมายช่าง', noTech && !(t && !t.assignee) && 'ตารางยังไม่มีช่างประจำ', noSched && 'ยังไม่ตั้งตารางงาน MA'].filter(Boolean);
+    return { c, t, flags, rank: flags.length ? 0 : ['resolved', 'closed'].includes(t.status) ? 2 : 1 };
   }).sort((a, b) => a.rank - b.rank || custName(a.c.id).localeCompare(custName(b.c.id), 'th'));
   if (!rows.length) return '';
   const open = rows.filter(r => r.rank < 2).length;
-  return fold(key, 'MA เดือนนี้', `<div class="card">${rows.map(({ c, t, rank }) => `<button class="trow" onclick="${t ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><div class="tr-m"><b>${esc(c.name)}</b><small class="${rank === 0 ? 'prio-urgent' : ''}">${t ? STATUS_LABEL[t.status] : 'ยังไม่มีงานเดือนนี้'}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: open > 0 });
+  return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card">${rows.map(({ c, t, flags, rank }) => `<button class="trow" onclick="${t ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><div class="tr-m"><b>${esc(c.name)}</b><small>${t ? STATUS_LABEL[t.status] : ''}${flags.length ? `<span class="prio-urgent">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: open > 0 });
 }
 function homeLead(u) {
   const techs = assignableTechs(u);
@@ -2201,8 +2204,8 @@ function renderCustomers() {
   <div id="plist">${partnerListHtml()}</div>`;
 }
 /* ตารางงาน MA ประจำเดือน (หัวหน้าทีม/ผู้ดูแล): ตั้งวันที่ของเดือน ผู้รับผิดชอบ แล้ว server สร้างงานให้เองทุกเดือน — เดือนที่ไม่มีวันนั้นใช้วันสุดท้ายของเดือน */
-let maSchedules = [], maErr = '';
-async function loadMaSchedules() { try { maSchedules = await api('/ma-schedules'); maErr = ''; } catch (e) { maSchedules = []; maErr = e.message; } }
+let maSchedules = [], maErr = '', maLoaded = false;
+async function loadMaSchedules() { try { maSchedules = await api('/ma-schedules'); maErr = ''; maLoaded = true; } catch (e) { maSchedules = []; maErr = e.message; } }
 function maPane(cid) {
   const list = maSchedules.filter(x => x.customerId === cid), c = customers[cid];
   const row = x => `<div class="card ma-sch ${x.active ? '' : 'off'}"><div class="badges"><b>${esc(x.name)}</b><span class="sp"></span><span class="pill ${x.active ? 'p-in_progress' : 'p-pending'}">${x.active ? 'ใช้งาน' : 'พักอยู่'}</span></div>
@@ -2221,7 +2224,7 @@ function openMaForm(cid, id) {
   const c = customers[cid], x = id ? maSchedules.find(m => m.id === id) : null;
   const techs = Object.values(users).filter(t => t.role === 'technician' && !t.removed), oneSite = c.sites.length === 1 ? c.sites[0].id : '';
   const site = x ? x.siteId || '' : oneSite;
-  openModal(`<div class="mh"><h3>${x ? 'แก้ไขตารางงาน MA' : 'สร้างงาน MA ประจำเดือน'}</h3>${xbtn()}</div>
+  openModal(`<div class="mh"><h3>${x ? 'แก้ไขตารางงาน MA' : 'สร้างงาน MA ประจำเดือน'} <small class="muted">(MA = สัญญาบำรุงรักษา)</small></h3>${xbtn()}</div>
     <p class="hint" style="margin:0">${esc(c.name)}</p>
     <div class="two"><label class="fl">ทำทุกวันที่ <em>*</em><select id="maDay">${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${(x?.dayOfMonth || new Date().getDate()) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
       <label class="fl">เวลาเริ่ม<input id="maTime" type="time" value="${x?.startTime || ''}"></label></div>
@@ -2241,7 +2244,7 @@ async function saveMa(cid, id) {
   const body = { customerId: cid, name: $('maName').value.trim() || maAuto(cid, $('maSite').value), description: $('maDesc').value.trim(), dayOfMonth: +$('maDay').value, startTime: $('maTime').value, siteId: $('maSite').value, assignee: $('maWho').value, priority: $('maPri').value, active: $('maOn').checked };
   try { await api(id ? `/ma-schedules/${id}` : '/ma-schedules', body); } catch (e) { $('maErrBox').textContent = e.message; return; }
   const now = !id && $('maNow')?.checked;
-  await loadMaSchedules(); closeModal(); toast('บันทึกตารางงาน MA แล้ว'); renderSheet();
+  await loadMaSchedules(); closeModal(); toast(body.assignee ? 'บันทึกตารางงาน MA แล้ว' : 'บันทึกแล้ว — ยังไม่ได้เลือกช่างประจำ ระบบจะเตือนหัวหน้าทีมก่อนถึงวันที่กำหนด', body.assignee ? 2400 : 6000); renderSheet();
   if (now) await runMaNow();
 }
 async function toggleMa(id, active) { try { await api(`/ma-schedules/${id}`, { active }); } catch (e) { return toast(e.message); } await loadMaSchedules(); toast(active ? 'เปิดใช้งานแล้ว' : 'พักตารางงานแล้ว'); renderSheet(); }
