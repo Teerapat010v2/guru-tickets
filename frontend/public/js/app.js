@@ -113,7 +113,7 @@ function setSort(k) { sortBy = k; store.set('gitsd-sort', k); renderAll(); }
 
 /* ---------- Toast ---------- */
 let toastT;
-function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2400); }
+function toast(msg, ms = 2400) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
 
 /* ---------- โหมดสี: กลางวัน / กลางคืน ---------- */
 const THEMES = [['light', 'กลางวัน', 'sun'], ['dark', 'กลางคืน', 'moon']];
@@ -1094,23 +1094,80 @@ const plannedTickets = u => visibleTickets(u).filter(t => t.plan && isOpen(t)).s
 let calMonth = null, calSel = null;   // calMonth = วันที่ 1 ของเดือนที่แสดง · calSel = 'YYYY-MM-DD'
 const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const calRow = t => `<button class="trow" onclick="closeModal();openTicket('${t.id}')"><div class="tr-m"><b>${t.plan.from}–${t.plan.to} · ${esc(t.subject)}</b><small>${isMAJob(t) ? 'MA' : 'แจ้งเหตุ'} · ${esc(custName(t.customer))} · ${esc(siteLabel(t))}${isManager(currentUser) ? ' · ' + esc(t.assignee ? shortOf(t.assignee) : 'ยังไม่มอบหมาย') : ''}</small></div>${ic('right', 16, 2)}</button>`;
+/* นัดส่วนตัวของทีมงาน (ช่าง/หัวหน้า/ผู้ดูแล): เลือกวันในปฏิทินก่อน แล้วค่อยใส่รายละเอียด + เตือนความจำ
+   shortcut: เก็บในเบราว์เซอร์เครื่องนี้ (เหมือนโน้ตส่วนตัว) และเตือนได้เฉพาะตอนเปิดหน้าเว็บค้างไว้ — เพิ่มลงปฏิทินในเครื่อง (.ics) เพื่อให้มือถือเตือนแม้ปิดเว็บ; ย้ายไปเก็บที่ server + Web Push เมื่อมีโดเมน HTTPS */
+const evKey = () => `gitsd-events-${currentUser.id}`, firedKey = () => `gitsd-events-fired-${currentUser.id}`;
+const myEvents = () => (currentUser && isStaff(currentUser) ? store.get(evKey(), []) : []);
+const REMIND = [[-1, 'ไม่เตือน'], [0, 'ตรงเวลา'], [15, 'ก่อน 15 นาที'], [60, 'ก่อน 1 ชั่วโมง'], [1440, 'ก่อน 1 วัน']];
+const calKey = x => (x.ev ? x.ev.from : x.plan.from);
+const evRow = e => `<button class="trow" onclick="openEvForm('${e.date}', '${e.id}')"><div class="tr-m"><b>${e.from}${e.to ? '–' + e.to : ''} · ${esc(e.title)}</b><small>นัดของฉัน${e.remind >= 0 ? ' · เตือน' + REMIND.find(r => r[0] === e.remind)[1].replace('ก่อน', 'ก่อน ') : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div>${ic('pen', 16, 2)}</button>`;
 function calInner(pl) {
-  const now = new Date(), today = ymd(now.getFullYear(), now.getMonth(), now.getDate());
-  const base = calMonth || new Date((pl[0]?.plan.date || today).slice(0, 7) + '-01T00:00');
-  const y = base.getFullYear(), m = base.getMonth(), first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
-  const by = {}; pl.forEach(t => (by[t.plan.date] ||= []).push(t));
-  const inMonth = Object.keys(by).filter(d => d.startsWith(ymd(y, m, 1).slice(0, 7))).sort();
-  const sel = calSel && calSel.startsWith(ymd(y, m, 1).slice(0, 7)) ? calSel : (by[today] ? today : inMonth[0] || null);
+  const now = new Date(), today = ymd(now.getFullYear(), now.getMonth(), now.getDate()), evs = myEvents(), canAdd = isStaff(currentUser);
+  const base = calMonth || new Date((pl[0]?.plan.date || evs[0]?.date || today).slice(0, 7) + '-01T00:00');
+  const y = base.getFullYear(), m = base.getMonth(), first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate(), ym = ymd(y, m, 1).slice(0, 7);
+  const by = {}; pl.forEach(t => (by[t.plan.date] ||= []).push(t)); evs.forEach(e => (by[e.date] ||= []).push({ ev: e }));
+  const inMonth = Object.keys(by).filter(d => d.startsWith(ym)).sort();
+  const sel = calSel && calSel.startsWith(ym) ? calSel : (by[today] || (canAdd && today.startsWith(ym)) ? today : inMonth[0] || null);
   const cells = [...Array(first).fill('<i></i>'), ...Array.from({ length: days }, (_, i) => { const d = ymd(y, m, i + 1), n = by[d]?.length || 0;
     return `<button class="cal-c${n ? ' has' : ''}${d === today ? ' today' : ''}${d === sel ? ' sel' : ''}" onclick="calPick('${d}')" aria-label="${i + 1} ${base.toLocaleDateString('th-TH', { month: 'long' })}${n ? ' มีนัด ' + n + ' งาน' : ''}">${i + 1}${n ? `<u>${n}</u>` : ''}</button>`; })];
+  const rows = sel ? (by[sel] || []).sort((p, q) => (calKey(p) < calKey(q) ? -1 : 1)).map(x => (x.ev ? evRow(x.ev) : calRow(x))).join('') : '';
   return `<div class="cal-h"><button class="ibtn" onclick="calGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${base.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })}</b><button class="ibtn" onclick="calGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button></div>
     <div class="cal-g">${['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map(w => `<span>${w}</span>`).join('')}${cells.join('')}</div>
-    ${sel ? `<div class="cal-day"><b>${new Date(sel + 'T00:00').toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })}</b>${by[sel].map(calRow).join('')}</div>` : `<div class="hint cal-none">เดือนนี้ไม่มีนัดหมาย</div>`}`;
+    ${sel ? `<div class="cal-day"><b>${new Date(sel + 'T00:00').toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })}</b>${rows || '<p class="hint cal-none">ไม่มีนัดในวันนี้</p>'}${canAdd ? `<button class="btn sm" onclick="openEvForm('${sel}')">${ic('plus', 15, 2)}เพิ่มนัดของฉัน</button>` : ''}</div>` : `<div class="hint cal-none">เดือนนี้ไม่มีนัดหมาย${canAdd ? ' — แตะวันที่เพื่อเพิ่มนัด' : ''}</div>`}`;
 }
-const calHtml = pl => pl.length ? `<div class="calwrap">${calInner(pl)}</div>` : empty('ยังไม่มีนัดหมาย — หัวหน้าทีมวางวันและเวลาได้ในหน้ารายละเอียดงาน', 'clock');
+const calHtml = pl => (pl.length || (currentUser && isStaff(currentUser)) ? `<div class="calwrap">${calInner(pl)}</div>` : empty('ยังไม่มีนัดหมาย — หัวหน้าทีมวางวันและเวลาได้ในหน้ารายละเอียดงาน', 'clock'));
 const calRefresh = () => document.querySelectorAll('.calwrap').forEach(e => { e.innerHTML = calInner(plannedTickets(currentUser)); });
 function calGo(n) { const pl = plannedTickets(currentUser), now = new Date(), b = calMonth || new Date((pl[0]?.plan.date || ymd(now.getFullYear(), now.getMonth(), 1)).slice(0, 7) + '-01T00:00'); calMonth = new Date(b.getFullYear(), b.getMonth() + n, 1); calSel = null; calRefresh(); }
 function calPick(d) { calSel = d; calRefresh(); }
+function openEvForm(date, id) {
+  const e = id ? myEvents().find(x => x.id === id) : null;
+  if (id && !e) return;
+  openModal(`<div class="mh"><h3>${e ? 'แก้ไขนัดของฉัน' : 'เพิ่มนัดของฉัน'}</h3>${xbtn()}</div>
+    <label class="fl">วันที่<input id="evDate" type="date" value="${e?.date || date}"></label>
+    <label class="fl">เรื่อง <em>*</em><input id="evTitle" maxlength="100" value="${esc(e?.title || '')}" placeholder="เช่น ไปตรวจเช็กเครื่องที่ บริษัท…"></label>
+    <div class="two"><label class="fl">เริ่ม <em>*</em><input id="evFrom" type="time" value="${e?.from || '09:00'}"></label><label class="fl">สิ้นสุด<input id="evTo" type="time" value="${e?.to || ''}"></label></div>
+    <label class="fl">รายละเอียด<textarea id="evNote" rows="2" maxlength="500" placeholder="สถานที่ ผู้ติดต่อ สิ่งที่ต้องเตรียม…">${esc(e?.note || '')}</textarea></label>
+    <label class="fl">เตือนความจำ<select id="evRemind">${REMIND.map(([v, l]) => `<option value="${v}" ${(e ? e.remind : 15) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <p class="hint">เตือนเมื่อเปิดหน้าเว็บค้างไว้ · อยากให้มือถือเตือนแม้ปิดเว็บ กด "เพิ่มลงปฏิทินในเครื่อง" หลังบันทึก</p>
+    <div class="err" id="evErr" role="alert"></div>
+    <div class="row end">${e ? `<button class="btn ghost-red" onclick="delEv('${e.id}')">ลบ</button><button class="btn" onclick="evIcs('${e.id}')">เพิ่มลงปฏิทินในเครื่อง</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveEv('${e?.id || ''}')">บันทึก</button></div>`);
+}
+function saveEv(id) {
+  const v = k => $(k).value.trim(), date = v('evDate'), title = v('evTitle'), from = v('evFrom'), to = v('evTo'), remind = +$('evRemind').value;
+  const err = !/^\d{4}-\d{2}-\d{2}$/.test(date) ? 'เลือกวันที่' : !title ? 'กรุณากรอกเรื่อง' : !from ? 'เลือกเวลาเริ่ม' : to && to <= from ? 'เวลาสิ้นสุดต้องหลังเวลาเริ่ม' : '';
+  if (err) { $('evErr').textContent = err; return; }
+  const evs = myEvents(), ev = { id: id || `E${Date.now().toString(36)}`, date, title, from, to, note: v('evNote'), remind };
+  store.set(evKey(), id ? evs.map(x => (x.id === id ? ev : x)) : [...evs, ev]);
+  const fired = store.get(firedKey(), {}); delete fired[ev.id]; store.set(firedKey(), fired);
+  if (remind >= 0 && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+  calSel = date; calMonth = new Date(date.slice(0, 7) + '-01T00:00'); closeModal(); calRefresh(); toast('บันทึกนัดแล้ว');
+}
+function delEv(id) { store.set(evKey(), myEvents().filter(x => x.id !== id)); closeModal(); calRefresh(); toast('ลบนัดแล้ว'); }
+function evIcs(id) {
+  const e = myEvents().find(x => x.id === id); if (!e) return;
+  const t = (d, hm) => `${d.replace(/-/g, '')}T${hm.replace(':', '')}00`, esc2 = x => String(x).replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Guru IT//Service Desk//TH', 'BEGIN:VEVENT', `UID:${e.id}@guru-itsolution`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')}`,
+    `DTSTART:${t(e.date, e.from)}`, `DTEND:${t(e.date, e.to || e.from)}`, `SUMMARY:${esc2(e.title)}`, e.note ? `DESCRIPTION:${esc2(e.note)}` : '', 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc2(e.title)}`, `TRIGGER:-PT${Math.max(0, e.remind)}M`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n') + '\r\n';
+  saveBlob(new Blob([ics], { type: 'text/calendar' }), `event-${e.date}.ics`);
+  toast('ดาวน์โหลดไฟล์นัดแล้ว — เปิดไฟล์เพื่อเพิ่มลงปฏิทินในเครื่อง');
+}
+/* เตือนความจำ: ตรวจทุก 30 วินาที — เตือนครั้งเดียวต่อนัด เมื่อถึงเวลาเตือนและนัดยังไม่จบ (เปิดเว็บทีหลังเวลาเตือนแต่นัดยังไม่จบ ก็เตือน) */
+function checkReminders() {
+  if (!currentUser || !isStaff(currentUser)) return;
+  const fired = store.get(firedKey(), {}), now = Date.now(); let changed = false;
+  for (const e of myEvents()) {
+    if (e.remind < 0 || fired[e.id]) continue;
+    const start = new Date(`${e.date}T${e.from}`).getTime(), end = e.to ? new Date(`${e.date}T${e.to}`).getTime() : start + 3600000;
+    if (now < start - e.remind * 60000 || now >= end) continue;
+    fired[e.id] = true; changed = true;
+    const msg = `🔔 ${e.from} ${e.title}`;
+    toast(msg, 15000);
+    if ('Notification' in window && Notification.permission === 'granted') try { new Notification('เตือนความจำ', { body: `${e.from} · ${e.title}`, icon: 'img/icon-192.png', tag: e.id }); } catch { /* ไม่รองรับ */ }
+    if (navigator.vibrate) navigator.vibrate(200);
+  }
+  if (changed) store.set(firedKey(), fired);
+}
+setInterval(checkReminders, 30000);
 function openCalendar() { openModal(`<div class="mh"><h3>ปฏิทินงาน</h3>${xbtn()}</div>${calHtml(plannedTickets(currentUser))}`); }
 /* ---------- หน้า "ฉัน": โปรไฟล์ · โหมดสี · ตั้งค่า ---------- */
 function renderMe() {
