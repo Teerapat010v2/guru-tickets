@@ -367,6 +367,7 @@ function signState(tk) {
   if (tk.report.signoff) return 'signed';
   return tk.status === 'closed' ? 'nosign' : 'waiting';
 }
+const DOC_SIGN = { signed: 'ผู้รับบริการลงนามรับงานแล้ว', waiting: 'อยู่ระหว่างรอผู้รับบริการลงนามรับงาน', nosign: 'ปิดงานโดยไม่มีลายมือชื่อผู้รับบริการ' };   // ถ้อยคำทางการสำหรับเอกสารใบรายงาน (หน้าจอใช้ SIGN_LABEL แบบสั้น)
 const SIGN_LABEL = { signed: 'ลูกค้าเซ็นรับแล้ว', waiting: 'รอลูกค้าเซ็นรับ', nosign: 'ปิดโดยไม่มีลายเซ็น' };
 const signBadge = tk => { const s = signState(tk); return s ? `<span class="sbadge s-${s}">${SIGN_LABEL[s]}</span>` : ''; };
 const starsHtml = (n, size = 14) => `<span class="stars-sm" aria-label="${n} จาก 5 ดาว">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}">${ic('star', size, 1.8)}</i>`).join('')}</span>`;
@@ -1832,6 +1833,13 @@ const paperHead = (title, en, right) => `<header class="p-head"><img src="img/lo
    ดับเบิลคลิกไฟล์ .eml แล้ว Outlook บนเครื่องเปิดเป็นร่างพร้อมผู้รับ หัวข้อ เนื้อหา และ PDF — ช่างกดส่งเอง
    shortcut: PDF เป็นภาพ (เลือกคัดลอกข้อความไม่ได้) และโหลดไลบรารีจาก cdnjs ตอนกดครั้งแรก (ต้องมีอินเทอร์เน็ต) — ย้ายไปสร้างฝั่งเซิร์ฟเวอร์เมื่อต้องการข้อความในไฟล์ */
 const loadScript = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => no(new Error('โหลดตัวสร้าง PDF ไม่ได้ (ต้องต่ออินเทอร์เน็ต)')); document.head.appendChild(e); });
+/* ถ้อยคำอังกฤษทางการสำหรับ PDF (พจนานุกรมหน้าจอใช้คำสั้นสำหรับ UI) — แทนที่เฉพาะข้อความทั้งก้อนที่ตรงกัน */
+const FORMAL_EN = [[/^What was done$/, 'Details of Work Performed'], [/^Start work$/, 'Work Commenced'], [/^Photos$/, 'Photographic Documentation'], [/^Technician · /, 'Service Engineer · '], [/^Reported issue$/, 'Reported Issue']];
+function formalEN(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+  for (let n = w.nextNode(); n; n = w.nextNode()) nodes.push(n);
+  for (const n of nodes) { const v = n.nodeValue.trim(); for (const [re, to] of FORMAL_EN) if (re.test(v)) { n.nodeValue = n.nodeValue.replace(v, v.replace(re, to)); break; } }
+}
 async function reportPdf(tk, l = 'th') {
   if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
   if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
@@ -1843,7 +1851,7 @@ async function reportPdf(tk, l = 'th') {
   stage.innerHTML = `<article class="paper" style="box-shadow:none;margin:0;max-width:none;padding:28px 32px">${html}</article>`;
   document.body.appendChild(stage);
   try {
-    if (l === 'en') translateTree(stage, true);
+    if (l === 'en') { translateTree(stage, true); formalEN(stage); }
     await document.fonts.ready;
     // รูปประกอบ (หน้าถัดไปในใบรายงาน MA) ต้องขึ้นต้นที่หน้าใหม่ ไม่ใช่ต่อท้ายหน้าแรกแล้วถูกตัดกลางรูป
     const pageCss = 277 * 794 / 190, nb = stage.querySelector('.p-newpage');
@@ -1976,7 +1984,7 @@ const reportMailBtns = id => isStaff(currentUser) ? `<button class="btn alert" o
 const box = ok => (ok ? '&#9745;' : '&#9744;');
 const CSR_L = {
   en: { title: 'CUSTOMER SERVICE REPORT', date: 'Date', cname: 'Customer Name', caddr: 'Customer Address', hw: 'MAINTENANCE SERVER AND NETWORK EQUIPMENTS', hardware: 'Hardware', check: 'Check', note: 'Note', pc: 'IT MAINTENANCE ( USERS COMPUTER )', name: 'Name', disk: 'Disk Clean', win: 'Windows update', virus: 'Virus Scan', notes: 'NOTE', done: 'WORK DONE', eng: 'ENGINEER SIGN', contact: 'CONTACT SIGN – OFF', sig: 'signature', photos: 'Photos' },
-  th: { title: 'ใบรายงานบริการลูกค้า', date: 'วันที่', cname: 'ชื่อลูกค้า', caddr: 'ที่อยู่ลูกค้า', hw: 'บำรุงรักษาเซิร์ฟเวอร์และอุปกรณ์เครือข่าย', hardware: 'อุปกรณ์', check: 'ตรวจแล้ว', note: 'หมายเหตุ', pc: 'บำรุงรักษาเครื่องคอมพิวเตอร์ผู้ใช้', name: 'ชื่อ', disk: 'ล้างดิสก์', win: 'อัปเดต Windows', virus: 'สแกนไวรัส', notes: 'หมายเหตุ', done: 'งานที่ทำ', eng: 'ช่างผู้ปฏิบัติงาน', contact: 'ผู้รับบริการเซ็นรับ', sig: 'ลายเซ็น', photos: 'รูปภาพ' },
+  th: { title: 'ใบรายงานบริการลูกค้า', date: 'วันที่', cname: 'ชื่อลูกค้า', caddr: 'ที่อยู่ลูกค้า', hw: 'บำรุงรักษาเซิร์ฟเวอร์และอุปกรณ์เครือข่าย', hardware: 'อุปกรณ์', check: 'ตรวจแล้ว', note: 'หมายเหตุ', pc: 'บำรุงรักษาเครื่องคอมพิวเตอร์ผู้ใช้', name: 'ชื่อ', disk: 'ล้างดิสก์', win: 'อัปเดต Windows', virus: 'สแกนไวรัส', notes: 'หมายเหตุ', done: 'รายการที่ดำเนินการ', eng: 'ช่างผู้ปฏิบัติงาน', contact: 'ลงนามผู้รับบริการ', sig: 'ลายเซ็น', photos: 'รูปภาพ' },
 };
 function csrDoc(tk, l = 'en') {
   const L = CSR_L[l];
@@ -2009,28 +2017,28 @@ function reportHtml(tk, l) {
   if (r.checklist) return csrDoc(tk, l || 'en');
   return paperHead('ใบรายงานการปฏิบัติงาน', 'Service Report', `<div class="p-no">เลขที่ <b>${r.no}</b></div><div class="p-no">วันที่ ${fmtD(r.at)}</div>`)
   + `<table class="p-grid">
-      <tr><th>ลูกค้า</th><td colspan="3"><b>${esc(custName(tk.customer))}</b></td></tr>
-      <tr><th>สถานที่</th><td colspan="3">${esc(s?.name || '-')}${tk.location ? ` · ${esc(tk.location)}` : ''}<br><small>${esc(s?.address || '')}</small></td></tr>
-      <tr><th>ผู้ติดต่อ</th><td>${esc(s?.contact || '-')}</td><th>โทร</th><td>${esc(s?.phone || '-')}</td></tr>
-      <tr><th>เลขที่งาน</th><td class="mono">${tk.id}</td><th>วันที่แจ้ง</th><td>${fmt(tk.history[0].at)}</td></tr>
-      <tr><th>ประเภท</th><td>${(CATEGORIES[tk.category] || CATEGORIES.other).label}</td><th>ความสำคัญ</th><td>${PRIORITY_LABEL[tk.priority]}</td></tr>
-      <tr><th>ปัญหาที่แจ้ง</th><td colspan="3">${esc(tk.subject)}</td></tr>
+      <tr><th>ชื่อลูกค้า</th><td colspan="3"><b>${esc(custName(tk.customer))}</b></td></tr>
+      <tr><th>สถานที่ปฏิบัติงาน</th><td colspan="3">${esc(s?.name || '-')}${tk.location ? ` · ${esc(tk.location)}` : ''}<br><small>${esc(s?.address || '')}</small></td></tr>
+      <tr><th>ผู้ติดต่อ</th><td>${esc(s?.contact || '-')}</td><th>โทรศัพท์</th><td>${esc(s?.phone || '-')}</td></tr>
+      <tr><th>เลขที่งาน</th><td class="mono">${tk.id}</td><th>วันที่ได้รับแจ้ง</th><td>${fmt(tk.history[0].at)}</td></tr>
+      <tr><th>ประเภทงาน</th><td>${(CATEGORIES[tk.category] || CATEGORIES.other).label}</td><th>ระดับความสำคัญ</th><td>${PRIORITY_LABEL[tk.priority]}</td></tr>
+      <tr><th>ปัญหาที่ได้รับแจ้ง</th><td colspan="3">${esc(tk.subject)}</td></tr>
     </table>
     <h2>รายละเอียดการดำเนินงาน</h2><p class="p-text">${esc(r.summary)}</p>
     <table class="p-grid">
-      <tr><th>อุปกรณ์ / อะไหล่ที่ใช้</th><td colspan="3">${esc(r.parts || '-')}</td></tr>
-      <tr><th>ช่างผู้ปฏิบัติงาน</th><td>${esc(nameOf(r.by))}</td><th>เวลาที่ใช้</th><td>${hrs(r.hours)}</td></tr>
-      <tr><th>เริ่มดำเนินการ</th><td>${started ? fmt(started) : '-'}</td><th>แล้วเสร็จ</th><td>${fmt(r.at)}</td></tr>
+      <tr><th>อุปกรณ์ / อะไหล่ที่ใช้ในการปฏิบัติงาน</th><td colspan="3">${esc(r.parts || '-')}</td></tr>
+      <tr><th>ช่างผู้ปฏิบัติงาน</th><td>${esc(nameOf(r.by))}</td><th>ระยะเวลาปฏิบัติงาน</th><td>${hrs(r.hours)}</td></tr>
+      <tr><th>เริ่มดำเนินการ</th><td>${started ? fmt(started) : '-'}</td><th>แล้วเสร็จเมื่อ</th><td>${fmt(r.at)}</td></tr>
     </table>
     ${r.photos?.length ? `<h2>รูปภาพประกอบ</h2><div class="p-photos">${r.photos.filter(p => PHOTOS[p]).map(p => `<img src="${PHOTOS[p]}" alt="รูปหลังดำเนินการ">`).join('')}</div>` : ''}
     <div class="p-signs">
-      <div class="p-sign"><div class="p-sigbox typed">${esc(nameOf(r.by))}</div><b>( ${esc(nameOf(r.by))} )</b><small>ผู้ปฏิบัติงาน · ${fmtD(r.at)}</small><small class="muted">ยืนยันตัวตนด้วยการเข้าสู่ระบบ</small></div>
-      <div class="p-sign"><div class="p-sigbox">${so ? `<img src="${so.sig}" alt="ลายเซ็นผู้รับบริการ">` : `<span class="p-wait">${st === 'nosign' ? 'ปิดงานโดยไม่มีลายเซ็น' : 'รอลงนาม'}</span>`}</div>
+      <div class="p-sign"><div class="p-sigbox typed">${esc(nameOf(r.by))}</div><b>( ${esc(nameOf(r.by))} )</b><small>ผู้ปฏิบัติงาน · ${fmtD(r.at)}</small><small class="muted">ยืนยันตัวตนผ่านบัญชีผู้ใช้ของระบบ</small></div>
+      <div class="p-sign"><div class="p-sigbox">${so ? `<img src="${so.sig}" alt="ลายเซ็นผู้รับบริการ">` : `<span class="p-wait">${st === 'nosign' ? 'ปิดงานโดยไม่มีลายมือชื่อผู้รับบริการ' : 'อยู่ระหว่างรอลงนามรับงาน'}</span>`}</div>
         <b>( ${so ? esc(so.name) : '.................................'} )</b><small>ผู้รับบริการ${so?.position ? ' · ' + esc(so.position) : ''}${so ? ' · ' + fmtD(so.at) : ''}</small>
-        ${so ? `<small class="muted">${so.via === 'onsite' ? 'ลงนามบนอุปกรณ์ของช่าง ณ หน้างาน' : 'ลงนามผ่านแอปของลูกค้า'} · ${fmtS(so.at)}</small>` : ''}</div>
+        ${so ? `<small class="muted">${so.via === 'onsite' ? 'ลงนามรับงานด้วยลายมืออิเล็กทรอนิกส์ ณ สถานที่ปฏิบัติงาน' : 'ลงนามรับงานทางอิเล็กทรอนิกส์ผ่านระบบ'} · ${fmtS(so.at)}</small>` : ''}</div>
     </div>
-    ${st === 'nosign' ? `<div class="p-note">หมายเหตุ: ปิดงานโดยไม่มีลายเซ็นลูกค้า — ${esc(r.closedNoSign || '-')}</div>` : ''}
-    <footer class="p-foot">เอกสารนี้สร้างจากระบบ Guru IT Service Desk · สถานะ: ${SIGN_LABEL[st]} · พิมพ์เมื่อ ${fmtS(new Date())}</footer>`;
+    ${st === 'nosign' ? `<div class="p-note">หมายเหตุ: ปิดงานโดยไม่มีลายมือชื่อผู้รับบริการ — เหตุผล: ${esc(r.closedNoSign || '-')}</div>` : ''}
+    <footer class="p-foot">เอกสารฉบับนี้จัดทำโดยระบบ Guru IT Service Desk · สถานะเอกสาร: ${DOC_SIGN[st]} · วันที่จัดพิมพ์ ${fmtS(new Date())}</footer>`;
 }
 function openReport(id) {
   const tk = tickets.find(x => x.id === id);
@@ -2098,18 +2106,18 @@ function openSummaryDoc() {
   if (!canSeeSummaryReport(currentUser)) return;
   const rows = reportRows(), groups = byPartner(rows), p = rpt.partner === 'all' ? null : customers[rpt.partner];
   const totalH = rows.reduce((s, x) => s + (+x.report.hours || 0), 0), signed = rows.filter(x => x.report.signoff).length, avg = avgRating(rows);
-  const html = paperHead('รายงานสรุปผลการให้บริการ', 'Service Summary Report', `<div class="p-no">${PERIODS[rpt.period]}</div><div class="p-no">ออกเมื่อ ${fmtD(new Date())}</div>`)
-  + `<table class="p-grid"><tr><th>ลูกค้า</th><td colspan="3"><b>${p ? esc(p.name) : 'ทุกพาร์ทเนอร์'}</b>${p ? ` · ${CONTRACT_LABEL[p.contract] || ''}` : ''}</td></tr>
-      <tr><th>งานที่ทำเสร็จ</th><td>${rows.length} งาน</td><th>ชั่วโมงทำงานรวม</th><td>${hrs(totalH)}</td></tr>
-      <tr><th>ลูกค้าเซ็นรับแล้ว</th><td>${signed} งาน</td><th>ความพึงพอใจเฉลี่ย</th><td>${avg ? `${num(avg)} / 5` : '-'}</td></tr></table>
-  ${!p && groups.length ? `<h2>สรุปตามพาร์ทเนอร์</h2><table class="p-table"><thead><tr><th>พาร์ทเนอร์</th><th>สถานที่</th><th>งาน</th><th>เซ็นแล้ว</th><th>ชั่วโมง</th><th>คะแนน</th></tr></thead>
+  const html = paperHead('รายงานสรุปผลการให้บริการ', 'Service Summary Report', `<div class="p-no">${PERIODS[rpt.period]}</div><div class="p-no">วันที่ออกเอกสาร ${fmtD(new Date())}</div>`)
+  + `<table class="p-grid"><tr><th>ชื่อลูกค้า</th><td colspan="3"><b>${p ? esc(p.name) : 'ทุกพาร์ทเนอร์'}</b>${p ? ` · ${CONTRACT_LABEL[p.contract] || ''}` : ''}</td></tr>
+      <tr><th>จำนวนงานที่แล้วเสร็จ</th><td>${rows.length} งาน</td><th>ชั่วโมงปฏิบัติงานรวม</th><td>${hrs(totalH)}</td></tr>
+      <tr><th>จำนวนงานที่ผู้รับบริการลงนามรับแล้ว</th><td>${signed} งาน</td><th>ความพึงพอใจเฉลี่ย</th><td>${avg ? `${num(avg)} / 5` : '-'}</td></tr></table>
+  ${!p && groups.length ? `<h2>สรุปตามพาร์ทเนอร์</h2><table class="p-table"><thead><tr><th>พาร์ทเนอร์</th><th>สถานที่</th><th>งาน</th><th>ลงนามแล้ว</th><th>ชั่วโมง</th><th>คะแนน</th></tr></thead>
     <tbody>${groups.map(g => { const a = avgRating(g.rows); return `<tr><td>${esc(custName(g.id))}</td><td class="c">${g.sites.size}</td><td class="c">${g.n}</td><td class="c">${g.signed}</td><td class="c">${num(g.hours)}</td><td class="c">${a ? num(a) : '-'}</td></tr>`; }).join('')}</tbody></table>` : ''}
-  <h2>รายละเอียดงาน</h2>
-  <table class="p-table"><thead><tr><th>#</th><th>วันที่</th><th>เลขที่รายงาน</th>${p ? '' : '<th>ลูกค้า</th>'}<th>สถานที่</th><th>งาน / ผลการดำเนินงาน</th><th>ช่าง</th><th>ชม.</th><th>ลงนาม</th><th>คะแนน</th></tr></thead>
+  <h2>รายละเอียดการปฏิบัติงาน</h2>
+  <table class="p-table"><thead><tr><th>#</th><th>วันที่</th><th>เลขที่รายงาน</th>${p ? '' : '<th>ลูกค้า</th>'}<th>สถานที่</th><th>งาน / ผลการดำเนินงาน</th><th>ผู้ปฏิบัติงาน</th><th>ชม.</th><th>ลงนาม</th><th>คะแนน</th></tr></thead>
     <tbody>${rows.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${fmtD(x.report.at)}</td><td class="mono">${x.report.no}<br><small>${x.id}</small></td>${p ? '' : `<td>${esc(custName(x.customer))}</td>`}
       <td>${esc(siteLabel(x))}</td><td><b>${esc(x.subject)}</b><br><small>${esc(x.report.summary)}</small></td><td>${esc(nameOf(x.report.by))}</td><td class="c">${x.report.hours}</td>
-      <td>${x.report.signoff ? `✓ ${esc(x.report.signoff.name)}` : SIGN_LABEL[signState(x)]}</td><td class="c">${x.rating ? `${x.rating.score}/5` : '-'}</td></tr>`).join('') || `<tr><td colspan="10" class="c">ไม่มีข้อมูลในช่วงนี้</td></tr>`}</tbody></table>
-  <footer class="p-foot">เอกสารนี้สร้างจากระบบ Guru IT Service Desk · ใบรายงานแต่ละฉบับพร้อมลายเซ็นลูกค้าเปิดดูได้ในระบบ · พิมพ์เมื่อ ${fmtS(new Date())}</footer>`;
+      <td>${x.report.signoff ? `✓ ${esc(x.report.signoff.name)}` : DOC_SIGN[signState(x)]}</td><td class="c">${x.rating ? `${x.rating.score}/5` : '-'}</td></tr>`).join('') || `<tr><td colspan="10" class="c">ไม่มีข้อมูลในช่วงนี้</td></tr>`}</tbody></table>
+  <footer class="p-foot">เอกสารฉบับนี้จัดทำโดยระบบ Guru IT Service Desk · ใบรายงานแต่ละฉบับพร้อมลายมือชื่อผู้รับบริการสามารถเรียกดูได้ในระบบ · วันที่จัดพิมพ์ ${fmtS(new Date())}</footer>`;
   openDoc('รายงานสรุปผลการให้บริการ', html, `<button class="btn sm" onclick="downloadCsv()">${ic('download', 15, 2)}CSV</button>`);
 }
 function downloadCsv() {
