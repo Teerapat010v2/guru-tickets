@@ -1313,3 +1313,31 @@ textarea,input,select{border-radius:14px}
 /* การ์ดงาน: ป้ายหดได้ (ตัด … ) เพื่อให้ปุ่มดำเนินการอยู่ในการ์ดเสมอ — กันป้ายดันปุ่มล้นขอบ */
 .tcard .tc-f .tag{min-width:0;flex:0 1 auto}
 .tcard .tc-f .btn{margin-left:auto}
+
+/* แดชบอร์ดผู้บริหาร: ตัวเลขใหญ่ อ่านได้ทันที · ต้องดูแลสีแดงเมื่อมีงาน · กราฟแท่งเรียบ */
+.xkpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.xk{background:var(--card);border-radius:16px;padding:14px 12px;text-align:center}
+.xk b{display:block;font-size:1.5rem;font-weight:600;letter-spacing:-.01em;color:var(--primary)}
+.xk span{font-size:0.75rem;color:var(--text-2)}
+.xcols{display:grid;grid-template-columns:1fr;gap:12px}
+.xcard{background:var(--card);border-radius:16px;padding:14px 16px}
+.xcard h3{font-size:0.875rem;font-weight:600;margin:0 0 10px;color:var(--text-2)}
+.xrow{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:0.875rem}
+.xrow b{min-width:28px;text-align:center;border-radius:99px;padding:2px 8px;background:var(--card-2)}
+.xrow.hot b{background:#FDECEC;color:var(--danger)}
+.xchart{display:flex;gap:6px;align-items:flex-end;height:150px}
+.xcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%}
+.xbars{flex:1;width:100%;display:flex;align-items:flex-end;gap:3px}
+.xbars i{flex:1;border-radius:4px 4px 0 0;min-height:2px}
+.xbars i.c{background:#F28C28}.xbars i.d{background:var(--primary)}
+.xcol small{font-size:0.6563rem;color:var(--text-2);white-space:nowrap}
+.xleg{font-size:0.75rem;color:var(--text-2);margin:8px 0 0;display:flex;gap:8px;align-items:center}
+.xleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
+.xleg i.c{background:#F28C28}.xleg i.d{background:var(--primary)}
+.xco{display:grid;grid-template-columns:minmax(0,1fr) 1.2fr 28px;gap:10px;align-items:center;padding:6px 0;font-size:0.8125rem}
+.xco span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xbar{height:8px;border-radius:99px;background:var(--card-2);overflow:hidden}
+.xbar i{display:block;height:100%;background:var(--primary);border-radius:99px}
+.xco b{text-align:right}
+@media (min-width:600px){.xkpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:960px){.xkpis{grid-template-columns:repeat(6,minmax(0,1fr))}.xcols{grid-template-columns:repeat(3,minmax(0,1fr))}}

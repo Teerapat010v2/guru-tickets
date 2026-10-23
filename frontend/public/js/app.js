@@ -99,7 +99,7 @@ let cmtVis = 'public';
 let tkTab = 'chat';   // แท็บที่เปิดอยู่ในหน้างาน: chat · info · wl · hist
 let cmtDraft = '';
 let gpsTimer = null;
-let rpt = { partner: 'all', period: '30', view: 'summary', dim: 'partner' };
+let rpt = { partner: 'all', period: '30', view: 'exec', dim: 'partner' };
 let pfilter = 'all', pquery = '';
 let draft = { desc: '', urgent: false, site: '' };   // ร่างแจ้งปัญหาของลูกค้า — ไม่หายเมื่อปิดฟอร์มโดยไม่ตั้งใจ
 const pending = { create: [], cmt: [], report: [], wl: [] };  // รูปที่เลือกไว้แต่ยังไม่ส่ง
@@ -2093,11 +2093,47 @@ function dashGroups(rows) {
 const dashHtml = rows => { const d = dashGroups(rows), max = Math.max(1, ...d.map(x => x.n));
   return `<div class="tchips dim" role="tablist" aria-label="เลือกข้อมูล">${DASH.map(([k, l]) => `<button role="tab" aria-selected="${rpt.dim === k}" class="${rpt.dim === k ? 'on' : ''}" onclick="setRptDim('${k}')">${l}</button>`).join('')}</div>
   <div class="card dash">${d.length ? d.map(x => `<div class="dbar"><div class="dl"><b>${esc(x.label)}</b><small>${x.n} งาน${x.h ? ' · ' + hrs(x.h) : ''}</small></div><div class="dtrack"><i style="width:${Math.round(x.n / max * 100)}%"></i></div></div>`).join('') : empty('ยังไม่มีข้อมูลในช่วงนี้', 'chart')}</div>`; };
+/* แดชบอร์ดผู้บริหาร: ตัวเลขหลัก · งานที่ต้องดูแล · แนวโน้ม 8 สัปดาห์ · งานเสร็จต่อบริษัท (ใช้ข้อมูลเดิมทั้งหมด) */
+function execHtml() {
+  const u = currentUser, DAY_MS = 86400000, now = Date.now(), today = new Date().toLocaleDateString('sv');
+  const since = rpt.period === 'all' ? 0 : now - (+rpt.period) * DAY_MS;
+  const all = visibleTickets(u).filter(x => rpt.partner === 'all' || x.customer === rpt.partner);
+  const open = all.filter(isOpen), overdue = open.filter(x => x.plan && x.plan.date < today);
+  const done = all.filter(x => x.report && x.report.at.getTime() >= since);
+  const days = done.map(x => (x.report.at - x.history[0].at) / DAY_MS);
+  const avgDays = days.length ? days.reduce((a, b) => a + b, 0) / days.length : null;
+  const ma = all.filter(x => isMAJob(x) && x.history[0].at.getTime() >= since);
+  const maDone = ma.length ? Math.round(ma.filter(x => !isOpen(x)).length / ma.length * 100) : null;
+  const rate = avgRating(done);
+  const attention = [
+    ['ยังไม่มอบหมายช่าง', all.filter(x => x.status === 'new').length],
+    ['เกินกำหนด', overdue.length],
+    ['รอลูกค้าเซ็นรับ', all.filter(x => x.status === 'resolved').length],
+    ['ใบรายงานยังไม่ได้ส่งอีเมล', mailGateOn ? all.filter(x => x.report && !x.report.mailedAt).length : 0],
+    ['ตาราง MA ยังไม่มีช่างประจำ', maSchedules.filter(x => x.active && !x.assignee).length],
+  ];
+  const weeks = Array.from({ length: 8 }, (_, i) => {
+    const end = now - i * 7 * DAY_MS, start = end - 7 * DAY_MS, inW = t => t > start && t <= end;
+    return { label: new Date(end).toLocaleDateString(loc(), { day: 'numeric', month: 'short' }), created: all.filter(x => inW(x.history[0].at.getTime())).length, closed: all.filter(x => x.report && inW(x.report.at.getTime())).length };
+  }).reverse();
+  const wmax = Math.max(1, ...weeks.flatMap(w => [w.created, w.closed]));
+  const byCo = Object.values(done.reduce((g, x) => { (g[x.customer] ||= { id: x.customer, n: 0 }).n++; return g; }, {})).sort((a, b) => b.n - a.n).slice(0, 5);
+  const cmax = Math.max(1, ...byCo.map(c => c.n));
+  const kpi = (v, l) => `<div class="xk"><b>${v}</b><span>${l}</span></div>`;
+  return `<div class="tchips pr" role="tablist" aria-label="ช่วงเวลา">${Object.entries(PERIODS).map(([k, v]) => `<button role="tab" aria-selected="${rpt.period === k}" class="${rpt.period === k ? 'on' : ''}" onclick="rpt.period='${k}';renderAll()">${v}</button>`).join('')}</div>
+  <div class="xkpis">${kpi(open.length, 'งานเปิดอยู่')}${kpi(overdue.length, 'เกินกำหนด')}${kpi(done.length, 'เสร็จในช่วงนี้')}${kpi(avgDays == null ? '–' : num(avgDays) + ' วัน', 'เวลาเฉลี่ยถึงปิดงาน')}${kpi(rate ? '★ ' + num(rate) : '–', 'ความพึงพอใจ')}${kpi(maDone == null ? '–' : maDone + '%', 'งาน MA ปิดแล้ว')}</div>
+  <div class="xcols">
+    <div class="xcard"><h3>ต้องดูแล</h3>${attention.map(([l, n]) => `<div class="xrow ${n ? 'hot' : ''}"><span>${l}</span><b>${n}</b></div>`).join('')}</div>
+    <div class="xcard"><h3>8 สัปดาห์ล่าสุด</h3><div class="xchart">${weeks.map(w => `<div class="xcol"><div class="xbars"><i class="c" style="height:${w.created / wmax * 100}%"></i><i class="d" style="height:${w.closed / wmax * 100}%"></i></div><small>${w.label}</small></div>`).join('')}</div><p class="xleg"><i class="c"></i>เปิดใหม่ <i class="d"></i>เสร็จแล้ว</p></div>
+    <div class="xcard"><h3>งานเสร็จต่อบริษัท</h3>${byCo.map(c => `<div class="xco"><span>${esc(custName(c.id))}</span><div class="xbar"><i style="width:${c.n / cmax * 100}%"></i></div><b>${c.n}</b></div>`).join('') || '<p class="hint">ยังไม่มีงานเสร็จในช่วงนี้</p>'}</div>
+  </div>`;
+}
 function renderReports() {
   const u = currentUser;
   const head = pageHead('สรุปผล',rpt.view === 'audit' ? 'ทุกการกระทำถูกบันทึกและแก้ไขไม่ได้' : PERIODS[rpt.period],
     rpt.view === 'summary' ? ibtn('print', 'พิมพ์รายงานสรุป', 'openSummaryDoc()') + ibtn('download', 'ดาวน์โหลด CSV', 'downloadCsv()') : '');
-  const tabs = canSeeAudit(u) ? `<div class="tbar">${textTabs([['summary', 'แดชบอร์ด'], ['audit', 'บันทึกตรวจสอบ']], rpt.view, 'setRptView')}</div>` : '';
+  const tabs = `<div class="tbar">${textTabs([['exec', 'ผู้บริหาร'], ['summary', 'แดชบอร์ด'], ...(canSeeAudit(u) ? [['audit', 'บันทึกตรวจสอบ']] : [])], rpt.view, 'setRptView')}</div>`;
+  if (rpt.view === 'exec') return head + tabs + execHtml();
   if (rpt.view === 'audit') return head + tabs + `<div class="card">${auditRows(auditLog.slice(0, 40))}</div>`;
   const rows = reportRows(), groups = byPartner(rows), avg = avgRating(rows);
   const tot = { n: rows.length, signed: rows.filter(x => x.report.signoff).length, waiting: rows.filter(x => x.status === 'resolved').length, hours: rows.reduce((s, x) => s + (+x.report.hours || 0), 0) };
