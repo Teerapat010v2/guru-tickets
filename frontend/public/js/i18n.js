@@ -10,7 +10,7 @@ const WHOLE_ONLY = new Set(['บริษัท', 'จำกัด', 'มหา�
 const EN = {
   /* ทั่วไป */
   'หน้าหลัก': 'Home', 'งาน': 'Jobs', 'งานของฉัน': 'My jobs', 'งานทั้งหมด': 'All jobs', 'ฉัน': 'Me', 'ของฉัน': 'my', 'เมนูหลัก': 'Main menu',
-  'โปรเจกต์': 'Projects', 'ทีมช่าง': 'Technicians', 'ภารกิจ': 'Mission', 'พาร์ทเนอร์': 'Partners',
+  'โปรเจกต์': 'Projects', 'ทีมช่าง': 'Technicians', 'ภารกิจ': 'Mission', 'บริษัทลูกค้า': 'Customer companies',
   'รายงาน': 'Reports', 'ผู้ใช้และสิทธิ์': 'Users & permissions', 'บันทึกตรวจสอบ': 'Audit log',
   'ทั้งหมด': 'All', 'บันทึก': 'Save', 'ยกเลิก': 'Cancel', 'ปิด': 'Close', 'ลบ': 'Delete', 'แก้ไข': 'Edit',
   'เพิ่ม': 'Add', 'ยืนยัน': 'Confirm', 'ส่ง': 'Send', 'ค้นหา': 'Search', 'ล้าง': 'Clear', 'ย่อ': 'Collapse', 'ขยาย': 'Expand',
@@ -54,7 +54,7 @@ const EN = {
   'เริ่มต้นใช้งาน': 'Get started', 'สร้างบัญชีผู้ดูแลระบบคนแรก': 'Create the first administrator account',
   'สร้างบัญชีและเข้าใช้งาน': 'Create account and sign in', 'สร้างผู้ดูแลระบบคนแรก': 'Created the first administrator',
   'เริ่มต้นระบบ': 'System setup',
-  'จากนั้นเพิ่มหัวหน้าทีม ช่าง และพาร์ทเนอร์ได้ในระบบ': 'You can then add team leaders, technicians and partners',
+  'จากนั้นเพิ่มหัวหน้าทีม ช่าง และบริษัทลูกค้าได้ในระบบ': 'You can then add team leaders, technicians and customer companies',
   'อีเมลไม่ถูกต้อง (เช่น name@company.com)': 'Invalid email (e.g. name@company.com)',
   'อีเมลนี้มีในระบบแล้ว': 'That email is already in use',
   'อีเมลนี้เป็นบัญชีลูกค้า — กด': 'That email is a customer account — press',
@@ -267,13 +267,13 @@ const EN = {
   'งานติดตั้งและผู้รับผิดชอบ': 'Installation work and owners', 'ดูโปรเจกต์': 'See projects',
   'ได้รับมอบหมายโปรเจกต์': 'Assigned to a project', 'ที่รับผิดชอบ': 'they own',
 
-  /* พาร์ทเนอร์ */
-  'พาร์ทเนอร์และสถานที่': 'Partners and sites', 'เพิ่มพาร์ทเนอร์': 'Add partner', 'แก้ไขพาร์ทเนอร์': 'Edit partner',
-  'จัดการพาร์ทเนอร์': 'Manage partners', 'จัดการพาร์ทเนอร์และสถานที่': 'Manage partners and sites',
-  'จัดการพาร์ทเนอร์ / สถานที่': 'Manage partners / sites', 'ค้นหาพาร์ทเนอร์': 'Search partners',
-  'ค้นหาชื่อ สถานที่ หรือที่อยู่…': 'Search name, site or address…', 'ไม่พบพาร์ทเนอร์ที่ตรงเงื่อนไข': 'No partners match',
+  /* บริษัทลูกค้า */
+  'บริษัทลูกค้าและสถานที่': 'Customer companies and sites', 'เพิ่มบริษัทลูกค้า': 'Add customer company', 'แก้ไขบริษัทลูกค้า': 'Edit customer company',
+  'จัดการบริษัทลูกค้า': 'Manage customer companies', 'จัดการบริษัทลูกค้าและสถานที่': 'Manage customer companies and sites',
+  'จัดการบริษัทลูกค้า / สถานที่': 'Manage customer companies / sites', 'ค้นหาบริษัทลูกค้า': 'Search customer companies',
+  'ค้นหาชื่อ สถานที่ หรือที่อยู่…': 'Search name, site or address…', 'ไม่พบบริษัทลูกค้าที่ตรงเงื่อนไข': 'No customer companies match',
   'ชื่อบริษัท / องค์กร': 'Company / organisation name', 'เช่น บริษัท ตัวอย่าง จำกัด': 'e.g. Example Co., Ltd.',
-  'กรุณากรอกชื่อพาร์ทเนอร์': 'Please enter the partner name', 'รูปแบบสัญญา': 'Contract type',
+  'กรุณากรอกชื่อบริษัทลูกค้า': 'Please enter the customer company name', 'รูปแบบสัญญา': 'Contract type',
   'สัญญาดูแลรายปี (MA)': 'Annual maintenance (MA)', 'บริการรายครั้ง': 'Pay per call',
   'ผู้ติดต่อหลัก': 'Main contact', 'ผู้ติดต่อ': 'Contact', 'ผู้ติดต่อ:': 'Contact:', 'ผู้ติดต่อที่สถานที่': 'Site contact',
   'อีเมลตัวแทนบริษัท': 'Company representative’s email',
@@ -286,14 +286,14 @@ const EN = {
   'ที่อยู่': 'Address', 'เลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์': 'Number, street, sub-district, district, province, postcode',
   'กรุณากรอกชื่อและที่อยู่': 'Please enter a name and address',
   'กรุณากรอกชื่อและที่อยู่ของสถานที่แรก': 'Please enter the name and address of the first site',
-  'ยังไม่มีสถานที่': 'No sites yet', 'ทุกพาร์ทเนอร์': 'All partners', 'ลูกค้า / พาร์ทเนอร์': 'Customer / partner',
+  'ยังไม่มีสถานที่': 'No sites yet', 'ทุกบริษัท': 'All customer companies', 
   'กรุณาเลือกบริษัท': 'Please choose a company',
-  'เพิ่มพาร์ทเนอร์ก่อน แล้วจึงเพิ่มลูกค้าของบริษัทนั้น': 'Add a partner first, then add that company’s customers',
-  'ดูแลอยู่': 'under contract', 'สถานที่ จาก': 'sites from', 'แยกตามพาร์ทเนอร์': 'By partner', 'สรุปตามพาร์ทเนอร์': 'Summary by partner',
+  'เพิ่มบริษัทลูกค้าก่อน แล้วจึงเพิ่มพนักงานของบริษัทนั้น': 'Add a customer company first, then add that company’s customers',
+  'ดูแลอยู่': 'under contract', 'สถานที่ จาก': 'sites from', 'แยกตามบริษัทลูกค้า': 'By customer company', 'สรุปตามบริษัทลูกค้า': 'Summary by customer company',
 
   /* รายงาน */
   'รายงานผลงาน': 'Performance report', 'รายงานสรุปผลงาน': 'Summary report', 'สรุปผลงาน': 'Summary',
-  'รายงานสรุปผลการให้บริการ': 'Service summary report', 'รายงานผลงานของพาร์ทเนอร์นี้': 'Performance report for this partner',
+  'รายงานสรุปผลการให้บริการ': 'Service summary report', 'รายงานผลงานของบริษัทลูกค้านี้': 'Performance report for this customer company',
   'สรุปงานที่ทำ พร้อมพิมพ์ส่งลูกค้า': 'A summary of the work, ready to print for the customer',
   'โหมดกลางคืน': 'Night mode', 'โหมดกลางวัน': 'Day mode', 'ภาษาไทย': 'Thai', 'Switch to English': 'Switch to English',
   'ผลงาน 7 วัน': 'Last 7 days', '7 วันล่าสุด': 'Last 7 days', '30 วันล่าสุด': 'Last 30 days', '90 วันล่าสุด': 'Last 90 days',
@@ -409,18 +409,21 @@ const EN = {
   'พิมพ์รหัสผ่านอีกครั้ง': 'Retype the password', 'รหัสผ่านสองช่องไม่ตรงกัน': 'The two passwords do not match', 'คัดลอก': 'Copy', 'คัดลอกรหัสบริษัทแล้ว': 'Company code copied', 'กดค้างที่รหัสเพื่อคัดลอก': 'Press and hold the code to copy it', 'รหัสบริษัท — พนักงานที่ไม่ได้ใช้ลิงก์ ใส่รหัสนี้ตอนกด "ลงชื่อเข้าใช้"': 'Company code — employees who do not use the link enter this code when they press "Sign in"', 'ตัวแทนบริษัท (หัวหน้าพนักงาน)': 'Company representative (head of employees)', 'พนักงาน': 'Employee', 'รอยืนยัน': 'Pending approval', 'ยังไม่มีพนักงานในระบบ — ให้ตัวแทนบริษัทส่งลิงก์ชวนหรือแจ้งรหัสบริษัท': 'No employees in the system yet — ask the company representative to send the invitation link or share the company code',
   /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
   'สร้างงาน MA ประจำเดือน': 'Create monthly MA job', 'ทำทุกวันที่': 'Every month on day', 'ช่างผู้รับผิดชอบ': 'Responsible technician', 'ยังไม่กำหนด (มอบหมายทีหลังได้)': 'Not set (can be assigned later)', 'ชื่องาน (ตั้งให้อัตโนมัติ แก้ได้)': 'Job name (filled in automatically, editable)', 'ตัวเลือกเพิ่มเติม': 'More options', 'สร้างงานของเดือนนี้ทันที (ถ้าถึงวันที่กำหนดแล้ว)': 'Create this month\'s job now (if the day has been reached)', 'สร้าง': 'Create',
+  /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
+  'พาร์ทเนอร์': 'Partners', 'ลูกค้า / พาร์ทเนอร์': 'Customers / partners', 'บริษัทลูกค้าและพาร์ทเนอร์': 'Customer companies and partners', 'พาร์ทเนอร์ คือผู้ที่นำงานมาให้เรา · บริษัทลูกค้า คือที่ที่เราไปให้บริการ (เช่น งาน MA)': 'A partner is someone who brings us work · a customer company is where we provide the service (e.g. MA jobs)', 'ยังไม่มีพาร์ทเนอร์ — กด + เพื่อเพิ่ม': 'No partners yet — press + to add one', 'เพิ่มพาร์ทเนอร์': 'Add partner', 'แก้ไขพาร์ทเนอร์': 'Edit partner', 'กรุณากรอกชื่อพาร์ทเนอร์': 'Please enter the partner name', 'บันทึกแล้ว': 'Saved', 'ลบแล้ว': 'Deleted',
 };
 
 /* คำสั้นแปลเฉพาะทั้งก้อน · ส่วนที่ประกอบจากตัวเลข ("5 งาน" "2 วัน") ใช้กฎด้านล่างแทน */
 for (const k of Object.keys(EN)) if (k.replace(/[^฀-๿]/g, '').length <= 5) WHOLE_ONLY.add(k);
 const RULES = [
   [/แจ้ง (?=เมื่อ|\d+ (?:นาที|ชั่วโมง|วัน))/g, 'reported '],
+  [/(\d+) พาร์ทเนอร์ที่นำงานมาให้/g, '$1 partners who bring us work'],
   [/ค้างส่งอีเมลยืนยัน (\d+) งาน — กดเพื่อส่ง/g, '$1 job(s) still need the confirmation email — tap to send'], [/ค้างส่งอีเมลยืนยัน \((\d+)\)/g, 'Confirmation emails pending ($1)'], [/ยังค้างอีก (\d+) งาน/g, '$1 more job(s) pending'],
   [/(^|· )พนักงาน(?= ·|$)/g, '$1Employee'],
   [/ใหม่ →/g, 'New →'], [/โดย (?=\S)/g, 'by '], [/วางแผน (?=T-)/g, 'Plan '], [/— ถนัด/g, '— skilled in'], [/ก่อน (?=\d)/g, 'before '],
   [/แจ้ง (?=\d)/g, 'reported '], [/(\d+) งานเปิด/g, '$1 open jobs'], [/จาก (?=\d)/g, 'of '], [/กำหนด (?=\d)/g, 'due '], [/^ว่าง ·/g, 'Available ·'], [/· เสร็จ (?=\d)/g, '· done '], [/^เสร็จ (?=\d)/g, 'done '],
   [/(\d+) งาน/g, '$1 jobs'], [/(\d+) คน/g, '$1 people'], [/(\d+) วัน/g, '$1 days'], [/(\d+) ชม\./g, '$1 h'], [/(\d+) นาที(?!ที่)/g, '$1 min'],
-  [/(\d+) รูป/g, '$1 photos'], [/(\d+) ดาว/g, '$1 stars'], [/(\d+) โน้ต/g, '$1 notes'], [/(\d+) สถานที่/g, '$1 sites'], [/(\d+) พาร์ทเนอร์/g, '$1 partners'],
+  [/(\d+) รูป/g, '$1 photos'], [/(\d+) ดาว/g, '$1 stars'], [/(\d+) โน้ต/g, '$1 notes'], [/(\d+) สถานที่/g, '$1 sites'], [/(\d+) บริษัทลูกค้า/g, '$1 customer companies'],
 ];
 /* คีย์ยาวก่อน เพื่อไม่ให้คำสั้นไปตัดคำยาว */
 const EN_KEYS = Object.keys(EN).filter(k => !WHOLE_ONLY.has(k)).sort((a, b) => b.length - a.length);

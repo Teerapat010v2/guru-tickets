@@ -82,3 +82,16 @@ DO $$ BEGIN
     UPDATE reports SET mailed_at = at, mailed_by = by_user;   -- ใบรายงานเก่าถือว่าจัดการแล้ว (ทำเฉพาะตอนสร้างคอลัมน์ครั้งแรก — รันซ้ำปลอดภัย ไม่ล้างรายการค้างส่ง)
   END IF;
 END $$;
+
+-- ===== 009_partners.sql =====
+CREATE TABLE IF NOT EXISTS partners (
+  id         text PRIMARY KEY,
+  name       text NOT NULL,
+  contact    text NOT NULL DEFAULT '',
+  phone      text,
+  email      text,
+  note       text NOT NULL DEFAULT '',
+  removed    boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT, INSERT, UPDATE ON partners TO guru_app;

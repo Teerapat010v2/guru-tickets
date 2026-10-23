@@ -183,3 +183,15 @@ CREATE INDEX tickets_assignee_idx ON tickets(assignee_id);
 CREATE INDEX tickets_status_idx   ON tickets(status);
 CREATE INDEX worklogs_ticket_idx  ON worklogs(ticket_id);
 CREATE INDEX notifications_to_idx ON notifications(to_user, read);
+
+-- พาร์ทเนอร์ (ผู้นำงานมาให้) — migration 009
+CREATE TABLE IF NOT EXISTS partners (
+  id         text PRIMARY KEY,
+  name       text NOT NULL,
+  contact    text NOT NULL DEFAULT '',
+  phone      text,
+  email      text,
+  note       text NOT NULL DEFAULT '',
+  removed    boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);

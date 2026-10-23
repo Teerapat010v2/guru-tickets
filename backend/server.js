@@ -436,7 +436,10 @@ http.createServer(async (req, res) => {
         ...Object.values(users).map(u => u.photo).filter(Boolean), ...joinRequests.map(j => j.photo).filter(Boolean)];
       // เปิดบังคับ "ส่งอีเมลยืนยัน" หลังจบงานได้ก็ต่อเมื่อรัน migration 008 แล้ว (ไม่งั้นทุกใบรายงานเก่าจะค้างส่ง)
       const mailGate = (await pool.query("select 1 from information_schema.columns where table_name = 'reports' and column_name = 'mailed_at'")).rowCount > 0;
-      return send(res, 200, { me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate });
+      // พาร์ทเนอร์ (ผู้นำงานมาให้): ผู้ดูแล/หัวหน้าทีมเท่านั้น · ตารางมาจาก migration 009 (ยังไม่รัน = รายการว่าง)
+      let partners = [];
+      if (isManager(me)) { try { partners = (await pool.query('select id, name, contact, phone, email, note from partners where not removed order by name')).rows; } catch (err) { if (err.code !== '42P01') throw err; } }
+      return send(res, 200, { me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners });
     }
     if (req.method === 'POST' && req.url === '/api/tickets') {
       const me = await currentUser(req);
@@ -888,7 +891,26 @@ http.createServer(async (req, res) => {
         throw err;
       }
     }
-    // พาร์ทเนอร์ (บริษัทลูกค้า) และสถานที่ — หัวหน้าทีม/ผู้ดูแล
+    // พาร์ทเนอร์ = ผู้นำงานมาให้ (ชื่อ + ติดต่อ): POST /api/partners = เพิ่ม · /api/partners/:id = แก้ไข/ลบ
+    const refUrl = req.method === 'POST' && (req.url === '/api/partners' ? [] : req.url.match(/^\/api\/partners\/(P[0-9a-f]{8})$/));
+    if (refUrl) {
+      const me = await currentUser(req);
+      if (!me) return send(res, 401, { error: 'not_signed_in' });
+      if (!canManagePartners(me)) return send(res, 403, { error: 'forbidden' });
+      const b = await readJson(req), id = refUrl[1] ?? null, clip = (v, n) => String(v ?? '').trim().slice(0, n);
+      const name = clip(b.name, 100), email = clip(b.email, 100).toLowerCase(), phone = clip(b.phone, 20).replace(/[\s-]/g, '');
+      if (!name) return send(res, 400, { error: 'invalid_name' });
+      if (email && !EMAIL.test(email)) return send(res, 400, { error: 'invalid_email' });
+      if (phone && !/^\+?\d{9,15}$/.test(phone)) return send(res, 400, { error: 'invalid_phone' });
+      const vals = [name, clip(b.contact, 100), phone || null, email || null, clip(b.note, 500)];
+      if (id) {
+        const r = await pool.query('update partners set name = $2, contact = $3, phone = $4, email = $5, note = $6, removed = $7 where id = $1', [id, ...vals, b.removed === true]);
+        if (!r.rowCount) return send(res, 404, { error: 'not_found' });
+      } else await pool.query('insert into partners (id, name, contact, phone, email, note) values ($1, $2, $3, $4, $5, $6)', [`P${randomBytes(4).toString('hex')}`, ...vals]);
+      await audit(pool, me, id ? (b.removed === true ? 'ลบพาร์ทเนอร์' : 'แก้ไขพาร์ทเนอร์') : 'เพิ่มพาร์ทเนอร์', name);
+      return send(res, 200, { ok: true });
+    }
+    // บริษัทลูกค้า และสถานที่ — หัวหน้าทีม/ผู้ดูแล
     // POST /api/customers = เพิ่ม (พร้อมสถานที่แรก และตัวแทนบริษัทถ้าระบุ) · /api/customers/:id = แก้ไข
     // POST /api/customers/:id/sites = เพิ่มสถานที่ · /api/customers/:id/sites/:sid = แก้ไขสถานที่
     const custUrl = req.method === 'POST' && req.url.match(/^\/api\/customers(?:\/([\w-]{1,40})(?:\/sites(?:\/([\w-]{1,40}))?)?)?$/);
@@ -943,7 +965,7 @@ http.createServer(async (req, res) => {
             await c.query(`insert into users (id, name, email, role, customer_id, site_id, approver, password_hash)
                            values ($1, $2, $3, 'customer', $4, $5, true, $6)`, [`u${randomBytes(4).toString('hex')}`, d.contact, rep, id, s0?.id ?? null, await hashPassword(repPw)]);
           }
-          await audit(c, me, cid ? 'แก้ไขพาร์ทเนอร์' : 'เพิ่มพาร์ทเนอร์', d.name + (rep ? ` · ตัวแทน ${rep}` : ''));
+          await audit(c, me, cid ? 'แก้ไขบริษัทลูกค้า' : 'เพิ่มบริษัทลูกค้า', d.name + (rep ? ` · ตัวแทน ${rep}` : ''));
           return { id };
         });
         if (typeof out === 'object') return send(res, 200, out);

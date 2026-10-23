@@ -54,7 +54,7 @@ function canApproveMembers(u, customerId) { return u.role === 'customer' && !!u.
 function canRejectWork(u, tk) { return u.role === 'customer' && tk.customer === u.customer && tk.status === 'resolved'; }
 function canSeeSummaryReport(u) { return isManager(u); }
 
-/* พาร์ทเนอร์ / สถานที่ */
+/* บริษัทลูกค้า / สถานที่ */
 function canSeePartners(u) { return isManager(u); }
 function canManagePartners(u) { return isManager(u); }
 function sitesFor(u, customerId) {
@@ -87,7 +87,7 @@ const PERMISSION_MATRIX = [
   ['ให้คะแนนความพึงพอใจ',         { customer: 'งานของบริษัท', technician: 'ให้ลูกค้าให้คะแนนหน้างาน', team_leader: 0, admin: 0 }],
   ['ดู / พิมพ์ใบรายงาน',          { customer: 'ของบริษัท', technician: 'ของตัวเอง', team_leader: 1, admin: 1 }],
   ['รายงานสรุปผลงาน',             { customer: 0, technician: 0, team_leader: 1, admin: 1 }],
-  ['จัดการพาร์ทเนอร์ / สถานที่',   { customer: 0, technician: 0, team_leader: 1, admin: 1 }],
+  ['จัดการบริษัทลูกค้า / สถานที่',   { customer: 0, technician: 0, team_leader: 1, admin: 1 }],
   ['ปิดงาน (ไม่มีลายเซ็น) / เปิดซ้ำ', { customer: 0, technician: 0, team_leader: 1, admin: 1 }],
   ['เห็นบันทึกภายใน / Work log',  { customer: 0, technician: 1, team_leader: 1, admin: 1 }],
   ['ดูตำแหน่ง GPS',               { customer: 0, technician: 'ตัวเอง', team_leader: 'ในทีม', admin: 0 }],

@@ -556,7 +556,7 @@ function homeLead(u) {
   return pageHead('หน้าหลัก', `${teams[u.team]} · ${u.name}`)
   + '<div class="hm-main">' + tiles([
       { icon: 'pin', label: 'ติดตามช่าง', fn: "goTab('mission')" },
-      { icon: 'building', label: 'พาร์ทเนอร์', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
+      { icon: 'building', label: 'ลูกค้า / พาร์ทเนอร์', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
       { icon: 'chart', label: 'สรุปผล', sub: `${done7.length} งาน · 7 วัน`, fn: "rpt.view='summary';goTab('reports')" }])
   + (() => { const q = tickets.filter(t => t.status === 'new' && !t.assignee).sort(byPriority);   // งานรอมอบหมาย: แค่บอกว่าทำอะไรที่ไหน
     return `<div class="sec-h"><h2>ยังไม่มอบหมาย${q.length ? ` <span class="cnt hot">${q.length}</span>` : ''}</h2>${q.length ? `<button onclick="goTab('tickets');setFilter('new')">ดูทั้งหมด ›</button>` : ''}</div>`
@@ -574,7 +574,7 @@ function homeAdmin(u) {
   return pageHead('หน้าหลัก', `ผู้ดูแลระบบ · ${u.name}`)
   + '<div class="hm-main">' + tiles([
       { icon: 'team', label: 'ผู้ใช้และสิทธิ์', sub: `${Object.keys(users).length} คน`, fn: "goTab('users')" },
-      { icon: 'building', label: 'พาร์ทเนอร์', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
+      { icon: 'building', label: 'ลูกค้า / พาร์ทเนอร์', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
       { icon: 'chart', label: 'รายงาน', fn: "rpt.view='summary';goTab('reports')" }])
   + workSection(u) + '</div><div class="hm-side">'
   + fold('a-plan', 'ปฏิทินงาน', calHtml(plannedTickets(u)), { count: plannedTickets(u).length, open: true })
@@ -926,7 +926,7 @@ function renderTeam() {
       <div class="tc-f tc-f-wide">${skillTags(x) || '<span class="hint">ยังไม่ระบุความถนัด</span>'}</div></div>`; }).join('')}</div>` : empty('ยังไม่มีช่าง — กด + เพิ่มช่าง', 'team'));
 }
 function openTech(id) { pushSheet({ t: 'tech', id }); }
-/* หน้าข้อมูลช่าง/พาร์ทเนอร์: ส่วนต่าง ๆ เป็นแท็บ (จำแท็บตามรหัส) */
+/* หน้าข้อมูลช่าง/บริษัทลูกค้า: ส่วนต่าง ๆ เป็นแท็บ (จำแท็บตามรหัส) */
 const subTab = {};
 const paneTabs = (key, panes) => { const list = panes.filter(Boolean), cur = list.find(p => p.k === subTab[key]) || list[0];
   return `<div class="tbar tk-tabs">${textTabs(list.map(p => [p.k, p.l, p.n]), cur.k, 'setSubTab')}</div>${cur.body}`; };
@@ -1204,7 +1204,7 @@ function renderMe() {
   ${isManager(u) ? `<div class="sgroup"><h4>จัดการ</h4>
     ${canManageUsers(u) ? row('team', 'ผู้ใช้และสิทธิ์', "goTab('users')") : ''}
     ${canSeeMissions(u) ? row('pin', 'ติดตามช่างภาคสนาม', "goTab('mission')") : ''}
-    ${row('building', 'พาร์ทเนอร์และสถานที่', "goTab('partners')")}
+    ${row('building', 'บริษัทลูกค้าและสถานที่', "goTab('partners')")}
     ${row('chart', 'สรุปผล', "rpt.view='summary';goTab('reports')")}
     ${row('shield', 'บันทึกตรวจสอบ', "rpt.view='audit';goTab('reports')")}</div>` : ''}
   <div class="sgroup"><h4>บัญชี</h4>${row('lock', 'เปลี่ยนรหัสผ่าน', 'openPassword()')}${row('logout', 'ออกจากระบบ', 'logout()')}</div>
@@ -1263,7 +1263,7 @@ async function savePassword() {
   closeModal(); toast('เปลี่ยนรหัสผ่านแล้ว — เครื่องอื่นที่เข้าไว้จะถูกออกจากระบบ');
 }
 
-/* ---------- Sheet (หน้าซ้อน: งาน / พาร์ทเนอร์) ---------- */
+/* ---------- Sheet (หน้าซ้อน: งาน / บริษัทลูกค้า) ---------- */
 function pushSheet(v) {
   sheetStack.push(v); renderSheet();
   $('sheet').classList.add('open'); $('sheet').setAttribute('aria-hidden', 'false'); $('sheetBg').classList.add('on');
@@ -1756,7 +1756,7 @@ function openCreate(mode = '', cat = '') {
     <div class="fl">ประเภท <em>*</em><div class="catpick">${Object.entries(CATEGORIES).map(([k, c]) =>
       `<label><input type="radio" name="cat" value="${k}"><span>${ic(c.icon, 18)}${c.label}</span></label>`).join('')}</div></div>
     <label class="fl">หัวข้อ <em>*</em><input id="fSubj" placeholder="เช่น คอมพิวเตอร์เปิดไม่ติด"></label>
-    <label class="fl">ลูกค้า / พาร์ทเนอร์ <em>*</em><select id="fCust" onchange="$('fSite').innerHTML=siteOptions(this.value)">${Object.values(customers).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
+    <label class="fl">บริษัทลูกค้า <em>*</em><select id="fCust" onchange="$('fSite').innerHTML=siteOptions(this.value)">${Object.values(customers).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
     <div class="two"><label class="fl">สถานที่ <em>*</em><select id="fSite">${siteOptions(firstCust)}</select></label>
     <label class="fl">ชั้น / ห้อง / จุด<input id="fLoc" placeholder="เช่น ชั้น 2 ห้องบัญชี"></label></div>
     <div class="fl">ความสำคัญ<div class="urg">${['low', 'medium', 'high', 'urgent'].map(p =>
@@ -2067,8 +2067,8 @@ function byPartner(rows) {
   return Object.values(g).sort((a, b) => b.n - a.n);
 }
 function setRptView(v) { rpt.view = v; renderAll(); }
-/* แดชบอร์ดสรุปผล: เลือกดูแยกตามพาร์ทเนอร์ / ช่าง / หมวดงาน / สถานะ เป็นแท่งเทียบกัน */
-const DASH = [['partner', 'พาร์ทเนอร์'], ['tech', 'ช่าง'], ['cat', 'หมวดงาน'], ['status', 'สถานะ'], ['time', 'ตามเวลา']];
+/* แดชบอร์ดสรุปผล: เลือกดูแยกตามบริษัทลูกค้า / ช่าง / หมวดงาน / สถานะ เป็นแท่งเทียบกัน */
+const DASH = [['partner', 'บริษัทลูกค้า'], ['tech', 'ช่าง'], ['cat', 'หมวดงาน'], ['status', 'สถานะ'], ['time', 'ตามเวลา']];
 function setRptDim(k) { rpt.dim = k; renderAll(); }
 function dashGroups(rows) {
   const g = {}, add = (k, label, h) => { const o = g[k] ||= { label, n: 0, h: 0 }; o.n++; o.h += h; };
@@ -2095,7 +2095,7 @@ function renderReports() {
   return head + tabs + `
   <div class="rfilter">
     <div class="tchips pr" role="tablist" aria-label="ช่วงเวลา">${Object.entries(PERIODS).map(([k, v]) => `<button role="tab" aria-selected="${rpt.period === k}" class="${rpt.period === k ? 'on' : ''}" onclick="rpt.period='${k}';renderAll()">${v.replace('ล่าสุด', '')}</button>`).join('')}</div>
-    <select class="psel" aria-label="พาร์ทเนอร์" onchange="rpt.partner=this.value;renderAll()"><option value="all">ทุกพาร์ทเนอร์</option>${Object.values(customers).map(c => `<option value="${c.id}" ${rpt.partner === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+    <select class="psel" aria-label="บริษัทลูกค้า" onchange="rpt.partner=this.value;renderAll()"><option value="all">ทุกบริษัท</option>${Object.values(customers).map(c => `<option value="${c.id}" ${rpt.partner === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
   </div>
   <div class="kpis kpis4">
     <div class="kpi"><b>${tot.n}</b><span>เสร็จ</span></div>
@@ -2114,10 +2114,10 @@ function openSummaryDoc() {
   const rows = reportRows(), groups = byPartner(rows), p = rpt.partner === 'all' ? null : customers[rpt.partner];
   const totalH = rows.reduce((s, x) => s + (+x.report.hours || 0), 0), signed = rows.filter(x => x.report.signoff).length, avg = avgRating(rows);
   const html = paperHead('รายงานสรุปผลการให้บริการ', 'Service Summary Report', `<div class="p-no">${PERIODS[rpt.period]}</div><div class="p-no">วันที่ออกเอกสาร ${fmtD(new Date())}</div>`)
-  + `<table class="p-grid"><tr><th>ชื่อลูกค้า</th><td colspan="3"><b>${p ? esc(p.name) : 'ทุกพาร์ทเนอร์'}</b>${p ? ` · ${CONTRACT_LABEL[p.contract] || ''}` : ''}</td></tr>
+  + `<table class="p-grid"><tr><th>ชื่อลูกค้า</th><td colspan="3"><b>${p ? esc(p.name) : 'ทุกบริษัท'}</b>${p ? ` · ${CONTRACT_LABEL[p.contract] || ''}` : ''}</td></tr>
       <tr><th>จำนวนงานที่แล้วเสร็จ</th><td>${rows.length} งาน</td><th>ชั่วโมงปฏิบัติงานรวม</th><td>${hrs(totalH)}</td></tr>
       <tr><th>จำนวนงานที่ผู้รับบริการลงนามรับแล้ว</th><td>${signed} งาน</td><th>ความพึงพอใจเฉลี่ย</th><td>${avg ? `${num(avg)} / 5` : '-'}</td></tr></table>
-  ${!p && groups.length ? `<h2>สรุปตามพาร์ทเนอร์</h2><table class="p-table"><thead><tr><th>พาร์ทเนอร์</th><th>สถานที่</th><th>งาน</th><th>ลงนามแล้ว</th><th>ชั่วโมง</th><th>คะแนน</th></tr></thead>
+  ${!p && groups.length ? `<h2>สรุปตามบริษัทลูกค้า</h2><table class="p-table"><thead><tr><th>บริษัทลูกค้า</th><th>สถานที่</th><th>งาน</th><th>ลงนามแล้ว</th><th>ชั่วโมง</th><th>คะแนน</th></tr></thead>
     <tbody>${groups.map(g => { const a = avgRating(g.rows); return `<tr><td>${esc(custName(g.id))}</td><td class="c">${g.sites.size}</td><td class="c">${g.n}</td><td class="c">${g.signed}</td><td class="c">${num(g.hours)}</td><td class="c">${a ? num(a) : '-'}</td></tr>`; }).join('')}</tbody></table>` : ''}
   <h2>รายละเอียดการปฏิบัติงาน</h2>
   <table class="p-table"><thead><tr><th>#</th><th>วันที่</th><th>เลขที่รายงาน</th>${p ? '' : '<th>ลูกค้า</th>'}<th>สถานที่</th><th>งาน / ผลการดำเนินงาน</th><th>ผู้ปฏิบัติงาน</th><th>ชม.</th><th>ลงนาม</th><th>คะแนน</th></tr></thead>
@@ -2140,7 +2140,7 @@ function downloadCsv() {
   toast('ดาวน์โหลด CSV แล้ว (เปิดด้วย Excel ได้)');
 }
 
-/* ---------- พาร์ทเนอร์ & สถานที่ ---------- */
+/* ---------- บริษัทลูกค้า & สถานที่ ---------- */
 const openCount = cid => tickets.filter(t => t.customer === cid && isOpen(t)).length;
 function partnerMatches(c) {
   const q = pquery.trim().toLowerCase();
@@ -2148,7 +2148,7 @@ function partnerMatches(c) {
 }
 function partnerListHtml() {
   const arr = Object.values(customers).filter(partnerMatches);
-  if (!arr.length) return empty('ไม่พบพาร์ทเนอร์ที่ตรงเงื่อนไข', 'search');
+  if (!arr.length) return empty('ไม่พบบริษัทลูกค้าที่ตรงเงื่อนไข', 'search');
   return `<div class="list ${dense ? 'dense' : ''}">${arr.map(c => dense
     ? `<div class="trow" onclick="openPartner('${c.id}')" role="button" tabindex="0"><span class="sdot ${openCount(c.id) ? 'd-in_progress' : 'd-closed'}"></span><div class="tr-m"><b>${esc(c.name)}</b><small>${c.sites.length} สถานที่${openCount(c.id) ? ` · ${openCount(c.id)} งานเปิด` : ''}</small></div>${ic('right', 16, 2)}</div>`
     : `<div class="tcard" onclick="openPartner('${c.id}')" role="button" tabindex="0">
@@ -2157,11 +2157,46 @@ function partnerListHtml() {
 }
 function setPFilter(k) { pfilter = k; renderAll(); }
 function togglePSearch() { showSearch = !showSearch; if (!showSearch) pquery = ''; renderAll(); if (showSearch) setTimeout(() => $('pq')?.focus(), 30); }
-function renderPartners() {
+/* หน้าเดียว สองแท็บ: บริษัทลูกค้า (ที่เราไปให้บริการ/ทำ MA) · พาร์ทเนอร์ (ผู้นำงานมาให้ — เห็นเฉพาะผู้ดูแล/หัวหน้าทีม) */
+let ptab = 'cust';
+function setPTab(k) { ptab = k; renderAll(); }
+const ptabs = () => `<div class="tbar">${textTabs([['cust', 'บริษัทลูกค้า', Object.keys(customers).length], ['partner', 'พาร์ทเนอร์', partners.length]], ptab, 'setPTab')}</div>`;
+function renderPartners() { return ptab === 'partner' && canManagePartners(currentUser) ? renderRefs() : renderCustomers(); }
+function renderRefs() {
+  return pageHead('บริษัทลูกค้าและพาร์ทเนอร์', `${partners.length} พาร์ทเนอร์ที่นำงานมาให้`, ibtn('plus', 'เพิ่มพาร์ทเนอร์', 'openRefForm()')) + ptabs()
+  + `<p class="hint" style="margin:0 0 10px">พาร์ทเนอร์ คือผู้ที่นำงานมาให้เรา · บริษัทลูกค้า คือที่ที่เราไปให้บริการ (เช่น งาน MA)</p>`
+  + (partners.length ? `<div class="list">${partners.map(p => `<div class="tcard" onclick="openRefForm('${p.id}')" role="button" tabindex="0"><div class="tc-h"><i class="tc-ic">${ic('user', 20, 1.8)}</i><div class="tc-t"><b>${esc(p.name)}</b><small>${esc(p.contact || '-')}</small></div></div>
+      <div class="tc-f">${p.phone ? `<span class="tag"><a href="tel:${esc(p.phone)}" onclick="event.stopPropagation()">${esc(p.phone)}</a></span>` : ''}${p.email ? `<span class="tag"><a href="mailto:${esc(p.email)}" onclick="event.stopPropagation()">${esc(p.email)}</a></span>` : ''}${p.note ? `<span class="tag">${esc(p.note)}</span>` : ''}</div></div>`).join('')}</div>` : empty('ยังไม่มีพาร์ทเนอร์ — กด + เพื่อเพิ่ม', 'user'));
+}
+function openRefForm(id) {
+  if (!canManagePartners(currentUser)) return;
+  const p = id ? partners.find(x => x.id === id) : null;
+  openModal(`<div class="mh"><h3>${p ? 'แก้ไขพาร์ทเนอร์' : 'เพิ่มพาร์ทเนอร์'}</h3>${xbtn()}</div>
+    <label class="fl">ชื่อ <em>*</em><input id="rfName" maxlength="100" value="${esc(p?.name || '')}"></label>
+    <label class="fl">ผู้ติดต่อ<input id="rfContact" maxlength="100" value="${esc(p?.contact || '')}"></label>
+    <div class="two"><label class="fl">เบอร์โทร<input id="rfPhone" type="tel" inputmode="tel" maxlength="20" value="${esc(p?.phone || '')}"></label>
+      <label class="fl">อีเมล<input id="rfEmail" type="email" inputmode="email" maxlength="100" value="${esc(p?.email || '')}"></label></div>
+    <label class="fl">หมายเหตุ<textarea id="rfNote" rows="2" maxlength="500">${esc(p?.note || '')}</textarea></label>
+    <div class="err" id="refErr" role="alert"></div>
+    <div class="row end">${p ? `<button class="btn ghost-red" onclick="delRef('${p.id}')">ลบ</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveRef('${p?.id || ''}')">บันทึก</button></div>`);
+}
+async function saveRef(id) {
+  const body = { name: $('rfName').value.trim(), contact: $('rfContact').value.trim(), phone: $('rfPhone').value.trim(), email: $('rfEmail').value.trim(), note: $('rfNote').value.trim() };
+  if (!body.name) { $('refErr').textContent = 'กรุณากรอกชื่อพาร์ทเนอร์'; return; }
+  if (!await call(id ? `/partners/${id}` : '/partners', body, 'refErr')) return;
+  closeModal(); toast('บันทึกแล้ว'); renderAll();
+}
+async function delRef(id) {
+  const p = partners.find(x => x.id === id); if (!p || !confirm(`ลบพาร์ทเนอร์ "${p.name}" ?`)) return;
+  if (!await call(`/partners/${id}`, { ...p, removed: true }, 'refErr')) return;
+  closeModal(); toast('ลบแล้ว'); renderAll();
+}
+function renderCustomers() {
   const u = currentUser, all = Object.values(customers);
-  return pageHead('พาร์ทเนอร์', `ดูแลอยู่ ${allSites().length} สถานที่ จาก ${all.length} พาร์ทเนอร์`,
-    ibtn('search', 'ค้นหา', 'togglePSearch()', showSearch) + (canManagePartners(u) ? ibtn('plus', 'เพิ่มพาร์ทเนอร์', 'openPartnerForm()') : ''))
-  + (showSearch ? `<div class="searchbox">${ic('search', 18)}<input id="pq" type="search" placeholder="ค้นหาชื่อ สถานที่ หรือที่อยู่…" value="${esc(pquery)}" oninput="pquery=this.value;$('plist').innerHTML=partnerListHtml()" aria-label="ค้นหาพาร์ทเนอร์"></div>` : '')
+  return pageHead(canManagePartners(u) ? 'บริษัทลูกค้าและพาร์ทเนอร์' : 'บริษัทลูกค้า', `ดูแลอยู่ ${allSites().length} สถานที่ จาก ${all.length} บริษัทลูกค้า`,
+    ibtn('search', 'ค้นหา', 'togglePSearch()', showSearch) + (canManagePartners(u) ? ibtn('plus', 'เพิ่มบริษัทลูกค้า', 'openPartnerForm()') : ''))
+  + (canManagePartners(u) ? ptabs() : '')
+  + (showSearch ? `<div class="searchbox">${ic('search', 18)}<input id="pq" type="search" placeholder="ค้นหาชื่อ สถานที่ หรือที่อยู่…" value="${esc(pquery)}" oninput="pquery=this.value;$('plist').innerHTML=partnerListHtml()" aria-label="ค้นหาบริษัทลูกค้า"></div>` : '')
   + `<div class="tbar">${textTabs([['all', 'ทั้งหมด', all.length], ...Object.entries(CONTRACT_LABEL).map(([k, l]) => [k, l.replace(/\s*\(.*\)/, ''), all.filter(c => c.contract === k).length])], pfilter, 'setPFilter')}<span class="sp"></span>${densityBtn()}</div>
   <div id="plist">${partnerListHtml()}</div>`;
 }
@@ -2258,13 +2293,13 @@ function partnerSheet(id) {
       <div class="kpi"><b>${done.length}</b><span>งานเสร็จ</span></div>
       <div class="kpi"><b>${avg ? `★ ${num(avg)}` : '–'}</b><span>ความพึงพอใจ</span></div>
     </div>
-    <button class="mcard" onclick="rpt.partner='${id}';rpt.view='summary';goTab('reports')"><i>${ic('chart', 22)}</i><div><b>รายงานผลงานของพาร์ทเนอร์นี้</b><small>สรุปงานที่ทำ พร้อมพิมพ์ส่งลูกค้า</small></div>${ic('right', 18, 2)}</button>
+    <button class="mcard" onclick="rpt.partner='${id}';rpt.view='summary';goTab('reports')"><i>${ic('chart', 22)}</i><div><b>รายงานผลงานของบริษัทลูกค้านี้</b><small>สรุปงานที่ทำ พร้อมพิมพ์ส่งลูกค้า</small></div>${ic('right', 18, 2)}</button>
     ${paneTabs(id, [{ k: 'sites', l: 'สถานที่', n: c.sites.length, body: (siteCards || empty('ยังไม่มีสถานที่', 'pin')) + (manage ? `<button class="btn sm" onclick="openSiteForm('${id}')">${ic('plus', 15, 2)}เพิ่มสถานที่</button>` : '') }, { k: 'staff', l: 'พนักงาน', n: Object.values(users).filter(x => x.role === 'customer' && x.customer === id && !x.removed).length + joinRequests.filter(r => r.customer === id && r.status === 'pending').length, body: staffPane(id) }, { k: 'jobs', l: 'งานล่าสุด', n: tks.length, body: tks.length ? list(tks.slice(0, 6)) : empty('ยังไม่มีงาน', 'list') }, manage && c.contract === 'ma' && { k: 'ma', l: 'MA ประจำเดือน', n: maSchedules.filter(x => x.customerId === id).length, body: maPane(id) }])}`];
 }
 function openPartnerForm(id) {
   if (!canManagePartners(currentUser)) return;
   const c = id ? customers[id] : null;
-  openModal(`<div class="mh"><h3>${c ? 'แก้ไขพาร์ทเนอร์' : 'เพิ่มพาร์ทเนอร์'}</h3>${xbtn()}</div>
+  openModal(`<div class="mh"><h3>${c ? 'แก้ไขบริษัทลูกค้า' : 'เพิ่มบริษัทลูกค้า'}</h3>${xbtn()}</div>
     <label class="fl">ชื่อบริษัท / องค์กร <em>*</em><input id="pName" value="${esc(c?.name || '')}" placeholder="เช่น บริษัท ตัวอย่าง จำกัด"></label>
     <label class="fl">รูปแบบสัญญา<select id="pContract">${Object.entries(CONTRACT_LABEL).map(([k, v]) => `<option value="${k}" ${c?.contract === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     <div class="two"><label class="fl">ผู้ติดต่อหลัก<input id="pContact" value="${esc(c?.contact || '')}"></label>
@@ -2282,7 +2317,7 @@ function openPartnerForm(id) {
 async function savePartner(id) {
   const u = currentUser; if (!canManagePartners(u)) return;
   const name = $('pName').value.trim();
-  if (!name) { $('pErr').textContent = 'กรุณากรอกชื่อพาร์ทเนอร์'; return; }
+  if (!name) { $('pErr').textContent = 'กรุณากรอกชื่อบริษัทลูกค้า'; return; }
   const data = { name, contract: $('pContract').value, contact: $('pContact').value.trim(), phone: $('pPhone').value.trim(), email: $('pEmail').value.trim() };
   /* ตัวแทนบริษัท = บัญชีลูกค้าคนแรกของบริษัท (approver) — server สร้างบัญชีพร้อมรหัสผ่านเริ่มต้น */
   const rep = normEmail($('pRepEmail')?.value), repPassword = $('pRepPw')?.value || '';
@@ -2415,7 +2450,7 @@ function openRolePick() {
 function openUserForm(role, id) {
   if (!canManageUsers(currentUser) || !ROLE_LABEL[role] || role === 'technician') return;
   const x = id ? users[id] : null, cs = Object.values(customers);
-  if (role === 'customer' && !cs.length) return toast('เพิ่มพาร์ทเนอร์ก่อน แล้วจึงเพิ่มลูกค้าของบริษัทนั้น');
+  if (role === 'customer' && !cs.length) return toast('เพิ่มบริษัทลูกค้าก่อน แล้วจึงเพิ่มพนักงานของบริษัทนั้น');
   openModal(`<div class="mh"><h3>${x ? 'แก้ไข' : 'เพิ่ม'}${ROLE_LABEL[role]}</h3>${xbtn()}</div>
     <label class="fl">ชื่อ <em>*</em><input id="usName" maxlength="60" value="${esc(x?.name || '')}"></label>
     ${emailField('usEmail', x?.email)}

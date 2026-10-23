@@ -32,12 +32,12 @@ const API_ERR = {
   join_pending: 'อีเมลหรือเบอร์นี้ส่งคำขอแล้ว รอตัวแทนบริษัทยอมรับ',
   join_busy: 'มีคำขอค้างอยู่มากเกินไป ลองใหม่ภายหลัง',
   too_many_attempts: 'ใส่รหัสผิดหลายครั้ง — ติดต่อผู้ดูแลระบบเพื่อรีเซ็ต แล้วลองใหม่',
-  no_recipient: 'ยังไม่มีอีเมลของหัวหน้าพนักงานหรือบริษัทนี้ — เพิ่มอีเมลที่หน้าพาร์ทเนอร์ก่อน',
+  no_recipient: 'ยังไม่มีอีเมลของหัวหน้าพนักงานหรือบริษัทนี้ — เพิ่มอีเมลที่หน้าบริษัทลูกค้าก่อน',
   mail_failed: 'ส่งอีเมลไม่สำเร็จ ลองใหม่ภายหลัง หรือตรวจการตั้งค่า SMTP',
   invalid_reset_token: 'ลิงก์รีเซ็ตไม่ถูกต้องหรือหมดอายุ/ใช้ไปแล้ว — ขอลิงก์ใหม่จากหน้าเข้าสู่ระบบ',
   invalid_day: 'วันที่ของเดือนต้องเป็น 1–31',
   line_not_configured: 'ยังไม่ได้ตั้งค่า LINE ในระบบ (ผู้ดูแลต้องใส่ LINE_CHANNEL_TOKEN ใน backend/.env)',
-  migration_needed: 'ยังไม่ได้รัน migration ล่าสุด (004–006) ในฐานข้อมูล (ดู TODO.md)',
+  migration_needed: 'ยังไม่ได้รัน migration ล่าสุด (004–009) ในฐานข้อมูล (ดู TODO.md)',
   wrong_password:'รหัสผ่านปัจจุบันไม่ถูกต้อง',
   invalid_photo:'รูปไม่ถูกต้องหรือใหญ่เกินไป',
   invalid_date: 'วันที่ไม่ถูกต้อง',
@@ -64,15 +64,15 @@ async function api(path, body) {
 
 function clearData() {
   for (const o of [users, customers]) for (const k of Object.keys(o)) delete o[k];
-  tickets = []; auditLog = []; joinRequests = []; projects = []; notifs = [];
+  partners = []; tickets = []; auditLog = []; joinRequests = []; projects = []; notifs = [];
 }
 
 // โหลดข้อมูลทั้งหมดที่ผู้ใช้คนนี้เห็นได้ แล้วแทนที่ของเดิม (ยังไม่เข้าสู่ระบบ = โยน Error)
-let mailGateOn = false;
+let mailGateOn = false, partners = [];   // partners = ผู้นำงานมาให้ (เฉพาะผู้ดูแล/หัวหน้าทีมได้รับ)
 async function loadState() {
   const s = await api('/state');
   clearData();
-  mailGateOn = !!s.mailGate;   // เปิดเมื่อรัน migration 008 แล้ว
+  mailGateOn = !!s.mailGate; partners = s.partners ?? [];   // เปิดเมื่อรัน migration 008 แล้ว
   Object.assign(users, s.users);
   Object.assign(customers, s.customers);
   tickets = s.tickets;
