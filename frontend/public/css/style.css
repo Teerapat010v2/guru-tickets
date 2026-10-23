@@ -1303,3 +1303,5 @@ textarea,input,select{border-radius:14px}
 .tag{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 /* แท็กในแถวรายการไม่ถูกบีบจนเหลือไม่กี่พิกเซล (เดิมตัดคำจนเหลือ "รีโมท" 17px) */
 .trow .tag,.tr-m .tag,.tr-m small .tag{flex:none;min-width:max-content}
+/* การ์ดงาน: ป้ายในแถวบรรทัดเดียวไม่ถูกบีบจนเหลือไม่กี่พิกเซล — ป้ายที่ยาวกว่าให้ตัดด้วย … แทน */
+.tcard .tc-f .tag{flex:0 1 auto;min-width:min(4.5em,100%)}
