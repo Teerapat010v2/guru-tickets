@@ -99,7 +99,7 @@ let cmtVis = 'public';
 let tkTab = 'chat';   // แท็บที่เปิดอยู่ในหน้างาน: chat · info · wl · hist
 let cmtDraft = '';
 let gpsTimer = null;
-let rpt = { partner: 'all', period: '30', view: 'exec', dim: 'partner' };
+let rpt = { partner: 'all', period: '30', view: 'summary', dim: 'partner' };
 let pfilter = 'all', pquery = '';
 let draft = { desc: '', urgent: false, site: '' };   // ร่างแจ้งปัญหาของลูกค้า — ไม่หายเมื่อปิดฟอร์มโดยไม่ตั้งใจ
 const pending = { create: [], cmt: [], report: [], wl: [] };  // รูปที่เลือกไว้แต่ยังไม่ส่ง
@@ -2125,8 +2125,7 @@ function execHtml() {
   const ages = [['0–2 วัน', 0, 2], ['3–7 วัน', 3, 7], ['8–14 วัน', 8, 14], ['มากกว่า 14 วัน', 15, Infinity]].map(([l, a, b]) => [l, open.filter(x => { const d = Math.floor((now - x.history[0].at) / DAY_MS); return d >= a && d <= b; }).length]);
   const techs = Object.entries(open.reduce((g, x) => { if (x.assignee) g[x.assignee] = (g[x.assignee] || 0) + 1; return g; }, {})).sort((a, b) => b[1] - a[1]).map(([id, n]) => [nameOf(id), n]);
   const kpi = (v, l) => `<div class="xk"><b>${v}</b><span>${l}</span></div>`;
-  return `<div class="tchips pr" role="tablist" aria-label="ช่วงเวลา">${Object.entries(PERIODS).map(([k, v]) => `<button role="tab" aria-selected="${rpt.period === k}" class="${rpt.period === k ? 'on' : ''}" onclick="rpt.period='${k}';renderAll()">${v}</button>`).join('')}</div>
-  <div class="xkpis">${kpi(open.length, 'งานเปิดอยู่')}${kpi(overdue.length, 'เกินกำหนด')}${kpi(done.length, 'เสร็จในช่วงนี้')}${kpi(avgDays == null ? '–' : num(avgDays) + ' วัน', 'เวลาเฉลี่ยถึงปิดงาน')}${kpi(rate ? '★ ' + num(rate) : '–', 'ความพึงพอใจ')}${kpi(maDone == null ? '–' : maDone + '%', 'งาน MA ปิดแล้ว')}</div>
+  return `<div class="xkpis">${kpi(open.length, 'งานเปิดอยู่')}${kpi(overdue.length, 'เกินกำหนด')}${kpi(done.length, 'เสร็จในช่วงนี้')}${kpi(avgDays == null ? '–' : num(avgDays) + ' วัน', 'เวลาเฉลี่ยถึงปิดงาน')}${kpi(rate ? '★ ' + num(rate) : '–', 'ความพึงพอใจ')}${kpi(maDone == null ? '–' : maDone + '%', 'งาน MA ปิดแล้ว')}</div>
   <div class="xcols">
     <div class="xcard"><h3>ต้องดูแล</h3>${attention.map(([l, n]) => `<div class="xrow ${n ? 'hot' : ''}"><span>${l}</span><b>${n}</b></div>`).join('')}</div>
     <div class="xcard"><h3>สถานะงานตอนนี้</h3>${bl(stat, 'ยังไม่มีงาน')}</div>
@@ -2140,22 +2139,15 @@ function renderReports() {
   const u = currentUser;
   const head = pageHead('สรุปผล',rpt.view === 'audit' ? 'ทุกการกระทำถูกบันทึกและแก้ไขไม่ได้' : PERIODS[rpt.period],
     rpt.view === 'summary' ? ibtn('print', 'พิมพ์รายงานสรุป', 'openSummaryDoc()') + ibtn('download', 'ดาวน์โหลด CSV', 'downloadCsv()') : '');
-  const tabs = `<div class="tbar">${textTabs([['exec', 'ผู้บริหาร'], ['summary', 'แดชบอร์ด'], ...(canSeeAudit(u) ? [['audit', 'บันทึกตรวจสอบ']] : [])], rpt.view, 'setRptView')}</div>`;
-  if (rpt.view === 'exec') return head + tabs + execHtml();
+  const tabs = canSeeAudit(u) ? `<div class="tbar">${textTabs([['summary', 'แดชบอร์ด'], ['audit', 'บันทึกตรวจสอบ']], rpt.view, 'setRptView')}</div>` : '';
   if (rpt.view === 'audit') return head + tabs + `<div class="card">${auditRows(auditLog.slice(0, 40))}</div>`;
-  const rows = reportRows(), groups = byPartner(rows), avg = avgRating(rows);
-  const tot = { n: rows.length, signed: rows.filter(x => x.report.signoff).length, waiting: rows.filter(x => x.status === 'resolved').length, hours: rows.reduce((s, x) => s + (+x.report.hours || 0), 0) };
+  const rows = reportRows();
   return head + tabs + `
   <div class="rfilter">
     <div class="tchips pr" role="tablist" aria-label="ช่วงเวลา">${Object.entries(PERIODS).map(([k, v]) => `<button role="tab" aria-selected="${rpt.period === k}" class="${rpt.period === k ? 'on' : ''}" onclick="rpt.period='${k}';renderAll()">${v.replace('ล่าสุด', '')}</button>`).join('')}</div>
     <select class="psel" aria-label="บริษัทลูกค้า" onchange="rpt.partner=this.value;renderAll()"><option value="all">ทุกบริษัท</option>${Object.values(customers).map(c => `<option value="${c.id}" ${rpt.partner === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
   </div>
-  <div class="kpis kpis4">
-    <div class="kpi"><b>${tot.n}</b><span>เสร็จ</span></div>
-    <div class="kpi"><b>${tot.waiting}</b><span>รอเซ็น</span></div>
-    <div class="kpi"><b>${num(tot.hours)}</b><span>ชั่วโมง</span></div>
-    <div class="kpi"><b>${avg ? `★ ${num(avg)}` : '–'}</b><span>พึงพอใจ</span></div>
-  </div>
+  ${execHtml()}
   ${dashHtml(rows)}
   ${fold('r-list', 'งานที่ทำเสร็จ', rows.length ? `<div class="card">${rows.map(x => `<div class="rrow">
       <div class="rr-main" onclick="openTicket('${x.id}')"><div class="rr-top"><span class="mono">${x.report.no}</span><span>${fmtD(x.report.at)}</span></div>
