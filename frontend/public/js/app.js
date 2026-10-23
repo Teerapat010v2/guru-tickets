@@ -1292,12 +1292,16 @@ function siteBox(tk, withActions) {
 function reportCard(tk) {
   const u = currentUser, r = tk.report; if (!r || !canSeeReport(u, tk)) return '';
   const s = signState(tk), cust = u.role === 'customer';
+  // ปุ่มส่งอีเมลยืนยัน: ใหญ่ สีแดง เต็มความกว้าง ไว้บนสุดของการ์ด จนกว่าจะส่ง (กันลืม)
+  const mailBtn = !isStaff(u) ? '' : mailGateOn && r.mailedAt
+    ? `<button class="btn block" onclick="sendConfirmMail('${tk.id}')">${ic('check', 16, 2)}ส่งอีเมลยืนยันแล้ว · ส่งอีกครั้ง</button>`
+    : `<button class="btn big alert block" onclick="sendConfirmMail('${tk.id}')">${ic('send', 20, 2)}ส่งอีเมลยืนยันถึงลูกค้า${mailGateOn ? ' — ยังไม่ได้ส่ง' : ''}</button>`;
   const buttons = [];
   if (canSignOff(u, tk)) buttons.push(`<button class="btn primary" onclick="openSignOff('${tk.id}')">${ic('pen', 16, 2)}${cust ? 'ตรวจสอบและเซ็นรับงาน' : 'ให้ลูกค้าเซ็นบนเครื่องนี้'}</button>`);
   buttons.push(`<button class="btn" onclick="openReport('${tk.id}')">${ic('doc', 16, 2)}ดูใบรายงาน</button>`);
-  if (isStaff(u)) buttons.push(`<button class="btn" onclick="sendConfirmMail('${tk.id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>`);
   if (canRejectWork(u, tk)) buttons.push(`<button class="btn ghost-red" onclick="openReject('${tk.id}')">${ic('undo', 16, 2)}ยังไม่เรียบร้อย</button>`);
   return fold('d-report', `ใบรายงาน <span class="mono muted">${r.no}</span>`, `<div class="card ${s === 'waiting' && cust ? 'attn' : ''}">
+    ${mailBtn}
     <div class="badges">${signBadge(tk)}</div>
     ${gallery(r.photos)}
     <p class="rsum">${esc(r.summary)}</p>
@@ -1927,7 +1931,7 @@ function mailGate(listAll = false) {
   modalLock = true;
   openModal(`<div class="mh"><h3 class="redt">ต้องส่งอีเมลยืนยันก่อน</h3></div>
     <p class="hint">งาน ${t.id} · ${esc(t.subject)} เสร็จแล้ว — ต้องส่งใบรายงานถึงลูกค้าทุกครั้ง ระบบแนบ PDF ไทย + English ให้อัตโนมัติ${mine.length > 1 ? `<br><b>ยังค้างอีก ${mine.length - 1} งาน</b>` : ''}</p>
-    ${hasTo ? `<button class="btn primary block" onclick="sendConfirmMail('${t.id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>
+    ${hasTo ? `<button class="btn big alert block" onclick="sendConfirmMail('${t.id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>
     <p class="hint" style="margin:12px 0 0;text-align:center"><a class="lnk" onclick="sendPlain('${t.id}')">สร้าง PDF ไม่ได้? ส่งโดยไม่แนบไฟล์</a></p>` : `<p class="err">ไม่พบอีเมลผู้รับของงานนี้ ให้หัวหน้าทีมใส่อีเมลของลูกค้าก่อน</p>
     <button class="btn block" onclick="markMailed('${t.id}')">ยืนยันว่าแจ้งลูกค้าทางช่องทางอื่นแล้ว</button>`}`);
 }
@@ -1965,7 +1969,7 @@ function mailDraft(id) {
 const mailQuery = d => `to=${encodeURIComponent(d.to)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`;
 function mailtoReport(id) { const d = mailDraft(id); if (d) location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`; }
 function outlookWebReport(id) { const d = mailDraft(id); if (d) window.open(`https://outlook.office.com/mail/deeplink/compose?${mailQuery(d)}`, '_blank', 'noopener'); }
-const reportMailBtns = id => isStaff(currentUser) ? `<button class="btn sm primary" onclick="sendConfirmMail('${id}')">${ic('send', 15, 2)}ส่งอีเมลยืนยัน</button>` : '';
+const reportMailBtns = id => isStaff(currentUser) ? `<button class="btn alert" onclick="sendConfirmMail('${id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>` : '';
 /* ใบรายงานงาน MA: รูปแบบ Customer Service Report ของบริษัท จบใน A4 หน้าเดียว (รูปประกอบถ้ามีไปต่อหน้าสอง) */
 const box = ok => (ok ? '&#9745;' : '&#9744;');
 const CSR_L = {

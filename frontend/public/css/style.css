@@ -1232,3 +1232,10 @@ textarea,input,select{border-radius:14px}
 .mailreq{display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#FDECEC;color:var(--danger);font-size:0.8125rem;font-weight:600;line-height:1.4}
 .mailreq svg{flex:none;margin-top:1px}
 .redt{color:var(--danger)}
+
+/* ปุ่มส่งอีเมลยืนยัน: เด่นเป็นพิเศษ กันลืม */
+.btn.big{min-height:52px;font-size:1rem;font-weight:700;gap:10px}
+.btn.alert{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.alert:hover{filter:brightness(.95)}
+.btn.big.alert{animation:mailpulse 2.4s ease-in-out infinite;margin-bottom:12px}
+@keyframes mailpulse{0%,100%{box-shadow:0 0 0 0 rgba(196,50,15,.35)}50%{box-shadow:0 0 0 7px rgba(196,50,15,0)}}
