@@ -1999,6 +1999,7 @@ const CSR_L = {
 function csrDoc(tk, l = 'en') {
   const L = CSR_L.en;   // ใบรายงาน MA ใช้ป้ายภาษาอังกฤษทั้งสองฉบับ
   const r = tk.report, c = r.checklist, s = siteOf(tk), so = r.signoff;
+  const hwCell = h => { if (!h) return '<td></td><td></td><td></td>'; const x = c.hw.find(y => y.item === h); return `<td>${h}.</td><td class="c">${box(x?.ok)}</td><td>${esc(x?.note || '')}</td>`; };
   const d = r.at, date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getFullYear()).slice(2)}`;
   const pc = Array.from({ length: PC_ROWS.length }, (_, i) => c.pc?.[i] || null);
   return `<div class="csr">
