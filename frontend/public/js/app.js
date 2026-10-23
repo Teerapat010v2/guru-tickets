@@ -2179,27 +2179,35 @@ function maPane(cid) {
   return (maErr ? `<div class="locked">${ic('alert', 18)}<div>${esc(maErr)}</div></div>` : '') + (list.map(row).join('') || empty('ยังไม่มีตารางงาน MA — เพิ่มเพื่อให้ระบบสร้างงานให้ทุกเดือน', 'clock'))
     + `<div class="row"><button class="btn sm" onclick="openMaForm('${cid}')">${ic('plus', 15, 2)}เพิ่มตารางงาน MA</button><button class="btn sm" onclick="runMaNow()" title="สร้างงานของเดือนนี้ที่ถึงกำหนดแล้วทันที (ไม่สร้างซ้ำ)">สร้างที่ถึงกำหนดตอนนี้</button></div>`;
 }
+/* ตารางงาน MA: กรอกแค่ วันที่/สถานที่/ช่าง — ชื่องานตั้งให้เอง (ชื่อบริษัท + สถานที่) แก้ได้ · ตัวเลือกอื่นพับไว้ · ติ๊กสร้างงานเดือนนี้ทันที */
+const maAuto = (cid, sid) => { const c = customers[cid], st = c.sites.find(x => x.id === sid); return st ? `${c.name} · ${st.name}` : c.name; };
+function maSiteChange(cid) { const n = $('maName'); if (!n.dataset.m) n.value = maAuto(cid, $('maSite').value); }
 function openMaForm(cid, id) {
   const c = customers[cid], x = id ? maSchedules.find(m => m.id === id) : null;
-  const techs = Object.values(users).filter(t => t.role === 'technician' && !t.removed);
-  openModal(`<div class="mh"><h3>${x ? 'แก้ไขตารางงาน MA' : 'เพิ่มตารางงาน MA'}</h3>${xbtn()}</div>
+  const techs = Object.values(users).filter(t => t.role === 'technician' && !t.removed), oneSite = c.sites.length === 1 ? c.sites[0].id : '';
+  const site = x ? x.siteId || '' : oneSite;
+  openModal(`<div class="mh"><h3>${x ? 'แก้ไขตารางงาน MA' : 'สร้างงาน MA ประจำเดือน'}</h3>${xbtn()}</div>
     <p class="hint" style="margin:0">${esc(c.name)}</p>
-    <label class="fl">ชื่องาน <em>*</em><input id="maName" maxlength="120" value="${esc(x?.name || '')}" placeholder="เช่น ตรวจเช็กเครือข่ายและเครื่องผู้ใช้"></label>
-    <label class="fl">รายละเอียด (ช่างเห็น)<textarea id="maDesc" rows="2" maxlength="1000">${esc(x?.description || '')}</textarea></label>
-    <div class="two"><label class="fl">วันที่ของเดือน <em>*</em><select id="maDay">${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${(x?.dayOfMonth || 1) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
+    <div class="two"><label class="fl">ทำทุกวันที่ <em>*</em><select id="maDay">${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${(x?.dayOfMonth || new Date().getDate()) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
       <label class="fl">เวลาเริ่ม<input id="maTime" type="time" value="${x?.startTime || ''}"></label></div>
-    <label class="fl">สถานที่<select id="maSite"><option value="">ทุกสถานที่</option>${c.sites.map(s => `<option value="${s.id}" ${x?.siteId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
-    <label class="fl">ผู้รับผิดชอบ (ช่าง)<select id="maWho"><option value="">ยังไม่กำหนด</option>${techs.map(t => `<option value="${t.id}" ${x?.assignee === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
-    <label class="fl">ความสำคัญ<select id="maPri">${Object.entries(PRIORITY_LABEL).map(([k, l]) => `<option value="${k}" ${(x?.priority || 'medium') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label class="fl" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="maOn" style="width:20px;height:20px;min-height:0" ${x?.active !== false ? 'checked' : ''}>เปิดใช้งาน (ปิด = พัก ไม่สร้างงานใหม่)</label>
+    <label class="fl">สถานที่<select id="maSite" onchange="maSiteChange('${cid}')"><option value="">ทุกสถานที่</option>${c.sites.map(s => `<option value="${s.id}" ${site === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
+    <label class="fl">ช่างผู้รับผิดชอบ<select id="maWho"><option value="">ยังไม่กำหนด (มอบหมายทีหลังได้)</option>${techs.map(t => `<option value="${t.id}" ${x?.assignee === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
+    <label class="fl">ชื่องาน (ตั้งให้อัตโนมัติ แก้ได้)<input id="maName" maxlength="120" value="${esc(x?.name || maAuto(cid, site))}" oninput="this.dataset.m=1"></label>
+    <details class="fl" ${x ? 'open' : ''}><summary>ตัวเลือกเพิ่มเติม</summary>
+      <label class="fl">รายละเอียด (ช่างเห็น)<textarea id="maDesc" rows="2" maxlength="1000">${esc(x?.description || '')}</textarea></label>
+      <label class="fl">ความสำคัญ<select id="maPri">${Object.entries(PRIORITY_LABEL).map(([k, l]) => `<option value="${k}" ${(x?.priority || 'medium') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="fl" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="maOn" style="width:20px;height:20px;min-height:0" ${x?.active !== false ? 'checked' : ''}>เปิดใช้งาน (ปิด = พัก ไม่สร้างงานใหม่)</label>
+    </details>
+    ${x ? '' : '<label class="fl" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="maNow" style="width:20px;height:20px;min-height:0" checked>สร้างงานของเดือนนี้ทันที (ถ้าถึงวันที่กำหนดแล้ว)</label>'}
     <div class="err" id="maErrBox" role="alert"></div>
-    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveMa('${cid}', ${x ? x.id : 'null'})">บันทึก</button></div>`);
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveMa('${cid}', ${x ? x.id : 'null'})">${x ? 'บันทึก' : 'สร้าง'}</button></div>`);
 }
 async function saveMa(cid, id) {
-  const body = { customerId: cid, name: $('maName').value.trim(), description: $('maDesc').value.trim(), dayOfMonth: +$('maDay').value, startTime: $('maTime').value, siteId: $('maSite').value, assignee: $('maWho').value, priority: $('maPri').value, active: $('maOn').checked };
-  if (!body.name) { $('maErrBox').textContent = 'กรุณากรอกชื่องาน'; return; }
+  const body = { customerId: cid, name: $('maName').value.trim() || maAuto(cid, $('maSite').value), description: $('maDesc').value.trim(), dayOfMonth: +$('maDay').value, startTime: $('maTime').value, siteId: $('maSite').value, assignee: $('maWho').value, priority: $('maPri').value, active: $('maOn').checked };
   try { await api(id ? `/ma-schedules/${id}` : '/ma-schedules', body); } catch (e) { $('maErrBox').textContent = e.message; return; }
+  const now = !id && $('maNow')?.checked;
   await loadMaSchedules(); closeModal(); toast('บันทึกตารางงาน MA แล้ว'); renderSheet();
+  if (now) await runMaNow();
 }
 async function toggleMa(id, active) { try { await api(`/ma-schedules/${id}`, { active }); } catch (e) { return toast(e.message); } await loadMaSchedules(); toast(active ? 'เปิดใช้งานแล้ว' : 'พักตารางงานแล้ว'); renderSheet(); }
 async function runMaNow() { try { const d = await api('/ma-schedules/run', {}); await loadState(); await loadMaSchedules(); toast(d.created ? `สร้างงาน MA ${d.created} งานแล้ว` : 'ไม่มีงานที่ถึงกำหนดและยังไม่ได้สร้าง'); renderAll(); } catch (e) { toast(e.message); } }
