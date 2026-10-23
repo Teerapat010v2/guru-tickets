@@ -90,6 +90,8 @@ let currentUser = null;   // null = ยังไม่เข้าสู่ร�
 let sheetStack = [];          // [{t:'ticket'|'partner', id}]
 let tab = 'home';
 let filter = 'all';
+let doneTab = false;   // false = ยังไม่เสร็จ · true = เสร็จแล้ว (resolved/closed)
+function setDoneTab(v) { doneTab = v === 'done'; filter = 'all'; renderAll(); }
 let homeTab = null;
 let jobType = 'service';   // ประเภทงานที่ทีมงานเลือกดู (บริการ / ร้องเรียน)
 let query = '', showSearch = false;
@@ -599,7 +601,7 @@ function filtersFor(u) {
 function filteredTickets() {
   const f = filtersFor(currentUser).find(x => x[0] === filter) || filtersFor(currentUser)[0];
   const q = query.trim().toLowerCase();
-  return ofType(currentUser, visibleTickets(currentUser)).filter(f[2]).filter(x => !q ||
+  return ofType(currentUser, visibleTickets(currentUser)).filter(x => doneTab ? !isOpen(x) : isOpen(x)).filter(f[2]).filter(x => !q ||
     [x.id, x.subject, siteLabel(x), siteOf(x)?.address, custName(x.customer), nameOf(x.assignee), x.report?.no].some(s => String(s ?? '').toLowerCase().includes(q))).sort(sortBy === 'date' ? byDate : byPriority);
 }
 function toggleSearch() { showSearch = !showSearch; if (!showSearch) query = ''; renderAll(); if (showSearch) setTimeout(() => $('q')?.focus(), 30); }
@@ -612,7 +614,8 @@ function renderTickets() {
   + (showSearch ? `<div class="searchbox">${ic('search', 18)}<input id="q" type="search" placeholder="ค้นหาเลขงาน หัวข้อ สถานที่…" value="${esc(query)}" oninput="query=this.value;$('tlist').innerHTML=ticketListHtml()" aria-label="ค้นหางาน"></div>` : '')
   + (isStaff(u) ? typeChips(u) : '')
   // แถบเครื่องมือแถวเดียว: เลือกสถานะ (ดรอปดาวน์พร้อมจำนวน) ซ้าย · เรียงงาน (ปุ่มเดียวสลับ) ขวา — บนคอมสถานะอยู่ที่เมนูซ้ายแทน
-  + `<div class="tlbar"><label class="statesel ${filter !== 'all' ? 'on' : ''}"><select aria-label="สถานะงาน" onchange="setFilter(this.value)">${filtersFor(u).map(([k, l, fn]) => `<option value="${k}" ${filter === k ? 'selected' : ''}>${l} (${vis.filter(fn).length})</option>`).join('')}</select></label>
+  + (() => { const vis = ofType(u, visibleTickets(u)), n = vis.filter(isOpen).length; return `<div class="tbar">${textTabs([['open', 'ยังไม่เสร็จ', n], ['done', 'เสร็จแล้ว', vis.length - n]], doneTab ? 'done' : 'open', 'setDoneTab')}</div>`; })()
+  + `<div class="tlbar${doneTab ? ' no-state' : ''}"><label class="statesel ${filter !== 'all' ? 'on' : ''}"><select aria-label="สถานะงาน" onchange="setFilter(this.value)">${filtersFor(u).map(([k, l, fn]) => `<option value="${k}" ${filter === k ? 'selected' : ''}>${l} (${vis.filter(fn).length})</option>`).join('')}</select></label>
     <button type="button" class="sortbtn" onclick="setSort('${sortBy === 'date' ? 'priority' : 'date'}')" aria-label="เรียงงานตาม ${sortBy === 'date' ? 'วันที่แจ้ง' : 'ความสำคัญ'} แตะเพื่อสลับ">${ic('swap', 16, 2)}${sortBy === 'date' ? 'วันที่แจ้ง · เก่าสุดก่อน' : 'ความสำคัญ'}</button>${densityBtn()}</div>`
   + `<div id="tlist">${ticketListHtml()}</div>`;
 }
