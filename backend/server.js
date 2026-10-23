@@ -742,6 +742,12 @@ http.createServer(async (req, res) => {
         }
         if (maUrl[1] === 'run') return send(res, 200, { created: await runMaSchedules() });
         const b = await readJson(req);
+        if (maUrl[1] && b.delete === true) {   // ลบตาราง — งานที่สร้างไปแล้วยังอยู่ (ma_runs ลบตามด้วย cascade)
+          const r = await pool.query('delete from ma_schedules where id = $1 returning name', [maUrl[1]]);
+          if (!r.rowCount) return send(res, 404, { error: 'not_found' });
+          await audit(pool, me, 'ลบตารางงาน MA', `#${maUrl[1]} ${r.rows[0].name}`);
+          return send(res, 200, { ok: true });
+        }
         if (maUrl[1] && Object.keys(b).length === 1 && typeof b.active === 'boolean') {   // พัก/เปิดอย่างเดียว — ประวัติงานที่สร้างไปแล้วไม่ถูกแตะ
           const r = await pool.query('update ma_schedules set active = $2 where id = $1', [maUrl[1], b.active]);
           if (!r.rowCount) return send(res, 404, { error: 'not_found' });

@@ -2250,12 +2250,11 @@ let maSchedules = [], maErr = '', maLoaded = false;
 async function loadMaSchedules() { try { maSchedules = await api('/ma-schedules'); maErr = ''; maLoaded = true; } catch (e) { maSchedules = []; maErr = e.message; } }
 function maPane(cid) {
   const list = maSchedules.filter(x => x.customerId === cid), c = customers[cid];
-  const row = x => `<div class="card ma-sch ${x.active ? '' : 'off'}"><div class="badges"><b>${esc(x.name)}</b><span class="sp"></span><span class="pill ${x.active ? 'p-in_progress' : 'p-pending'}">${x.active ? 'ใช้งาน' : 'พักอยู่'}</span></div>
-    <dl class="facts"><dt>รอบ</dt><dd>ทุกวันที่ ${x.dayOfMonth}${x.startTime ? ' · ' + x.startTime : ''}<small class="muted"> (เดือนสั้นใช้วันสุดท้าย)</small></dd>
-      <dt>ผู้รับผิดชอบ</dt><dd>${x.assignee ? esc(nameOf(x.assignee)) : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>
-      <dt>สถานที่</dt><dd>${esc(c.sites.find(s => s.id === x.siteId)?.name || 'ทุกสถานที่')}</dd>
-      <dt>ครั้งถัดไป</dt><dd>${x.active ? fmtD(new Date(x.next + 'T00:00')) : '-'}</dd></dl>
-    <div class="row"><button class="btn sm" onclick="openMaForm('${cid}', ${x.id})">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm" onclick="toggleMa(${x.id}, ${!x.active})">${x.active ? 'พัก' : 'เปิดใช้งาน'}</button>${x.lastTicket ? `<button class="btn sm" onclick="openTicket('${x.lastTicket}')">งานล่าสุด</button>` : ''}</div></div>`;
+  const row = x => `<div class="card ma-sch ${x.active ? '' : 'off'}">
+    <dl class="facts"><dt>ทุกวันที่</dt><dd>${x.dayOfMonth}${x.startTime ? ' · ' + x.startTime : ''}${x.active ? '' : ' · พักอยู่'}</dd>
+      <dt>ช่างประจำ</dt><dd>${x.assignee ? esc(nameOf(x.assignee)) : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>
+      <dt>สถานที่</dt><dd>${esc(c.sites.find(s => s.id === x.siteId)?.name || 'ทุกสถานที่')}</dd></dl>
+    <div class="row"><button class="btn sm" onclick="openMaForm('${cid}', ${x.id})">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm" onclick="deleteMa(${x.id})">${ic('trash', 15, 2)}ลบ</button></div></div>`;
   const quick = `<div class="card"><p class="hint" style="margin:0 0 8px">ตั้งครั้งเดียว ระบบสร้างงานและมอบหมายช่างให้อัตโนมัติทุกเดือน — แก้เมื่อมีการเปลี่ยนแปลงเท่านั้น</p>
     <div class="two"><label class="fl">ทำทุกวันที่<select id="mqDay">${maDayOpts()}</select></label><label class="fl">ช่างประจำ<select id="mqWho">${maTechOpts()}</select></label></div>
     <div class="err" id="mqErr" role="alert"></div><button class="btn primary block" onclick="saveMaQuick('${cid}')">ตั้งเวลา MA ประจำ</button></div>`;
@@ -2291,7 +2290,11 @@ async function saveMa(cid, id) {
   await loadMaSchedules(); closeModal(); toast(body.assignee ? 'บันทึกตารางงาน MA แล้ว' : 'บันทึกแล้ว — ยังไม่ได้เลือกช่างประจำ ระบบจะเตือนหัวหน้าทีมก่อนถึงวันที่กำหนด', body.assignee ? 2400 : 6000); renderSheet();
   if (now) await runMaNow();
 }
-async function toggleMa(id, active) { try { await api(`/ma-schedules/${id}`, { active }); } catch (e) { return toast(e.message); } await loadMaSchedules(); toast(active ? 'เปิดใช้งานแล้ว' : 'พักตารางงานแล้ว'); renderSheet(); }
+async function deleteMa(id) {
+  const x = maSchedules.find(m => m.id === id); if (!x || !confirm(`ลบตารางงาน MA นี้ ?\nงานที่สร้างไปแล้วยังอยู่`)) return;
+  try { await api(`/ma-schedules/${id}`, { delete: true }); } catch (e) { return toast(e.message); }
+  await loadMaSchedules(); toast('ลบตารางงาน MA แล้ว'); renderSheet();
+}
 async function saveMaQuick(cid) {
   try { await api('/ma-schedules', { customerId: cid, name: customers[cid].name, description: '', startTime: '', siteId: '', priority: 'medium', active: true, dayOfMonth: +$('mqDay').value, assignee: $('mqWho').value }); }
   catch (e) { $('mqErr').textContent = e.message; return; }
