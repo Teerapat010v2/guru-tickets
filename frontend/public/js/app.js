@@ -2004,10 +2004,10 @@ function csrDoc(tk, l = 'en') {
   const pc = Array.from({ length: PC_ROWS.length }, (_, i) => c.pc?.[i] || null);
   return `<div class="csr">
     <header class="csr-top"><img src="img/logo.png" alt="Guru IT Solution Co., Ltd." width="150" height="44">
-      <div class="csr-co">823/3 My Office Charoen Krung<br>Unit 309 Charoen Krung Road<br>Bang Kho Leam, Bangkok 10120<br>+66 (0) 2114 7328<br>www.guru-itsolution.com<br>support@guru-itsolution.com</div></header>
+      <div class="csr-co"><b>Guru IT Solution Co.,Ltd.</b><br>206/120 Metro Park Sathorn-Kanlapaphruek Village,<br>Bang Wa, Phasi Charoen, Bangkok 10160, Thailand<br>Phone: 02 114 7328 Ext. 101<br>Email: Helpdesk1@guru-itsolution.com<br>Web: www.guru-itsolution.com</div></header>
     <div class="csr-bar blue">${L.title}</div>
     <div class="csr-meta"><span><b>${L.rno}:</b> ${esc(r.no)}</span><span><b>${L.job}:</b> ${tk.id}</span></div>
-    <div class="csr-info"><div><b>${L.date} :</b> ${date}</div><div><b>${L.cname} :</b> ${esc(custName(tk.customer))}</div><div><b>${L.caddr} :</b> ${esc(s?.name || '-')}<br>${esc(s?.address || '')}</div></div>
+    <div class="csr-info"><div><div><b>${L.date} :</b> ${date}</div><div><b>${L.cname} :</b> ${esc(custName(tk.customer))}</div></div><div><div><b>${L.caddr} :</b><br>${esc(s?.name || '-')}<br>${esc(s?.address || '')}</div></div></div>
     <div class="csr-bar orange"></div>
     <table class="csr-t csr-hw"><tr><th colspan="6" class="csr-h">${L.hw}</th></tr>
       <tr class="csr-sub"><th>${L.hardware}</th><th>${L.check}</th><th>${L.note}</th><th>${L.hardware}</th><th>${L.check}</th><th>${L.note}</th></tr>
