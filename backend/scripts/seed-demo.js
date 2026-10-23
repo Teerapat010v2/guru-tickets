@@ -15,7 +15,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCA
 
 async function clear(c) {
   const { rows } = await c.query("select detail from audit_log where action = 'seed-demo'");
-  const S = { tickets: [], customers: [], projects: [], photos: [], joins: [] };
+  const S = { tickets: [], customers: [], projects: [], photos: [], joins: [], users: [], schedules: [], assets: [], partners: [] };
   for (const r of rows) { try { const d = JSON.parse(r.detail); for (const k of Object.keys(S)) S[k].push(...(d[k] ?? [])); } catch { /* ข้ามแถวที่อ่านไม่ได้ */ } }
   const T = S.tickets;
   await c.query('delete from notifications where id like $1 or ticket_id = any($2)', ['NSEED%', T]);
@@ -23,13 +23,20 @@ async function clear(c) {
   await c.query('delete from tickets where id = any($1)', [T]);
   await c.query('delete from project_tasks where project_id = any($1)', [S.projects]);
   await c.query('delete from projects where id = any($1)', [S.projects]);
-  await c.query('delete from sites where customer_id = any($1)', [S.customers]);
-  await c.query('delete from customers where id = any($1)', [S.customers]);
+  if (await tbl(c, 'assets')) await c.query('delete from assets where id = any($1)', [S.assets]);
+  await c.query('delete from ma_runs where schedule_id = any($1)', [S.schedules]);
+  await c.query('delete from ma_schedules where id = any($1)', [S.schedules]);
+  if (await tbl(c, 'partners')) await c.query('delete from partners where id = any($1)', [S.partners]);
+  await c.query('delete from notifications where to_user = any($1)', [S.users]);
+  await c.query('delete from users where id = any($1)', [S.users]);
+  await c.query('delete from sites s where s.customer_id = any($1) and not exists (select 1 from tickets t where t.site_id = s.id) and not exists (select 1 from projects p where p.site_id = s.id)', [S.customers]);
+  await c.query('delete from customers x where x.id = any($1) and not exists (select 1 from sites s where s.customer_id = x.id) and not exists (select 1 from tickets t where t.customer_id = x.id)', [S.customers]);
   await c.query('delete from join_requests where id = any($1)', [S.joins]);
   await c.query('delete from photos where id = any($1)', [S.photos]);
   return T.length;
 }
 
+const tbl = async (c, name) => (await c.query('select 1 from information_schema.tables where table_name = $1', [name])).rowCount > 0;
 const col = async (c, table, name) => (await c.query('select 1 from information_schema.columns where table_name = $1 and column_name = $2', [table, name])).rowCount > 0;
 
 const c = await pool.connect();
@@ -44,7 +51,7 @@ try {
   if (!tech || !lead || !emp) throw new Error('ไม่พบบัญชีทดสอบ demo-*@example.test (ช่าง/หัวหน้าทีม/ลูกค้า)');
 
   // บริษัทและสถานที่ตัวอย่าง
-  const made = { tickets: [], customers: ['CSEED1', 'CSEED2'], projects: ['PSEED1', 'PSEED2'], photos: [], joins: [] };
+  const made = { tickets: [], customers: ['CSEED1', 'CSEED2'], projects: ['PSEED1', 'PSEED2'], photos: [], joins: [], users: [], schedules: [], assets: [], partners: [] };
   const ph = async (owner, kind) => { const pid = `${owner}:${kind}:${randomBytes(6).toString('hex')}`; await c.query('insert into photos (id, data) values ($1, $2)', [pid, IMG]); made.photos.push(pid); return pid; };
   // รูปโปรไฟล์ของบัญชีทดสอบ (เฉพาะคนที่ยังไม่มีรูป)
   for (const x of [tech, lead, admin, emp].filter(Boolean)) if (!(await c.query("select 1 from photos where id like $1", [`${x.id}:u:%`])).rowCount) await ph(x.id, 'u');
@@ -52,20 +59,34 @@ try {
   const jp = await ph('JSEED1', 'j');
   await c.query("insert into join_requests (id, customer_id, site_id, name, email, phone, photo_id) values ('JSEED1', $1, $2, 'พนักงานใหม่ (ตัวอย่าง)', 'seed-join@example.test', '0812345678', $3)", [emp.customer_id, emp.site_id, jp]);
   made.joins.push('JSEED1');
-  await c.query("insert into customers (id, name, contract, contact, phone, email) values ('CSEED1', 'บริษัท สยามเทค จำกัด (ตัวอย่าง)', 'ma', 'คุณวิชัย', '022223333', 'seed1@example.test'), ('CSEED2', 'หจก. การค้าไทย (ตัวอย่าง)', 'oncall', 'คุณสมชาย', '021112222', 'seed2@example.test')");
+  await c.query("insert into customers (id, name, contract, contact, phone, email) values ('CSEED1', 'บริษัท สยามเทค จำกัด (ตัวอย่าง)', 'ma', 'คุณวิชัย', '022223333', 'seed1@example.test'), ('CSEED2', 'หจก. การค้าไทย (ตัวอย่าง)', 'oncall', 'คุณสมชาย', '021112222', 'seed2@example.test') on conflict (id) do nothing");
   await c.query(`insert into sites (id, customer_id, name, address, contact, phone, lat, lng) values
     ('SSEED1', 'CSEED1', 'สำนักงานสีลม', '99 ถนนสีลม บางรัก กรุงเทพฯ', 'คุณวิชัย', '022223333', 13.7248, 100.5326),
     ('SSEED2', 'CSEED1', 'สาขาบางนา', '88 ถนนบางนา-ตราด บางนา กรุงเทพฯ', 'คุณมานี', '023334444', 13.6684, 100.6049),
-    ('SSEED3', 'CSEED2', 'คลังสินค้ารังสิต', '12 ถนนรังสิต-นครนายก ปทุมธานี', 'คุณสมชาย', '021112222', 13.9867, 100.6212)`);
+    ('SSEED3', 'CSEED2', 'คลังสินค้ารังสิต', '12 ถนนรังสิต-นครนายก ปทุมธานี', 'คุณสมชาย', '021112222', 13.9867, 100.6212) on conflict (id) do nothing`);
   const demo = { c: emp.customer_id, s: emp.site_id };
   const where = { demo, s1: { c: 'CSEED1', s: 'SSEED1' }, s2: { c: 'CSEED1', s: 'SSEED2' }, s3: { c: 'CSEED2', s: 'SSEED3' } };
+
+  // พนักงานตัวอย่างของบริษัทลูกค้า (ไม่มีรหัสผ่าน เข้าระบบไม่ได้) — คนแรกของแต่ละบริษัทเป็น Contact Person
+  const staff = [
+    ['USEED1', 'CSEED1', 'SSEED1', 'คุณวิชัย ใจดี', 'seed-emp1@example.test', '0811111111', true],
+    ['USEED2', 'CSEED1', 'SSEED1', 'คุณสุดา ทองดี', 'seed-emp2@example.test', '0822222222', false],
+    ['USEED3', 'CSEED1', 'SSEED2', 'คุณมานะ รักงาน', 'seed-emp3@example.test', '0833333333', false],
+    ['USEED4', 'CSEED1', 'SSEED2', 'คุณนภา สดใส', 'seed-emp4@example.test', '0844444444', false],
+    ['USEED5', 'CSEED2', 'SSEED3', 'คุณสมชาย พาณิชย์', 'seed-emp5@example.test', '0855555555', true],
+    ['USEED6', 'CSEED2', 'SSEED3', 'คุณปราณี มั่งมี', 'seed-emp6@example.test', '0866666666', false],
+  ];
+  for (const [id, cid, sid, name, email, phone, appr] of staff) await c.query("insert into users (id, name, email, role, customer_id, site_id, approver, phone) values ($1, $2, $3, 'customer', $4, $5, $6, $7)", [id, name, email, cid, sid, appr, phone]);
+  made.users.push(...staff.map(r => r[0]));
 
   const hasPlan = await col(c, 'tickets', 'planned_on'), hasMode = await col(c, 'tickets', 'work_mode');
   const { rows: [{ n }] } = await c.query("select coalesce(max(substr(id, 3)::bigint), 1000) as n from tickets");
   let next = Number(n);
+  const hasUnassignedMA = (await c.query("select 1 from tickets where customer_id = 'CSEED1' and subject like 'ตรวจเช็ก MA%' and assignee_id is null and status = 'new'")).rowCount > 0;
   const rows = [
     // หัวข้อ, หมวด, ความสำคัญ, สถานะ, ผู้รับ, ที่ไหน, ประเภท, รูปแบบ, สร้างเมื่อ(วันก่อน), นัด(วันจากวันนี้ + ช่วง), รายงาน{ชม., เซ็น(none|onsite|app), คะแนน}
     ['เครื่องพิมพ์ชั้น 2 ไม่ติด', 'printer', 'urgent', 'new', null, 's1', 'service', 'onsite', 0],
+    ...(hasUnassignedMA ? [] : [[`ตรวจเช็ก MA ${new Date().toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })} — สำนักงานสีลม`, 'other', 'medium', 'new', null, 's1', 'service', 'onsite', 0]]),   // งาน MA เดือนนี้ที่ยังไม่มอบหมายช่าง (ให้เห็นการแจ้งเตือน)
     ['Wi-Fi ห้องประชุมหลุดบ่อย', 'network', 'high', 'new', null, 's2', 'service', 'onsite', 0],
     ['ขอสร้างบัญชีพนักงานใหม่', 'account', 'medium', 'new', null, 's3', 'service', 'remote', 1],
     ['ตั้งค่าอีเมลมือถือผู้บริหาร', 'account', 'medium', 'in_progress', tech, 'demo', 'service', 'remote', 1],
@@ -112,6 +133,33 @@ try {
     }
   }
 
+  // ตารางงาน MA ประจำเดือน: บริษัทตัวอย่างมีช่างประจำ · สยามเทคยังไม่มีช่าง และใกล้ถึงวันที่กำหนด (ให้เห็นการแจ้งเตือน)
+  const dom = Math.min(28, new Date().getDate() + 2);
+  const { rows: sch } = await c.query(`insert into ma_schedules (customer_id, site_id, name, day_of_month, priority, assignee_id, active, created_by) values
+    ($1, $2, $3, $4, 'medium', $5, true, $6), ('CSEED1', null, 'บริษัท สยามเทค จำกัด (ตัวอย่าง)', $7, 'medium', null, true, $6) returning id`,
+    [demo.c, demo.s, 'บริษัทตัวอย่าง (ทดสอบ)', Math.min(28, new Date().getDate() + 6), tech.id, lead.id, dom]);
+  made.schedules.push(...sch.map(r => r.id));
+  // อินเวนเทอรี่อุปกรณ์ (ต้องรัน migration 010 ก่อน — ไม่งั้นข้าม)
+  if (await tbl(c, 'assets')) {
+    const A = [
+      ['CSEED1', 'SSEED1', 'computer', 'Dell OptiPlex 3080', 'DL3080-001', 'คุณวิชัย ใจดี', 'active'], ['CSEED1', 'SSEED1', 'computer', 'Dell OptiPlex 3080', 'DL3080-002', 'คุณสุดา ทองดี', 'active'],
+      ['CSEED1', 'SSEED1', 'laptop', 'Lenovo ThinkPad T14', 'LT14-0457', 'คุณวิชัย ใจดี', 'active'], ['CSEED1', 'SSEED1', 'printer', 'Canon imageRUNNER 2224', 'CN2224-77', '', 'repair'],
+      ['CSEED1', 'SSEED1', 'network', 'Cisco SG350 Switch 24 พอร์ต', 'CSG-24-118', '', 'active'], ['CSEED1', 'SSEED2', 'computer', 'HP ProDesk 400 G7', 'HP400-221', 'คุณมานะ รักงาน', 'active'],
+      ['CSEED1', 'SSEED2', 'computer', 'HP ProDesk 400 G6', 'HP400-118', 'คุณนภา สดใส', 'retired'], ['CSEED1', 'SSEED2', 'cctv', 'Hikvision DS-2CD 4 ตัว', 'HK-CAM-04', '', 'active'],
+      ['CSEED1', 'SSEED2', 'server', 'Dell PowerEdge T340', 'PE-T340-9', '', 'active'],
+      ['CSEED2', 'SSEED3', 'computer', 'Acer Veriton X', 'AC-X-301', 'คุณสมชาย พาณิชย์', 'active'], ['CSEED2', 'SSEED3', 'laptop', 'ASUS ExpertBook B1', 'AS-B1-552', 'คุณปราณี มั่งมี', 'active'],
+      ['CSEED2', 'SSEED3', 'printer', 'Brother HL-L2370DN', 'BR-2370-12', '', 'active'], ['CSEED2', 'SSEED3', 'network', 'TP-Link Archer AX55', 'TP-AX55-3', '', 'active'],
+    ];
+    for (const [cid, sid, type, name, serial, usedBy, status] of A) { const id = `A5eed${String(made.assets.length + 1).padStart(3, '0')}`; await c.query('insert into assets (id, customer_id, site_id, type, name, serial, used_by, status) values ($1,$2,$3,$4,$5,$6,$7,$8)', [id, cid, sid, type, name, serial, usedBy, status]); made.assets.push(id); }
+  }
+  // พาร์ทเนอร์ (ผู้นำงานมาให้) — ต้องรัน migration 009 ก่อน
+  if (await tbl(c, 'partners')) {
+    const P = [['P5eed001', 'บริษัท เอไอที โซลูชั่น จำกัด', 'คุณกิตติ', '0891234567', 'kitti@partner-a.example.test', 'แนะนำลูกค้าสัญญา MA'], ['P5eed002', 'ร้านไอทีมาร์ท', 'คุณเอ', '0829998888', '', 'ลูกค้าบริการรายครั้ง'], ['P5eed003', 'หจก. ไอเดียเน็ตเวิร์ก', 'คุณบี', '021234567', 'info@partner-c.example.test', '']];
+    for (const [id, name, contact, phone, email, note] of P) { await c.query('insert into partners (id, name, contact, phone, email, note) values ($1,$2,$3,$4,$5,$6)', [id, name, contact, phone || null, email || null, note]); made.partners.push(id); }
+  }
+  // สถานะส่งอีเมลยืนยัน (ต้องรัน migration 008): ใบรายงานเก่าถือว่าส่งแล้ว ยกเว้นงานที่ "รอเซ็นรับ" เหลือไว้ให้เห็นแถบค้างส่ง
+  if (await col(c, 'reports', 'mailed_at')) await c.query("update reports r set mailed_at = r.at, mailed_by = r.by_user from tickets t where t.id = r.ticket_id and r.ticket_id = any($1) and t.status <> 'resolved'", [made.tickets]);
+
   // โปรเจกต์
   const due = d => new Date(Date.now() + d * DAY).toLocaleDateString('sv');
   await c.query("insert into projects (id, name, category, customer_id, site_id, owner_id, due) values ('PSEED1','ย้ายระบบเครือข่ายสาขาบางนา','network','CSEED1','SSEED2',$1,$2), ('PSEED2','ติดตั้งกล้องคลังสินค้า','cctv','CSEED2','SSEED3',$1,$3)", [tech.id, due(30), due(-2)]);
@@ -119,9 +167,12 @@ try {
   for (const [i, [p, text, done]] of tasks.entries()) await c.query('insert into project_tasks (project_id, position, text, done) values ($1,$2,$3,$4)', [p, i + 1, text, done]);
 
   // แจ้งเตือน
-  const first = made.tickets[0];
-  const ns = [[lead.id, 'งานใหม่ · ด่วนมาก', 'เครื่องพิมพ์ชั้น 2 ไม่ติด — บริษัท สยามเทค จำกัด (ตัวอย่าง)', first], [lead.id, 'งานใหม่', 'Wi-Fi ห้องประชุมหลุดบ่อย — บริษัท สยามเทค จำกัด (ตัวอย่าง)', made.tickets[1]], [tech.id, 'ได้รับมอบหมายงาน', 'ติดตั้งกล้อง CCTV ทางเข้า — สาขาบางนา', made.tickets[4]]];
-  if (admin) ns.push([admin.id, 'งานใหม่', 'ขอสร้างบัญชีพนักงานใหม่', made.tickets[2]]);
+  const idOf = subj => made.tickets[rows.findIndex(r => r[0] === subj)];
+  const first = idOf('เครื่องพิมพ์ชั้น 2 ไม่ติด');
+  const ns = [[lead.id, 'งานใหม่ · ด่วนมาก', 'เครื่องพิมพ์ชั้น 2 ไม่ติด — บริษัท สยามเทค จำกัด (ตัวอย่าง)', first], [lead.id, 'งานใหม่', 'Wi-Fi ห้องประชุมหลุดบ่อย — บริษัท สยามเทค จำกัด (ตัวอย่าง)', idOf('Wi-Fi ห้องประชุมหลุดบ่อย')], [tech.id, 'ได้รับมอบหมายงาน', 'ติดตั้งกล้อง CCTV ทางเข้า — สาขาบางนา', made.tickets[4]]];
+  if (admin) ns.push([admin.id, 'งานใหม่', 'ขอสร้างบัญชีพนักงานใหม่', idOf('ขอสร้างบัญชีพนักงานใหม่')]);
+  const maOpen = (await c.query("select id, subject from tickets where customer_id = 'CSEED1' and subject like 'ตรวจเช็ก MA%' and assignee_id is null and status = 'new' order by id limit 1")).rows[0];
+  if (maOpen) ns.push([lead.id, 'งาน MA เดือนนี้ยังไม่ได้มอบหมายช่าง', maOpen.subject, maOpen.id]);
   for (const [i, [to, title, body, tid]] of ns.entries()) await c.query('insert into notifications (id, to_user, title, body, ticket_id) values ($1,$2,$3,$4,$5)', [`NSEED${i + 1}`, to, title, body, tid]);
 
   await c.query("insert into audit_log (actor_name, role, action, detail) values ('seed-demo', 'system', 'seed-demo', $1)", [JSON.stringify(made)]);

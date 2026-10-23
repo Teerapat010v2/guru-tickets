@@ -13,4 +13,4 @@ CREATE TABLE IF NOT EXISTS assets (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS assets_customer_idx ON assets(customer_id);
-GRANT SELECT, INSERT, UPDATE ON assets TO guru_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON assets TO guru_app;
