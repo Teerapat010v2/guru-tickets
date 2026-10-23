@@ -2214,8 +2214,10 @@ function maPane(cid) {
       <dt>สถานที่</dt><dd>${esc(c.sites.find(s => s.id === x.siteId)?.name || 'ทุกสถานที่')}</dd>
       <dt>ครั้งถัดไป</dt><dd>${x.active ? fmtD(new Date(x.next + 'T00:00')) : '-'}</dd></dl>
     <div class="row"><button class="btn sm" onclick="openMaForm('${cid}', ${x.id})">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm" onclick="toggleMa(${x.id}, ${!x.active})">${x.active ? 'พัก' : 'เปิดใช้งาน'}</button>${x.lastTicket ? `<button class="btn sm" onclick="openTicket('${x.lastTicket}')">งานล่าสุด</button>` : ''}</div></div>`;
-  return (maErr ? `<div class="locked">${ic('alert', 18)}<div>${esc(maErr)}</div></div>` : '') + (list.map(row).join('') || empty('ยังไม่มีตารางงาน MA — เพิ่มเพื่อให้ระบบสร้างงานให้ทุกเดือน', 'clock'))
-    + `<div class="row"><button class="btn sm" onclick="openMaForm('${cid}')">${ic('plus', 15, 2)}เพิ่มตารางงาน MA</button><button class="btn sm" onclick="runMaNow()" title="สร้างงานของเดือนนี้ที่ถึงกำหนดแล้วทันที (ไม่สร้างซ้ำ)">สร้างที่ถึงกำหนดตอนนี้</button></div>`;
+  const quick = `<div class="card"><p class="hint" style="margin:0 0 8px">ตั้งครั้งเดียว ระบบสร้างงานและมอบหมายช่างให้อัตโนมัติทุกเดือน — แก้เมื่อมีการเปลี่ยนแปลงเท่านั้น</p>
+    <div class="two"><label class="fl">ทำทุกวันที่<select id="mqDay">${maDayOpts()}</select></label><label class="fl">ช่างประจำ<select id="mqWho">${maTechOpts()}</select></label></div>
+    <div class="err" id="mqErr" role="alert"></div><button class="btn primary block" onclick="saveMaQuick('${cid}')">ตั้งเวลา MA ประจำ</button></div>`;
+  return (maErr ? `<div class="locked">${ic('alert', 18)}<div>${esc(maErr)}</div></div>` : '') + (list.length ? list.map(row).join('') + `<div class="row"><button class="btn sm" onclick="openMaForm('${cid}')">${ic('plus', 15, 2)}เพิ่มตารางอีกชุด (เช่น แยกตามสถานที่)</button></div>` : quick);
 }
 /* ตารางงาน MA: กรอกแค่ วันที่/สถานที่/ช่าง — ชื่องานตั้งให้เอง (ชื่อบริษัท + สถานที่) แก้ได้ · ตัวเลือกอื่นพับไว้ · ติ๊กสร้างงานเดือนนี้ทันที */
 const maAuto = (cid, sid) => { const c = customers[cid], st = c.sites.find(x => x.id === sid); return st ? `${c.name} · ${st.name}` : c.name; };
@@ -2248,18 +2250,14 @@ async function saveMa(cid, id) {
   if (now) await runMaNow();
 }
 async function toggleMa(id, active) { try { await api(`/ma-schedules/${id}`, { active }); } catch (e) { return toast(e.message); } await loadMaSchedules(); toast(active ? 'เปิดใช้งานแล้ว' : 'พักตารางงานแล้ว'); renderSheet(); }
+async function saveMaQuick(cid) {
+  try { await api('/ma-schedules', { customerId: cid, name: customers[cid].name, description: '', startTime: '', siteId: '', priority: 'medium', active: true, dayOfMonth: +$('mqDay').value, assignee: $('mqWho').value }); }
+  catch (e) { $('mqErr').textContent = e.message; return; }
+  await loadMaSchedules(); renderSheet(); toast('ตั้งเวลา MA ประจำแล้ว — ระบบสร้างงานให้ทุกเดือน');
+  await runMaNow();
+}
 async function runMaNow() { try { const d = await api('/ma-schedules/run', {}); await loadState(); await loadMaSchedules(); toast(d.created ? `สร้างงาน MA ${d.created} งานแล้ว` : 'ไม่มีงานที่ถึงกำหนดและยังไม่ได้สร้าง'); renderAll(); } catch (e) { toast(e.message); } }
 
-/* งาน MA ประจำเดือน: หัวหน้าทีมกดสร้างงานให้ทุกสถานที่ของลูกค้า แล้ววางวัน+มอบหมายช่างต่อ (ลูกค้าได้แจ้งเตือนเมื่อวางวัน) */
-async function createMaJobs(id) {
-  const c = customers[id]; if (!c || !canManagePartners(currentUser)) return;
-  const month = new Date().toLocaleDateString(loc(), { month: 'long', year: 'numeric' });
-  const exist = new Set(tickets.filter(t => t.customer === id && t.subject.startsWith(`ตรวจเช็ก MA ${month}`)).map(t => t.siteId));
-  const todo = c.sites.filter(s => !exist.has(s.id));
-  if (!todo.length) return toast('สร้างงาน MA เดือนนี้ครบทุกสถานที่แล้ว');
-  for (const s of todo) if (!await call('/tickets', { type: 'service', customerId: id, siteId: s.id, subject: `ตรวจเช็ก MA ${month} — ${s.name}`, category: 'other', priority: 'medium' })) return;
-  toast(`สร้างงาน MA ${todo.length} งานแล้ว — วางวันและมอบหมายช่างได้ในหน้างาน`); renderAll();
-}
 /* ---------- อินเวนเทอรี่อุปกรณ์ของบริษัทลูกค้า: มีอะไรบ้าง กี่เครื่อง ใครใช้ ----------
    shortcut: ส่งทุกรายการมากับ /api/state (ทีมงานเห็นทุกบริษัท) — แยกโหลดต่อบริษัทเมื่ออุปกรณ์รวมหลายพันรายการ */
 const ASSET_TYPES = [['computer', 'คอมพิวเตอร์ตั้งโต๊ะ'], ['laptop', 'โน้ตบุ๊ก'], ['printer', 'เครื่องพิมพ์'], ['network', 'อุปกรณ์เครือข่าย'], ['server', 'เซิร์ฟเวอร์'], ['cctv', 'กล้องวงจรปิด'], ['other', 'อื่น ๆ']];
@@ -2326,7 +2324,7 @@ function partnerSheet(id) {
       <div class="row"><a class="btn sm" href="${mapUrl(s.address)}" target="_blank" rel="noopener">${ic('pin', 15, 2)}เปิดแผนที่</a>
         ${manage ? `<button class="btn sm" onclick="openSiteForm('${id}','${s.id}')">${ic('pen', 15, 2)}แก้ไข</button>` : ''}</div></div>`; }).join('');
   return [c.name, `<div class="card">
-      <div class="badges"><span class="tag">${CONTRACT_LABEL[c.contract] || '-'}</span><span class="sp"></span>${manage && c.contract === 'ma' ? `<button class="btn sm" onclick="createMaJobs('${id}')">${ic('plus', 15, 2)}สร้างงาน MA เดือนนี้</button>` : ''}${manage ? `<button class="btn sm" onclick="openPartnerForm('${id}')">${ic('pen', 15, 2)}แก้ไข</button>` : ''}</div>
+      <div class="badges"><span class="tag">${CONTRACT_LABEL[c.contract] || '-'}</span><span class="sp"></span>${manage ? `<button class="btn sm" onclick="openPartnerForm('${id}')">${ic('pen', 15, 2)}แก้ไข</button>` : ''}</div>
       <h3 class="tk-title">${esc(c.name)}</h3>
       <dl class="facts"><dt>รหัสบริษัท</dt><dd><b class="mono">${esc(id)}</b> <button class="btn link sm" onclick="copyCode('${esc(id)}')">คัดลอก</button></dd>
         <dt>ผู้ติดต่อหลัก</dt><dd>${esc(c.contact || '-')}</dd>
@@ -2342,12 +2340,16 @@ function partnerSheet(id) {
     <button class="mcard" onclick="rpt.partner='${id}';rpt.view='summary';goTab('reports')"><i>${ic('chart', 22)}</i><div><b>รายงานผลงานของบริษัทลูกค้านี้</b><small>สรุปงานที่ทำ พร้อมพิมพ์ส่งลูกค้า</small></div>${ic('right', 18, 2)}</button>
     ${paneTabs(id, [{ k: 'sites', l: 'สถานที่', n: c.sites.length, body: (siteCards || empty('ยังไม่มีสถานที่', 'pin')) + (manage ? `<button class="btn sm" onclick="openSiteForm('${id}')">${ic('plus', 15, 2)}เพิ่มสถานที่</button>` : '') }, { k: 'staff', l: 'พนักงาน', n: Object.values(users).filter(x => x.role === 'customer' && x.customer === id && !x.removed).length + joinRequests.filter(r => r.customer === id && r.status === 'pending').length, body: staffPane(id) }, { k: 'inv', l: 'อุปกรณ์', n: assets.filter(x => x.customer === id).length, body: invList(id, true) }, { k: 'jobs', l: 'งานล่าสุด', n: tks.length, body: tks.length ? list(tks.slice(0, 6)) : empty('ยังไม่มีงาน', 'list') }, manage && c.contract === 'ma' && { k: 'ma', l: 'MA ประจำเดือน', n: maSchedules.filter(x => x.customerId === id).length, body: maPane(id) }])}`];
 }
+const maDayOpts = sel => Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${(sel || new Date().getDate()) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('');
+const maTechOpts = sel => `<option value="">ยังไม่กำหนด (มอบหมายทีหลังได้)</option>${Object.values(users).filter(t => t.role === 'technician' && !t.removed).map(t => `<option value="${t.id}" ${sel === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}`;
 function openPartnerForm(id) {
   if (!canManagePartners(currentUser)) return;
   const c = id ? customers[id] : null;
   openModal(`<div class="mh"><h3>${c ? 'แก้ไขบริษัทลูกค้า' : 'เพิ่มบริษัทลูกค้า'}</h3>${xbtn()}</div>
     <label class="fl">ชื่อบริษัท / องค์กร <em>*</em><input id="pName" value="${esc(c?.name || '')}" placeholder="เช่น บริษัท ตัวอย่าง จำกัด"></label>
-    <label class="fl">รูปแบบสัญญา<select id="pContract">${Object.entries(CONTRACT_LABEL).map(([k, v]) => `<option value="${k}" ${c?.contract === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label class="fl">รูปแบบสัญญา<select id="pContract" onchange="$('pMaBox') && ($('pMaBox').hidden = this.value !== 'ma')">${Object.entries(CONTRACT_LABEL).map(([k, v]) => `<option value="${k}" ${c?.contract === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    ${c ? '' : `<div id="pMaBox"><div class="divider">MA ประจำเดือน <small class="muted">(ตั้งครั้งเดียว ระบบสร้างงานและมอบหมายช่างให้ทุกเดือน)</small></div>
+      <div class="two"><label class="fl">ทำทุกวันที่<select id="pMaDay">${maDayOpts()}</select></label><label class="fl">ช่างประจำ<select id="pMaWho">${maTechOpts()}</select></label></div></div>`}
     <div class="two"><label class="fl">ผู้ติดต่อหลัก<input id="pContact" value="${esc(c?.contact || '')}"></label>
     <label class="fl">โทร<input id="pPhone" type="tel" value="${esc(c?.phone || '')}"></label></div>
     <label class="fl">อีเมล<input id="pEmail" type="email" value="${esc(c?.email || '')}"></label>
@@ -2369,11 +2371,14 @@ async function savePartner(id) {
   const rep = normEmail($('pRepEmail')?.value), repPassword = $('pRepPw')?.value || '';
   const repErr = !rep ? '' : !data.contact ? 'กรุณากรอกชื่อผู้ติดต่อหลัก (Contact Person)' : emailErr(rep) || pwErr(repPassword, true);
   if (repErr) { $('pErr').textContent = repErr; return; }
+  const ma = !id && data.contract === 'ma' ? { dayOfMonth: +$('pMaDay').value, assignee: $('pMaWho').value } : null;   // อ่านก่อนปิดหน้าต่าง
   const site = id ? undefined : { name: $('sName').value.trim(), address: $('sAddr').value.trim() };
   if (site && (!site.name || !site.address)) { $('pErr').textContent = 'กรุณากรอกชื่อและที่อยู่ของสถานที่แรก'; return; }
   const d = await call(id ? `/customers/${id}` : '/customers', { ...data, site, repEmail: rep, repPassword }, 'pErr');
   if (!d) return;
+  if (ma) { try { await api('/ma-schedules', { customerId: d.id, name: customers[d.id]?.name || name, description: '', startTime: '', siteId: '', priority: 'medium', active: true, ...ma }); maLoaded = false; } catch (e) { toast(e.message); } }
   closeModal(); toast(id ? 'บันทึกแล้ว' : rep ? `เพิ่ม ${name} แล้ว — ตัวแทนเข้าระบบด้วย ${rep}` : `เพิ่ม ${name} แล้ว`); renderAll();
+  if (ma) await runMaNow();   // ถึงกำหนดแล้วก็สร้างงานเดือนนี้ให้เลย
   if (!id) openPartner(d.id);
 }
 function openSiteForm(cid, sid) {
