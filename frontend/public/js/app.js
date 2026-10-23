@@ -2119,12 +2119,20 @@ function execHtml() {
   const wmax = Math.max(1, ...weeks.flatMap(w => [w.created, w.closed]));
   const byCo = Object.values(done.reduce((g, x) => { (g[x.customer] ||= { id: x.customer, n: 0 }).n++; return g; }, {})).sort((a, b) => b.n - a.n).slice(0, 5);
   const cmax = Math.max(1, ...byCo.map(c => c.n));
+  // แท่งแนวนอนทุกการ์ดใช้ .xco เดียวกัน: ชื่อ · แท่ง · ตัวเลข
+  const bl = (rows, empty) => rows.length ? rows.map(([l, n]) => `<div class="xco"><span>${esc(l)}</span><div class="xbar"><i style="width:${n / Math.max(1, ...rows.map(r => r[1])) * 100}%"></i></div><b>${n}</b></div>`).join('') : `<p class="hint">${empty}</p>`;
+  const stat = ['new', 'assigned', 'in_progress', 'pending', 'resolved'].map(s => [STATUS_LABEL[s], all.filter(x => x.status === s).length]);
+  const ages = [['0–2 วัน', 0, 2], ['3–7 วัน', 3, 7], ['8–14 วัน', 8, 14], ['มากกว่า 14 วัน', 15, Infinity]].map(([l, a, b]) => [l, open.filter(x => { const d = Math.floor((now - x.history[0].at) / DAY_MS); return d >= a && d <= b; }).length]);
+  const techs = Object.entries(open.reduce((g, x) => { if (x.assignee) g[x.assignee] = (g[x.assignee] || 0) + 1; return g; }, {})).sort((a, b) => b[1] - a[1]).map(([id, n]) => [nameOf(id), n]);
   const kpi = (v, l) => `<div class="xk"><b>${v}</b><span>${l}</span></div>`;
   return `<div class="tchips pr" role="tablist" aria-label="ช่วงเวลา">${Object.entries(PERIODS).map(([k, v]) => `<button role="tab" aria-selected="${rpt.period === k}" class="${rpt.period === k ? 'on' : ''}" onclick="rpt.period='${k}';renderAll()">${v}</button>`).join('')}</div>
   <div class="xkpis">${kpi(open.length, 'งานเปิดอยู่')}${kpi(overdue.length, 'เกินกำหนด')}${kpi(done.length, 'เสร็จในช่วงนี้')}${kpi(avgDays == null ? '–' : num(avgDays) + ' วัน', 'เวลาเฉลี่ยถึงปิดงาน')}${kpi(rate ? '★ ' + num(rate) : '–', 'ความพึงพอใจ')}${kpi(maDone == null ? '–' : maDone + '%', 'งาน MA ปิดแล้ว')}</div>
   <div class="xcols">
     <div class="xcard"><h3>ต้องดูแล</h3>${attention.map(([l, n]) => `<div class="xrow ${n ? 'hot' : ''}"><span>${l}</span><b>${n}</b></div>`).join('')}</div>
+    <div class="xcard"><h3>สถานะงานตอนนี้</h3>${bl(stat, 'ยังไม่มีงาน')}</div>
+    <div class="xcard"><h3>อายุงานที่ยังไม่ปิด</h3>${bl(ages, 'ไม่มีงานค้าง')}</div>
     <div class="xcard"><h3>8 สัปดาห์ล่าสุด</h3><div class="xchart">${weeks.map(w => `<div class="xcol"><div class="xbars"><i class="c" style="height:${w.created / wmax * 100}%"></i><i class="d" style="height:${w.closed / wmax * 100}%"></i></div><small>${w.label}</small></div>`).join('')}</div><p class="xleg"><i class="c"></i>เปิดใหม่ <i class="d"></i>เสร็จแล้ว</p></div>
+    <div class="xcard"><h3>ภาระช่าง (งานค้าง)</h3>${bl(techs, 'ไม่มีงานค้างที่มอบหมายแล้ว')}</div>
     <div class="xcard"><h3>งานเสร็จต่อบริษัท</h3>${byCo.map(c => `<div class="xco"><span>${esc(custName(c.id))}</span><div class="xbar"><i style="width:${c.n / cmax * 100}%"></i></div><b>${c.n}</b></div>`).join('') || '<p class="hint">ยังไม่มีงานเสร็จในช่วงนี้</p>'}</div>
   </div>`;
 }
