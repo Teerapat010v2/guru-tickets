@@ -1310,3 +1310,6 @@ textarea,input,select{border-radius:14px}
 .tlbar.no-state .statesel{display:none}
 /* จอกว้าง: เนื้อหาขยายตามจอและอยู่กลางพื้นที่ที่เหลือหลังแถบเมนู (สูงสุด 1480px) */
 @media (min-width:1200px){.pg-home,.pg-home:has(.hm-side){max-width:1480px;margin:0 auto}.page{padding-left:32px;padding-right:32px}}
+/* การ์ดงาน: ป้ายหดได้ (ตัด … ) เพื่อให้ปุ่มดำเนินการอยู่ในการ์ดเสมอ — กันป้ายดันปุ่มล้นขอบ */
+.tcard .tc-f .tag{min-width:0;flex:0 1 auto}
+.tcard .tc-f .btn{margin-left:auto}
