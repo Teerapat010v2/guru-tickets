@@ -2017,7 +2017,7 @@ function csrDoc(tk, l = 'en') {
       ${pc.map((x, i) => `<tr><td class="c">${i + 1}.</td><td>${esc(x?.name || '')}</td><td class="c">${box(x?.disk)}</td><td class="c">${box(x?.win)}</td><td class="c">${box(x?.virus)}</td><td>${esc(x?.note || '')}</td></tr>`).join('')}
     </table>
     <p class="csr-note"><b>${L.notes} :</b> ${esc(c.notes || '')}</p>
-    <p class="csr-note"><b>${L.done} :</b> ${esc(r.summary)} · ${hrs(r.hours)} · ${esc(r.no)} / ${tk.id}</p>
+    <p class="csr-note"><b>${L.done} :</b> ${esc(r.summary)} · ${num(r.hours)} hrs · ${esc(r.no)} / ${tk.id}</p>
     <div class="csr-sign"><div><div class="csr-sh">${L.eng}</div><div class="csr-sg typed">${esc(nameOf(r.by))}</div></div>
       <div><div class="csr-sh">${L.contact}</div><div class="csr-sg">${so ? `<img src="${so.sig}" alt="">` : ''}</div><div class="csr-sn">( ${so ? esc(so.name) : L.sig} )</div>${so ? `<div class="csr-sd">${fmtD(so.at)}</div>` : ''}</div></div>
     <footer class="csr-foot">${L.foot} · ${fmtS(new Date())}</footer>
