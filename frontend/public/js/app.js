@@ -2254,7 +2254,7 @@ function maPane(cid) {
     <dl class="facts"><dt>ทุกวันที่</dt><dd>${x.dayOfMonth}${x.startTime ? ' · ' + x.startTime : ''}${x.active ? '' : ' · พักอยู่'}</dd>
       <dt>ช่างประจำ</dt><dd>${x.assignee ? esc(nameOf(x.assignee)) : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>
       <dt>สถานที่</dt><dd>${esc(c.sites.find(s => s.id === x.siteId)?.name || 'ทุกสถานที่')}</dd></dl>
-    <div class="row"><button class="btn sm" onclick="openMaForm('${cid}', ${x.id})">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm" onclick="deleteMa(${x.id})">${ic('trash', 15, 2)}ลบ</button></div></div>`;
+    <div class="row"><button class="btn sm" onclick="openMaForm('${cid}', ${x.id})">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm ${maArm === x.id ? 'primary' : ''}" onclick="deleteMa('${x.id}')">${ic('trash', 15, 2)}${maArm === x.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ'}</button></div></div>`;
   const quick = `<div class="card"><p class="hint" style="margin:0 0 8px">ตั้งครั้งเดียว ระบบสร้างงานและมอบหมายช่างให้อัตโนมัติทุกเดือน — แก้เมื่อมีการเปลี่ยนแปลงเท่านั้น</p>
     <div class="two"><label class="fl">ทำทุกวันที่<select id="mqDay">${maDayOpts()}</select></label><label class="fl">ช่างประจำ<select id="mqWho">${maTechOpts()}</select></label></div>
     <div class="err" id="mqErr" role="alert"></div><button class="btn primary block" onclick="saveMaQuick('${cid}')">ตั้งเวลา MA ประจำ</button></div>`;
@@ -2290,8 +2290,11 @@ async function saveMa(cid, id) {
   await loadMaSchedules(); closeModal(); toast(body.assignee ? 'บันทึกตารางงาน MA แล้ว' : 'บันทึกแล้ว — ยังไม่ได้เลือกช่างประจำ ระบบจะเตือนหัวหน้าทีมก่อนถึงวันที่กำหนด', body.assignee ? 2400 : 6000); renderSheet();
   if (now) await runMaNow();
 }
+/* ลบแบบกดสองครั้ง: window.confirm ถูกบล็อกในหน้าต่างแอป จึงไม่ใช้ · งานที่สร้างไปแล้วยังอยู่ */
+let maArm = null;
 async function deleteMa(id) {
-  const x = maSchedules.find(m => m.id === id); if (!x || !confirm(`ลบตารางงาน MA นี้ ?\nงานที่สร้างไปแล้วยังอยู่`)) return;
+  if (maArm !== id) { maArm = id; return renderSheet(); }
+  maArm = null;
   try { await api(`/ma-schedules/${id}`, { delete: true }); } catch (e) { return toast(e.message); }
   await loadMaSchedules(); toast('ลบตารางงาน MA แล้ว'); renderSheet();
 }
