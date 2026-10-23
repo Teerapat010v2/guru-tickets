@@ -1210,7 +1210,7 @@ function renderMe() {
     ${['technician', 'team_leader'].includes(u.role) ? row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`) : ''}
     ${u.role === 'technician' ? row('clock', 'ประวัติการทำงาน', "goTab('history')", 'แยกตามเดือน') : ''}
     ${row('note', 'โน้ตส่วนตัว', 'openNotes()', `${store.get(notesKey(), []).length} โน้ต · เห็นเฉพาะคุณ`)}
-    ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('send', 'ตัวช่วย Outlook', 'installHelper()', 'ติดตั้ง/อัปเดตบนเครื่องนี้ — ทำใหม่เมื่อมีรุ่นใหม่ (รุ่นล่าสุดแนบ PDF ไทย + English 2 ไฟล์)') : ''}
+    ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('send', 'ตัวช่วย Outlook', 'installHelper()', 'ติดตั้ง/อัปเดตบนเครื่องนี้ — ทำใหม่เมื่อมีรุ่นใหม่ (แนบ PDF ภาษาอังกฤษ 1 ไฟล์)') : ''}
     ${row('bell', 'การแจ้งเตือน', 'openNotifs()', !('Notification' in window) ? 'เบราว์เซอร์นี้แจ้งเตือนได้เฉพาะในแอป' : Notification.permission === 'granted' ? 'เด้งเตือนบนเครื่องนี้: เปิดอยู่' : 'แตะเพื่อเปิดเด้งเตือนบนเครื่องนี้')}
   </div>
   ${fold('me-disp', 'การแสดงผล', `<div class="sgroup">
@@ -1481,7 +1481,7 @@ function openResolve(id) {
       <label class="opt"><input type="radio" name="nextSign" value="app" ${onsite ? '' : 'checked'}><div><b>ส่งให้ลูกค้าเซ็นในแอป</b><small>ลูกค้าจะเห็น "รอคุณเซ็นรับ"</small></div></label>
     </div></div>
     </div>${isMA(tk) ? `<div class="rs-b">${maForm(tk)}</div>` : ''}</div>
-    <div class="mailreq">${ic('alert', 16, 2)}หลังออกใบรายงาน ต้องส่งอีเมลยืนยันถึงลูกค้าทุกครั้ง (ระบบแนบ PDF ไทย + English ให้)</div>
+    <div class="mailreq">${ic('alert', 16, 2)}หลังออกใบรายงาน ต้องส่งอีเมลยืนยันถึงลูกค้าทุกครั้ง (ระบบแนบ PDF ภาษาอังกฤษให้)</div>
     <div class="err" id="rErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="submitResolve('${id}')">${ic('doc', 16, 2)}ออกใบรายงาน</button></div>`);
   focusLater('rSum');
@@ -1896,7 +1896,7 @@ async function reportPdf(tk, l = 'th') {
 }
 const b64 = u8 => { let b = ''; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(b); };
 const wrap76 = t => t.replace(/.{76}/g, '$&\r\n');
-/* หลังจบงาน ช่าง "ต้อง" กด "ส่งอีเมลยืนยัน" ทุกครั้ง: แนบ PDF 2 ไฟล์ (ไทย + English) — ระบบเลือกทางเอง:
+/* หลังจบงาน ช่าง "ต้อง" กด "ส่งอีเมลยืนยัน" ทุกครั้ง: แนบ PDF ภาษาอังกฤษ 1 ไฟล์ — ระบบเลือกทางเอง:
    มือถือ → เมนูแชร์ของเครื่อง · คอม Windows → ตัวช่วยเปิดร่างใน Outlook คลาสสิก (ลายเซ็น + แนบไฟล์) · อื่นๆ → ไฟล์ร่าง .eml · "Outlook เว็บ" เป็นทางสำรอง
    shortcut: ระบบรู้แค่ว่ากดปุ่ม ไม่รู้ว่าช่างกดส่งจริงในแอปอีเมลหรือไม่ (ส่งจากกล่องของช่างเอง) */
 const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -1918,34 +1918,33 @@ async function markMailed(id) {
 async function sendConfirmMail(id, web = false) {
   const tk = tickets.find(x => x.id === id), d = mailDraft(id);
   if (!d) return;
-  toast('กำลังเตรียมอีเมลและ PDF ไทย/English…');
+  toast('กำลังเตรียมอีเมลและ PDF…');
   try {
     const no = tk.report.no, stamp = Date.now().toString(36);
-    // อังกฤษเป็นไฟล์หลัก (ไฟล์แรก) ไทยเป็นไฟล์ที่สอง — ตัวช่วย Outlook รุ่นเก่าที่แนบได้ไฟล์เดียวจะแนบไฟล์อังกฤษ
-    const files = [{ name: `${no}-EN.pdf`, buf: await reportPdf(tk, 'en') }, { name: `${no}-TH.pdf`, buf: await reportPdf(tk, 'th') }];
+    // แนบไฟล์เดียวเป็นภาษาอังกฤษ
+    const files = [{ name: `${no}-EN.pdf`, buf: await reportPdf(tk, 'en') }];
     if (isPhone() && !web) {
       const list = files.map(f => new File([f.buf], f.name, { type: 'application/pdf' }));
       if (navigator.canShare?.({ files: list })) {
         try { await navigator.share({ files: list, title: d.subject, text: `${d.body}\n\nถึง: ${d.to}` }); } catch (e) { if (e.name === 'AbortError') return; throw e; }
         return markMailed(id);
       }
-      files.forEach(f => saveBlob(pdfBlob(f.buf), f.name)); mailtoReport(id); toast('แนบไฟล์ PDF 2 ไฟล์ที่ดาวน์โหลดในอีเมล'); return markMailed(id);
+      files.forEach(f => saveBlob(pdfBlob(f.buf), f.name)); mailtoReport(id); toast('แนบไฟล์ PDF ที่ดาวน์โหลดในอีเมล'); return markMailed(id);
     }
-    if (web) { files.forEach(f => saveBlob(pdfBlob(f.buf), f.name)); outlookWebReport(id); toast('ลากไฟล์ PDF 2 ไฟล์ที่ดาวน์โหลดแนบในอีเมล'); return markMailed(id); }
+    if (web) { files.forEach(f => saveBlob(pdfBlob(f.buf), f.name)); outlookWebReport(id); toast('ลากไฟล์ PDF ที่ดาวน์โหลดแนบในอีเมล'); return markMailed(id); }
     if (/Windows/.test(navigator.userAgent)) {
-      const names = files.map((f, i) => `${no}-${i ? 'TH' : 'EN'}-${stamp}.pdf`);
-      files.forEach((f, i) => saveBlob(pdfBlob(f.buf), names[i]));
+      const names = [`${no}-EN-${stamp}.pdf`];
+      saveBlob(pdfBlob(files[0].buf), names[0]);
       let opened = false; const seen = () => { opened = true; };
       window.addEventListener('blur', seen, { once: true }); document.addEventListener('visibilitychange', seen, { once: true });
-      // file = ไฟล์อังกฤษ (หลัก — ตัวช่วยรุ่นเก่าแนบได้ไฟล์เดียว) · file2 = ไฟล์ไทย (ตัวช่วยรุ่นใหม่แนบทั้งสอง)
-      location.href = `guru-outlook://compose?to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}&file=${names[0]}&file2=${names[1]}`;
+      location.href = `guru-outlook://compose?to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}&file=${names[0]}`;
       // เปิดสำเร็จ (หน้าเสียโฟกัส) → ถือว่าส่งขั้นตอนแล้ว · ถ้าไม่ → ถามวิธีแก้ และยังไม่ปลดล็อก
       setTimeout(() => { if (opened) markMailed(id); else helperModal(id); }, 2500);
       return;
     }
     saveBlob(new Blob([buildEml(d, files)], { type: 'message/rfc822' }), `${no}.eml`);
     openModal(`<div class="mh"><h3>ส่งอีเมลยืนยัน</h3>${modalLock ? '' : xbtn()}</div>
-      <p class="hint">ดาวน์โหลดร่างอีเมลแล้ว: ${esc(no)}.eml (แนบ PDF ไทย + English)<br>เปิดไฟล์นี้จากรายการดาวน์โหลดของเบราว์เซอร์ (ดับเบิลคลิก) Outlook จะเปิดร่างที่กรอกผู้รับและแนบ PDF ให้แล้ว กดส่งได้เลย</p>
+      <p class="hint">ดาวน์โหลดร่างอีเมลแล้ว: ${esc(no)}.eml (แนบ PDF ภาษาอังกฤษ)<br>เปิดไฟล์นี้จากรายการดาวน์โหลดของเบราว์เซอร์ (ดับเบิลคลิก) Outlook จะเปิดร่างที่กรอกผู้รับและแนบ PDF ให้แล้ว กดส่งได้เลย</p>
       <div class="row end"><button class="btn" onclick="useOutlookWeb('${id}')">เปิดไม่ได้ ใช้ Outlook เว็บ</button><button class="btn primary" onclick="markMailed('${id}');${mailGateOn ? '' : 'closeModal()'}">เปิดร่างแล้ว</button></div>`);
   } catch (e) { toast(e.message); }
 }
@@ -1967,7 +1966,7 @@ function mailGate(listAll = false) {
   const t = mine[0], hasTo = !!(isMAJob(t) || users[t.history[0]?.by]?.email || Object.values(users).some(x => x.role === 'customer' && x.customer === t.customer && x.approver && x.email) || customers[t.customer]?.email);
   modalLock = true;
   openModal(`<div class="mh"><h3 class="redt">ต้องส่งอีเมลยืนยันก่อน</h3></div>
-    <p class="hint">งาน ${t.id} · ${esc(t.subject)} เสร็จแล้ว — ต้องส่งใบรายงานถึงลูกค้าทุกครั้ง ระบบแนบ PDF ไทย + English ให้อัตโนมัติ${mine.length > 1 ? `<br><b>ยังค้างอีก ${mine.length - 1} งาน</b>` : ''}</p>
+    <p class="hint">งาน ${t.id} · ${esc(t.subject)} เสร็จแล้ว — ต้องส่งใบรายงานถึงลูกค้าทุกครั้ง ระบบแนบ PDF ภาษาอังกฤษให้อัตโนมัติ${mine.length > 1 ? `<br><b>ยังค้างอีก ${mine.length - 1} งาน</b>` : ''}</p>
     ${hasTo ? `<button class="btn big alert block" onclick="sendConfirmMail('${t.id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>
     <p class="hint" style="margin:12px 0 0;text-align:center"><a class="lnk" onclick="sendPlain('${t.id}')">สร้าง PDF ไม่ได้? ส่งโดยไม่แนบไฟล์</a></p>` : `<p class="err">ไม่พบอีเมลผู้รับของงานนี้ ให้หัวหน้าทีมใส่อีเมลของลูกค้าก่อน</p>
     <button class="btn block" onclick="markMailed('${t.id}')">ยืนยันว่าแจ้งลูกค้าทางช่องทางอื่นแล้ว</button>`}`);
@@ -2001,7 +2000,7 @@ function mailDraft(id) {
   const apprs = Object.values(users).filter(u => u.role === 'customer' && u.customer === tk.customer && u.approver && !u.removed && u.email).map(u => u.email);
   const to = [...new Set(isMAJob(tk) || !reporter ? (apprs.length ? apprs : [customers[tk.customer]?.email].filter(Boolean)) : [reporter])];
   if (!to.length) { toast('ไม่พบอีเมลผู้รับของงานนี้'); return null; }
-  const body = [`เรียน ${custName(tk.customer)},`, '', `งาน "${tk.subject}" (${tk.id}) ดำเนินการเสร็จเรียบร้อยแล้ว`, '', `สรุปงาน: ${r.summary}`, r.parts ? `อุปกรณ์/อะไหล่: ${r.parts}` : '', `เวลาที่ใช้: ${hrs(r.hours)}`, `เลขที่ใบรายงาน: ${r.no}`, '', 'แนบใบรายงาน 2 ฉบับ (ภาษาไทยและ English) มาพร้อมอีเมลนี้', ''].filter((l, i, a) => l || a[i - 1]).join('\n');
+  const body = [`เรียน ${custName(tk.customer)},`, '', `งาน "${tk.subject}" (${tk.id}) ดำเนินการเสร็จเรียบร้อยแล้ว`, '', `สรุปงาน: ${r.summary}`, r.parts ? `อุปกรณ์/อะไหล่: ${r.parts}` : '', `เวลาที่ใช้: ${hrs(r.hours)}`, `เลขที่ใบรายงาน: ${r.no}`, '', 'แนบใบรายงานฉบับภาษาอังกฤษมาพร้อมอีเมลนี้', ''].filter((l, i, a) => l || a[i - 1]).join('\n');
   return { to: to.join(','), cc: SUPPORT_CC, subject: `ใบรายงาน ${r.no} — ${tk.subject}`, body };
 }
 const mailQuery = d => `to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`;
