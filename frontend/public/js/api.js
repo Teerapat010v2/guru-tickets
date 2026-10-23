@@ -124,6 +124,7 @@ async function syncTick() {
     await loadState();
     const a = document.activeElement;
     if (a?.matches?.('input,textarea,select') && (a.value || a.type === 'password')) syncPending = true; else renderAll();
+    mailGateSoon();   // ลูกค้าเซ็น/ให้คะแนนแล้ว → เด้งให้ส่งอีเมลต่อ
   } catch { /* ออฟไลน์/หมดอายุ: รอบหน้าลองใหม่ */ }
 }
 setInterval(syncTick, 3000);

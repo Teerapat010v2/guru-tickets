@@ -7,6 +7,7 @@ const transport = process.env.SMTP_HOST ? nodemailer.createTransport({
   auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
 }) : null;
 const from = () => process.env.MAIL_FROM || process.env.SMTP_USER;
+export const SUPPORT_CC = 'Support@guru-itsolution.com';   // ทุกเมลใบรายงานส่งสำเนาให้ฝ่ายสนับสนุน
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -44,7 +45,7 @@ export function reportMail({ no, subject, summary, parts, hours, signName, check
 
 export async function sendReportMail(to, report, sender) {
   if (!transport || !to) return false;
-  await transport.sendMail({ from: sentFrom(sender), ...(sender?.email ? { replyTo: sender.email } : {}), to, ...reportMail(report, sender) });
+  await transport.sendMail({ from: sentFrom(sender), ...(sender?.email ? { replyTo: sender.email } : {}), to, cc: SUPPORT_CC, ...reportMail(report, sender) });
   return true;
 }
 

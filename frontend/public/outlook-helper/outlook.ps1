@@ -8,8 +8,9 @@ function Fail($m) { [System.Windows.Forms.MessageBox]::Show($m, 'Guru IT') | Out
 
 # ข้อมูลจากลิงก์ไม่น่าเชื่อถือ: ตรวจรูปแบบก่อนใช้ — สร้างได้แค่ "ร่าง" ไม่ส่งเอง และแนบได้เฉพาะ .pdf ในโฟลเดอร์ Downloads
 $q = [System.Web.HttpUtility]::ParseQueryString(([Uri]$Link).Query)
-$to = $q['to']; $subject = $q['subject']; $body = $q['body']; $files = @($q['file'], $q['file2']) | Where-Object { $_ }
+$to = $q['to']; $cc = $q['cc']; $subject = $q['subject']; $body = $q['body']; $files = @($q['file'], $q['file2']) | Where-Object { $_ }
 if ($to -notmatch '^[^\s@,;]+@[^\s@,;]+(,[^\s@,;]+@[^\s@,;]+)*$') { Fail 'ผู้รับอีเมลไม่ถูกต้อง' }
+if ($cc -and $cc -notmatch '^[^\s@,;]+@[^\s@,;]+(,[^\s@,;]+@[^\s@,;]+)*$') { Fail 'ผู้รับสำเนาไม่ถูกต้อง' }
 foreach ($f in $files) { if ($f -notmatch '^[A-Za-z0-9._-]{1,80}\.pdf$') { Fail 'ชื่อไฟล์แนบไม่ถูกต้อง' } }
 
 $dl = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
@@ -30,6 +31,7 @@ try { $ol = New-Object -ComObject Outlook.Application } catch { Fail 'ไม่�
 $m = $ol.CreateItem(0)
 $m.To = $to.Replace(',', ';')
 $m.Subject = $subject
+if ($cc) { $m.CC = $cc.Replace(',', ';') }
 foreach ($p in $paths) { $m.Attachments.Add($p) | Out-Null }
 $m.Display()   # เปิดหน้าต่างก่อน เพื่อให้ Outlook ใส่ลายเซ็นเริ่มต้นของบัญชีนี้ลงในเนื้อความ แล้วค่อยเติมข้อความไว้ก่อนลายเซ็น
 $html = '<div style="font-family:Calibri,sans-serif;font-size:11pt">' + ([System.Net.WebUtility]::HtmlEncode($body) -replace "`r?`n", '<br>') + '</div>'

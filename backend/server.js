@@ -115,6 +115,8 @@ const openTicketTx = (me, t, desc, photos, route) => inTx(async c => {
   return tid;
 });
 // ช่างผู้รับผิดชอบงาน (ผู้ส่งอีเมลใบรายงาน) — ไม่มีก็ใช้ชื่อกลางของระบบ
+// เซ็นหรือให้คะแนนหลังส่งอีเมลแล้ว = ต้องส่งใบรายงานฉบับใหม่ (ไม่ throw ถ้ายังไม่รัน migration 008)
+const reMail = id => pool.query('update reports set mailed_at = null, mailed_by = null where ticket_id = $1', [id]).catch(err => { if (err.code !== '42703') throw err; });
 const senderOf = async (q, ticketId) => (await q.query('select u.name, u.email, u.phone from tickets t join users u on u.id = t.assignee_id where t.id = $1', [ticketId])).rows[0] ?? null;
 async function reportRecipients(q, ticketId) {
   const { rows: [t] } = await q.query(`select t.subject, t.customer_id, c.email as cemail, to_jsonb(r) -> 'checklist' as cl,
@@ -611,6 +613,7 @@ http.createServer(async (req, res) => {
           return true;
         });
         if (done) {
+          await reMail(id);
           // ส่งใบรายงานให้ลูกค้าอัตโนมัติ — ส่งไม่ได้ก็ไม่ทำให้การปิดงานล้ม
           const { rows: [m] } = await pool.query("select r.no, r.summary, r.parts, r.hours, to_jsonb(r) -> 'checklist' as checklist, t.subject from tickets t join reports r on r.ticket_id = t.id where t.id = $1", [id]);
           const to = await reportRecipients(pool, id), sender = await senderOf(pool, id);
@@ -635,6 +638,7 @@ http.createServer(async (req, res) => {
         const r = await pool.query(
           'insert into ratings (ticket_id, score, comment, by_user, via) values ($1, $2, $3, $4, $5) on conflict (ticket_id) do nothing',
           [id, score, comment, me.id, via]);
+        if (r.rowCount) await reMail(id);
         return r.rowCount ? send(res, 200, { ok: true }) : send(res, 409, { error: 'already_rated' });
       }
       if (action === 'schedule') {

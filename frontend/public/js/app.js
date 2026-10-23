@@ -1887,7 +1887,7 @@ const saveBlob = (blob, name) => { const a = document.createElement('a'); a.href
 const pdfBlob = buf => new Blob([buf], { type: 'application/pdf' });
 function buildEml(d, files) {
   const bd = `=_guru_${Date.now().toString(36)}`, utf8 = t => b64(new TextEncoder().encode(t));
-  return ['X-Unsent: 1', `To: ${d.to}`, `Subject: =?UTF-8?B?${utf8(d.subject)}?=`, 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${bd}"`, '',
+  return ['X-Unsent: 1', `To: ${d.to}`, `Cc: ${d.cc}`, `Subject: =?UTF-8?B?${utf8(d.subject)}?=`, 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${bd}"`, '',
     `--${bd}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(utf8(d.body)),
     ...files.flatMap(f => [`--${bd}`, `Content-Type: application/pdf; name="${f.name}"`, 'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${f.name}"`, '', wrap76(b64(new Uint8Array(f.buf)))]), `--${bd}--`, ''].join('\r\n');
 }
@@ -1921,7 +1921,7 @@ async function sendConfirmMail(id, web = false) {
       let opened = false; const seen = () => { opened = true; };
       window.addEventListener('blur', seen, { once: true }); document.addEventListener('visibilitychange', seen, { once: true });
       // file = ไฟล์อังกฤษ (หลัก — ตัวช่วยรุ่นเก่าแนบได้ไฟล์เดียว) · file2 = ไฟล์ไทย (ตัวช่วยรุ่นใหม่แนบทั้งสอง)
-      location.href = `guru-outlook://compose?to=${encodeURIComponent(d.to)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}&file=${names[0]}&file2=${names[1]}`;
+      location.href = `guru-outlook://compose?to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}&file=${names[0]}&file2=${names[1]}`;
       // เปิดสำเร็จ (หน้าเสียโฟกัส) → ถือว่าส่งขั้นตอนแล้ว · ถ้าไม่ → ถามวิธีแก้ และยังไม่ปลดล็อก
       setTimeout(() => { if (opened) markMailed(id); else helperModal(id); }, 2500);
       return;
@@ -1976,6 +1976,7 @@ async function installHelper() {
   } catch { toast('ดาวน์โหลดตัวติดตั้งไม่สำเร็จ ลองใหม่อีกครั้ง'); }
 }
 function useOutlookWeb(id) { const l = modalLock; modalLock = false; closeModal(); modalLock = l; sendConfirmMail(id, true); }
+const SUPPORT_CC = 'Support@guru-itsolution.com';   // ทุกเมลใบรายงานส่งสำเนาให้ฝ่ายสนับสนุน
 function mailDraft(id) {
   const tk = tickets.find(x => x.id === id), r = tk?.report;
   if (!r) return null;
@@ -1984,9 +1985,9 @@ function mailDraft(id) {
   const to = [...new Set(isMAJob(tk) || !reporter ? (apprs.length ? apprs : [customers[tk.customer]?.email].filter(Boolean)) : [reporter])];
   if (!to.length) { toast('ไม่พบอีเมลผู้รับของงานนี้'); return null; }
   const body = [`เรียน ${custName(tk.customer)},`, '', `งาน "${tk.subject}" (${tk.id}) ดำเนินการเสร็จเรียบร้อยแล้ว`, '', `สรุปงาน: ${r.summary}`, r.parts ? `อุปกรณ์/อะไหล่: ${r.parts}` : '', `เวลาที่ใช้: ${hrs(r.hours)}`, `เลขที่ใบรายงาน: ${r.no}`, '', 'แนบใบรายงาน 2 ฉบับ (ภาษาไทยและ English) มาพร้อมอีเมลนี้', ''].filter((l, i, a) => l || a[i - 1]).join('\n');
-  return { to: to.join(','), subject: `ใบรายงาน ${r.no} — ${tk.subject}`, body };
+  return { to: to.join(','), cc: SUPPORT_CC, subject: `ใบรายงาน ${r.no} — ${tk.subject}`, body };
 }
-const mailQuery = d => `to=${encodeURIComponent(d.to)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`;
+const mailQuery = d => `to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`;
 function mailtoReport(id) { const d = mailDraft(id); if (d) location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`; }
 function outlookWebReport(id) { const d = mailDraft(id); if (d) window.open(`https://outlook.office.com/mail/deeplink/compose?${mailQuery(d)}`, '_blank', 'noopener'); }
 const reportMailBtns = id => isStaff(currentUser) ? `<button class="btn alert" onclick="sendConfirmMail('${id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>` : '';
