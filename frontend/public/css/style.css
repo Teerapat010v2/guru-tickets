@@ -1308,3 +1308,5 @@ textarea,input,select{border-radius:14px}
 
 /* หน้างาน: แยกแท็บยังไม่เสร็จ/เสร็จแล้ว · แท็บเสร็จแล้วไม่ต้องมีตัวกรองสถานะ */
 .tlbar.no-state .statesel{display:none}
+/* จอกว้าง: เนื้อหาขยายตามจอและอยู่กลางพื้นที่ที่เหลือหลังแถบเมนู (สูงสุด 1480px) */
+@media (min-width:1200px){.pg-home,.pg-home:has(.hm-side){max-width:1480px;margin:0 auto}.page{padding-left:32px;padding-right:32px}}
