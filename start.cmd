@@ -13,6 +13,7 @@ powershell -NoProfile -Command "foreach($p in 3000,4000){ Get-NetTCPConnection -
 
 if not exist frontend\node_modules ( echo Installing web packages... & pushd frontend & call npm install & popd )
 if not exist backend\node_modules ( echo Installing backend packages... & pushd backend & call npm install & popd )
+node tools\stamp-version.mjs
 if not exist frontend\.next\BUILD_ID ( echo Building web, first run only... & pushd frontend & call npx next build & popd )
 
 start "Guru backend" /min /d backend cmd /c "node --env-file=.env server.js"

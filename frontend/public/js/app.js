@@ -520,7 +520,7 @@ function homeTech(u) {
   + `<div class="kpis tech-kpis"><div class="kpi"><b>${todo}</b><span>ต้องทำ</span></div><div class="kpi"><b>${todayN}</b><span>นัดวันนี้</span></div><div class="kpi"><b>${doneMonth}</b><span>เสร็จเดือนนี้</span></div></div>`
   + (m ? `<button class="mcard" onclick="goTab('mission')"><i>${ic('pin', 22, 1.8)}</i><div><b>ภารกิจที่กำลังทำ</b><small>${MISSION_LABEL[m.status]}</small></div>${ic('right', 18, 2)}</button>` : '')
   + (() => { const a = mine.filter(x => x.assignee === u.id && isOpen(x)).sort(byPriority); return a.length ? `<div class="sec-h"><h2>งานที่ได้รับมอบหมาย <span class="cnt">${a.length}</span></h2><button onclick="goTab('tickets')">ดูทั้งหมด ›</button></div>
-    <div class="card">${a.slice(0, 3).map(x => `<button class="trow" onclick="openTicket('${x.id}')">${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small>${x.mode === 'remote' ? 'รีโมท' : esc(siteLabel(x))} · ${STATUS_LABEL[x.status]}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>` : ''; })()
+    <div class="card">${a.slice(0, 3).map(x => `<button class="trow" onclick="openTicket('${x.id}')">${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small>${TYPE_LABEL[typeOf(x)]} · ${x.mode === 'remote' ? 'รีโมท' : esc(siteLabel(x))} · ${STATUS_LABEL[x.status]}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>` : ''; })()
   + fold('t-plan', 'ปฏิทินงาน', calHtml(plannedTickets(u)), { count: plannedTickets(u).length, open: true });
 }
 /* ประวัติการทำงานของช่าง: แยกเป็นเดือน เดือนล่าสุดเปิดไว้ */
@@ -536,6 +536,17 @@ function renderHistory() {
       { count: g.rows.length, open: i === 0 })).join('')
     : empty('ยังไม่มีงานที่ทำเสร็จ — งานที่ออกใบรายงานแล้วจะมาอยู่ที่นี่', 'clock'));
 }
+/* ลูกค้าสัญญา MA: เดือนนี้มีงาน MA แล้วหรือยัง ทำถึงไหน — คนที่ยังไม่มีงานขึ้นก่อน */
+function maMonthFold(key) {
+  const ym = monthKey(new Date());
+  const rows = Object.values(customers).filter(c => c.contract === 'ma').map(c => {
+    const t = tickets.filter(x => x.customer === c.id && isMAJob(x) && monthKey(x.history[0].at) === ym).sort((a, b) => b.history[0].at - a.history[0].at)[0];
+    return { c, t, rank: !t ? 0 : ['resolved', 'closed'].includes(t.status) ? 2 : 1 };
+  }).sort((a, b) => a.rank - b.rank || custName(a.c.id).localeCompare(custName(b.c.id), 'th'));
+  if (!rows.length) return '';
+  const open = rows.filter(r => r.rank < 2).length;
+  return fold(key, 'MA เดือนนี้', `<div class="card">${rows.map(({ c, t, rank }) => `<button class="trow" onclick="${t ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><div class="tr-m"><b>${esc(c.name)}</b><small class="${rank === 0 ? 'prio-urgent' : ''}">${t ? STATUS_LABEL[t.status] : 'ยังไม่มีงานเดือนนี้'}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: open > 0 });
+}
 function homeLead(u) {
   const techs = assignableTechs(u);
   const done7 = reportRows({ partner: 'all', period: '7' }), avg = avgRating(done7);
@@ -546,9 +557,10 @@ function homeLead(u) {
       { icon: 'chart', label: 'สรุปผล', sub: `${done7.length} งาน · 7 วัน`, fn: "rpt.view='summary';goTab('reports')" }])
   + (() => { const q = tickets.filter(t => t.status === 'new' && !t.assignee).sort(byPriority);   // งานรอมอบหมาย: แค่บอกว่าทำอะไรที่ไหน
     return `<div class="sec-h"><h2>ยังไม่มอบหมาย${q.length ? ` <span class="cnt hot">${q.length}</span>` : ''}</h2>${q.length ? `<button onclick="goTab('tickets');setFilter('new')">ดูทั้งหมด ›</button>` : ''}</div>`
-      + (q.length ? `<div class="card">${q.slice(0, 5).map(x => `<button class="trow" onclick="openTicket('${x.id}')"><div class="tr-m"><b>${esc(x.subject)}</b><small>${esc(custName(x.customer))} · ${esc(siteLabel(x))}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>` : '<p class="hint" style="margin:0">ไม่มีงานรอมอบหมาย</p>'); })()
+      + (q.length ? `<div class="card">${q.slice(0, 5).map(x => `<button class="trow" onclick="openTicket('${x.id}')"><div class="tr-m"><b>${esc(x.subject)}</b><small>${TYPE_LABEL[typeOf(x)]} · ${esc(custName(x.customer))} · ${esc(siteLabel(x))}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>` : '<p class="hint" style="margin:0">ไม่มีงานรอมอบหมาย</p>'); })()
   + '</div><div class="hm-side">'
   + (() => { const pl = plannedTickets(u); return fold('l-plan', 'ปฏิทินงาน', calHtml(pl), { count: pl.length, open: true }); })()
+  + maMonthFold('l-ma')
   + fold('l-load', 'ภาระงานของช่าง', `<div class="card">${techs.map(x => {
       const mine = tickets.filter(t => t.assignee === x.id && isOpen(t)), n = mine.length;
       return `<div class="load"><div class="lname"><b>${esc(x.name)}</b><small>${n} งานเปิด${mine.some(t => t.priority === 'urgent') ? ' · <em class="prio-urgent">มีงานด่วน</em>' : ''}</small></div>
@@ -563,6 +575,7 @@ function homeAdmin(u) {
       { icon: 'chart', label: 'รายงาน', fn: "rpt.view='summary';goTab('reports')" }])
   + workSection(u) + '</div><div class="hm-side">'
   + fold('a-plan', 'ปฏิทินงาน', calHtml(plannedTickets(u)), { count: plannedTickets(u).length, open: true })
+  + maMonthFold('a-ma')
   + fold('a-roles', 'ผู้ใช้ตามบทบาท', `<div class="rolegrid">${ROLE_ORDER.map(r => `<button class="rg" onclick="goTab('users')"><i>${ic(ROLE_META[r].icon, 20)}</i><b>${roleCount(r)}</b><span>${ROLE_LABEL[r]}</span></button>`).join('')}</div>`, { open: false })
   + fold('a-audit', 'เหตุการณ์ล่าสุด', `<div class="card">${auditRows(auditLog.slice(0, 5))}</div>`, { open: false, count: auditLog.length }) + '</div>';
 }
@@ -1131,10 +1144,12 @@ function renderMe() {
 }
 
 /* แก้ข้อมูลของตัวเอง (ทุกบทบาท) — เปลี่ยนอีเมลต้องยืนยันรหัสปัจจุบัน */
+let dropMyPhoto = false;
+function removeMyPhoto() { dropMyPhoto = true; techPhoto = null; $('techPh').innerHTML = ic('camera', 28, 1.7); $('rmPhoto').hidden = true; }
 function openProfile() {
-  const u = currentUser; techPhoto = null;
+  const u = currentUser; techPhoto = null; dropMyPhoto = false;
   openModal(`<div class="mh"><h3>แก้ไขข้อมูลของฉัน</h3>${xbtn()}</div>
-    <button type="button" class="join-photo" onclick="$('techFile').click()"><i id="techPh">${u.photo && PHOTOS[u.photo] ? `<img src="${PHOTOS[u.photo]}" alt="">` : ic('camera', 28, 1.7)}</i>เปลี่ยนรูปโปรไฟล์</button>
+    <button type="button" class="join-photo" onclick="$('techFile').click()"><i id="techPh">${u.photo && PHOTOS[u.photo] ? `<img src="${PHOTOS[u.photo]}" alt="">` : ic('camera', 28, 1.7)}</i>เปลี่ยนรูปโปรไฟล์</button>${u.photo && PHOTOS[u.photo] ? '<button type="button" class="btn link sm" id="rmPhoto" onclick="removeMyPhoto()">ลบรูปโปรไฟล์</button>' : ''}
     <input type="file" id="techFile" accept="image/*" hidden onchange="techPhotoPick(this)">
     <label class="fl">ชื่อ-นามสกุล <em>*</em><input id="mName" maxlength="80" value="${esc(u.name)}"></label>
     <label class="fl">ชื่อเล่น (แสดงแทนชื่อเต็มในที่แคบ)<input id="mNick" maxlength="20" value="${esc(u.nick || '')}"></label>
@@ -1161,7 +1176,7 @@ async function saveProfile() {
   const u = currentUser, name = $('mName').value.trim(), phone = $('mPhone').value.replace(/[\s-]/g, ''), email = normEmail($('mEmail').value), cur = $('mCurPw').value;
   const err = !name ? 'กรุณากรอกชื่อ' : phone && !validPhone(phone) ? 'เบอร์โทรไม่ถูกต้อง (เช่น 0812345678)' : emailErr(email, u.id) || (email !== u.email && !cur ? 'ใส่รหัสผ่านปัจจุบันเพื่อเปลี่ยนอีเมล' : '');
   if (err) { $('mErr').textContent = err; return; }
-  if (!await call('/me', { name, nick: $('mNick').value.trim(), phone, email, currentPassword: cur, photo: techPhoto ? PHOTOS[techPhoto] : undefined }, 'mErr')) return;
+  if (!await call('/me', { name, nick: $('mNick').value.trim(), removePhoto: dropMyPhoto && !techPhoto, phone, email, currentPassword: cur, photo: techPhoto ? PHOTOS[techPhoto] : undefined }, 'mErr')) return;
   closeModal(); toast('บันทึกแล้ว'); renderAll();
 }
 function openPassword() {

@@ -765,7 +765,8 @@ http.createServer(async (req, res) => {
           await c.query('update users set name = $2, email = $3, phone = $4, password_hash = coalesce($5, password_hash) where id = $1',
             [me.id, name, email, phone || null, next ? await hashPassword(next) : null]);
           if (next) await c.query('delete from sessions where user_id = $1 and token_hash <> $2', [me.id, hashToken(sessionToken(req))]);
-          if (photos.length) { await c.query('delete from photos where id like $1', [`${me.id}:u:%`]); await savePhotos(c, me.id, 'u', photos); }
+          if (photos.length || b.removePhoto === true) await c.query('delete from photos where id like $1', [`${me.id}:u:%`]);
+          if (photos.length) await savePhotos(c, me.id, 'u', photos);
           await audit(c, me, 'แก้ไขข้อมูลของตัวเอง', `${email !== row.email ? 'เปลี่ยนอีเมล ' : ''}${next ? 'เปลี่ยนรหัสผ่าน' : ''}`.trim() || null);
         });
       } catch (err) {
