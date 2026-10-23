@@ -1301,3 +1301,5 @@ textarea,input,select{border-radius:14px}
 .tag,.pill,.tile s,.sortbtn,.ttabs button,.tk-tabs button,.fold-t{white-space:nowrap}
 .btn.sm,.btn.soft.sm{white-space:nowrap}
 .tag{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* แท็กในแถวรายการไม่ถูกบีบจนเหลือไม่กี่พิกเซล (เดิมตัดคำจนเหลือ "รีโมท" 17px) */
+.trow .tag,.tr-m .tag,.tr-m small .tag{flex:none;min-width:max-content}
