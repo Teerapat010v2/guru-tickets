@@ -1355,3 +1355,4 @@ textarea,input,select{border-radius:14px}
 .cnt.chat{background:#D93A1A;color:#fff}
 /* แจ้งเตือนแชท: แถบแดงด้านบนจอ ไม่ทับแถบด้านล่าง */
 .toast.chat{top:12px;bottom:auto;background:#D93A1A;color:#fff}
+@media (min-width:960px){.toast.chat{left:auto;right:24px;transform:none}}
