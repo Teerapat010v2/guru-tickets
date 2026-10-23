@@ -115,7 +115,7 @@ async function call(path, body, errId) {
    ถ้ากำลังพิมพ์อยู่จะไม่วาดหน้าทับ (ข้อความที่พิมพ์ค้างไม่หาย) แล้ววาดใหม่ตอนออกจากช่องพิมพ์ */
 let syncRev = null, syncPending = false;
 async function syncTick() {
-  if (!currentUser || document.hidden) { if (!currentUser) syncRev = null; return; }
+  if (!currentUser) { syncRev = null; return; }   // แท็บเบื้องหลังก็ต้องเช็ก — งานที่มอบหมายต้องเด้งทันที
   try {
     const { rev } = await api('/rev');
     if (syncRev === null) { syncRev = rev; return; }
@@ -125,6 +125,7 @@ async function syncTick() {
     const a = document.activeElement;
     if (a?.matches?.('input,textarea,select') && (a.value || a.type === 'password')) syncPending = true; else renderAll();
     mailGateSoon();   // ลูกค้าเซ็น/ให้คะแนนแล้ว → เด้งให้ส่งอีเมลต่อ
+    deliverNotifs();  // เดิมเด้งเฉพาะตอนเข้าระบบ ทำให้งานที่มอบหมายระหว่างใช้งานไม่เด้ง
   } catch { /* ออฟไลน์/หมดอายุ: รอบหน้าลองใหม่ */ }
 }
 setInterval(syncTick, 3000);

@@ -216,6 +216,7 @@ async function runMaSchedules(now = new Date()) {
       });
     } catch (err) { console.error(`ma schedule #${sch.id}:`, err.message); }
   }
+  rev++;   // งานอัตโนมัติไม่ผ่าน POST จึงไม่เพิ่มเลขแก้ไข — ให้หน้าเว็บที่เปิดอยู่เห็นการแจ้งเตือนใหม่
   return made;
 }
 setTimeout(() => runMaSchedules().catch(err => console.error('ma:', err.message)), 15000);

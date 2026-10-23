@@ -781,10 +781,12 @@ function chime() {
   } catch { /* เบราว์เซอร์ไม่รองรับเสียง */ }
 }
 /* แสดงแจ้งเตือนที่ยังไม่เคยเด้งของผู้ใช้ปัจจุบัน: เสียง + แจ้งเตือนของเครื่อง (ถ้าอนุญาต) ไม่งั้นแถบข้อความ */
+// เก็บ id ไว้ที่นี่ ไม่ใช่ที่ตัวข้อมูล: loadState สร้างรายการใหม่ทุกครั้ง ถ้าเก็บที่ตัวข้อมูลจะเด้งซ้ำทุกรอบ
+const shownIds = new Set();
 function deliverNotifs() {
-  const fresh = myNotifs().filter(n => !n.read && !n.shown);
+  const fresh = myNotifs().filter(n => !n.read && !shownIds.has(n.id));
   if (!fresh.length) return;
-  fresh.forEach(n => { n.shown = true; });
+  fresh.forEach(n => shownIds.add(n.id));
   chime();
   let shown = false;
   if ('Notification' in window && Notification.permission === 'granted') {
