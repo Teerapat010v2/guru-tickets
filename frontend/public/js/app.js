@@ -798,7 +798,7 @@ function deliverNotifs() {
     try { fresh.slice(0, 3).forEach(n => { const x = new Notification(n.title, { body: n.body, icon: 'img/icon-192.png', tag: n.id }); x.onclick = () => { window.focus(); openNotif(n.id); }; }); shown = true; }
     catch { /* มือถือบางรุ่นเด้งได้เฉพาะผ่าน service worker */ }
   }
-  if (!shown) toast(`🔔 ${fresh[0].title} — ${fresh[0].body}`, 4000, () => openNotif(fresh[0].id));   // แตะบับเบิลแล้วเปิดงานแชททันที
+  if (!shown) toast(`${isChat(fresh[0]) ? '💬' : '🔔'} ${fresh[0].title} — ${fresh[0].body}`, 4000, () => openNotif(fresh[0].id));   // แตะบับเบิลแล้วเปิดงานแชททันที
 }
 async function enableSystemNotifs() {
   if (!('Notification' in window)) return toast('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน');
@@ -806,12 +806,17 @@ async function enableSystemNotifs() {
   toast(p === 'granted' ? 'เปิดการแจ้งเตือนบนเครื่องนี้แล้ว' : 'ยังไม่ได้อนุญาตการแจ้งเตือน — เปิดได้ในการตั้งค่าเบราว์เซอร์');
   if ($('modal').classList.contains('open')) openNotifs(); else renderAll();
 }
+// แจ้งเตือนแชทขึ้นต้นด้วย "ข้อความใหม่" (ตั้งที่ backend/server.js ตอนส่งความเห็น)
+const isChat = n => n.title.startsWith('ข้อความใหม่');
 function openNotifs() {
   const list = myNotifs(), perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const row = n => `<button class="trow ${n.read ? '' : 'unread'}" onclick="openNotif('${n.id}')"><span class="sdot ${n.read ? '' : 'd-new'}" aria-hidden="true"></span>
+      <div class="tr-m"><b>${esc(n.title)}</b><small>${esc(n.body)} · ${ago(n.at)}</small></div>${ic('right', 16, 2)}</button>`;
+  const sec = (name, arr) => arr.length ? `<div class="sec-h"><h2>${name} <span class="cnt">${arr.length}</span></h2></div><div class="list dense">${arr.map(row).join('')}</div>` : '';
   openModal(`<div class="mh"><h3>การแจ้งเตือน</h3>${xbtn()}</div>
     ${perm === 'default' ? `<button class="mcard" onclick="enableSystemNotifs()"><i>${ic('bell', 22)}</i><div><b>เปิดการแจ้งเตือนบนเครื่องนี้</b><small>เด้งเตือนพร้อมเสียงเมื่อมีงานใหม่</small></div>${ic('right', 18, 2)}</button>` : ''}
-    ${list.length ? `<div class="list dense">${list.map(n => `<button class="trow ${n.read ? '' : 'unread'}" onclick="openNotif('${n.id}')"><span class="sdot ${n.read ? '' : 'd-new'}" aria-hidden="true"></span>
-      <div class="tr-m"><b>${esc(n.title)}</b><small>${esc(n.body)} · ${ago(n.at)}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>` : empty('ยังไม่มีการแจ้งเตือน', 'bell')}
+    ${sec('งาน', list.filter(n => !isChat(n)))}${sec('แชท', list.filter(isChat))}
+    ${list.length ? '' : empty('ยังไม่มีการแจ้งเตือน', 'bell')}
     ${list.some(n => !n.read) ? `<div class="row center"><button class="btn link" onclick="markAllRead()">อ่านแล้วทั้งหมด</button></div>` : ''}`);
 }
 function openNotif(id) {
