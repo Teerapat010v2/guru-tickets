@@ -1289,3 +1289,8 @@ textarea,input,select{border-radius:14px}
 /* ใบรายงาน MA: หัวตารางส่วนอุปกรณ์เป็นพื้นฟ้า (อ่อนกว่าแถบหัวเรื่อง) ตัวอักษรขาว · โลโก้ใหญ่ขึ้น */
 .csr-t th.csr-h{background:#5A9BE0;color:#fff}
 .csr-top img{width:170px;height:auto}
+/* ตรวจบนมือถือ 390px: ตัวเลขแจ้งเตือนและวันในปฏิทินเล็กเกิน 11px · ปุ่มเริ่มงานในรายการสูงไม่ถึง 44px (ขยายพื้นที่แตะ) */
+.tbdg,.bdg,sup{font-size:11px}
+.cal-g span{font-size:11px}
+.btn.soft.sm{position:relative}
+.btn.soft.sm::after{content:'';position:absolute;inset:-8px -4px}
