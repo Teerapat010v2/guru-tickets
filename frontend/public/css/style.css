@@ -1344,4 +1344,4 @@ textarea,input,select{border-radius:14px}
 /* หน้าฉันบนคอม: กลุ่มเมนูอยู่กลางใต้การ์ดโปรไฟล์ */
 @media (min-width:960px){.sgroup{margin-left:auto;margin-right:auto}}
 /* หน้าฉันบนคอม: หัวข้อการแสดงผล (พับได้) อยู่กลางเช่นเดียวกับกลุ่มเมนู */
-@media (min-width:960px){.fold[id^="me-"],#me-disp{max-width:640px;margin-left:auto;margin-right:auto}}
+@media (min-width:960px){.fold[data-fold="me-disp"]{max-width:640px;margin-left:auto;margin-right:auto}}
