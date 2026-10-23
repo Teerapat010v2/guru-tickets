@@ -1886,7 +1886,8 @@ async function sendConfirmMail(id, web = false) {
   toast('กำลังเตรียมอีเมลและ PDF ไทย/English…');
   try {
     const no = tk.report.no, stamp = Date.now().toString(36);
-    const files = [{ name: `${no}-TH.pdf`, buf: await reportPdf(tk, 'th') }, { name: `${no}-EN.pdf`, buf: await reportPdf(tk, 'en') }];
+    // อังกฤษเป็นไฟล์หลัก (ไฟล์แรก) ไทยเป็นไฟล์ที่สอง — ตัวช่วย Outlook รุ่นเก่าที่แนบได้ไฟล์เดียวจะแนบไฟล์อังกฤษ
+    const files = [{ name: `${no}-EN.pdf`, buf: await reportPdf(tk, 'en') }, { name: `${no}-TH.pdf`, buf: await reportPdf(tk, 'th') }];
     if (isPhone() && !web) {
       const list = files.map(f => new File([f.buf], f.name, { type: 'application/pdf' }));
       if (navigator.canShare?.({ files: list })) {
@@ -1897,11 +1898,11 @@ async function sendConfirmMail(id, web = false) {
     }
     if (web) { files.forEach(f => saveBlob(pdfBlob(f.buf), f.name)); outlookWebReport(id); toast('ลากไฟล์ PDF 2 ไฟล์ที่ดาวน์โหลดแนบในอีเมล'); return markMailed(id); }
     if (/Windows/.test(navigator.userAgent)) {
-      const names = files.map((f, i) => `${no}-${i ? 'EN' : 'TH'}-${stamp}.pdf`);
+      const names = files.map((f, i) => `${no}-${i ? 'TH' : 'EN'}-${stamp}.pdf`);
       files.forEach((f, i) => saveBlob(pdfBlob(f.buf), names[i]));
       let opened = false; const seen = () => { opened = true; };
       window.addEventListener('blur', seen, { once: true }); document.addEventListener('visibilitychange', seen, { once: true });
-      // file = ไฟล์ไทย (ตัวช่วยรุ่นเก่าแนบได้ไฟล์เดียว) · file2 = ไฟล์อังกฤษ (ตัวช่วยรุ่นใหม่แนบทั้งสอง)
+      // file = ไฟล์อังกฤษ (หลัก — ตัวช่วยรุ่นเก่าแนบได้ไฟล์เดียว) · file2 = ไฟล์ไทย (ตัวช่วยรุ่นใหม่แนบทั้งสอง)
       location.href = `guru-outlook://compose?to=${encodeURIComponent(d.to)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}&file=${names[0]}&file2=${names[1]}`;
       // เปิดสำเร็จ (หน้าเสียโฟกัส) → ถือว่าส่งขั้นตอนแล้ว · ถ้าไม่ → ถามวิธีแก้ และยังไม่ปลดล็อก
       setTimeout(() => { if (opened) markMailed(id); else helperModal(id); }, 2500);
