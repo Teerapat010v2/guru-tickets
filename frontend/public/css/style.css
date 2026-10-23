@@ -1286,3 +1286,6 @@ textarea,input,select{border-radius:14px}
 /* ใบรายงาน MA: โลโก้ใหญ่ขึ้น · หัวตารางส่วนอุปกรณ์เป็นพื้นฟ้าอ่อน (อ่อนกว่าแถบหัวเรื่อง) */
 .csr-top img{width:140px;height:auto}
 .csr-t th.csr-h{background:#E6F0FB}
+/* ใบรายงาน MA: หัวตารางส่วนอุปกรณ์เป็นพื้นฟ้า (อ่อนกว่าแถบหัวเรื่อง) ตัวอักษรขาว · โลโก้ใหญ่ขึ้น */
+.csr-t th.csr-h{background:#5A9BE0;color:#fff}
+.csr-top img{width:170px;height:auto}
