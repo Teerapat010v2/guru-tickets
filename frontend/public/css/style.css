@@ -1294,3 +1294,6 @@ textarea,input,select{border-radius:14px}
 .cal-g span{font-size:11px}
 .btn.soft.sm{position:relative}
 .btn.soft.sm::after{content:'';position:absolute;inset:-8px -4px}
+/* ตัวเลขแจ้งเตือนบนแท็บ/กระดิ่งและปุ่มเล็กในรายการ: ขั้นต่ำ 11px (กฎเดิมเจาะจงกว่าจึงต้องซ้ำที่นี่) */
+.tab .bdg,.tbdg{font-size:11px}
+.btn.soft.sm{font-size:11px}
