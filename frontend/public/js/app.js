@@ -1448,6 +1448,7 @@ function openResolve(id) {
       <label class="opt"><input type="radio" name="nextSign" value="app" ${onsite ? '' : 'checked'}><div><b>ส่งให้ลูกค้าเซ็นในแอป</b><small>ลูกค้าจะเห็น "รอคุณเซ็นรับ"</small></div></label>
     </div></div>
     </div>${isMA(tk) ? `<div class="rs-b">${maForm(tk)}</div>` : ''}</div>
+    <div class="mailreq">${ic('alert', 16, 2)}หลังออกใบรายงาน ต้องส่งอีเมลยืนยันถึงลูกค้าทุกครั้ง (ระบบแนบ PDF ไทย + English ให้)</div>
     <div class="err" id="rErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="submitResolve('${id}')">${ic('doc', 16, 2)}ออกใบรายงาน</button></div>`);
   focusLater('rSum');
@@ -1924,7 +1925,7 @@ function mailGate(listAll = false) {
   }
   const t = mine[0], hasTo = !!(isMAJob(t) || users[t.history[0]?.by]?.email || Object.values(users).some(x => x.role === 'customer' && x.customer === t.customer && x.approver && x.email) || customers[t.customer]?.email);
   modalLock = true;
-  openModal(`<div class="mh"><h3>ต้องส่งอีเมลยืนยันก่อน</h3></div>
+  openModal(`<div class="mh"><h3 class="redt">ต้องส่งอีเมลยืนยันก่อน</h3></div>
     <p class="hint">งาน ${t.id} · ${esc(t.subject)} เสร็จแล้ว — ต้องส่งใบรายงานถึงลูกค้าทุกครั้ง ระบบแนบ PDF ไทย + English ให้อัตโนมัติ${mine.length > 1 ? `<br><b>ยังค้างอีก ${mine.length - 1} งาน</b>` : ''}</p>
     ${hasTo ? `<button class="btn primary block" onclick="sendConfirmMail('${t.id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>
     <p class="hint" style="margin:12px 0 0;text-align:center"><a class="lnk" onclick="sendPlain('${t.id}')">สร้าง PDF ไม่ได้? ส่งโดยไม่แนบไฟล์</a></p>` : `<p class="err">ไม่พบอีเมลผู้รับของงานนี้ ให้หัวหน้าทีมใส่อีเมลของลูกค้าก่อน</p>

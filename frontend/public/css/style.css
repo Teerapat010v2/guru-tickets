@@ -1227,3 +1227,8 @@ textarea,input,select{border-radius:14px}
 
 /* แถบเตือน: ค้างส่งอีเมลยืนยันหลังจบงาน */
 .mailban{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 10px;padding:9px 12px;border:0;border-radius:12px;background:#FDECEC;color:var(--danger);font:inherit;font-size:0.8125rem;font-weight:600;text-align:left;cursor:pointer}
+
+/* ข้อความบังคับส่งอีเมลหลังจบงาน: สีแดงให้เห็นชัด */
+.mailreq{display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#FDECEC;color:var(--danger);font-size:0.8125rem;font-weight:600;line-height:1.4}
+.mailreq svg{flex:none;margin-top:1px}
+.redt{color:var(--danger)}
