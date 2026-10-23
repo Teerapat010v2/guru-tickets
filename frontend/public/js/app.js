@@ -559,7 +559,7 @@ function homeLead(u) {
   return pageHead('หน้าหลัก', `${teams[u.team]} · ${u.name}`)
   + '<div class="hm-main">' + tiles([
       { icon: 'pin', label: 'ติดตามช่าง', fn: "goTab('mission')" },
-      { icon: 'building', label: 'ลูกค้า / พาร์ทเนอร์', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
+      { icon: 'building', label: 'ลูกค้า', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
       { icon: 'chart', label: 'สรุปผล', sub: `${done7.length} งาน · 7 วัน`, fn: "rpt.view='summary';goTab('reports')" }])
   + (() => { const q = tickets.filter(t => t.status === 'new' && !t.assignee).sort(byPriority);   // งานรอมอบหมาย: แค่บอกว่าทำอะไรที่ไหน
     return `<div class="sec-h"><h2>ยังไม่มอบหมาย${q.length ? ` <span class="cnt hot">${q.length}</span>` : ''}</h2>${q.length ? `<button onclick="goTab('tickets');setFilter('new')">ดูทั้งหมด ›</button>` : ''}</div>`
@@ -577,7 +577,7 @@ function homeAdmin(u) {
   return pageHead('หน้าหลัก', `ผู้ดูแลระบบ · ${u.name}`)
   + '<div class="hm-main">' + tiles([
       { icon: 'team', label: 'ผู้ใช้และสิทธิ์', sub: `${Object.keys(users).length} คน`, fn: "goTab('users')" },
-      { icon: 'building', label: 'ลูกค้า / พาร์ทเนอร์', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
+      { icon: 'building', label: 'ลูกค้า', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
       { icon: 'chart', label: 'รายงาน', fn: "rpt.view='summary';goTab('reports')" }])
   + workSection(u) + '</div><div class="hm-side">'
   + fold('a-plan', 'ปฏิทินงาน', calHtml(plannedTickets(u)), { count: plannedTickets(u).length, open: true })
