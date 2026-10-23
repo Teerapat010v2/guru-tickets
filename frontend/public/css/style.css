@@ -1239,3 +1239,26 @@ textarea,input,select{border-radius:14px}
 .btn.alert:hover{filter:brightness(.95)}
 .btn.big.alert{animation:mailpulse 2.4s ease-in-out infinite;margin-bottom:12px}
 @keyframes mailpulse{0%,100%{box-shadow:0 0 0 0 rgba(196,50,15,.35)}50%{box-shadow:0 0 0 7px rgba(196,50,15,0)}}
+
+/* ใบรายงาน MA (CSR): ปรับให้ดูเป็นทางการและอ่านง่ายขึ้น — โครงเดิมไม่เปลี่ยน */
+.csr{font-family:'Prompt',system-ui,sans-serif;font-size:0.8125rem;line-height:1.45;color:#1F2933}
+.csr-top{padding-bottom:10px;border-bottom:1px solid #D7E3F1;margin-bottom:8px}
+.csr-top img{width:140px}
+.csr-co{font-size:0.6563rem;color:#52606D}
+.csr-bar.blue{font-size:0.9375rem;letter-spacing:.06em;text-transform:uppercase;padding:6px 0}
+.csr-meta{display:flex;justify-content:space-between;gap:12px;padding:5px 2px;font-size:0.75rem;color:#334E68;border-bottom:1px solid #D7E3F1;margin-bottom:6px}
+.csr-info{border-radius:4px}
+.csr-info>div{padding:5px 10px}
+.csr-bar.orange{background:#F7C9A0;height:8px;margin:4px 0 8px;border-radius:2px}
+.csr-t{border-color:#D7E3F1}
+.csr-t td,.csr-t th{border-color:#D7E3F1;padding:3px 7px}
+.csr-t td{color:#1F2933}
+.csr-t th.csr-h{color:#1F5FA8;font-size:0.8438rem;letter-spacing:.04em;text-transform:uppercase;padding:6px 0 4px}
+.csr-sub th{background:#EEF4FB;color:#334E68;font-size:0.75rem}
+.csr-hw tr:not(.csr-sub) td:first-child{font-weight:500}
+.csr-note{padding:6px 10px;border:1px solid #D7E3F1;border-radius:4px;background:#FAFCFE}
+.csr-note b{color:#1F5FA8}
+.csr-sh{background:#1F5FA8;color:#fff;font-size:0.75rem;letter-spacing:.05em;text-transform:uppercase;padding:4px 8px}
+.csr-sg{height:54px;border-bottom:1px solid #9AA5B1}
+.csr-sd{text-align:center;font-size:0.6875rem;color:#52606D;margin-top:2px}
+.csr-foot{margin-top:18px;padding-top:6px;border-top:1px solid #D7E3F1;text-align:center;font-size:0.6563rem;color:#829AB1}
