@@ -1309,7 +1309,7 @@ textarea,input,select{border-radius:14px}
 /* หน้างาน: แยกแท็บยังไม่เสร็จ/เสร็จแล้ว · แท็บเสร็จแล้วไม่ต้องมีตัวกรองสถานะ */
 .tlbar.no-state .statesel{display:none}
 /* จอกว้าง: เนื้อหาขยายตามจอและอยู่กลางพื้นที่ที่เหลือหลังแถบเมนู (สูงสุด 1480px) */
-@media (min-width:1200px){.pg-home,.pg-home:has(.hm-side){max-width:1480px;margin:0 auto}.page{padding-left:32px;padding-right:32px}}
+@media (min-width:1200px){.pg-home,.pg-home:has(.hm-side){max-width:1480px;margin:0 auto}.page{max-width:1280px;margin:0 auto;padding-left:32px;padding-right:32px}}   /* หน้ารายการจำกัดความกว้างอ่านง่ายที่ 1280px กลางจอ */
 /* การ์ดงาน: ป้ายหดได้ (ตัด … ) เพื่อให้ปุ่มดำเนินการอยู่ในการ์ดเสมอ — กันป้ายดันปุ่มล้นขอบ */
 .tcard .tc-f .tag{min-width:0;flex:0 1 auto}
 .tcard .tc-f .btn{margin-left:auto}
