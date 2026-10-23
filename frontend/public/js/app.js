@@ -1433,7 +1433,7 @@ function suggestHours(tk) {
 }
 /* เช็กลิสต์งาน MA ตามใบ Customer Service Report: อุปกรณ์ระบบ + เครื่องผู้ใช้ — เฉพาะลูกค้าสัญญา MA */
 const PC_ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8];   // แถวเครื่องผู้ใช้ตามใบ CSR
-const MA_HW = ['Firewall', 'Server', 'Switch', 'NAS', 'UPS', 'CCTV', 'Printers', 'Router ISP', 'Wireless AP'];
+const MA_HW = ['Firewall', 'Server', 'Switch', 'NAS', 'UPS', 'CCTV', 'Printers', 'Router ISP', 'Wireless AP', 'Backup'];
 const isMA = isMAJob;
 const maForm = tk => !isMA(tk) ? '' : `<div class="rs-b1"><div class="fl">เช็กลิสต์ MA — อุปกรณ์ระบบ</div>
   <div class="card ma-box">${MA_HW.map((h, i) => `<div class="ma-row"><label><input type="checkbox" id="mhw${i}"> ${h}</label><input id="mhn${i}" placeholder="หมายเหตุ" maxlength="200" aria-label="หมายเหตุ ${h}"></div>`).join('')}</div>

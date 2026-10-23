@@ -1283,3 +1283,6 @@ textarea,input,select{border-radius:14px}
 .csr-info>div>div{padding:5px 10px;border-bottom:2px solid #fff}
 /* โลโก้ใบรายงาน MA: ตามสัดส่วนจริงของไฟล์ (ไม่ใช้ความสูงจากแอตทริบิวต์ 44px) */
 .csr-top img{width:118px;height:auto}
+/* ใบรายงาน MA: โลโก้ใหญ่ขึ้น · หัวตารางส่วนอุปกรณ์เป็นพื้นฟ้าอ่อน (อ่อนกว่าแถบหัวเรื่อง) */
+.csr-top img{width:140px;height:auto}
+.csr-t th.csr-h{background:#E6F0FB}
