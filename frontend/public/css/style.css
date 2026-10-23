@@ -1297,3 +1297,7 @@ textarea,input,select{border-radius:14px}
 /* ตัวเลขแจ้งเตือนบนแท็บ/กระดิ่งและปุ่มเล็กในรายการ: ขั้นต่ำ 11px (กฎเดิมเจาะจงกว่าจึงต้องซ้ำที่นี่) */
 .tab .bdg,.tbdg{font-size:11px}
 .btn.soft.sm{font-size:11px}
+/* ตรวจทั้งเว็บ: ป้ายสั้น (แท็ก ป้ายสถานะ ปุ่ม ชื่อแท็บ ไทล์) ไม่ตัดคำกลางคำ — ถ้าไม่พอที่ให้ตัดด้วย … */
+.tag,.pill,.tile s,.sortbtn,.ttabs button,.tk-tabs button,.fold-t{white-space:nowrap}
+.btn.sm,.btn.soft.sm{white-space:nowrap}
+.tag{max-width:100%;overflow:hidden;text-overflow:ellipsis}
