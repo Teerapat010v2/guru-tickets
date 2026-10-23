@@ -2129,7 +2129,7 @@ function execHtml() {
   const kpi = (v, l) => `<div class="xk"><b>${v}</b><span>${l}</span></div>`;
   return `<div class="xkpis">${kpi(open.length, 'งานเปิดอยู่')}${kpi(overdue.length, 'เกินกำหนด')}${kpi(done.length, 'เสร็จในช่วงนี้')}${kpi(avgDays == null ? '–' : num(avgDays) + ' วัน', 'เวลาเฉลี่ยถึงปิดงาน')}${kpi(rate ? '★ ' + num(rate) : '–', 'ความพึงพอใจ')}${kpi(maDone == null ? '–' : maDone + '%', 'งาน MA ปิดแล้ว')}</div>
   <div class="xcols">
-    <div class="xcard"><h3>ต้องดูแล</h3>${attention.map(([l, n]) => `<div class="xrow ${n ? 'hot' : ''}"><span>${l}</span><b>${n}</b></div>`).join('')}</div>
+    <div class="xcard ${attention.some(([, n]) => n) ? 'alert' : ''}"><h3>ต้องดูแล</h3>${attention.map(([l, n]) => `<div class="xrow ${n ? 'hot' : ''}"><span>${l}</span><b>${n}</b></div>`).join('')}</div>
     <div class="xcard"><h3>สถานะงานตอนนี้</h3>${bl(stat, 'ยังไม่มีงาน')}</div>
     <div class="xcard"><h3>อายุงานที่ยังไม่ปิด</h3>${bl(ages, 'ไม่มีงานค้าง')}</div>
     <div class="xcard"><h3>8 สัปดาห์ล่าสุด</h3><div class="xchart">${weeks.map(w => `<div class="xcol"><div class="xbars"><i class="c" style="height:${w.created / wmax * 100}%"></i><i class="d" style="height:${w.closed / wmax * 100}%"></i></div><small>${w.label}</small></div>`).join('')}</div><p class="xleg"><i class="c"></i>เปิดใหม่ <i class="d"></i>เสร็จแล้ว</p></div>
