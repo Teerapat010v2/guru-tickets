@@ -78,7 +78,7 @@ const PERMISSION_MATRIX = [
   ['แจ้งปัญหาใหม่',               { customer: 1, technician: 0, team_leader: 1, admin: 1 }],
   ['เพิ่ม / ลบช่าง',               { customer: 0, technician: 0, team_leader: 1, admin: 1 }],
   ['ดูโปรเจกต์',                   { customer: 'ของบริษัท', technician: 'ที่รับผิดชอบ', team_leader: 1, admin: 1 }],
-  ['อนุมัติพนักงานใหม่ของบริษัท',   { customer: 'ตัวแทนบริษัท', technician: 0, team_leader: 0, admin: 0 }],
+  ['อนุมัติพนักงานใหม่ของบริษัท',   { customer: 'Contact Person', technician: 0, team_leader: 0, admin: 0 }],
   ['เห็นงาน',                     { customer: 'ของบริษัท', technician: 'ของตัวเอง', team_leader: 'ทั้งหมด', admin: 'ทั้งหมด' }],
   ['มอบหมายงาน',                  { customer: 0, technician: 0, team_leader: 'ในทีม', admin: 1 }],
   ['เปลี่ยนสถานะงาน',             { customer: 0, technician: 'งานของตัวเอง', team_leader: 1, admin: 1 }],

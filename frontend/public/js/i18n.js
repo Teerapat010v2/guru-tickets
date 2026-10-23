@@ -40,7 +40,7 @@ const EN = {
 
   /* บทบาท */
   'ลูกค้า': 'Customer', 'ช่างเทคนิค': 'Technician', 'หัวหน้าทีม': 'Team leader', 'ผู้ดูแลระบบ': 'Administrator',
-  'ช่าง': 'Technician', 'ตัวแทนบริษัท': 'Company representative', 'ทีมบริการภาคสนาม': 'Field service team',
+  'ช่าง': 'Technician', 'Contact Person': 'Contact person', 'ทีมบริการภาคสนาม': 'Field service team',
   'ผู้ใช้ตามบทบาท': 'Users by role', 'ตารางสิทธิ์ตามบทบาท': 'Permissions by role', 'ผู้ใช้ในระบบ': 'Users',
 
   /* เข้าสู่ระบบ */
@@ -49,7 +49,7 @@ const EN = {
   'Guru IT Service Desk · สำหรับลูกค้า': 'Guru IT Service Desk · for customers',
   'อีเมลที่ลงทะเบียน': 'Registered email', 'เข้าสู่ระบบสำหรับช่าง / เจ้าหน้าที่': 'Sign in as technician / staff',
   'กลับไปเข้าสู่ระบบลูกค้า': 'Back to customer sign-in', 'กลับไปหน้าเข้าสู่ระบบ': 'Back to sign-in', 'ยังไม่มีบัญชี?': 'No account yet?',
-  'เปิดลิงก์สมัครที่ได้จากตัวแทนบริษัท หรือค้นหาบริษัทของคุณ': 'Open the invite link from your company representative, or search for your company',
+  'เปิดลิงก์สมัครที่ได้จากContact Person หรือค้นหาบริษัทของคุณ': 'Open the invite link from your contact person, or search for your company',
   'รหัส หรือชื่อบริษัท': 'Company code or name', 'สมัคร': 'Sign up', 'สมัครใช้งาน': 'Sign up',
   'เริ่มต้นใช้งาน': 'Get started', 'สร้างบัญชีผู้ดูแลระบบคนแรก': 'Create the first administrator account',
   'สร้างบัญชีและเข้าใช้งาน': 'Create account and sign in', 'สร้างผู้ดูแลระบบคนแรก': 'Created the first administrator',
@@ -59,11 +59,11 @@ const EN = {
   'อีเมลนี้มีในระบบแล้ว': 'That email is already in use',
   'อีเมลนี้เป็นบัญชีลูกค้า — กด': 'That email is a customer account — press',
   'อีเมลนี้เป็นบัญชีเจ้าหน้าที่ — กด': 'That email is a staff account — press',
-  'ไม่พบบัญชีของอีเมลนี้ — สมัครด้วยลิงก์จากตัวแทนบริษัท หรือรอการอนุมัติ': 'No account for that email — sign up with the invite link from your company representative, or wait for approval',
+  'ไม่พบบัญชีของอีเมลนี้ — สมัครด้วยลิงก์จากContact Person หรือรอการอนุมัติ': 'No account for that email — sign up with the invite link from your contact person, or wait for approval',
   'ไม่พบบัญชีเจ้าหน้าที่ของอีเมลนี้ — ติดต่อหัวหน้าทีมหรือผู้ดูแลระบบ': 'No staff account for that email — contact your team leader or an administrator',
   'เข้าใช้งานในฐานะ': 'Signed in as', 'ยืนยันตัวตนด้วยการเข้าสู่ระบบ': 'Identity confirmed by sign-in',
   'พิมพ์รหัส หรือชื่อบริษัทอย่างน้อย 3 ตัวอักษร': 'Enter the company code, or at least 3 letters of the name',
-  'ไม่พบบริษัท — ตรวจชื่ออีกครั้ง หรือขอลิงก์จากตัวแทนบริษัท': 'Company not found — check the name, or ask your representative for a link',
+  'ไม่พบบริษัท — ตรวจชื่ออีกครั้ง หรือขอลิงก์จากContact Person': 'Company not found — check the name, or ask your representative for a link',
   'แตะเพื่อสมัครในนามบริษัทนี้': 'Tap to sign up with this company',
 
   /* สมัคร / อนุมัติสมาชิก */
@@ -71,16 +71,16 @@ const EN = {
   'เบอร์โทร': 'Phone', 'โทร': 'Phone', 'ทำงานที่': 'Works at', 'รูปของคุณ (ไม่บังคับ)': 'Your photo (optional)',
   'รูปของคุณ': 'Your photo', 'เปลี่ยนรูป': 'Change photo', 'รูปโปรไฟล์': 'Profile photo',
   'ส่งคำขอ': 'Send request', 'ส่งคำขอแล้ว': 'Request sent', 'กลับหน้าเข้าสู่ระบบ': 'Back to sign-in',
-  'ตัวแทนบริษัทจะยืนยันว่าคุณเป็นพนักงานจริง ก่อนเข้าใช้งาน': 'Your company representative will confirm you work there before you get access',
+  'Contact Personจะยืนยันว่าคุณเป็นพนักงานจริง ก่อนเข้าใช้งาน': 'Your contact person will confirm you work there before you get access',
   'จะยืนยันว่าคุณเป็นพนักงานจริง': 'will confirm that you work there',
   'เมื่ออนุมัติแล้วคุณจะเข้าใช้งานได้ทันที': 'Once approved you can sign in right away',
   'ตัวแทนของ': 'The representative of', 'ลิงก์สมัคร': 'Invite link',
-  'ลิงก์สมัครไม่ถูกต้อง — ขอลิงก์ใหม่จากตัวแทนบริษัทของคุณ': 'Invalid invite link — ask your company representative for a new one',
+  'ลิงก์สมัครไม่ถูกต้อง — ขอลิงก์ใหม่จากContact Personของคุณ': 'Invalid invite link — ask your contact person for a new one',
   'คำขอเข้าใช้งาน': 'Access requests', 'คำขอเข้าใช้งานใหม่': 'New access request', 'ขอเข้าใช้งานในนาม': 'requests access for',
   'ยอมรับ': 'Accept', 'ปฏิเสธ': 'Reject', 'ปฏิเสธคำขอแล้ว': 'Request rejected', 'เข้าใช้งานได้แล้ว': 'can now sign in',
   'สมาชิกใหม่': 'new member', 'อนุมัติ': 'Approve', 'อนุมัติไม่ได้:': 'Cannot approve:',
   '— กดปฏิเสธ แล้วให้สมัครด้วยอีเมลอื่น': '— reject it and ask them to sign up with another email',
-  'อีเมล/เบอร์นี้ส่งคำขอแล้ว รอตัวแทนบริษัทอนุมัติ': 'That email or phone already has a request waiting for approval',
+  'อีเมล/เบอร์นี้ส่งคำขอแล้ว รอContact Personอนุมัติ': 'That email or phone already has a request waiting for approval',
   'ชวนพนักงานเข้าใช้งาน': 'Invite staff', 'ส่งลิงก์สมัคร — คุณเป็นผู้อนุมัติ': 'Send an invite link — you approve the requests',
   'ส่งลิงก์นี้ให้พนักงาน (เช่นทาง LINE) — เมื่อมีคนสมัคร คำขอจะขึ้นที่หน้าหลักของคุณให้กดยอมรับ': 'Send this link to your staff (for example on LINE) — requests appear on your home page for you to accept',
   'แชร์ลิงก์': 'Share link', 'คัดลอกลิงก์': 'Copy link', 'คัดลอกลิงก์แล้ว — ส่งให้พนักงานได้เลย': 'Link copied — send it to your staff',
@@ -276,10 +276,10 @@ const EN = {
   'กรุณากรอกชื่อบริษัทลูกค้า': 'Please enter the customer company name', 'รูปแบบสัญญา': 'Contract type',
   'สัญญาดูแลรายปี (MA)': 'Annual maintenance (MA)', 'บริการรายครั้ง': 'Pay per call',
   'ผู้ติดต่อหลัก': 'Main contact', 'ผู้ติดต่อ': 'Contact', 'ผู้ติดต่อ:': 'Contact:', 'ผู้ติดต่อที่สถานที่': 'Site contact',
-  'อีเมลตัวแทนบริษัท': 'Company representative’s email',
+  'อีเมลContact Person': 'Contact person’s email',
   'ผู้ติดต่อหลักใช้อีเมลนี้เข้าระบบ และอนุมัติพนักงาน': 'The main contact signs in with this email and approves staff',
-  'กรุณากรอกชื่อผู้ติดต่อหลัก (ตัวแทนบริษัท)': 'Please enter the main contact (company representative)',
-  'เพิ่มตัวแทนบริษัท': 'Added a company representative', 'แล้ว — ตัวแทนเข้าระบบด้วย': '— the representative signs in with',
+  'กรุณากรอกชื่อผู้ติดต่อหลัก (Contact Person)': 'Please enter the main contact (contact person)',
+  'เพิ่มContact Person': 'Added a contact person', 'แล้ว — ตัวแทนเข้าระบบด้วย': '— the representative signs in with',
   'สถานที่ที่ดูแล': 'Sites we look after', 'สถานที่แรก': 'First site', 'เพิ่มสถานที่': 'Add site',
   'แก้ไขสถานที่': 'Edit site', 'ชื่อสถานที่': 'Site name', 'บันทึกสถานที่แล้ว': 'Site saved',
   'เช่น สำนักงานใหญ่': 'e.g. Head office', 'เช่น สาขาบางนา': 'e.g. Bangna branch',
@@ -367,9 +367,9 @@ const EN = {
   'บันทึกรหัสผ่านใหม่': 'Save new password', 'กลับหน้าเข้าสู่ระบบ': 'Back to sign in', 'รหัสผ่านทั้งสองช่องไม่ตรงกัน': 'The two passwords do not match',
   'ตั้งรหัสผ่านใหม่แล้ว — เข้าสู่ระบบด้วยรหัสใหม่ได้เลย': 'Password updated — sign in with the new password',
   'ลิงก์รีเซ็ตไม่ถูกต้องหรือหมดอายุ/ใช้ไปแล้ว — ขอลิงก์ใหม่จากหน้าเข้าสู่ระบบ': 'The reset link is invalid, expired or already used — request a new one from the sign-in page',
-  'ลงชื่อเข้าใช้': 'Request access', 'รหัสบริษัท': 'Company ID', 'ขอรหัสจากตัวแทนบริษัทของคุณ': 'Ask your company representative for the ID',
+  'ลงชื่อเข้าใช้': 'Request access', 'รหัสบริษัท': 'Company ID', 'ขอรหัสจากContact Personของคุณ': 'Ask your contact person for the ID',
   'ถัดไป': 'Next', 'กรุณากรอกรหัสบริษัท': 'Please enter the company ID', 'ไม่พบรหัสบริษัทนี้ — ตรวจรหัสอีกครั้ง': 'Company ID not found — please check it',
-  'ลงชื่อเข้าใช้ครั้งแรกด้วยรหัสบริษัท (ตัวแทนบริษัทของคุณยืนยันก่อนจึงใช้งานได้) หรือขอลิงก์สมัครจากตัวแทนบริษัท': 'First-time access with your company ID (your company representative must approve before you can sign in), or ask your representative for an invite link',
+  'ลงชื่อเข้าใช้ครั้งแรกด้วยรหัสบริษัท (Contact Personของคุณยืนยันก่อนจึงใช้งานได้) หรือขอลิงก์สมัครจากContact Person': 'First-time access with your company ID (your contact person must approve before you can sign in), or ask your representative for an invite link',
   'ตารางงาน MA': 'MA schedules', 'MA ประจำเดือน': 'Monthly MA', 'เพิ่มตารางงาน MA': 'Add MA schedule', 'แก้ไขตารางงาน MA': 'Edit MA schedule',
   'ชื่องาน': 'Task name', 'รายละเอียด (ช่างเห็น)': 'Description (visible to technicians)', 'วันที่ของเดือน': 'Day of month', 'เวลาเริ่ม': 'Start time',
   'ทุกสถานที่': 'All sites', 'ผู้รับผิดชอบ (ช่าง)': 'Responsible technician', 'ยังไม่กำหนด': 'Not assigned', 'ความสำคัญ': 'Priority',
@@ -381,9 +381,9 @@ const EN = {
   'วันที่ของเดือนต้องเป็น 1–31': 'Day of month must be 1–31', 'ยังไม่ได้รัน migration ล่าสุด (004–006) ในฐานข้อมูล (ดู TODO.md)': 'Latest database migrations (004–006) have not been run yet (see TODO.md)', 'ชื่อเล่น (แสดงแทนชื่อเต็มในที่แคบ)': 'Nickname (shown instead of the full name where space is tight)',
   'ไม่มีงานที่ถึงกำหนดและยังไม่ได้สร้าง': 'No due jobs left to create',
 
-  'ส่งคำขอแล้ว — ตัวแทนบริษัทของคุณจะยืนยัน เมื่อยืนยันแล้วเข้าสู่ระบบด้วยอีเมลและรหัสผ่านที่ตั้งไว้': 'Request sent — your company representative will confirm it. Once confirmed, sign in with your email and password.',
+  'ส่งคำขอแล้ว — Contact Personของคุณจะยืนยัน เมื่อยืนยันแล้วเข้าสู่ระบบด้วยอีเมลและรหัสผ่านที่ตั้งไว้': 'Request sent — your contact person will confirm it. Once confirmed, sign in with your email and password.',
   'เบอร์โทร (ไม่บังคับ)': 'Phone (optional)', 'รหัสผ่านที่ใช้เข้าระบบ (อย่างน้อย 8 ตัว)': 'Password for signing in (at least 8 characters)',
-  'ตัวแทนบริษัทจะยืนยันว่าคุณเป็นพนักงานจริงก่อนเข้าใช้งาน': 'Your company representative will confirm you are an employee before you can sign in',
+  'Contact Personจะยืนยันว่าคุณเป็นพนักงานจริงก่อนเข้าใช้งาน': 'Your contact person will confirm you are an employee before you can sign in',
 
   'ความสำคัญ': 'Priority', 'วันที่แจ้ง · เก่าสุดก่อน': 'Submitted · oldest first',
 
@@ -406,17 +406,20 @@ const EN = {
   /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
   'ชื่อลูกค้า': 'Customer', 'สถานที่ปฏิบัติงาน': 'Service location', 'โทรศัพท์': 'Telephone', 'วันที่ได้รับแจ้ง': 'Date received', 'ระดับความสำคัญ': 'Priority level', 'ปัญหาที่ได้รับแจ้ง': 'Reported issue', 'อุปกรณ์ / อะไหล่ที่ใช้ในการปฏิบัติงาน': 'Equipment / spare parts used', 'ระยะเวลาปฏิบัติงาน': 'Duration of work', 'แล้วเสร็จเมื่อ': 'Completed on', 'ยืนยันตัวตนผ่านบัญชีผู้ใช้ของระบบ': 'Identity verified through the system user account', 'ปิดงานโดยไม่มีลายมือชื่อผู้รับบริการ': 'Closed without the customer’s signature', 'อยู่ระหว่างรอลงนามรับงาน': 'Awaiting signature of acceptance', 'ลงนามรับงานด้วยลายมืออิเล็กทรอนิกส์ ณ สถานที่ปฏิบัติงาน': 'Signed electronically on site', 'ลงนามรับงานทางอิเล็กทรอนิกส์ผ่านระบบ': 'Signed electronically through the system', 'หมายเหตุ: ปิดงานโดยไม่มีลายมือชื่อผู้รับบริการ — เหตุผล:': 'Note: closed without the customer’s signature — reason:', 'เอกสารฉบับนี้จัดทำโดยระบบ': 'This document was generated by the', 'สถานะเอกสาร': 'Document status', 'ผู้รับบริการลงนามรับงานแล้ว': 'Service acceptance signed by the customer', 'อยู่ระหว่างรอผู้รับบริการลงนามรับงาน': 'Awaiting the customer’s signature of acceptance', 'วันที่จัดพิมพ์': 'Printed on',
   /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
-  'พิมพ์รหัสผ่านอีกครั้ง': 'Retype the password', 'รหัสผ่านสองช่องไม่ตรงกัน': 'The two passwords do not match', 'คัดลอก': 'Copy', 'คัดลอกรหัสบริษัทแล้ว': 'Company code copied', 'กดค้างที่รหัสเพื่อคัดลอก': 'Press and hold the code to copy it', 'รหัสบริษัท — พนักงานที่ไม่ได้ใช้ลิงก์ ใส่รหัสนี้ตอนกด "ลงชื่อเข้าใช้"': 'Company code — employees who do not use the link enter this code when they press "Sign in"', 'ตัวแทนบริษัท (หัวหน้าพนักงาน)': 'Company representative (head of employees)', 'พนักงาน': 'Employee', 'รอยืนยัน': 'Pending approval', 'ยังไม่มีพนักงานในระบบ — ให้ตัวแทนบริษัทส่งลิงก์ชวนหรือแจ้งรหัสบริษัท': 'No employees in the system yet — ask the company representative to send the invitation link or share the company code',
+  'พิมพ์รหัสผ่านอีกครั้ง': 'Retype the password', 'รหัสผ่านสองช่องไม่ตรงกัน': 'The two passwords do not match', 'คัดลอก': 'Copy', 'คัดลอกรหัสบริษัทแล้ว': 'Company code copied', 'กดค้างที่รหัสเพื่อคัดลอก': 'Press and hold the code to copy it', 'รหัสบริษัท — พนักงานที่ไม่ได้ใช้ลิงก์ ใส่รหัสนี้ตอนกด "ลงชื่อเข้าใช้"': 'Company code — employees who do not use the link enter this code when they press "Sign in"', 'พนักงาน': 'Employee', 'รอยืนยัน': 'Pending approval', 'ยังไม่มีพนักงานในระบบ — ให้Contact Personส่งลิงก์ชวนหรือแจ้งรหัสบริษัท': 'No employees in the system yet — ask the contact person to send the invitation link or share the company code',
   /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
   'สร้างงาน MA ประจำเดือน': 'Create monthly MA job', 'ทำทุกวันที่': 'Every month on day', 'ช่างผู้รับผิดชอบ': 'Responsible technician', 'ยังไม่กำหนด (มอบหมายทีหลังได้)': 'Not set (can be assigned later)', 'ชื่องาน (ตั้งให้อัตโนมัติ แก้ได้)': 'Job name (filled in automatically, editable)', 'ตัวเลือกเพิ่มเติม': 'More options', 'สร้างงานของเดือนนี้ทันที (ถ้าถึงวันที่กำหนดแล้ว)': 'Create this month\'s job now (if the day has been reached)', 'สร้าง': 'Create',
   /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
   'พาร์ทเนอร์': 'Partners', 'ลูกค้า / พาร์ทเนอร์': 'Customers / partners', 'บริษัทลูกค้าและพาร์ทเนอร์': 'Customer companies and partners', 'พาร์ทเนอร์ คือผู้ที่นำงานมาให้เรา · บริษัทลูกค้า คือที่ที่เราไปให้บริการ (เช่น งาน MA)': 'A partner is someone who brings us work · a customer company is where we provide the service (e.g. MA jobs)', 'ยังไม่มีพาร์ทเนอร์ — กด + เพื่อเพิ่ม': 'No partners yet — press + to add one', 'เพิ่มพาร์ทเนอร์': 'Add partner', 'แก้ไขพาร์ทเนอร์': 'Edit partner', 'กรุณากรอกชื่อพาร์ทเนอร์': 'Please enter the partner name', 'บันทึกแล้ว': 'Saved', 'ลบแล้ว': 'Deleted',
+  /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
+  'อุปกรณ์': 'Equipment', 'อุปกรณ์ของบริษัท': 'Company equipment', 'คอมพิวเตอร์ตั้งโต๊ะ': 'Desktop computer', 'โน้ตบุ๊ก': 'Laptop', 'อุปกรณ์เครือข่าย': 'Network equipment', 'เซิร์ฟเวอร์': 'Server', 'ใช้งานอยู่': 'In use', 'ซ่อม': 'Under repair', 'เลิกใช้': 'Retired', 'ยังไม่มีข้อมูลอุปกรณ์': 'No equipment recorded yet', 'ไม่มีรายการในหมวดนี้': 'No items in this category', 'เพิ่มอุปกรณ์': 'Add equipment', 'แก้ไขอุปกรณ์': 'Edit equipment', 'ยี่ห้อ / รุ่น': 'Brand / model', 'ผู้ใช้งาน': 'User', 'ใครใช้เครื่องนี้': 'Who uses this device', 'กรุณากรอกยี่ห้อ / รุ่น': 'Please enter the brand / model', 'ดูอย่างเดียว': 'view only', 'ไม่ระบุ': 'Not specified',
 };
 
 /* คำสั้นแปลเฉพาะทั้งก้อน · ส่วนที่ประกอบจากตัวเลข ("5 งาน" "2 วัน") ใช้กฎด้านล่างแทน */
 for (const k of Object.keys(EN)) if (k.replace(/[^฀-๿]/g, '').length <= 5) WHOLE_ONLY.add(k);
 const RULES = [
   [/แจ้ง (?=เมื่อ|\d+ (?:นาที|ชั่วโมง|วัน))/g, 'reported '],
+  [/ผู้ใช้: /g, 'User: '], [/— รวม /g, '— total '], [/(\d+) รายการ/g, '$1 items'],
   [/(\d+) พาร์ทเนอร์ที่นำงานมาให้/g, '$1 partners who bring us work'],
   [/ค้างส่งอีเมลยืนยัน (\d+) งาน — กดเพื่อส่ง/g, '$1 job(s) still need the confirmation email — tap to send'], [/ค้างส่งอีเมลยืนยัน \((\d+)\)/g, 'Confirmation emails pending ($1)'], [/ยังค้างอีก (\d+) งาน/g, '$1 more job(s) pending'],
   [/(^|· )พนักงาน(?= ·|$)/g, '$1Employee'],

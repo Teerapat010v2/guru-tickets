@@ -271,7 +271,7 @@ http.createServer(async (req, res) => {
         return send(res, 401, { error: 'bad_credentials' });
       }
       failedLogins.delete(e);
-      // บัญชีที่ยังรอตัวแทนบริษัทยอมรับ: บอกให้รอเฉพาะเมื่อรหัสถูก จึงไม่เปิดเผยว่าอีเมลไหนมีบัญชี
+      // บัญชีที่ยังรอContact Personยอมรับ: บอกให้รอเฉพาะเมื่อรหัสถูก จึงไม่เปิดเผยว่าอีเมลไหนมีบัญชี
       if (u.removed) {
         const { rowCount } = await pool.query("select 1 from join_requests where email = $1 and customer_id = $2 and status = 'pending'", [e, u.customer_id]);
         return send(res, rowCount ? 403 : 401, { error: rowCount ? 'pending_approval' : 'bad_credentials' });
@@ -367,9 +367,9 @@ http.createServer(async (req, res) => {
         pool.query('select id, name, contract, contact, phone, email from customers order by name'),
         pool.query('select id, customer_id, name, address, contact, phone, lat, lng from sites order by id'),
       ]);
-      // คำขอสมัครที่รออนุมัติ: เฉพาะตัวแทนบริษัทนั้น
+      // คำขอสมัครที่รออนุมัติ: เฉพาะContact Personนั้น
       const joinCols = 'id, customer_id, site_id, name, email, phone, photo_id, at';
-      const joins = isManager(me)   // ผู้ดูแล/หัวหน้าทีม: เห็นคำขอที่รอยืนยันของทุกบริษัท (ดูเท่านั้น) · ตัวแทนบริษัท: เฉพาะบริษัทตัวเอง
+      const joins = isManager(me)   // ผู้ดูแล/หัวหน้าทีม: เห็นคำขอที่รอยืนยันของทุกบริษัท (ดูเท่านั้น) · Contact Person: เฉพาะบริษัทตัวเอง
         ? (await pool.query(`select ${joinCols} from join_requests where status = 'pending' order by at`)).rows
         : me.role === 'customer' && me.approver
           ? (await pool.query(`select ${joinCols} from join_requests where customer_id = $1 and status = 'pending' order by at`, [me.customer_id])).rows : [];
@@ -439,7 +439,14 @@ http.createServer(async (req, res) => {
       // พาร์ทเนอร์ (ผู้นำงานมาให้): ผู้ดูแล/หัวหน้าทีมเท่านั้น · ตารางมาจาก migration 009 (ยังไม่รัน = รายการว่าง)
       let partners = [];
       if (isManager(me)) { try { partners = (await pool.query('select id, name, contact, phone, email, note from partners where not removed order by name')).rows; } catch (err) { if (err.code !== '42P01') throw err; } }
-      return send(res, 200, { me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners });
+      // อินเวนเทอรี่: ทีมงานเห็นทุกบริษัท · Contact Person เห็นเฉพาะบริษัทตัวเอง (ตารางจาก migration 010)
+      let assets = [];
+      try {
+        const cols = 'id, customer_id as customer, site_id as site, type, name, serial, used_by as "usedBy", status, note';
+        if (isStaff(me)) assets = (await pool.query(`select ${cols} from assets where not removed order by customer_id, type, name`)).rows;
+        else if (me.role === 'customer' && me.approver) assets = (await pool.query(`select ${cols} from assets where customer_id = $1 and not removed order by type, name`, [me.customer_id])).rows;
+      } catch (err) { if (err.code !== '42P01') throw err; }
+      return send(res, 200, { me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners, assets });
     }
     if (req.method === 'POST' && req.url === '/api/tickets') {
       const me = await currentUser(req);
@@ -815,7 +822,7 @@ http.createServer(async (req, res) => {
     if (userUrl) {
       const me = await currentUser(req);
       if (!me) return send(res, 401, { error: 'not_signed_in' });
-      // ตัวแทนบริษัท (approver) เพิ่มพนักงานของบริษัทตัวเองได้ทันที — ไม่แก้ไข/ลบ และห้ามเลือกบริษัทอื่น
+      // Contact Person (approver) เพิ่มพนักงานของบริษัทตัวเองได้ทันที — ไม่แก้ไข/ลบ และห้ามเลือกบริษัทอื่น
       const rep = me.role === 'customer' && !!me.approver;
       if (me.role !== 'admin' && !canManageTeam(me) && !rep) return send(res, 403, { error: 'forbidden' });
       const id = userUrl[1];
@@ -831,7 +838,7 @@ http.createServer(async (req, res) => {
       // หัวหน้าทีมเพิ่มช่างได้เฉพาะเข้าทีมตัวเอง
       const team = isTech || role === 'team_leader' ? (me.role === 'admin' ? String(b.team ?? '').trim().slice(0, 20) : me.team) || 'T1' : null;
       const skills = isTech && Array.isArray(b.skills) ? [...new Set(b.skills.filter(k => CATEGORIES.includes(k)))] : [];
-      const approver = role === 'customer' && b.approver === true;   // ตัวแทนบริษัท: อนุมัติพนักงานของบริษัทตัวเองได้
+      const approver = role === 'customer' && b.approver === true;   // Contact Person: อนุมัติพนักงานของบริษัทตัวเองได้
       const removed = b.removed === true;
       const photos = parsePhotos(b.photo ? [b.photo] : [], 1);
       if (photos === null) return send(res, 400, { error: 'invalid_photo' });
@@ -891,6 +898,29 @@ http.createServer(async (req, res) => {
         throw err;
       }
     }
+    // อินเวนเทอรี่อุปกรณ์ของบริษัทลูกค้า: POST /api/assets = เพิ่ม · /api/assets/:id = แก้ไข/ลบ (ทีมงานทุกบทบาทจัดการได้)
+    const assetUrl = req.method === 'POST' && (req.url === '/api/assets' ? [] : req.url.match(/^\/api\/assets\/(A[0-9a-f]{8})$/));
+    if (assetUrl) {
+      const me = await currentUser(req);
+      if (!me) return send(res, 401, { error: 'not_signed_in' });
+      if (!isStaff(me)) return send(res, 403, { error: 'forbidden' });
+      const b = await readJson(req), id = assetUrl[1] ?? null, clip = (v, n) => String(v ?? '').trim().slice(0, n);
+      const type = String(b.type ?? ''), status = String(b.status ?? 'active'), name = clip(b.name, 100), customerId = String(b.customerId ?? '');
+      if (!['computer', 'laptop', 'printer', 'network', 'server', 'cctv', 'other'].includes(type)) return send(res, 400, { error: 'invalid_category' });
+      if (!['active', 'repair', 'retired'].includes(status)) return send(res, 400, { error: 'invalid_status' });
+      if (!name) return send(res, 400, { error: 'invalid_name' });
+      const siteId = b.siteId ? String(b.siteId) : null;
+      if (siteId && !(await pool.query('select 1 from sites where id = $1 and customer_id = $2', [siteId, customerId])).rowCount) return send(res, 400, { error: 'invalid_site' });
+      const vals = [type, name, clip(b.serial, 60), clip(b.usedBy, 100), status, clip(b.note, 500), siteId];
+      try {
+        if (id) {
+          const r = await pool.query('update assets set type = $2, name = $3, serial = $4, used_by = $5, status = $6, note = $7, site_id = $8, removed = $9 where id = $1 and customer_id = $10', [id, ...vals, b.removed === true, customerId]);
+          if (!r.rowCount) return send(res, 404, { error: 'not_found' });
+        } else await pool.query('insert into assets (id, customer_id, type, name, serial, used_by, status, note, site_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)', [`A${randomBytes(4).toString('hex')}`, customerId, ...vals]);
+      } catch (err) { if (err.code === '23503') return send(res, 400, { error: 'invalid_company' }); throw err; }
+      await audit(pool, me, id ? (b.removed === true ? 'ลบอุปกรณ์' : 'แก้ไขอุปกรณ์') : 'เพิ่มอุปกรณ์', `${name} (${customerId})`);
+      return send(res, 200, { ok: true });
+    }
     // พาร์ทเนอร์ = ผู้นำงานมาให้ (ชื่อ + ติดต่อ): POST /api/partners = เพิ่ม · /api/partners/:id = แก้ไข/ลบ
     const refUrl = req.method === 'POST' && (req.url === '/api/partners' ? [] : req.url.match(/^\/api\/partners\/(P[0-9a-f]{8})$/));
     if (refUrl) {
@@ -911,7 +941,7 @@ http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
     // บริษัทลูกค้า และสถานที่ — หัวหน้าทีม/ผู้ดูแล
-    // POST /api/customers = เพิ่ม (พร้อมสถานที่แรก และตัวแทนบริษัทถ้าระบุ) · /api/customers/:id = แก้ไข
+    // POST /api/customers = เพิ่ม (พร้อมสถานที่แรก และContact Personถ้าระบุ) · /api/customers/:id = แก้ไข
     // POST /api/customers/:id/sites = เพิ่มสถานที่ · /api/customers/:id/sites/:sid = แก้ไขสถานที่
     const custUrl = req.method === 'POST' && req.url.match(/^\/api\/customers(?:\/([\w-]{1,40})(?:\/sites(?:\/([\w-]{1,40}))?)?)?$/);
     if (custUrl) {
@@ -955,7 +985,7 @@ http.createServer(async (req, res) => {
             await c.query('insert into sites (id, customer_id, name, address, contact, phone) values ($1, $2, $3, $4, $5, $6)',
               [`S${randomBytes(4).toString('hex')}`, id, s.name, s.address, d.contact || null, d.phone || null]);
           }
-          // ตัวแทนบริษัท = บัญชีลูกค้าคนแรกของบริษัท (approver) เข้าระบบด้วยอีเมลและรหัสผ่านเริ่มต้นที่ตั้งให้
+          // Contact Person = บัญชีลูกค้าคนแรกของบริษัท (approver) เข้าระบบด้วยอีเมลและรหัสผ่านเริ่มต้นที่ตั้งให้
           const rep = txt(b.repEmail).toLowerCase(), repPw = String(b.repPassword ?? '');
           if (rep) {
             if (!EMAIL.test(rep)) return 'invalid_email';
@@ -1070,7 +1100,7 @@ http.createServer(async (req, res) => {
       });
       return ok ? send(res, 200, { ok: true }) : send(res, 404, { error: 'not_found' });
     }
-    // สมัครผ่านลิงก์ชวน: ผู้สมัครตั้งรหัสเอง บัญชีจะถูกปิดไว้ก่อนจนกว่าตัวแทนบริษัทจะยอมรับ
+    // สมัครผ่านลิงก์ชวน: ผู้สมัครตั้งรหัสเอง บัญชีจะถูกปิดไว้ก่อนจนกว่าContact Personจะยอมรับ
     // shortcut: ลิงก์ใช้รหัสบริษัทตรง ๆ — ระบบจริงควรใช้โทเคนที่ยกเลิก/หมดอายุได้
     const joinUrl = req.url.match(/^\/api\/join\/([\w-]{1,40})$/);
     if (joinUrl) {
@@ -1116,7 +1146,7 @@ http.createServer(async (req, res) => {
       const code = { ok: 200, join_pending: 409, join_busy: 429, email_taken: 409 }[out] ?? 400;
       return send(res, code, out === 'ok' ? { ok: true } : { error: out });
     }
-    // ตัวแทนบริษัทกดยอมรับ/ปฏิเสธคำขอสมัคร: ยอมรับ = เปิดบัญชีที่รอไว้ · ปฏิเสธ = ลบบัญชีที่รอไว้ (อีเมลจะใช้สมัครใหม่ได้)
+    // Contact Personกดยอมรับ/ปฏิเสธคำขอสมัคร: ยอมรับ = เปิดบัญชีที่รอไว้ · ปฏิเสธ = ลบบัญชีที่รอไว้ (อีเมลจะใช้สมัครใหม่ได้)
     const jrUrl = req.method === 'POST' && req.url.match(/^\/api\/join-requests\/(J[0-9a-f]{1,16})$/);
     if (jrUrl) {
       const me = await currentUser(req);

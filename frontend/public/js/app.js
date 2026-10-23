@@ -622,7 +622,7 @@ function ticketListHtml() {
 }
 function setFilter(k) { filter = k; renderAll(); }
 
-/* ---------- สมัครใช้งานจากลิงก์ชวนของตัวแทนบริษัท (?join=รหัสบริษัท) ---------- */
+/* ---------- สมัครใช้งานจากลิงก์ชวนของContact Person (?join=รหัสบริษัท) ---------- */
 let joinCid = null, joinInfo = null;
 let joinDraft = { name: '', email: '', phone: '', photo: null, password: '' }, joinDone = false;
 const validPhone = p => /^0\d{8,9}$/.test(p.replace(/[\s-]/g, ''));
@@ -637,7 +637,7 @@ const emailErr = (e, exceptId) => !validEmail(e) ? 'อีเมลไม่ถ�
 const approverOf = cid => Object.values(users).find(u => u.customer === cid && u.approver);
 function renderJoin() {
   const c = joinInfo;
-  if (!c) return `<div class="join">${empty('ลิงก์สมัครไม่ถูกต้อง — ขอลิงก์ใหม่จากตัวแทนบริษัทของคุณ', 'alert')}</div>`;
+  if (!c) return `<div class="join">${empty('ลิงก์สมัครไม่ถูกต้อง — ขอลิงก์ใหม่จากContact Personของคุณ', 'alert')}</div>`;
   if (joinDone) return `<div class="join"><div class="done"><div class="done-ic">${ic('check', 34, 3)}</div><h3>ส่งคำขอแล้ว</h3>
     <p class="hint">ตัวแทนของ ${esc(c.name)} จะยืนยันว่าคุณเป็นพนักงานจริง<br>เมื่อยืนยันแล้วให้เข้าสู่ระบบด้วยอีเมลและรหัสที่ตั้งไว้</p></div>
     <div class="row center"><button class="btn link" onclick="leaveJoin()">กลับหน้าเข้าสู่ระบบ</button></div></div>`;
@@ -653,7 +653,7 @@ function renderJoin() {
     ${c.sites.length > 1 ? `<label class="fl">ทำงานที่ <em>*</em><select id="jSite">${c.sites.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>` : ''}
     <div class="err" id="jErr" role="alert"></div>
     <button class="btn primary block" style="margin-top:18px" onclick="submitJoin()">ส่งคำขอ</button>
-    <p class="hint" style="text-align:center;margin-top:12px">ตัวแทนบริษัทจะยืนยันว่าคุณเป็นพนักงานจริง ก่อนเข้าใช้งาน</p>
+    <p class="hint" style="text-align:center;margin-top:12px">Contact Personจะยืนยันว่าคุณเป็นพนักงานจริง ก่อนเข้าใช้งาน</p>
     <div class="row center"><button class="btn link" onclick="leaveJoin()">${ic('user', 16, 2)}กลับไปหน้าเข้าสู่ระบบ</button></div></div>`;
 }
 async function joinPhoto(input) {
@@ -662,7 +662,7 @@ async function joinPhoto(input) {
   try { const id = await compressPhoto(f); if (joinDraft.photo) dropPhoto(joinDraft.photo); joinDraft.photo = id; renderAll(); }
   catch { toast('เปิดไฟล์รูปนี้ไม่ได้'); }
 }
-// ส่งคำขอสมัคร: เซิร์ฟเวอร์เก็บบัญชีไว้แบบปิดจนกว่าตัวแทนบริษัทจะยอมรับ
+// ส่งคำขอสมัคร: เซิร์ฟเวอร์เก็บบัญชีไว้แบบปิดจนกว่าContact Personจะยอมรับ
 async function submitJoin() {
   const c = joinInfo, name = $('jName').value.trim(), phone = $('jPhone').value.replace(/[\s-]/g, ''), email = normEmail($('jEmail').value), password = $('jPw').value;
   const siteId = c.sites.some(s => s.id === $('jSite')?.value) ? $('jSite').value : c.sites[0]?.id;
@@ -691,13 +691,13 @@ const pendingJoins = u => canApproveMembers(u, u.customer) ? joinRequests.filter
 const joinRow = r => `<div class="trow jrow"><span class="javatar">${r.photo && PHOTOS[r.photo] ? `<img src="${PHOTOS[r.photo]}" alt="">` : ic('user', 20, 1.8)}</span>
   <div class="tr-m"><b>${esc(r.name)}</b><small>${r.email ? esc(r.email) + ' · ' : ''}${r.phone ? `<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a> · ` : ''}${esc(customers[r.customer].sites.find(s => s.id === r.siteId)?.name || '-')} · ${ago(r.at)}</small></div>
   <button class="btn soft sm" onclick="decideJoin('${r.id}',true)">ยอมรับ</button>${ibtn('x', `ปฏิเสธ ${esc(r.name)}`, `decideJoin('${r.id}',false)`)}</div>`;
-// ตัวแทนบริษัทกดยอมรับ/ปฏิเสธ: เซิร์ฟเวอร์เปิดหรือลบบัญชีที่รอไว้ แล้วโหลดข้อมูลใหม่
+// Contact Personกดยอมรับ/ปฏิเสธ: เซิร์ฟเวอร์เปิดหรือลบบัญชีที่รอไว้ แล้วโหลดข้อมูลใหม่
 async function decideJoin(id, ok) {
   if (!await call(`/join-requests/${id}`, { ok })) return;
   toast(ok ? 'ยอมรับพนักงานแล้ว — เข้าใช้งานได้ทันที' : 'ปฏิเสธคำขอแล้ว'); renderAll();
 }
 
-/* ปุ่มเดียวสำหรับตัวแทนบริษัท: ชวน · เพิ่ม · รายชื่อพนักงาน (แตะชื่อเพื่อแก้ไข/ปิดบัญชี) */
+/* ปุ่มเดียวสำหรับContact Person: ชวน · เพิ่ม · รายชื่อพนักงาน (แตะชื่อเพื่อแก้ไข/ปิดบัญชี) */
 const companyStaff = u => Object.values(users).filter(x => x.role === 'customer' && x.customer === u.customer && !x.approver && x.id !== u.id);
 function openStaffHub() {
   const u = currentUser; if (!canApproveMembers(u, u.customer)) return;
@@ -707,7 +707,7 @@ function openStaffHub() {
     <div class="sgroup" style="margin-top:0">${row('team', 'ชวนพนักงานเข้าใช้งาน', 'openInvite()', 'ส่งลิงก์สมัคร — คุณเป็นผู้อนุมัติ')}${row('user', 'เพิ่มพนักงานเอง', 'openStaffForm()', 'สร้างบัญชีทันที ไม่ต้องรอสมัคร')}</div>
     <div class="sgroup"><h4>พนักงานของบริษัท (${staff.length})</h4>${staff.map(x => row('user', esc(x.name) + (x.removed ? ' (ปิดแล้ว)' : ''), `openStaffForm('${x.id}')`, esc(x.email || ''))).join('') || '<p class="hint" style="padding:8px 16px 14px">ยังไม่มีพนักงาน</p>'}</div>`);
 }
-// ตัวแทนบริษัทสร้างบัญชีพนักงานของบริษัทตัวเองทันที — server ล็อกให้เป็นลูกค้าของบริษัทนี้เท่านั้น
+// Contact Personสร้างบัญชีพนักงานของบริษัทตัวเองทันที — server ล็อกให้เป็นลูกค้าของบริษัทนี้เท่านั้น
 function openStaffForm(id) {
   if (!canApproveMembers(currentUser, currentUser.customer)) return;
   const x = id ? users[id] : null;
@@ -823,7 +823,7 @@ function renderLogin() {
       <div class="err" id="lgErr" role="alert"></div>
       <button class="btn primary block" id="lgBtn" style="margin-top:16px" onclick="doLogin()">เข้าสู่ระบบ</button>
     ${st ? '' : `<div class="divider">ยังไม่มีบัญชี?</div>
-    <p class="hint" style="margin:6px 0 8px">ลงชื่อเข้าใช้ครั้งแรกด้วยรหัสบริษัท (ตัวแทนบริษัทของคุณยืนยันก่อนจึงใช้งานได้) หรือขอลิงก์สมัครจากตัวแทนบริษัท</p>
+    <p class="hint" style="margin:6px 0 8px">ลงชื่อเข้าใช้ครั้งแรกด้วยรหัสบริษัท (Contact Personของคุณยืนยันก่อนจึงใช้งานได้) หรือขอลิงก์สมัครจากContact Person</p>
     <button type="button" class="btn block" onclick="openJoinCode()">${ic('building', 16, 2)}ลงชื่อเข้าใช้</button>
     `}
 
@@ -868,20 +868,20 @@ async function doReset() {
   catch (e) { $('rsErr').textContent = e.message; }
 }
 /* ลงชื่อเข้าใช้ครั้งแรก: กรอกชื่อ รหัสบริษัท อีเมล รหัสผ่าน (รูปไม่บังคับ) ในฟอร์มเดียว
-   server ตรวจรหัสบริษัทกับตารางบริษัท รหัสผิดส่งไม่ได้ · บัญชีเปิดใช้เมื่อตัวแทนบริษัทกดยอมรับ */
+   server ตรวจรหัสบริษัทกับตารางบริษัท รหัสผิดส่งไม่ได้ · บัญชีเปิดใช้เมื่อContact Personกดยอมรับ */
 function openJoinCode() {
   joinDraft = { name: '', email: '', phone: '', photo: null, password: '' };
   openModal(`<div class="mh"><h3>ลงชื่อเข้าใช้</h3>${xbtn()}</div>
     <button type="button" class="join-photo" onclick="$('jcFile').click()"><i id="jcPh">${ic('camera', 28, 1.7)}</i>รูปของคุณ (ไม่บังคับ)</button>
     <input type="file" id="jcFile" accept="image/*" hidden onchange="jcPhotoPick(this)">
     <label class="fl">ชื่อ-นามสกุล <em>*</em><input id="jcName" maxlength="80" autocomplete="name"></label>
-    <label class="fl">รหัสบริษัท <em>*</em><input id="jcCode" maxlength="40" autocomplete="off" placeholder="ขอรหัสจากตัวแทนบริษัทของคุณ"></label>
+    <label class="fl">รหัสบริษัท <em>*</em><input id="jcCode" maxlength="40" autocomplete="off" placeholder="ขอรหัสจากContact Personของคุณ"></label>
     ${emailField('jcEmail')}
     <label class="fl">รหัสผ่านที่ใช้เข้าระบบ (อย่างน้อย 8 ตัว) <em>*</em><input id="jcPw" type="password" autocomplete="new-password" maxlength="200"></label>
     <label class="fl">พิมพ์รหัสผ่านอีกครั้ง <em>*</em><input id="jcPw2" type="password" autocomplete="new-password" maxlength="200" onkeydown="if(event.key==='Enter')submitJoinCode()"></label>
     <div class="err" id="jcErr" role="alert"></div><div class="hint" id="jcOk" role="status"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="jcBtn" onclick="submitJoinCode()">ส่งคำขอ</button></div>
-    <p class="hint" style="margin:10px 0 0">ตัวแทนบริษัทจะยืนยันว่าคุณเป็นพนักงานจริงก่อนเข้าใช้งาน</p>`);
+    <p class="hint" style="margin:10px 0 0">Contact Personจะยืนยันว่าคุณเป็นพนักงานจริงก่อนเข้าใช้งาน</p>`);
 }
 async function jcPhotoPick(input) {
   const f = input.files[0]; input.value = '';
@@ -897,7 +897,7 @@ async function submitJoinCode() {
     await api(`/join/${encodeURIComponent(code)}`, { name, email, password, photo: joinDraft.photo ? PHOTOS[joinDraft.photo] : undefined });
     if (joinDraft.photo) dropPhoto(joinDraft.photo);
     joinDraft.photo = null;
-    $('jcOk').textContent = 'ส่งคำขอแล้ว — ตัวแทนบริษัทของคุณจะยืนยัน เมื่อยืนยันแล้วเข้าสู่ระบบด้วยอีเมลและรหัสผ่านที่ตั้งไว้';
+    $('jcOk').textContent = 'ส่งคำขอแล้ว — Contact Personของคุณจะยืนยัน เมื่อยืนยันแล้วเข้าสู่ระบบด้วยอีเมลและรหัสผ่านที่ตั้งไว้';
     $('jcBtn').hidden = true;
   } catch (e) { $('jcErr').textContent = e.message === API_ERR.not_found ? 'ไม่พบรหัสบริษัทนี้ — ตรวจรหัสอีกครั้ง' : e.message; $('jcBtn').disabled = false; }
 }
@@ -1200,7 +1200,7 @@ function renderMe() {
     <div class="theme-pick" role="radiogroup" aria-label="ภาษา">${LANGS.map(([k, l]) => `<button role="radio" aria-checked="${lang === k}" class="${lang === k ? 'on' : ''}" onclick="setLang('${k}')"><span class="sw sw-lang">${k.toUpperCase()}</span>${l}</button>`).join('')}</div>
     <button class="srow" onclick="setDense(${!dense})"><i>${ic(dense ? 'rows' : 'cards', 20, 1.8)}</i><span>มุมมองรายการ<small>${dense ? 'แบบย่อ — แถวเดียว' : 'แบบเต็ม — แสดงรายละเอียด'}</small></span><span class="switch ${dense ? 'on' : ''}" aria-hidden="true"></span></button>
   </div>`, { open: false })}
-  ${canApproveMembers(u, u.customer) ? `<div class="sgroup">${row('team', 'จัดการพนักงาน', 'openStaffHub()', `${companyStaff(u).length} คน · ชวน เพิ่ม แก้ไข`)}</div>` : ''}
+  ${canApproveMembers(u, u.customer) ? `<div class="sgroup">${row('team', 'จัดการพนักงาน', 'openStaffHub()', `${companyStaff(u).length} คน · ชวน เพิ่ม แก้ไข`)}${row('tool', 'อุปกรณ์ของบริษัท', 'openInventory()', `${assets.length} รายการ · ดูอย่างเดียว`)}</div>` : ''}
   ${isManager(u) ? `<div class="sgroup"><h4>จัดการ</h4>
     ${canManageUsers(u) ? row('team', 'ผู้ใช้และสิทธิ์', "goTab('users')") : ''}
     ${canSeeMissions(u) ? row('pin', 'ติดตามช่างภาคสนาม', "goTab('mission')") : ''}
@@ -2257,15 +2257,58 @@ async function createMaJobs(id) {
   for (const s of todo) if (!await call('/tickets', { type: 'service', customerId: id, siteId: s.id, subject: `ตรวจเช็ก MA ${month} — ${s.name}`, category: 'other', priority: 'medium' })) return;
   toast(`สร้างงาน MA ${todo.length} งานแล้ว — วางวันและมอบหมายช่างได้ในหน้างาน`); renderAll();
 }
-/* พนักงานของบริษัท: บัญชีที่ใช้งานอยู่ (ตัวแทนบริษัท = หัวหน้าพนักงาน / พนักงาน) + คำขอสมัครที่ยังรอตัวแทนบริษัทยืนยัน */
+/* ---------- อินเวนเทอรี่อุปกรณ์ของบริษัทลูกค้า: มีอะไรบ้าง กี่เครื่อง ใครใช้ ----------
+   shortcut: ส่งทุกรายการมากับ /api/state (ทีมงานเห็นทุกบริษัท) — แยกโหลดต่อบริษัทเมื่ออุปกรณ์รวมหลายพันรายการ */
+const ASSET_TYPES = [['computer', 'คอมพิวเตอร์ตั้งโต๊ะ'], ['laptop', 'โน้ตบุ๊ก'], ['printer', 'เครื่องพิมพ์'], ['network', 'อุปกรณ์เครือข่าย'], ['server', 'เซิร์ฟเวอร์'], ['cctv', 'กล้องวงจรปิด'], ['other', 'อื่น ๆ']];
+const ASSET_STATUS = { active: 'ใช้งานอยู่', repair: 'ซ่อม', retired: 'เลิกใช้' };
+let invType = 'all';
+function setInvType(k) { invType = k; if (sheetStack.length) renderSheet(); else openInventory(); }
+function invList(cid, edit) {
+  const mine = assets.filter(x => x.customer === cid), sites = customers[cid]?.sites || [];
+  const by = Object.fromEntries(ASSET_TYPES.map(([k]) => [k, mine.filter(x => x.type === k)])), shown = invType === 'all' ? mine : by[invType] || [];
+  const tabs = [['all', 'ทั้งหมด', mine.length], ...ASSET_TYPES.filter(([k]) => by[k].length).map(([k, l]) => [k, l, by[k].length])];
+  const row = x => `<${edit ? `button class="trow" onclick="openAssetForm('${cid}', '${x.id}')"` : 'div class="trow"'}><div class="tr-m"><b>${esc(x.name)}</b><small>${ASSET_TYPES.find(t => t[0] === x.type)[1]}${x.usedBy ? ' · ผู้ใช้: ' + esc(x.usedBy) : ''}${x.serial ? ' · S/N ' + esc(x.serial) : ''}${sites.length > 1 && x.site ? ' · ' + esc(sites.find(s => s.id === x.site)?.name || '') : ''}</small></div>${x.status !== 'active' ? `<span class="pill p-pending">${ASSET_STATUS[x.status]}</span>` : ''}${edit ? ic('pen', 16, 2) : ''}</${edit ? 'button' : 'div'}>`;
+  return `<p class="hint" style="margin:0 0 8px">${mine.length ? ASSET_TYPES.filter(([k]) => by[k].length).map(([k, l]) => `${l} ${by[k].length}`).join(' · ') + ` — รวม ${mine.length} รายการ` : 'ยังไม่มีข้อมูลอุปกรณ์'}</p>`
+    + (mine.length ? `<div class="tbar tk-tabs">${textTabs(tabs, invType, 'setInvType')}</div><div class="card">${shown.map(row).join('') || '<p class="hint">ไม่มีรายการในหมวดนี้</p>'}</div>` : '')
+    + (edit ? `<button class="btn sm" onclick="openAssetForm('${cid}')">${ic('plus', 15, 2)}เพิ่มอุปกรณ์</button>` : '');
+}
+/* Contact Person ดูรายการอุปกรณ์ของบริษัทตัวเอง (ดูอย่างเดียว) */
+function openInventory() { const cid = currentUser.customer; openModal(`<div class="mh"><h3>อุปกรณ์ของบริษัท</h3>${xbtn()}</div>${invList(cid, false)}`); }
+function openAssetForm(cid, id) {
+  if (!isStaff(currentUser)) return;
+  const x = id ? assets.find(a => a.id === id) : null, c = customers[cid];
+  const people = Object.values(users).filter(u => u.role === 'customer' && u.customer === cid && !u.removed).map(u => u.name);
+  openModal(`<div class="mh"><h3>${x ? 'แก้ไขอุปกรณ์' : 'เพิ่มอุปกรณ์'}</h3>${xbtn()}</div><p class="hint" style="margin:0">${esc(c.name)}</p>
+    <label class="fl">ประเภท<select id="asType">${ASSET_TYPES.map(([k, l]) => `<option value="${k}" ${(x?.type || (invType !== 'all' ? invType : 'computer')) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="fl">ยี่ห้อ / รุ่น <em>*</em><input id="asName" maxlength="100" value="${esc(x?.name || '')}" placeholder="เช่น Dell OptiPlex 3080"></label>
+    <div class="two"><label class="fl">ผู้ใช้งาน<input id="asUser" maxlength="100" list="asPeople" value="${esc(x?.usedBy || '')}" placeholder="ใครใช้เครื่องนี้"><datalist id="asPeople">${people.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
+      <label class="fl">Serial / Asset tag<input id="asSerial" maxlength="60" value="${esc(x?.serial || '')}"></label></div>
+    ${c.sites.length > 1 ? `<label class="fl">สถานที่<select id="asSite"><option value="">ไม่ระบุ</option>${c.sites.map(s => `<option value="${s.id}" ${x?.site === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : `<input type="hidden" id="asSite" value="${c.sites[0]?.id || ''}">`}
+    <label class="fl">สถานะ<select id="asStatus">${Object.entries(ASSET_STATUS).map(([k, l]) => `<option value="${k}" ${(x?.status || 'active') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="fl">หมายเหตุ<textarea id="asNote" rows="2" maxlength="500">${esc(x?.note || '')}</textarea></label>
+    <div class="err" id="asErr" role="alert"></div>
+    <div class="row end">${x ? `<button class="btn ghost-red" onclick="delAsset('${cid}', '${x.id}')">ลบ</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveAsset('${cid}', '${x?.id || ''}')">บันทึก</button></div>`);
+}
+async function saveAsset(cid, id) {
+  const body = { customerId: cid, type: $('asType').value, name: $('asName').value.trim(), usedBy: $('asUser').value.trim(), serial: $('asSerial').value.trim(), siteId: $('asSite').value, status: $('asStatus').value, note: $('asNote').value.trim() };
+  if (!body.name) { $('asErr').textContent = 'กรุณากรอกยี่ห้อ / รุ่น'; return; }
+  if (!await call(id ? `/assets/${id}` : '/assets', body, 'asErr')) return;
+  closeModal(); toast('บันทึกแล้ว'); renderAll();
+}
+async function delAsset(cid, id) {
+  const x = assets.find(a => a.id === id); if (!x || !confirm(`ลบอุปกรณ์ "${x.name}" ?`)) return;
+  if (!await call(`/assets/${id}`, { ...x, customerId: cid, siteId: x.site || '', removed: true }, 'asErr')) return;
+  closeModal(); toast('ลบแล้ว'); renderAll();
+}
+/* พนักงานของบริษัท: บัญชีที่ใช้งานอยู่ (Contact Person = หัวหน้าพนักงาน / พนักงาน) + คำขอสมัครที่ยังรอContact Personยืนยัน */
 function staffPane(cid) {
   const members = Object.values(users).filter(x => x.role === 'customer' && x.customer === cid && !x.removed).sort((a, b) => (b.approver ? 1 : 0) - (a.approver ? 1 : 0) || a.name.localeCompare(b.name, 'th'));
   const pend = joinRequests.filter(r => r.customer === cid && r.status === 'pending');
   const row = (name, sub, pill, cls = '') => `<div class="trow jrow"><span class="javatar">${ic('user', 20, 1.8)}</span><div class="tr-m"><b>${esc(name)}</b><small>${sub}</small></div><span class="pill ${cls}">${pill}</span></div>`;
   const contact = x => [x.email && `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`, x.phone && `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>`].filter(Boolean).join(' · ') || '-';
   return members.length + pend.length
-    ? `<div class="card">${members.map(x => row(x.name, contact(x), x.approver ? 'ตัวแทนบริษัท (หัวหน้าพนักงาน)' : 'พนักงาน', x.approver ? 'p-in_progress' : '')).join('')}${pend.map(r => row(r.name, contact(r), 'รอยืนยัน', 'p-pending')).join('')}</div>`
-    : empty('ยังไม่มีพนักงานในระบบ — ให้ตัวแทนบริษัทส่งลิงก์ชวนหรือแจ้งรหัสบริษัท', 'user');
+    ? `<div class="card">${members.map(x => row(x.name, contact(x), x.approver ? 'Contact Person' : 'พนักงาน', x.approver ? 'p-in_progress' : '')).join('')}${pend.map(r => row(r.name, contact(r), 'รอยืนยัน', 'p-pending')).join('')}</div>`
+    : empty('ยังไม่มีพนักงานในระบบ — ให้Contact Personส่งลิงก์ชวนหรือแจ้งรหัสบริษัท', 'user');
 }
 function partnerSheet(id) {
   const c = customers[id], u = currentUser;
@@ -2294,7 +2337,7 @@ function partnerSheet(id) {
       <div class="kpi"><b>${avg ? `★ ${num(avg)}` : '–'}</b><span>ความพึงพอใจ</span></div>
     </div>
     <button class="mcard" onclick="rpt.partner='${id}';rpt.view='summary';goTab('reports')"><i>${ic('chart', 22)}</i><div><b>รายงานผลงานของบริษัทลูกค้านี้</b><small>สรุปงานที่ทำ พร้อมพิมพ์ส่งลูกค้า</small></div>${ic('right', 18, 2)}</button>
-    ${paneTabs(id, [{ k: 'sites', l: 'สถานที่', n: c.sites.length, body: (siteCards || empty('ยังไม่มีสถานที่', 'pin')) + (manage ? `<button class="btn sm" onclick="openSiteForm('${id}')">${ic('plus', 15, 2)}เพิ่มสถานที่</button>` : '') }, { k: 'staff', l: 'พนักงาน', n: Object.values(users).filter(x => x.role === 'customer' && x.customer === id && !x.removed).length + joinRequests.filter(r => r.customer === id && r.status === 'pending').length, body: staffPane(id) }, { k: 'jobs', l: 'งานล่าสุด', n: tks.length, body: tks.length ? list(tks.slice(0, 6)) : empty('ยังไม่มีงาน', 'list') }, manage && c.contract === 'ma' && { k: 'ma', l: 'MA ประจำเดือน', n: maSchedules.filter(x => x.customerId === id).length, body: maPane(id) }])}`];
+    ${paneTabs(id, [{ k: 'sites', l: 'สถานที่', n: c.sites.length, body: (siteCards || empty('ยังไม่มีสถานที่', 'pin')) + (manage ? `<button class="btn sm" onclick="openSiteForm('${id}')">${ic('plus', 15, 2)}เพิ่มสถานที่</button>` : '') }, { k: 'staff', l: 'พนักงาน', n: Object.values(users).filter(x => x.role === 'customer' && x.customer === id && !x.removed).length + joinRequests.filter(r => r.customer === id && r.status === 'pending').length, body: staffPane(id) }, { k: 'inv', l: 'อุปกรณ์', n: assets.filter(x => x.customer === id).length, body: invList(id, true) }, { k: 'jobs', l: 'งานล่าสุด', n: tks.length, body: tks.length ? list(tks.slice(0, 6)) : empty('ยังไม่มีงาน', 'list') }, manage && c.contract === 'ma' && { k: 'ma', l: 'MA ประจำเดือน', n: maSchedules.filter(x => x.customerId === id).length, body: maPane(id) }])}`];
 }
 function openPartnerForm(id) {
   if (!canManagePartners(currentUser)) return;
@@ -2305,7 +2348,7 @@ function openPartnerForm(id) {
     <div class="two"><label class="fl">ผู้ติดต่อหลัก<input id="pContact" value="${esc(c?.contact || '')}"></label>
     <label class="fl">โทร<input id="pPhone" type="tel" value="${esc(c?.phone || '')}"></label></div>
     <label class="fl">อีเมล<input id="pEmail" type="email" value="${esc(c?.email || '')}"></label>
-    ${c && approverOf(id) ? '' : `<label class="fl">อีเมลตัวแทนบริษัท<input id="pRepEmail" type="email" inputmode="email" maxlength="100" placeholder="ผู้ติดต่อหลักใช้อีเมลนี้เข้าระบบ และอนุมัติพนักงาน"></label>
+    ${c && approverOf(id) ? '' : `<label class="fl">อีเมลContact Person<input id="pRepEmail" type="email" inputmode="email" maxlength="100" placeholder="ผู้ติดต่อหลักใช้อีเมลนี้เข้าระบบ และอนุมัติพนักงาน"></label>
     <label class="fl">รหัสผ่านเริ่มต้นของตัวแทน<input id="pRepPw" type="password" autocomplete="new-password" maxlength="200" placeholder="อย่างน้อย 8 ตัว — ใส่เมื่อกรอกอีเมลตัวแทน"></label>`}
     ${c ? '' : `<div class="divider">สถานที่แรก</div>
     <label class="fl">ชื่อสถานที่ <em>*</em><input id="sName" placeholder="เช่น สำนักงานใหญ่"></label>
@@ -2319,9 +2362,9 @@ async function savePartner(id) {
   const name = $('pName').value.trim();
   if (!name) { $('pErr').textContent = 'กรุณากรอกชื่อบริษัทลูกค้า'; return; }
   const data = { name, contract: $('pContract').value, contact: $('pContact').value.trim(), phone: $('pPhone').value.trim(), email: $('pEmail').value.trim() };
-  /* ตัวแทนบริษัท = บัญชีลูกค้าคนแรกของบริษัท (approver) — server สร้างบัญชีพร้อมรหัสผ่านเริ่มต้น */
+  /* Contact Person = บัญชีลูกค้าคนแรกของบริษัท (approver) — server สร้างบัญชีพร้อมรหัสผ่านเริ่มต้น */
   const rep = normEmail($('pRepEmail')?.value), repPassword = $('pRepPw')?.value || '';
-  const repErr = !rep ? '' : !data.contact ? 'กรุณากรอกชื่อผู้ติดต่อหลัก (ตัวแทนบริษัท)' : emailErr(rep) || pwErr(repPassword, true);
+  const repErr = !rep ? '' : !data.contact ? 'กรุณากรอกชื่อผู้ติดต่อหลัก (Contact Person)' : emailErr(rep) || pwErr(repPassword, true);
   if (repErr) { $('pErr').textContent = repErr; return; }
   const site = id ? undefined : { name: $('sName').value.trim(), address: $('sAddr').value.trim() };
   if (site && (!site.name || !site.address)) { $('pErr').textContent = 'กรุณากรอกชื่อและที่อยู่ของสถานที่แรก'; return; }
@@ -2429,7 +2472,7 @@ function renderUsers() {
   const chips = [['all', 'ทั้งหมด'], ...ROLE_ORDER.map(r => [r, ROLE_LABEL[r]])];
   const list = Object.values(users).filter(x => !x.removed && (userFilter === 'all' || x.role === userFilter))
     .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || a.name.localeCompare(b.name, 'th'));
-  const rows = list.map(x => `<div class="urow">${avatarHtml(x, 36)}<div style="flex:1;min-width:0"><b>${esc(x.name)}${x.approver ? ' <span class="role-chip">ตัวแทนบริษัท</span>' : ''}</b>
+  const rows = list.map(x => `<div class="urow">${avatarHtml(x, 36)}<div style="flex:1;min-width:0"><b>${esc(x.name)}${x.approver ? ' <span class="role-chip">Contact Person</span>' : ''}</b>
       <small>${ROLE_LABEL[x.role]}${x.customer ? ' · ' + esc(custName(x.customer)) : ''}${x.team ? ' · ทีม ' + esc(x.team) : ''}${x.email ? ' · ' + esc(x.email) : ''}</small></div>
       ${ibtn('pen', `แก้ไข ${esc(x.name)}`, isTech(x.role) ? `openTechForm('${x.id}')` : `openUserForm('${x.role}','${x.id}')`)}
       ${x.id === currentUser.id ? '' : ibtn('trash', `ลบ ${esc(x.name)}`, isTech(x.role) ? `removeTech('${x.id}')` : `removeUser('${x.id}')`)}</div>`).join('');
@@ -2457,7 +2500,7 @@ function openUserForm(role, id) {
     <label class="fl">เบอร์โทร <em>*</em><input id="usPhone" type="tel" inputmode="tel" maxlength="15" value="${esc(x?.phone || '')}"></label>
     ${pwField('usPw', !x)}
     ${role === 'customer' ? `<label class="fl">บริษัท <em>*</em><select id="usCust">${cs.map(c => `<option value="${c.id}" ${x?.customer === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-    <label style="display:flex;flex-direction:row;align-items:center;gap:10px;margin-top:12px"><input type="checkbox" id="usRep" style="width:20px;height:20px;padding:0" ${x?.approver ? 'checked' : ''}><span>ตัวแทนบริษัท<small>ชวนและอนุมัติพนักงานของบริษัทได้</small></span></label>` : ''}
+    <label style="display:flex;flex-direction:row;align-items:center;gap:10px;margin-top:12px"><input type="checkbox" id="usRep" style="width:20px;height:20px;padding:0" ${x?.approver ? 'checked' : ''}><span>Contact Person<small>ชวนและอนุมัติพนักงานของบริษัทได้</small></span></label>` : ''}
     <div class="err" id="usErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveUser('${role}'${x ? `,'${id}'` : ''})">บันทึก</button></div>`);
   focusLater('usName');

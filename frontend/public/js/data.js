@@ -9,7 +9,7 @@ const reviveDates = (k, v) => typeof v === 'string' && ISO_DATE.test(v) ? new Da
 console.assert(JSON.parse(JSON.stringify({ at: new Date(0) }), reviveDates).at instanceof Date && JSON.parse('{"x":"2026"}', reviveDates).x === '2026', 'reviveDates');
 const db0 = (() => { try { return JSON.parse(localStorage.getItem(DB_KEY), reviveDates) || {}; } catch { return {}; } })();
 
-/* approver = ตัวแทนบริษัทลูกค้า ผู้อนุมัติพนักงานที่สมัครเข้ามา · skills = หมวดงานที่ช่างถนัด · phone = ใช้เข้าสู่ระบบ */
+/* approver = Contact Personลูกค้า ผู้อนุมัติพนักงานที่สมัครเข้ามา · skills = หมวดงานที่ช่างถนัด · phone = ใช้เข้าสู่ระบบ */
 const users = {};
 
 /* บริษัทลูกค้า (ลูกค้าองค์กร) → สถานที่ที่เราดูแล */
@@ -88,7 +88,7 @@ let nextProjectNo = db0.nextProjectNo || 1;
 let notifs = db0.notifs || [];
 let nextNotifNo = db0.nextNotifNo || 1;
 
-/* คำขอสมัครใช้งานจากลิงก์ชวน (?join=รหัสบริษัท) — รอตัวแทนบริษัทอนุมัติ */
+/* คำขอสมัครใช้งานจากลิงก์ชวน (?join=รหัสบริษัท) — รอContact Personอนุมัติ */
 let joinRequests = db0.joinRequests || [];
 let nextJoinNo = db0.nextJoinNo || 1, nextUserNo = 1;   // nextUserNo: ใช้ตอนอนุมัติคำขอสมัคร (ยังไม่เชื่อมฐานข้อมูล)
 
