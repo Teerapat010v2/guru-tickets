@@ -1341,3 +1341,5 @@ textarea,input,select{border-radius:14px}
 .xco b{text-align:right}
 @media (min-width:600px){.xkpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:960px){.xkpis{grid-template-columns:repeat(6,minmax(0,1fr))}.xcols{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* หน้าฉันบนคอม: กลุ่มเมนูอยู่กลางใต้การ์ดโปรไฟล์ */
+@media (min-width:960px){.sgroup{margin-left:auto;margin-right:auto}}
