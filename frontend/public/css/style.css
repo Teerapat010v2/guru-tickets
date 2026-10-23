@@ -1262,3 +1262,15 @@ textarea,input,select{border-radius:14px}
 .csr-sg{height:54px;border-bottom:1px solid #9AA5B1}
 .csr-sd{text-align:center;font-size:0.6875rem;color:#52606D;margin-top:2px}
 .csr-foot{margin-top:18px;padding-top:6px;border-top:1px solid #D7E3F1;text-align:center;font-size:0.6563rem;color:#829AB1}
+
+/* ใบรายงาน MA v3: อุปกรณ์ 2 คอลัมน์ · หมายเหตุสั้น · สีส้มเป็นสีเน้น */
+.csr-hw th,.csr-hw td{padding:2px 5px}
+.csr-hw td:nth-child(1),.csr-hw td:nth-child(4),.csr-hw .csr-sub th:nth-child(1),.csr-hw .csr-sub th:nth-child(4){width:24%}
+.csr-hw td:nth-child(2),.csr-hw td:nth-child(5),.csr-hw .csr-sub th:nth-child(2),.csr-hw .csr-sub th:nth-child(5){width:8%}
+.csr-hw td:nth-child(3),.csr-hw td:nth-child(6),.csr-hw .csr-sub th:nth-child(3),.csr-hw .csr-sub th:nth-child(6){width:18%}
+.csr-hw td:nth-child(3),.csr-hw td:nth-child(6){font-size:0.6875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0}
+.csr-note{padding:3px 8px;margin-top:6px;font-size:0.72rem;line-height:1.3}
+.csr-bar.orange{background:#F28C28}
+.csr-t th.csr-h{color:#E8772E;border-bottom:2px solid #F28C28}
+.csr-sh{background:#E8772E}
+.csr-sub th{border-bottom:2px solid #F7C9A0}
