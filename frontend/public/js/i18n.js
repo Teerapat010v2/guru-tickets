@@ -399,6 +399,8 @@ const EN = {
   'หลังออกใบรายงาน ต้องส่งอีเมลยืนยันถึงลูกค้าทุกครั้ง (ระบบแนบ PDF ไทย + English ให้)': 'After issuing the report you must send the confirmation email to the customer every time (the Thai + English PDFs are attached for you)',
   /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
   'ส่งอีเมลยืนยันถึงลูกค้า — ยังไม่ได้ส่ง': 'Send the confirmation email to the customer — not sent yet', 'ส่งอีเมลยืนยันถึงลูกค้า': 'Send the confirmation email to the customer', 'ส่งอีเมลยืนยันแล้ว · ส่งอีกครั้ง': 'Confirmation email sent · send again',
+  /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
+  'ตัวช่วย Outlook': 'Outlook helper', 'ติดตั้ง/อัปเดตบนเครื่องนี้ — ทำใหม่เมื่อมีรุ่นใหม่ (รุ่นล่าสุดแนบ PDF ไทย + English 2 ไฟล์)': 'Install/update on this computer — redo it when a new version is out (the latest attaches both the Thai and English PDFs)',
 };
 
 /* คำสั้นแปลเฉพาะทั้งก้อน · ส่วนที่ประกอบจากตัวเลข ("5 งาน" "2 วัน") ใช้กฎด้านล่างแทน */
