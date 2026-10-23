@@ -649,6 +649,7 @@ function renderJoin() {
     ${emailField('jEmail', joinDraft.email, 'oninput="joinDraft.email=this.value"')}
     <label class="fl">เบอร์โทร (ไม่บังคับ)<input id="jPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="15" placeholder="เช่น 081-234-5678" value="${esc(joinDraft.phone)}" oninput="joinDraft.phone=this.value"></label>
     <label class="fl">รหัสผ่านที่ใช้เข้าระบบ (อย่างน้อย 8 ตัว) <em>*</em><input id="jPw" type="password" autocomplete="new-password" maxlength="200" oninput="joinDraft.password=this.value"></label>
+    <label class="fl">พิมพ์รหัสผ่านอีกครั้ง <em>*</em><input id="jPw2" type="password" autocomplete="new-password" maxlength="200"></label>
     ${c.sites.length > 1 ? `<label class="fl">ทำงานที่ <em>*</em><select id="jSite">${c.sites.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>` : ''}
     <div class="err" id="jErr" role="alert"></div>
     <button class="btn primary block" style="margin-top:18px" onclick="submitJoin()">ส่งคำขอ</button>
@@ -665,7 +666,7 @@ async function joinPhoto(input) {
 async function submitJoin() {
   const c = joinInfo, name = $('jName').value.trim(), phone = $('jPhone').value.replace(/[\s-]/g, ''), email = normEmail($('jEmail').value), password = $('jPw').value;
   const siteId = c.sites.some(s => s.id === $('jSite')?.value) ? $('jSite').value : c.sites[0]?.id;
-  const err = !name ? 'กรุณากรอกชื่อ' : !validEmail(email) ? 'อีเมลไม่ถูกต้อง (เช่น name@company.com)' : phone && !validPhone(phone) ? 'เบอร์โทรไม่ถูกต้อง (เช่น 0812345678)' : pwErr(password, true);
+  const err = !name ? 'กรุณากรอกชื่อ' : !validEmail(email) ? 'อีเมลไม่ถูกต้อง (เช่น name@company.com)' : phone && !validPhone(phone) ? 'เบอร์โทรไม่ถูกต้อง (เช่น 0812345678)' : pwErr(password, true) || ($('jPw2').value !== password ? 'รหัสผ่านสองช่องไม่ตรงกัน' : '');
   if (err) { $('jErr').textContent = err; return; }
   try {
     await api(`/join/${encodeURIComponent(joinCid)}`, { name, email, phone, password, siteId, photo: joinDraft.photo ? PHOTOS[joinDraft.photo] : undefined });
@@ -734,7 +735,12 @@ function openInvite() {
   openModal(`<div class="mh"><h3>ชวนพนักงานเข้าใช้งาน</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 12px">ส่งลิงก์นี้ให้พนักงาน (เช่นทาง LINE) — เมื่อมีคนสมัคร คำขอจะขึ้นที่หน้าหลักของคุณให้กดยอมรับ</p>
     <input id="invUrl" readonly value="${esc(url)}" onfocus="this.select()" aria-label="ลิงก์สมัคร">
+    <p class="hint" style="margin:14px 0 6px">รหัสบริษัท — พนักงานที่ไม่ได้ใช้ลิงก์ ใส่รหัสนี้ตอนกด "ลงชื่อเข้าใช้"</p>
+    <div class="row"><input readonly value="${esc(currentUser.customer)}" onfocus="this.select()" aria-label="รหัสบริษัท"><button class="btn sm" onclick="copyCode('${esc(currentUser.customer)}')">คัดลอก</button></div>
     <button class="btn primary block" onclick="shareInvite()">${ic(navigator.share ? 'send' : 'doc', 18, 2)}${navigator.share ? 'แชร์ลิงก์' : 'คัดลอกลิงก์'}</button>`);
+}
+async function copyCode(code) {
+  try { await navigator.clipboard.writeText(code); toast('คัดลอกรหัสบริษัทแล้ว'); } catch { toast('กดค้างที่รหัสเพื่อคัดลอก'); }
 }
 async function shareInvite() {
   const url = $('invUrl').value;
@@ -871,7 +877,8 @@ function openJoinCode() {
     <label class="fl">ชื่อ-นามสกุล <em>*</em><input id="jcName" maxlength="80" autocomplete="name"></label>
     <label class="fl">รหัสบริษัท <em>*</em><input id="jcCode" maxlength="40" autocomplete="off" placeholder="ขอรหัสจากตัวแทนบริษัทของคุณ"></label>
     ${emailField('jcEmail')}
-    <label class="fl">รหัสผ่านที่ใช้เข้าระบบ (อย่างน้อย 8 ตัว) <em>*</em><input id="jcPw" type="password" autocomplete="new-password" maxlength="200" onkeydown="if(event.key==='Enter')submitJoinCode()"></label>
+    <label class="fl">รหัสผ่านที่ใช้เข้าระบบ (อย่างน้อย 8 ตัว) <em>*</em><input id="jcPw" type="password" autocomplete="new-password" maxlength="200"></label>
+    <label class="fl">พิมพ์รหัสผ่านอีกครั้ง <em>*</em><input id="jcPw2" type="password" autocomplete="new-password" maxlength="200" onkeydown="if(event.key==='Enter')submitJoinCode()"></label>
     <div class="err" id="jcErr" role="alert"></div><div class="hint" id="jcOk" role="status"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="jcBtn" onclick="submitJoinCode()">ส่งคำขอ</button></div>
     <p class="hint" style="margin:10px 0 0">ตัวแทนบริษัทจะยืนยันว่าคุณเป็นพนักงานจริงก่อนเข้าใช้งาน</p>`);
@@ -883,7 +890,7 @@ async function jcPhotoPick(input) {
 }
 async function submitJoinCode() {
   const name = $('jcName').value.trim(), code = $('jcCode').value.trim(), email = normEmail($('jcEmail').value), password = $('jcPw').value;
-  const err = !name ? 'กรุณากรอกชื่อ' : !code ? 'กรุณากรอกรหัสบริษัท' : !validEmail(email) ? 'อีเมลไม่ถูกต้อง (เช่น name@company.com)' : pwErr(password, true);
+  const err = !name ? 'กรุณากรอกชื่อ' : !code ? 'กรุณากรอกรหัสบริษัท' : !validEmail(email) ? 'อีเมลไม่ถูกต้อง (เช่น name@company.com)' : pwErr(password, true) || ($('jcPw2').value !== password ? 'รหัสผ่านสองช่องไม่ตรงกัน' : '');
   if (err) { $('jcErr').textContent = err; return; }
   $('jcErr').textContent = ''; $('jcBtn').disabled = true;
   try {
@@ -2207,6 +2214,16 @@ async function createMaJobs(id) {
   for (const s of todo) if (!await call('/tickets', { type: 'service', customerId: id, siteId: s.id, subject: `ตรวจเช็ก MA ${month} — ${s.name}`, category: 'other', priority: 'medium' })) return;
   toast(`สร้างงาน MA ${todo.length} งานแล้ว — วางวันและมอบหมายช่างได้ในหน้างาน`); renderAll();
 }
+/* พนักงานของบริษัท: บัญชีที่ใช้งานอยู่ (ตัวแทนบริษัท = หัวหน้าพนักงาน / พนักงาน) + คำขอสมัครที่ยังรอตัวแทนบริษัทยืนยัน */
+function staffPane(cid) {
+  const members = Object.values(users).filter(x => x.role === 'customer' && x.customer === cid && !x.removed).sort((a, b) => (b.approver ? 1 : 0) - (a.approver ? 1 : 0) || a.name.localeCompare(b.name, 'th'));
+  const pend = joinRequests.filter(r => r.customer === cid && r.status === 'pending');
+  const row = (name, sub, pill, cls = '') => `<div class="trow jrow"><span class="javatar">${ic('user', 20, 1.8)}</span><div class="tr-m"><b>${esc(name)}</b><small>${sub}</small></div><span class="pill ${cls}">${pill}</span></div>`;
+  const contact = x => [x.email && `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`, x.phone && `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>`].filter(Boolean).join(' · ') || '-';
+  return members.length + pend.length
+    ? `<div class="card">${members.map(x => row(x.name, contact(x), x.approver ? 'ตัวแทนบริษัท (หัวหน้าพนักงาน)' : 'พนักงาน', x.approver ? 'p-in_progress' : '')).join('')}${pend.map(r => row(r.name, contact(r), 'รอยืนยัน', 'p-pending')).join('')}</div>`
+    : empty('ยังไม่มีพนักงานในระบบ — ให้ตัวแทนบริษัทส่งลิงก์ชวนหรือแจ้งรหัสบริษัท', 'user');
+}
 function partnerSheet(id) {
   const c = customers[id], u = currentUser;
   if (!c || !canSeePartners(u)) return [id, empty('ไม่พบข้อมูล', 'search')];
@@ -2222,7 +2239,8 @@ function partnerSheet(id) {
   return [c.name, `<div class="card">
       <div class="badges"><span class="tag">${CONTRACT_LABEL[c.contract] || '-'}</span><span class="sp"></span>${manage && c.contract === 'ma' ? `<button class="btn sm" onclick="createMaJobs('${id}')">${ic('plus', 15, 2)}สร้างงาน MA เดือนนี้</button>` : ''}${manage ? `<button class="btn sm" onclick="openPartnerForm('${id}')">${ic('pen', 15, 2)}แก้ไข</button>` : ''}</div>
       <h3 class="tk-title">${esc(c.name)}</h3>
-      <dl class="facts"><dt>ผู้ติดต่อหลัก</dt><dd>${esc(c.contact || '-')}</dd>
+      <dl class="facts"><dt>รหัสบริษัท</dt><dd><b class="mono">${esc(id)}</b> <button class="btn link sm" onclick="copyCode('${esc(id)}')">คัดลอก</button></dd>
+        <dt>ผู้ติดต่อหลัก</dt><dd>${esc(c.contact || '-')}</dd>
         <dt>โทร</dt><dd>${c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : '-'}</dd>
         <dt>อีเมล</dt><dd>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '-'}</dd></dl>
     </div>
@@ -2233,7 +2251,7 @@ function partnerSheet(id) {
       <div class="kpi"><b>${avg ? `★ ${num(avg)}` : '–'}</b><span>ความพึงพอใจ</span></div>
     </div>
     <button class="mcard" onclick="rpt.partner='${id}';rpt.view='summary';goTab('reports')"><i>${ic('chart', 22)}</i><div><b>รายงานผลงานของพาร์ทเนอร์นี้</b><small>สรุปงานที่ทำ พร้อมพิมพ์ส่งลูกค้า</small></div>${ic('right', 18, 2)}</button>
-    ${paneTabs(id, [{ k: 'sites', l: 'สถานที่', n: c.sites.length, body: (siteCards || empty('ยังไม่มีสถานที่', 'pin')) + (manage ? `<button class="btn sm" onclick="openSiteForm('${id}')">${ic('plus', 15, 2)}เพิ่มสถานที่</button>` : '') }, { k: 'jobs', l: 'งานล่าสุด', n: tks.length, body: tks.length ? list(tks.slice(0, 6)) : empty('ยังไม่มีงาน', 'list') }, manage && c.contract === 'ma' && { k: 'ma', l: 'MA ประจำเดือน', n: maSchedules.filter(x => x.customerId === id).length, body: maPane(id) }])}`];
+    ${paneTabs(id, [{ k: 'sites', l: 'สถานที่', n: c.sites.length, body: (siteCards || empty('ยังไม่มีสถานที่', 'pin')) + (manage ? `<button class="btn sm" onclick="openSiteForm('${id}')">${ic('plus', 15, 2)}เพิ่มสถานที่</button>` : '') }, { k: 'staff', l: 'พนักงาน', n: Object.values(users).filter(x => x.role === 'customer' && x.customer === id && !x.removed).length + joinRequests.filter(r => r.customer === id && r.status === 'pending').length, body: staffPane(id) }, { k: 'jobs', l: 'งานล่าสุด', n: tks.length, body: tks.length ? list(tks.slice(0, 6)) : empty('ยังไม่มีงาน', 'list') }, manage && c.contract === 'ma' && { k: 'ma', l: 'MA ประจำเดือน', n: maSchedules.filter(x => x.customerId === id).length, body: maPane(id) }])}`];
 }
 function openPartnerForm(id) {
   if (!canManagePartners(currentUser)) return;

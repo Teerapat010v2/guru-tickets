@@ -368,8 +368,11 @@ http.createServer(async (req, res) => {
         pool.query('select id, customer_id, name, address, contact, phone, lat, lng from sites order by id'),
       ]);
       // คำขอสมัครที่รออนุมัติ: เฉพาะตัวแทนบริษัทนั้น
-      const joins = me.role === 'customer' && me.approver
-        ? (await pool.query("select id, customer_id, site_id, name, email, phone, photo_id, at from join_requests where customer_id = $1 and status = 'pending' order by at", [me.customer_id])).rows : [];
+      const joinCols = 'id, customer_id, site_id, name, email, phone, photo_id, at';
+      const joins = isManager(me)   // ผู้ดูแล/หัวหน้าทีม: เห็นคำขอที่รอยืนยันของทุกบริษัท (ดูเท่านั้น) · ตัวแทนบริษัท: เฉพาะบริษัทตัวเอง
+        ? (await pool.query(`select ${joinCols} from join_requests where status = 'pending' order by at`)).rows
+        : me.role === 'customer' && me.approver
+          ? (await pool.query(`select ${joinCols} from join_requests where customer_id = $1 and status = 'pending' order by at`, [me.customer_id])).rows : [];
       // รหัสรูปของงาน ผู้ใช้ และคำขอสมัคร (ไม่ส่งตัวรูป — หน้าเว็บโหลดทีละรูปจาก /api/photos/:id ซึ่งตรวจสิทธิ์อีกชั้น)
       // shortcut: split_part ใช้ดัชนีไม่ได้ — ย้ายเป็นคอลัมน์เจ้าของรูปเมื่อรูปมีหลายหมื่น
       const { rows: phs } = await pool.query('select id from photos where split_part(id, \':\', 1) = any($1) order by id',
