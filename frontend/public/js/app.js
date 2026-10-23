@@ -528,7 +528,7 @@ function renderHistory() {
   const u = currentUser, rows = historyRows(u), months = [];
   rows.forEach(x => { const k = monthKey(x.report.at); (months.find(g => g.k === k) || (months.push({ k, d: x.report.at, rows: [] }), months.at(-1))).rows.push(x); });
   return pageHead('ประวัติการทำงาน', rows.length ? `ทั้งหมด ${rows.length} งาน · ${hrs(rows.reduce((t, x) => t + (+x.report.hours || 0), 0))}` : '')
-  + (months.length ? months.map((g, i) => fold('h-' + g.k, g.d.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }),
+  + (months.length ? months.map((g, i) => fold('h-' + g.k, g.d.toLocaleDateString(loc(), { month: 'long', year: 'numeric' }),
       `<div class="card">${g.rows.map(x => `<div class="rrow">
         <div class="rr-main" onclick="openTicket('${x.id}')"><div class="rr-top"><span>${fmtD(x.report.at)}</span><span>${hrs(x.report.hours)}</span></div>
           <b>${esc(x.subject)}</b><small>${esc(custName(x.customer))} · ${esc(siteLabel(x))}</small>${signBadge(x)}</div>
@@ -1109,11 +1109,11 @@ function calInner(pl) {
   const inMonth = Object.keys(by).filter(d => d.startsWith(ym)).sort();
   const sel = calSel && calSel.startsWith(ym) ? calSel : (by[today] || (canAdd && today.startsWith(ym)) ? today : inMonth[0] || null);
   const cells = [...Array(first).fill('<i></i>'), ...Array.from({ length: days }, (_, i) => { const d = ymd(y, m, i + 1), n = by[d]?.length || 0;
-    return `<button class="cal-c${n ? ' has' : ''}${d === today ? ' today' : ''}${d === sel ? ' sel' : ''}" onclick="calPick('${d}')" aria-label="${i + 1} ${base.toLocaleDateString('th-TH', { month: 'long' })}${n ? ' มีนัด ' + n + ' งาน' : ''}">${i + 1}${n ? `<u>${n}</u>` : ''}</button>`; })];
+    return `<button class="cal-c${n ? ' has' : ''}${d === today ? ' today' : ''}${d === sel ? ' sel' : ''}" onclick="calPick('${d}')" aria-label="${i + 1} ${base.toLocaleDateString(loc(), { month: 'long' })}${n ? ' มีนัด ' + n + ' งาน' : ''}">${i + 1}${n ? `<u>${n}</u>` : ''}</button>`; })];
   const rows = sel ? (by[sel] || []).sort((p, q) => (calKey(p) < calKey(q) ? -1 : 1)).map(x => (x.ev ? evRow(x.ev) : calRow(x))).join('') : '';
-  return `<div class="cal-h"><button class="ibtn" onclick="calGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${base.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })}</b><button class="ibtn" onclick="calGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button></div>
-    <div class="cal-g">${['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map(w => `<span>${w}</span>`).join('')}${cells.join('')}</div>
-    ${sel ? `<div class="cal-day"><b>${new Date(sel + 'T00:00').toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })}</b>${rows || '<p class="hint cal-none">ไม่มีนัดในวันนี้</p>'}${canAdd ? `<button class="btn sm" onclick="openEvForm('${sel}')">${ic('plus', 15, 2)}เพิ่มนัดของฉัน</button>` : ''}</div>` : `<div class="hint cal-none">เดือนนี้ไม่มีนัดหมาย${canAdd ? ' — แตะวันที่เพื่อเพิ่มนัด' : ''}</div>`}`;
+  return `<div class="cal-h"><button class="ibtn" onclick="calGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${base.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><button class="ibtn" onclick="calGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button></div>
+    <div class="cal-g">${(lang === 'en' ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']).map(w => `<span>${w}</span>`).join('')}${cells.join('')}</div>
+    ${sel ? `<div class="cal-day"><b>${new Date(sel + 'T00:00').toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' })}</b>${rows || '<p class="hint cal-none">ไม่มีนัดในวันนี้</p>'}${canAdd ? `<button class="btn sm" onclick="openEvForm('${sel}')">${ic('plus', 15, 2)}เพิ่มนัดของฉัน</button>` : ''}</div>` : `<div class="hint cal-none">เดือนนี้ไม่มีนัดหมาย${canAdd ? ' — แตะวันที่เพื่อเพิ่มนัด' : ''}</div>`}`;
 }
 const calHtml = pl => (pl.length || (currentUser && isStaff(currentUser)) ? `<div class="calwrap">${calInner(pl)}</div>` : empty('ยังไม่มีนัดหมาย — หัวหน้าทีมวางวันและเวลาได้ในหน้ารายละเอียดงาน', 'clock'));
 const calRefresh = () => document.querySelectorAll('.calwrap').forEach(e => { e.innerHTML = calInner(plannedTickets(currentUser)); });
@@ -2135,7 +2135,7 @@ async function runMaNow() { try { const d = await api('/ma-schedules/run', {}); 
 /* งาน MA ประจำเดือน: หัวหน้าทีมกดสร้างงานให้ทุกสถานที่ของลูกค้า แล้ววางวัน+มอบหมายช่างต่อ (ลูกค้าได้แจ้งเตือนเมื่อวางวัน) */
 async function createMaJobs(id) {
   const c = customers[id]; if (!c || !canManagePartners(currentUser)) return;
-  const month = new Date().toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+  const month = new Date().toLocaleDateString(loc(), { month: 'long', year: 'numeric' });
   const exist = new Set(tickets.filter(t => t.customer === id && t.subject.startsWith(`ตรวจเช็ก MA ${month}`)).map(t => t.siteId));
   const todo = c.sites.filter(s => !exist.has(s.id));
   if (!todo.length) return toast('สร้างงาน MA เดือนนี้ครบทุกสถานที่แล้ว');

@@ -387,12 +387,28 @@ const EN = {
 
   'ความสำคัญ': 'Priority', 'วันที่แจ้ง · เก่าสุดก่อน': 'Submitted · oldest first',
 
+  /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
+  'แจ้งเหตุ': 'Report issue', 'ติดต่อ': 'Contact', 'ดูทั้งหมด': 'View all', 'สถานะงาน': 'Job status', 'แตะเพื่อสลับ': 'tap to switch', 'แก้ไขข้อมูลของฉัน': 'Edit my details', 'เปลี่ยนรหัสผ่าน': 'Change password', 'นัดวันนี้': 'Today', 'เสร็จเดือนนี้': 'Done this month', 'ปฏิทินงาน': 'Job calendar', 'ไม่มีนัดในวันนี้': 'No appointments today', 'เพิ่มนัดของฉัน': 'Add my appointment', 'เดือนก่อน': 'Previous month', 'เดือนถัดไป': 'Next month', 'งาน MA': 'MA jobs', 'นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ': 'upcoming / unfinished appointments', 'ประวัติการทำงาน': 'Work history', 'แยกตามเดือน': 'Grouped by month', 'สรุปผล': 'Summary', 'MA เดือนนี้': 'MA this month', 'ยังไม่มีงานเดือนนี้': 'No job this month', 'ไม่มีงานในหมวดนี้ตอนนี้': 'No jobs in this category right now', 'นัดของฉัน': 'My appointment', 'เตือนความจำ': 'Reminder', 'เรื่อง': 'Subject',
+  /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
+  'เปลี่ยนรูปโปรไฟล์': 'Change profile photo', 'ลบรูปโปรไฟล์': 'Remove profile photo', 'รหัสผ่านปัจจุบัน (ยืนยันการเปลี่ยนอีเมล)': 'Current password (confirms the email change)', 'LINE (รับแจ้งเตือนงานใน LINE)': 'LINE (get job alerts in LINE)', 'เชื่อมต่อ LINE': 'Connect LINE', 'เลิกเชื่อมต่อ': 'Disconnect', 'เชื่อมต่อ LINE แล้ว': 'LINE connected', 'ติดตั้งตัวช่วย Outlook': 'Install Outlook helper', 'เช่น 081-234-5678': 'e.g. 081-234-5678', 'รหัสผ่านปัจจุบัน': 'Current password', 'รหัสผ่านใหม่': 'New password', 'พิมพ์รหัสผ่านใหม่อีกครั้ง': 'Retype the new password', 'อย่างน้อย 8 ตัว': 'At least 8 characters', 'ยังไม่มีนัดหมาย — หัวหน้าทีมวางวันและเวลาได้ในหน้ารายละเอียดงาน': 'No appointments yet — your team leader can set a date and time on the job details page', 'ติดต่อร้องขอ': 'Contact request', 'ขอสร้างบัญชีพนักงาน': 'Request an employee account', 'ส่งถึงผู้ดูแลระบบ': 'Sent to the administrator', 'เรื่องอื่น ๆ': 'Other', 'ทีมงานจะติดต่อกลับ': 'Our team will get back to you', 'งานที่ต้องการเลื่อน': 'Job to reschedule', 'วันที่สะดวก': 'Preferred date', 'เหตุผล (ไม่บังคับ)': 'Reason (optional)', 'ชื่อพนักงานใหม่': 'New employee name', 'เช่น ไม่มีคนรับในช่วงนั้น': 'e.g. nobody is available then', 'บอกเราสั้น ๆ ว่าต้องการอะไร': 'Tell us briefly what you need', 'แชท': 'Chat', 'ช่างผู้ดูแลงาน': 'Assigned technician', 'ส่งอีเมลยืนยัน': 'Send confirmation email', 'แนบรูปหลักฐาน': 'Attach photo evidence', 'แนบรูปหลักฐานได้': 'photo evidence can be attached', 'บันทึกสิ่งที่ทำและเวลาที่ใช้…': 'What you did and how long it took…', 'ลูกค้าลงนามรับงานหน้างาน': 'Customer signed off on site', 'มอบหมายให้': 'Assigned to', 'เช่น ตรวจเช็กเครือข่ายและเครื่องผู้ใช้': 'e.g. check the network and user computers', 'เพิ่มผู้ใช้': 'Add user', 'พนักงานบริษัท': 'company employee', 'รหัสผ่านเริ่มต้น': 'Initial password', 'อย่างน้อย 8 ตัว — แจ้งเจ้าของบัญชีเอง': 'At least 8 characters — tell the account owner yourself', 'รหัสผ่านเริ่มต้นของตัวแทน': 'Representative\'s initial password', 'อย่างน้อย 8 ตัว — ใส่เมื่อกรอกอีเมลตัวแทน': 'At least 8 characters — fill in when you enter the representative\'s email', 'สำรวจหน้างาน เดินสาย ติดตั้ง ส่งมอบ': 'Site survey, cabling, installation, handover', 'ไม่มีงานที่เลื่อนนัดได้ในตอนนี้': 'No jobs can be rescheduled right now', 'สิ้นสุด': 'End', 'ไม่เตือน': 'No reminder', 'ตรงเวลา': 'On time', 'เตือนเมื่อเปิดหน้าเว็บค้างไว้ · อยากให้มือถือเตือนแม้ปิดเว็บ กด "เพิ่มลงปฏิทินในเครื่อง" หลังบันทึก': 'Reminders fire while this page stays open · to be reminded even when the page is closed, press "Add to my device calendar" after saving', 'เพิ่มลงปฏิทินในเครื่อง': 'Add to my device calendar', 'เช่น ไปตรวจเช็กเครื่องที่ บริษัท…': 'e.g. go and inspect equipment at Company…', 'สถานที่ ผู้ติดต่อ สิ่งที่ต้องเตรียม…': 'Site, contact, things to prepare…', 'บันทึกเป็น PDF': 'Save as PDF', 'แก้ไขนัดของฉัน': 'Edit my appointment',
+  /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
+  'เริ่ม': 'Start', 'ถึง': 'To', 'เช่น ไม่มีคนรับเรื่องในช่วงนั้น': 'e.g. nobody is available then', 'สำรวจหน้างาน\nเดินสาย\nติดตั้ง\nส่งมอบ': 'Site survey\nCabling\nInstallation\nHandover',
 };
 
+/* คำสั้นแปลเฉพาะทั้งก้อน · ส่วนที่ประกอบจากตัวเลข ("5 งาน" "2 วัน") ใช้กฎด้านล่างแทน */
+for (const k of Object.keys(EN)) if (k.replace(/[^฀-๿]/g, '').length <= 5) WHOLE_ONLY.add(k);
+const RULES = [
+  [/แจ้ง (?=เมื่อ|\d+ (?:นาที|ชั่วโมง|วัน))/g, 'reported '],
+  [/(^|· )พนักงาน(?= ·|$)/g, '$1Employee'],
+  [/ใหม่ →/g, 'New →'], [/โดย (?=\S)/g, 'by '], [/วางแผน (?=T-)/g, 'Plan '], [/— ถนัด/g, '— skilled in'], [/ก่อน (?=\d)/g, 'before '],
+  [/แจ้ง (?=\d)/g, 'reported '], [/(\d+) งานเปิด/g, '$1 open jobs'], [/จาก (?=\d)/g, 'of '], [/กำหนด (?=\d)/g, 'due '], [/^ว่าง ·/g, 'Available ·'], [/· เสร็จ (?=\d)/g, '· done '], [/^เสร็จ (?=\d)/g, 'done '],
+  [/(\d+) งาน/g, '$1 jobs'], [/(\d+) คน/g, '$1 people'], [/(\d+) วัน/g, '$1 days'], [/(\d+) ชม\./g, '$1 h'], [/(\d+) นาที(?!ที่)/g, '$1 min'],
+  [/(\d+) รูป/g, '$1 photos'], [/(\d+) ดาว/g, '$1 stars'], [/(\d+) โน้ต/g, '$1 notes'], [/(\d+) สถานที่/g, '$1 sites'], [/(\d+) พาร์ทเนอร์/g, '$1 partners'],
+];
 /* คีย์ยาวก่อน เพื่อไม่ให้คำสั้นไปตัดคำยาว */
 const EN_KEYS = Object.keys(EN).filter(k => !WHOLE_ONLY.has(k)).sort((a, b) => b.length - a.length);
 const EN_RE = new RegExp(EN_KEYS.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
-const toEN = s => EN[s.trim()] !== undefined && EN[s.trim()] !== null ? s.replace(s.trim(), EN[s.trim()]) : s.replace(EN_RE, m => EN[m]);
+const toEN = s => EN[s.trim()] !== undefined && EN[s.trim()] !== null ? s.replace(s.trim(), EN[s.trim()]) : RULES.reduce((x, [re, to]) => x.replace(re, to), s).replace(EN_RE, m => EN[m]);
 console.assert(toEN('บันทึก') === 'Save' && toEN('T-1001 · แจ้ง เมื่อสักครู่') === 'T-1001 · reported just now'
   && toEN('บริษัท ทดสอบ จำกัด') === 'บริษัท ทดสอบ จำกัด' && toEN('บริษัท') === 'Company'
   && toEN('ยังไม่มีงานที่ทำเสร็จในช่วงนี้') === 'No jobs completed in this period', 'toEN');
@@ -417,10 +433,11 @@ new MutationObserver(ms => {
   if (lang !== 'en') return;
   for (const m of ms) {
     /* เขียนเฉพาะตอนข้อความเปลี่ยนจริง — เขียนค่าเดิมซ้ำจะเกิด mutation วนไม่รู้จบ */
-    if (m.type === 'characterData') { const v = toEN(m.target.nodeValue); if (v !== m.target.nodeValue) m.target.nodeValue = v; }
+    if (m.type === 'attributes') { const v = m.target.getAttribute(m.attributeName), x = v && hasThai(v) ? toEN(v) : v; if (x !== v) m.target.setAttribute(m.attributeName, x); }   // เช่น aria-label ของหน้าต่างที่ตั้งทีหลังจากหัวข้อ
+    else if (m.type === 'characterData') { const v = toEN(m.target.nodeValue); if (v !== m.target.nodeValue) m.target.nodeValue = v; }
     else m.addedNodes.forEach(translateTree);
   }
-}).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+}).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: TR_ATTRS });
 
 /* ปุ่มสลับภาษา: ต้องเป็นฟังก์ชัน เพราะ onclick ของปุ่มจะเห็นคุณสมบัติ lang ของตัวปุ่มแทนตัวแปร lang */
 function toggleLang() { setLang(lang === 'en' ? 'th' : 'en'); }
