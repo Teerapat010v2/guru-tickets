@@ -507,6 +507,7 @@ label.fl+.voicebox{margin-top:6px}
 
 .toast{position:absolute;left:50%;bottom:96px;transform:translate(-50%,20px);background:var(--toast-bg);color:var(--toast-text);padding:11px 20px;border-radius:999px;font-size:0.8438rem;opacity:0;pointer-events:none;transition:.25s;z-index:130;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis;box-shadow:var(--shadow)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.tap{pointer-events:auto;cursor:pointer}
 
 /* ---------- ใบรายงาน / เซ็นรับงาน ---------- */
 .rsum{margin:10px 0 8px;font-size:0.875rem;line-height:1.6}

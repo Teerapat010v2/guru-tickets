@@ -117,7 +117,7 @@ function setSort(k) { sortBy = k; store.set('gitsd-sort', k); renderAll(); }
 
 /* ---------- Toast ---------- */
 let toastT;
-function toast(msg, ms = 2400) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
+function toast(msg, ms = 2400, tap = null) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); el.classList.toggle('tap', !!tap); el.onclick = tap && (() => { el.classList.remove('show'); tap(); }); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
 
 /* ---------- โหมดสี: กลางวัน / กลางคืน ---------- */
 const THEMES = [['light', 'กลางวัน', 'sun'], ['dark', 'กลางคืน', 'moon']];
@@ -798,7 +798,7 @@ function deliverNotifs() {
     try { fresh.slice(0, 3).forEach(n => { const x = new Notification(n.title, { body: n.body, icon: 'img/icon-192.png', tag: n.id }); x.onclick = () => { window.focus(); openNotif(n.id); }; }); shown = true; }
     catch { /* มือถือบางรุ่นเด้งได้เฉพาะผ่าน service worker */ }
   }
-  if (!shown) toast(`🔔 ${fresh[0].title} — ${fresh[0].body}`, 4000);
+  if (!shown) toast(`🔔 ${fresh[0].title} — ${fresh[0].body}`, 4000, () => openNotif(fresh[0].id));   // แตะบับเบิลแล้วเปิดงานแชททันที
 }
 async function enableSystemNotifs() {
   if (!('Notification' in window)) return toast('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน');
