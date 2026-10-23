@@ -773,7 +773,7 @@ const dispatchers = () => Object.values(users).filter(u => isManager(u) && !u.re
 // การแจ้งเตือนสร้างที่ server แล้ว (ดู backend/server.js) หน้าเว็บแค่โหลดและแสดง
 function notify() {}
 let audioCtx = null;
-function chime(notes = [880, 1320]) {   // แชทใช้โน้ตสูงสามตัว แยกจากงาน
+function chime(notes = [880, 1320]) {   // ค่าเริ่มต้นคือเสียงงาน
   try {
     audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
     notes.forEach((f, i) => {
@@ -792,7 +792,7 @@ function deliverNotifs() {
   if (!fresh.length) return;
   fresh.forEach(n => shownIds.add(n.id));
   const chat = isChat(fresh[0]);
-  chime(chat ? [1046, 1318, 1568] : [880, 1320]);
+  chime(chat ? [1760] : [880, 1320]);   // แชท = เสียงติ้งโน้ตเดียว
   if (chat) navigator.vibrate?.([120, 80, 120]);   // มือถือ: สั่นสองครั้งให้รู้ว่าเป็นแชท
   // เปิดหน้าอยู่: แสดงแบบบับเบิลในจอ · แท็บอยู่เบื้องหลัง: แจ้งเตือนของเครื่อง (ถ้าอนุญาต)
   let shown = false;
@@ -817,7 +817,7 @@ function openNotifs() {
   const sec = (name, arr) => arr.length ? `<div class="sec-h"><h2>${name} <span class="cnt">${arr.length}</span></h2></div><div class="list dense">${arr.map(row).join('')}</div>` : '';
   openModal(`<div class="mh"><h3>การแจ้งเตือน</h3>${xbtn()}</div>
     ${perm === 'default' ? `<button class="mcard" onclick="enableSystemNotifs()"><i>${ic('bell', 22)}</i><div><b>เปิดการแจ้งเตือนบนเครื่องนี้</b><small>เด้งเตือนพร้อมเสียงเมื่อมีงานใหม่</small></div>${ic('right', 18, 2)}</button>` : ''}
-    ${sec('งาน', list.filter(n => !isChat(n)))}${sec('แชท', list.filter(isChat))}
+    ${sec('แชท', list.filter(isChat))}${sec('งาน', list.filter(n => !isChat(n)))}
     ${list.length ? '' : empty('ยังไม่มีการแจ้งเตือน', 'bell')}
     ${list.some(n => !n.read) ? `<div class="row center"><button class="btn link" onclick="markAllRead()">อ่านแล้วทั้งหมด</button></div>` : ''}`);
 }
