@@ -814,10 +814,10 @@ function openNotifs() {
   const list = myNotifs(), perm = 'Notification' in window ? Notification.permission : 'unsupported';
   const row = n => `<button class="trow ${n.read ? '' : 'unread'}" onclick="openNotif('${n.id}')"><span class="sdot ${n.read ? '' : 'd-new'}" aria-hidden="true"></span>
       <div class="tr-m"><b>${esc(n.title)}</b><small>${esc(n.body)} · ${ago(n.at)}</small></div>${ic('right', 16, 2)}</button>`;
-  const sec = (name, arr) => arr.length ? `<div class="sec-h"><h2>${name} <span class="cnt">${arr.length}</span></h2></div><div class="list dense">${arr.map(row).join('')}</div>` : '';
+  const sec = (name, arr, cls = '') => arr.length ? `<div class="sec-h"><h2>${name} <span class="cnt ${cls}">${arr.length}</span></h2></div><div class="list dense">${arr.map(row).join('')}</div>` : '';
   openModal(`<div class="mh"><h3>การแจ้งเตือน</h3>${xbtn()}</div>
     ${perm === 'default' ? `<button class="mcard" onclick="enableSystemNotifs()"><i>${ic('bell', 22)}</i><div><b>เปิดการแจ้งเตือนบนเครื่องนี้</b><small>เด้งเตือนพร้อมเสียงเมื่อมีงานใหม่</small></div>${ic('right', 18, 2)}</button>` : ''}
-    ${sec('แชท', list.filter(isChat))}${sec('งาน', list.filter(n => !isChat(n)))}
+    ${sec('แชท', list.filter(isChat), 'chat')}${sec('งาน', list.filter(n => !isChat(n)))}
     ${list.length ? '' : empty('ยังไม่มีการแจ้งเตือน', 'bell')}
     ${list.some(n => !n.read) ? `<div class="row center"><button class="btn link" onclick="markAllRead()">อ่านแล้วทั้งหมด</button></div>` : ''}`);
 }

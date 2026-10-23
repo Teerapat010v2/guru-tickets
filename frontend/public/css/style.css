@@ -1350,3 +1350,6 @@ textarea,input,select{border-radius:14px}
 @media (min-width:960px){.sgroup{margin-left:auto;margin-right:auto}}
 /* หน้าฉันบนคอม: หัวข้อการแสดงผล (พับได้) อยู่กลางเช่นเดียวกับกลุ่มเมนู */
 @media (min-width:960px){.fold[data-fold="me-disp"]{max-width:640px;margin-left:auto;margin-right:auto}}
+
+/* ป้ายจำนวนแชทในรายการแจ้งเตือน: สีแดงเดียวกับป้ายกระดิ่ง */
+.cnt.chat{background:#D93A1A;color:#fff}
