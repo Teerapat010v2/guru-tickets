@@ -93,6 +93,7 @@ let filter = 'all';
 let doneTab = false;   // false = ยังไม่เสร็จ · true = เสร็จแล้ว (resolved/closed)
 function setDoneTab(v) { doneTab = v === 'done'; filter = 'all'; renderAll(); }
 let homeTab = null;
+let techTab = 'jobs';   // แท็บหน้าหลักช่าง: งานที่ได้รับมอบหมาย · ปฏิทินงาน (แทนการเลื่อนลง)
 let jobType = 'service';   // ประเภทงานที่ทีมงานเลือกดู (บริการ / ร้องเรียน)
 let query = '', showSearch = false;
 let cmtVis = 'public';
@@ -524,10 +525,13 @@ function homeTech(u) {
   return pageHead(`สวัสดี ${u.name}`, teams[u.team], '', { tools: false })
   + `<div class="kpis tech-kpis"><div class="kpi"><b>${todo}</b><span>ต้องทำ</span></div><div class="kpi"><b>${todayN}</b><span>นัดวันนี้</span></div><div class="kpi"><b>${doneMonth}</b><span>เสร็จเดือนนี้</span></div></div>`
   + (m ? `<button class="mcard" onclick="goTab('mission')"><i>${ic('pin', 22, 1.8)}</i><div><b>ภารกิจที่กำลังทำ</b><small>${MISSION_LABEL[m.status]}</small></div>${ic('right', 18, 2)}</button>` : '')
-  + (() => { const a = mine.filter(x => x.assignee === u.id && isOpen(x)).sort(byPriority); return a.length ? `<div class="sec-h"><h2>งานที่ได้รับมอบหมาย <span class="cnt">${a.length}</span></h2><button onclick="goTab('tickets')">ดูทั้งหมด ›</button></div>
-    <div class="card">${a.slice(0, 3).map(x => `<button class="trow" onclick="openTicket('${x.id}')">${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small>${TYPE_LABEL[typeOf(x)]} · ${x.mode === 'remote' ? 'รีโมท' : esc(siteLabel(x))} · ${STATUS_LABEL[x.status]}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>` : ''; })()
-  + fold('t-plan', 'ปฏิทินงาน', calHtml(plannedTickets(u)), { count: plannedTickets(u).length, open: innerWidth >= 960 });   // มือถือ: พับไว้ให้งานที่ต้องทำขึ้นก่อน
+  + (() => { const a = mine.filter(x => x.assignee === u.id && isOpen(x)).sort(byPriority), pl = plannedTickets(u);
+    const panes = [{ k: 'jobs', l: 'งานที่ได้รับมอบหมาย', n: a.length, body: a.length ?`<div class="card">${a.slice(0, 3).map(x => `<button class="trow" onclick="openTicket('${x.id}')">${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small>${TYPE_LABEL[typeOf(x)]} · ${x.mode === 'remote' ? 'รีโมท' : esc(siteLabel(x))} · ${STATUS_LABEL[x.status]}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div><button class="btn sm" onclick="goTab('tickets')">ดูทั้งหมด ›</button>` : empty('ไม่มีงานที่ได้รับมอบหมาย') },
+      { k: 'plan', l: 'ปฏิทินงาน', n: pl.length, body: calHtml(pl) }];
+    const cur = panes.find(p => p.k === techTab) || panes[0];
+    return `<div class="tbar">${textTabs(panes.map(p => [p.k, p.l, p.n]), cur.k, 'setTechTab')}</div>${cur.body}`; })()
 }
+function setTechTab(k) { techTab = k; renderAll(); }
 /* ประวัติการทำงานของช่าง: แยกเป็นเดือน เดือนล่าสุดเปิดไว้ */
 function renderHistory() {
   const u = currentUser, rows = historyRows(u), months = [];
