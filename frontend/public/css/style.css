@@ -1281,3 +1281,5 @@ textarea,input,select{border-radius:14px}
 .csr-info{display:grid;grid-template-columns:1fr 1fr}
 .csr-info>div{padding:0}
 .csr-info>div>div{padding:5px 10px;border-bottom:2px solid #fff}
+/* โลโก้ใบรายงาน MA: ตามสัดส่วนจริงของไฟล์ (ไม่ใช้ความสูงจากแอตทริบิวต์ 44px) */
+.csr-top img{width:118px;height:auto}
