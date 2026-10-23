@@ -2,7 +2,8 @@
    รูปแบบหน้า: หัวข้อใหญ่ · ไอคอนด้านขวา · ทางลัด · แท็บข้อความ · รายการ · ปุ่ม + ลอย · ทุกส่วนย่อ/ขยายได้ */
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const loc = () => lang === 'en' ? 'en-GB' : 'th-TH';
+let locOverride = null;   // ใช้ตอนสร้าง PDF คนละภาษากับหน้าจอ (ทำแบบซิงโครนัส ไม่ให้หน้าจอกระพริบ)
+const loc = () => locOverride || (lang === 'en' ? 'en-GB' : 'th-TH');
 function fmt(d) { return d.toLocaleString(loc(), { dateStyle: 'short', timeStyle: 'short' }); }
 function fmtS(d) { return d.toLocaleString(loc(), { dateStyle: 'short', timeStyle: 'medium' }); }
 function fmtD(d) { return d.toLocaleDateString(loc(), { dateStyle: 'medium' }); }
@@ -395,10 +396,11 @@ function pageHead(title, sub = '', actions = '', opt = {}) {
   /* ย้อนกลับได้ทุกหน้าที่เปิดต่อจากหน้าอื่น (opt.back = false เพื่อซ่อน) */
   const back = opt.back !== false && tabStack.length > 0 && !tabsFor(currentUser).some(t => t.id === tab);   // หน้าในเมนูล่างไม่ต้องมีปุ่มย้อนกลับ
   const unread = myNotifs().filter(n => !n.read).length;
+  const pm = pendingMail(currentUser).length, banner = pm ? `<button class="mailban" onclick="mailGate(true)">${ic('alert', 16, 2)}ค้างส่งอีเมลยืนยัน ${pm} งาน — กดเพื่อส่ง</button>` : '';
   return `<header class="phead">
     ${back ? `<button class="ibtn back" onclick="goBack()" aria-label="กลับไปหน้าก่อนหน้า" title="กลับไปหน้าก่อนหน้า">${ic('back', 22, 2)}</button>` : ''}
     <div class="ph-t">${opt.logo ? '<button class="logo-btn" onclick="goHome()" aria-label="กลับหน้าหลัก">' + wordmark() + '</button>' : ''}<h1>${title}</h1>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
-    <div class="ph-a">${actions}${toolBtns()}<button class="ibtn bell" onclick="openNotifs()" title="การแจ้งเตือน" aria-label="การแจ้งเตือน${unread ? ` ยังไม่อ่าน ${unread}` : ''}">${ic('bell', 22, 1.7)}${unread ? `<b class="tbdg">${unread}</b>` : ''}</button></div></header>`;
+    <div class="ph-a">${actions}${toolBtns()}<button class="ibtn bell" onclick="openNotifs()" title="การแจ้งเตือน" aria-label="การแจ้งเตือน${unread ? ` ยังไม่อ่าน ${unread}` : ''}">${ic('bell', 22, 1.7)}${unread ? `<b class="tbdg">${unread}</b>` : ''}</button></div></header>${banner}`;
 }
 const tiles = (items, cls = '') => `<div class="tiles ${cls}" style="--n:${items.filter(Boolean).length}">${items.filter(Boolean).map(t => `<button class="tile" onclick="${t.fn}"><i>${ic(t.icon, 26, 1.7)}${t.badge ? `<b class="tbdg">${t.badge}</b>` : ''}</i><span>${t.label}</span>${t.sub ? `<small>${t.sub}</small>` : ''}</button>`).join('')}</div>`;
 function textTabs(items, cur, setter) {
@@ -1796,8 +1798,10 @@ function openModal(html) {
   syncHistory();
 }
 function closeModal() {
+  if (modalLock) return;   // หน้าต่าง "ต้องส่งอีเมลยืนยัน" ปิดไม่ได้จนกว่าจะกดส่ง
   stopVoice(); $('modal').classList.remove('open'); $('modal').setAttribute('aria-hidden', 'true'); syncHistory();
   if (modalReturn?.isConnected) modalReturn.focus({ preventScroll: true }); modalReturn = null;
+  setTimeout(mailGateSoon, 400);
 }
 /* โฟกัสช่องแรกเฉพาะบนคอมพิวเตอร์ — บนมือถือไม่เด้งคีย์บอร์ดบังฟอร์ม */
 function focusLater(id) { if (matchMedia('(pointer:fine)').matches) setTimeout(() => $(id)?.focus(), 60); }
@@ -1822,14 +1826,18 @@ const paperHead = (title, en, right) => `<header class="p-head"><img src="img/lo
    ดับเบิลคลิกไฟล์ .eml แล้ว Outlook บนเครื่องเปิดเป็นร่างพร้อมผู้รับ หัวข้อ เนื้อหา และ PDF — ช่างกดส่งเอง
    shortcut: PDF เป็นภาพ (เลือกคัดลอกข้อความไม่ได้) และโหลดไลบรารีจาก cdnjs ตอนกดครั้งแรก (ต้องมีอินเทอร์เน็ต) — ย้ายไปสร้างฝั่งเซิร์ฟเวอร์เมื่อต้องการข้อความในไฟล์ */
 const loadScript = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => no(new Error('โหลดตัวสร้าง PDF ไม่ได้ (ต้องต่ออินเทอร์เน็ต)')); document.head.appendChild(e); });
-async function reportPdf(tk) {
+async function reportPdf(tk, l = 'th') {
   if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
   if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  // สร้างเนื้อหาเป็นภาษา l แบบซิงโครนัส (ไม่แตะภาษาของหน้าจอ): ตัวเลข/วันที่ใช้โลแคล l · ใบรายงานทั่วไปแปลด้วยพจนานุกรม · ข้อความที่ช่างพิมพ์เองคงเดิม
+  locOverride = l === 'en' ? 'en-GB' : 'th-TH';
+  let html; try { html = reportHtml(tk, l); } finally { locOverride = null; }
   const stage = document.createElement('div');
   stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff';
-  stage.innerHTML = `<article class="paper" style="box-shadow:none;margin:0;max-width:none;padding:28px 32px">${reportHtml(tk)}</article>`;
+  stage.innerHTML = `<article class="paper" style="box-shadow:none;margin:0;max-width:none;padding:28px 32px">${html}</article>`;
   document.body.appendChild(stage);
   try {
+    if (l === 'en') translateTree(stage, true);
     await document.fonts.ready;
     // รูปประกอบ (หน้าถัดไปในใบรายงาน MA) ต้องขึ้นต้นที่หน้าใหม่ ไม่ใช่ต่อท้ายหน้าแรกแล้วถูกตัดกลางรูป
     const pageCss = 277 * 794 / 190, nb = stage.querySelector('.p-newpage');
@@ -1847,54 +1855,91 @@ async function reportPdf(tk) {
 }
 const b64 = u8 => { let b = ''; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(b); };
 const wrap76 = t => t.replace(/.{76}/g, '$&\r\n');
-/* ปุ่มเดียว "ส่งอีเมลยืนยัน" แนบ PDF เสมอ — ระบบเลือกทางเอง:
-   มือถือ → เมนูแชร์ของเครื่อง (เลือก Outlook/Gmail ได้ พร้อมไฟล์ PDF) · คอม → ไฟล์ร่าง .eml เปิดในแอป Outlook เสมอ · ถ้าเปิดแอปไม่ได้ ผู้ใช้กด "ใช้ Outlook เว็บ" เป็นครั้งๆ ไป (ไม่จำ — ครั้งหน้าลองแอปก่อนเสมอ)
-   shortcut: ตรวจไม่ได้ว่าแอปเปิดสำเร็จหรือไม่ จึงให้ผู้ใช้บอกเอง — Outlook เว็บแนบไฟล์ให้อัตโนมัติไม่ได้ (ดาวน์โหลด PDF ให้แล้วช่างลากแนบ) */
+/* หลังจบงาน ช่าง "ต้อง" กด "ส่งอีเมลยืนยัน" ทุกครั้ง: แนบ PDF 2 ไฟล์ (ไทย + English) — ระบบเลือกทางเอง:
+   มือถือ → เมนูแชร์ของเครื่อง · คอม Windows → ตัวช่วยเปิดร่างใน Outlook คลาสสิก (ลายเซ็น + แนบไฟล์) · อื่นๆ → ไฟล์ร่าง .eml · "Outlook เว็บ" เป็นทางสำรอง
+   shortcut: ระบบรู้แค่ว่ากดปุ่ม ไม่รู้ว่าช่างกดส่งจริงในแอปอีเมลหรือไม่ (ส่งจากกล่องของช่างเอง) */
 const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const saveBlob = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
-function buildEml(d, name, pdf) {
+const pdfBlob = buf => new Blob([buf], { type: 'application/pdf' });
+function buildEml(d, files) {
   const bd = `=_guru_${Date.now().toString(36)}`, utf8 = t => b64(new TextEncoder().encode(t));
   return ['X-Unsent: 1', `To: ${d.to}`, `Subject: =?UTF-8?B?${utf8(d.subject)}?=`, 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${bd}"`, '',
-    `--${bd}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(utf8(d.body.replace('แนบใบรายงานมาพร้อมอีเมลนี้', 'ใบรายงานแนบมาพร้อมอีเมลนี้ (ไฟล์ PDF)'))),
-    `--${bd}`, `Content-Type: application/pdf; name="${name}"`, 'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${name}"`, '', wrap76(b64(new Uint8Array(pdf))), `--${bd}--`, ''].join('\r\n');
+    `--${bd}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(utf8(d.body)),
+    ...files.flatMap(f => [`--${bd}`, `Content-Type: application/pdf; name="${f.name}"`, 'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${f.name}"`, '', wrap76(b64(new Uint8Array(f.buf)))]), `--${bd}--`, ''].join('\r\n');
+}
+/* บันทึกว่าช่างกดส่งอีเมลยืนยันแล้ว (ปลดล็อกหน้าต่างบังคับ) — ใช้ได้เมื่อรัน migration 008 */
+async function markMailed(id) {
+  if (!mailGateOn) return;
+  try { await api(`/tickets/${id}/mailed`, {}); await loadState(); } catch (e) { toast(e.message); return; }
+  if (modalLock) { modalLock = false; closeModal(); }
+  renderAll();
 }
 async function sendConfirmMail(id, web = false) {
   const tk = tickets.find(x => x.id === id), d = mailDraft(id);
   if (!d) return;
-  toast('กำลังเตรียมอีเมลและ PDF…');
+  toast('กำลังเตรียมอีเมลและ PDF ไทย/English…');
   try {
-    const pdf = await reportPdf(tk), name = `${tk.report.no}.pdf`;
+    const no = tk.report.no, stamp = Date.now().toString(36);
+    const files = [{ name: `${no}-TH.pdf`, buf: await reportPdf(tk, 'th') }, { name: `${no}-EN.pdf`, buf: await reportPdf(tk, 'en') }];
     if (isPhone() && !web) {
-      const file = new File([pdf], name, { type: 'application/pdf' });
-      if (navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: d.subject, text: `${d.body}\n\nถึง: ${d.to}` }); } catch (e) { if (e.name !== 'AbortError') throw e; }
-        return;
+      const list = files.map(f => new File([f.buf], f.name, { type: 'application/pdf' }));
+      if (navigator.canShare?.({ files: list })) {
+        try { await navigator.share({ files: list, title: d.subject, text: `${d.body}\n\nถึง: ${d.to}` }); } catch (e) { if (e.name === 'AbortError') return; throw e; }
+        return markMailed(id);
       }
-      saveBlob(new Blob([pdf], { type: 'application/pdf' }), name); mailtoReport(id); toast('แนบไฟล์ PDF ที่ดาวน์โหลดในอีเมล'); return;
+      files.forEach(f => saveBlob(pdfBlob(f.buf), f.name)); mailtoReport(id); toast('แนบไฟล์ PDF 2 ไฟล์ที่ดาวน์โหลดในอีเมล'); return markMailed(id);
     }
-    if (web) { saveBlob(new Blob([pdf], { type: 'application/pdf' }), name); outlookWebReport(id); toast('ลากไฟล์ PDF ที่ดาวน์โหลดแนบในอีเมล'); return; }
+    if (web) { files.forEach(f => saveBlob(pdfBlob(f.buf), f.name)); outlookWebReport(id); toast('ลากไฟล์ PDF 2 ไฟล์ที่ดาวน์โหลดแนบในอีเมล'); return markMailed(id); }
     if (/Windows/.test(navigator.userAgent)) {
-      const file = `${tk.report.no}-${Date.now().toString(36)}.pdf`;
-      saveBlob(new Blob([pdf], { type: 'application/pdf' }), file);
+      const names = files.map((f, i) => `${no}-${i ? 'EN' : 'TH'}-${stamp}.pdf`);
+      files.forEach((f, i) => saveBlob(pdfBlob(f.buf), names[i]));
       let opened = false; const seen = () => { opened = true; };
       window.addEventListener('blur', seen, { once: true }); document.addEventListener('visibilitychange', seen, { once: true });
-      const text = d.body.replace('แนบใบรายงานมาพร้อมอีเมลนี้', 'ใบรายงานแนบมาพร้อมอีเมลนี้ (ไฟล์ PDF)');
-      location.href = `guru-outlook://compose?to=${encodeURIComponent(d.to)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(text)}&file=${file}`;
-      // เครื่องที่ยังไม่ได้ติดตั้งตัวช่วย: ลิงก์ไม่ทำอะไร (หน้าไม่เสียโฟกัส) → แสดงวิธีติดตั้ง
-      setTimeout(() => { if (!opened) helperModal(id); }, 2500);
+      // file = ไฟล์ไทย (ตัวช่วยรุ่นเก่าแนบได้ไฟล์เดียว) · file2 = ไฟล์อังกฤษ (ตัวช่วยรุ่นใหม่แนบทั้งสอง)
+      location.href = `guru-outlook://compose?to=${encodeURIComponent(d.to)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}&file=${names[0]}&file2=${names[1]}`;
+      // เปิดสำเร็จ (หน้าเสียโฟกัส) → ถือว่าส่งขั้นตอนแล้ว · ถ้าไม่ → ถามวิธีแก้ และยังไม่ปลดล็อก
+      setTimeout(() => { if (opened) markMailed(id); else helperModal(id); }, 2500);
       return;
     }
-    saveBlob(new Blob([buildEml(d, name, pdf)], { type: 'message/rfc822' }), `${tk.report.no}.eml`);
-    openModal(`<div class="mh"><h3>ส่งอีเมลยืนยัน</h3>${xbtn()}</div>
-      <p class="hint">ดาวน์โหลดร่างอีเมลแล้ว: ${esc(tk.report.no)}.eml<br>เปิดไฟล์นี้จากรายการดาวน์โหลดของเบราว์เซอร์ (ดับเบิลคลิก) Outlook จะเปิดร่างที่กรอกผู้รับและแนบ PDF ให้แล้ว กดส่งได้เลย</p>
-      <div class="row end"><button class="btn" onclick="useOutlookWeb('${id}')">เปิดไม่ได้ ใช้ Outlook เว็บ</button><button class="btn primary" onclick="closeModal()">เรียบร้อย</button></div>`);
+    saveBlob(new Blob([buildEml(d, files)], { type: 'message/rfc822' }), `${no}.eml`);
+    openModal(`<div class="mh"><h3>ส่งอีเมลยืนยัน</h3>${modalLock ? '' : xbtn()}</div>
+      <p class="hint">ดาวน์โหลดร่างอีเมลแล้ว: ${esc(no)}.eml (แนบ PDF ไทย + English)<br>เปิดไฟล์นี้จากรายการดาวน์โหลดของเบราว์เซอร์ (ดับเบิลคลิก) Outlook จะเปิดร่างที่กรอกผู้รับและแนบ PDF ให้แล้ว กดส่งได้เลย</p>
+      <div class="row end"><button class="btn" onclick="useOutlookWeb('${id}')">เปิดไม่ได้ ใช้ Outlook เว็บ</button><button class="btn primary" onclick="markMailed('${id}');${mailGateOn ? '' : 'closeModal()'}">เปิดร่างแล้ว</button></div>`);
   } catch (e) { toast(e.message); }
+}
+/* ส่งแบบไม่แนบไฟล์ (ทางสำรองเมื่อสร้าง PDF ไม่ได้ เช่น ไม่มีอินเทอร์เน็ต) */
+function sendPlain(id) { mailtoReport(id); markMailed(id); }
+
+/* ---- บังคับส่งอีเมลหลังจบงาน ---- */
+let modalLock = false, gateChecked = false;
+const pendingMail = u => (mailGateOn && u && isStaff(u) ? tickets.filter(t => t.report && !t.report.mailedAt && (isManager(u) || t.report.by === u.id || t.assignee === u.id)) : []);
+const myPendingMail = u => pendingMail(u).filter(t => t.report.by === u.id || t.assignee === u.id);
+function mailGate(listAll = false) {
+  const u = currentUser, mine = myPendingMail(u);
+  if (!u || !mailGateOn) return;
+  if (listAll || !mine.length) {
+    const all = pendingMail(u); if (!all.length) return;
+    openModal(`<div class="mh"><h3>ค้างส่งอีเมลยืนยัน (${all.length})</h3>${xbtn()}</div><div class="list">${all.map(t => `<div class="trow"><div class="tr-m"><b>${esc(t.subject)}</b><small>${t.id} · ${esc(custName(t.customer))} · ${esc(nameOf(t.report.by))}</small></div><button class="btn sm primary" onclick="closeModal();sendConfirmMail('${t.id}')">ส่ง</button></div>`).join('')}</div>`);
+    return;
+  }
+  const t = mine[0], hasTo = !!(isMAJob(t) || users[t.history[0]?.by]?.email || Object.values(users).some(x => x.role === 'customer' && x.customer === t.customer && x.approver && x.email) || customers[t.customer]?.email);
+  modalLock = true;
+  openModal(`<div class="mh"><h3>ต้องส่งอีเมลยืนยันก่อน</h3></div>
+    <p class="hint">งาน ${t.id} · ${esc(t.subject)} เสร็จแล้ว — ต้องส่งใบรายงานถึงลูกค้าทุกครั้ง ระบบแนบ PDF ไทย + English ให้อัตโนมัติ${mine.length > 1 ? `<br><b>ยังค้างอีก ${mine.length - 1} งาน</b>` : ''}</p>
+    ${hasTo ? `<button class="btn primary block" onclick="sendConfirmMail('${t.id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>
+    <p class="hint" style="margin:12px 0 0;text-align:center"><a class="lnk" onclick="sendPlain('${t.id}')">สร้าง PDF ไม่ได้? ส่งโดยไม่แนบไฟล์</a></p>` : `<p class="err">ไม่พบอีเมลผู้รับของงานนี้ ให้หัวหน้าทีมใส่อีเมลของลูกค้าก่อน</p>
+    <button class="btn block" onclick="markMailed('${t.id}')">ยืนยันว่าแจ้งลูกค้าทางช่องทางอื่นแล้ว</button>`}`);
+}
+function mailGateSoon() {
+  const u = currentUser;
+  if (!u || modalLock || !mailGateOn || $('modal').classList.contains('open') || $('doc').classList.contains('open') || !myPendingMail(u).length) return;
+  mailGate();
 }
 /* ตัวช่วยเปิด Outlook: ติดตั้งครั้งเดียวต่อเครื่อง (ไม่ต้องเป็นผู้ดูแลระบบ) — ไฟล์ติดตั้งประกอบจาก /outlook-helper/outlook.ps1 + install.template.cmd */
 function helperModal(id) {
-  openModal(`<div class="mh"><h3>เปิด Outlook ไม่ได้</h3>${xbtn()}</div>
+  openModal(`<div class="mh"><h3>เปิด Outlook ไม่ได้</h3>${modalLock ? '' : xbtn()}</div>
     <p class="hint">ถ้า Outlook ยังไม่เปิดร่างอีเมล แสดงว่าเครื่องนี้ยังไม่ได้ติดตั้ง <b>ตัวช่วย Outlook</b> (ใช้กับ Outlook แบบ Desktop) ติดตั้งครั้งเดียว: กดปุ่มด้านล่าง เปิดไฟล์ที่ดาวน์โหลด แล้วกด "ส่งอีเมลยืนยัน" อีกครั้ง — เบราว์เซอร์อาจถามให้ยืนยัน ให้เลือกอนุญาตและติ๊ก "จำไว้"</p>
-    <div class="row end"><button class="btn" onclick="useOutlookWeb('${id}')">ใช้ Outlook เว็บ</button><button class="btn primary" onclick="installHelper()">ติดตั้งตัวช่วย Outlook</button></div>`);
+    <div class="row end"><button class="btn" onclick="markMailed('${id}')">Outlook เปิดร่างแล้ว</button><button class="btn" onclick="useOutlookWeb('${id}')">ใช้ Outlook เว็บ</button><button class="btn primary" onclick="installHelper()">ติดตั้งตัวช่วย Outlook</button></div>`);
 }
 async function installHelper() {
   try {
@@ -1905,7 +1950,7 @@ async function installHelper() {
     toast('ดาวน์โหลดตัวติดตั้งแล้ว — เปิดไฟล์ install-guru-outlook.cmd หนึ่งครั้ง');
   } catch { toast('ดาวน์โหลดตัวติดตั้งไม่สำเร็จ ลองใหม่อีกครั้ง'); }
 }
-function useOutlookWeb(id) { closeModal(); sendConfirmMail(id, true); }
+function useOutlookWeb(id) { const l = modalLock; modalLock = false; closeModal(); modalLock = l; sendConfirmMail(id, true); }
 function mailDraft(id) {
   const tk = tickets.find(x => x.id === id), r = tk?.report;
   if (!r) return null;
@@ -1913,7 +1958,7 @@ function mailDraft(id) {
   const apprs = Object.values(users).filter(u => u.role === 'customer' && u.customer === tk.customer && u.approver && !u.removed && u.email).map(u => u.email);
   const to = [...new Set(isMAJob(tk) || !reporter ? (apprs.length ? apprs : [customers[tk.customer]?.email].filter(Boolean)) : [reporter])];
   if (!to.length) { toast('ไม่พบอีเมลผู้รับของงานนี้'); return null; }
-  const body = [`เรียน ${custName(tk.customer)},`, '', `งาน "${tk.subject}" (${tk.id}) ดำเนินการเสร็จเรียบร้อยแล้ว`, '', `สรุปงาน: ${r.summary}`, r.parts ? `อุปกรณ์/อะไหล่: ${r.parts}` : '', `เวลาที่ใช้: ${hrs(r.hours)}`, `เลขที่ใบรายงาน: ${r.no}`, '', 'แนบใบรายงานมาพร้อมอีเมลนี้', ''].filter((l, i, a) => l || a[i - 1]).join('\n');
+  const body = [`เรียน ${custName(tk.customer)},`, '', `งาน "${tk.subject}" (${tk.id}) ดำเนินการเสร็จเรียบร้อยแล้ว`, '', `สรุปงาน: ${r.summary}`, r.parts ? `อุปกรณ์/อะไหล่: ${r.parts}` : '', `เวลาที่ใช้: ${hrs(r.hours)}`, `เลขที่ใบรายงาน: ${r.no}`, '', 'แนบใบรายงาน 2 ฉบับ (ภาษาไทยและ English) มาพร้อมอีเมลนี้', ''].filter((l, i, a) => l || a[i - 1]).join('\n');
   return { to: to.join(','), subject: `ใบรายงาน ${r.no} — ${tk.subject}`, body };
 }
 const mailQuery = d => `to=${encodeURIComponent(d.to)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`;
@@ -1922,34 +1967,39 @@ function outlookWebReport(id) { const d = mailDraft(id); if (d) window.open(`htt
 const reportMailBtns = id => isStaff(currentUser) ? `<button class="btn sm primary" onclick="sendConfirmMail('${id}')">${ic('send', 15, 2)}ส่งอีเมลยืนยัน</button>` : '';
 /* ใบรายงานงาน MA: รูปแบบ Customer Service Report ของบริษัท จบใน A4 หน้าเดียว (รูปประกอบถ้ามีไปต่อหน้าสอง) */
 const box = ok => (ok ? '&#9745;' : '&#9744;');
-function csrDoc(tk) {
+const CSR_L = {
+  en: { title: 'CUSTOMER SERVICE REPORT', date: 'Date', cname: 'Customer Name', caddr: 'Customer Address', hw: 'MAINTENANCE SERVER AND NETWORK EQUIPMENTS', hardware: 'Hardware', check: 'Check', note: 'Note', pc: 'IT MAINTENANCE ( USERS COMPUTER )', name: 'Name', disk: 'Disk Clean', win: 'Windows update', virus: 'Virus Scan', notes: 'NOTE', done: 'WORK DONE', eng: 'ENGINEER SIGN', contact: 'CONTACT SIGN – OFF', sig: 'signature', photos: 'Photos' },
+  th: { title: 'ใบรายงานบริการลูกค้า', date: 'วันที่', cname: 'ชื่อลูกค้า', caddr: 'ที่อยู่ลูกค้า', hw: 'บำรุงรักษาเซิร์ฟเวอร์และอุปกรณ์เครือข่าย', hardware: 'อุปกรณ์', check: 'ตรวจแล้ว', note: 'หมายเหตุ', pc: 'บำรุงรักษาเครื่องคอมพิวเตอร์ผู้ใช้', name: 'ชื่อ', disk: 'ล้างดิสก์', win: 'อัปเดต Windows', virus: 'สแกนไวรัส', notes: 'หมายเหตุ', done: 'งานที่ทำ', eng: 'ช่างผู้ปฏิบัติงาน', contact: 'ผู้รับบริการเซ็นรับ', sig: 'ลายเซ็น', photos: 'รูปภาพ' },
+};
+function csrDoc(tk, l = 'en') {
+  const L = CSR_L[l];
   const r = tk.report, c = r.checklist, s = siteOf(tk), so = r.signoff;
   const d = r.at, date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getFullYear()).slice(2)}`;
   const pc = Array.from({ length: PC_ROWS.length }, (_, i) => c.pc?.[i] || null);
   return `<div class="csr">
     <header class="csr-top"><img src="img/logo.png" alt="Guru IT Solution Co., Ltd." width="150" height="44">
       <div class="csr-co">823/3 My Office Charoen Krung<br>Unit 309 Charoen Krung Road<br>Bang Kho Leam, Bangkok 10120<br>+66 (0) 2114 7328<br>www.guru-itsolution.com<br>support@guru-itsolution.com</div></header>
-    <div class="csr-bar blue">CUSTOMER SERVICE REPORT</div>
-    <div class="csr-info"><div><b>Date :</b> ${date}</div><div><b>Customer Name :</b> ${esc(custName(tk.customer))}</div><div><b>Customer Address :</b> ${esc(s?.address || s?.name || '-')}</div></div>
+    <div class="csr-bar blue">${L.title}</div>
+    <div class="csr-info"><div><b>${L.date} :</b> ${date}</div><div><b>${L.cname} :</b> ${esc(custName(tk.customer))}</div><div><b>${L.caddr} :</b> ${esc(s?.address || s?.name || '-')}</div></div>
     <div class="csr-bar orange"></div>
-    <table class="csr-t csr-hw"><tr><th colspan="3" class="csr-h">MAINTENANCE SERVER AND NETWORK EQUIPMENTS</th></tr>
-      <tr class="csr-sub"><th>Hardware</th><th>Check</th><th>Note</th></tr>
+    <table class="csr-t csr-hw"><tr><th colspan="3" class="csr-h">${L.hw}</th></tr>
+      <tr class="csr-sub"><th>${L.hardware}</th><th>${L.check}</th><th>${L.note}</th></tr>
       ${MA_HW.map(h => { const x = c.hw.find(y => y.item === h); return `<tr><td>${h}.</td><td class="c">${box(x?.ok)}</td><td>${esc(x?.note || '')}</td></tr>`; }).join('')}
-      </table><table class="csr-t csr-u"><tr><th colspan="6" class="csr-h">IT MAINTENANCE ( USERS COMPUTER )</th></tr>
-      <tr class="csr-sub"><th>#</th><th>Name</th><th>Disk Clean</th><th>Windows update</th><th>Virus Scan</th><th>Note</th></tr>
+      </table><table class="csr-t csr-u"><tr><th colspan="6" class="csr-h">${L.pc}</th></tr>
+      <tr class="csr-sub"><th>#</th><th>${L.name}</th><th>${L.disk}</th><th>${L.win}</th><th>${L.virus}</th><th>${L.note}</th></tr>
       ${pc.map((x, i) => `<tr><td class="c">${i + 1}.</td><td>${esc(x?.name || '')}</td><td class="c">${box(x?.disk)}</td><td class="c">${box(x?.win)}</td><td class="c">${box(x?.virus)}</td><td>${esc(x?.note || '')}</td></tr>`).join('')}
     </table>
-    <p class="csr-note"><b>NOTE :</b> ${esc(c.notes || '')}</p>
-    <p class="csr-note"><b>WORK DONE :</b> ${esc(r.summary)} · ${hrs(r.hours)} · ${esc(r.no)} / ${tk.id}</p>
-    <div class="csr-sign"><div><div class="csr-sh">ENGINEER SIGN</div><div class="csr-sg typed">${esc(nameOf(r.by))}</div></div>
-      <div><div class="csr-sh">CONTACT SIGN &ndash; OFF</div><div class="csr-sg">${so ? `<img src="${so.sig}" alt="">` : ''}</div><div class="csr-sn">( ${so ? esc(so.name) : 'signature'} )</div></div></div>
-    ${r.photos?.length ? `<div class="p-newpage"><h2>Photos</h2><div class="p-photos">${r.photos.filter(p => PHOTOS[p]).map(p => `<img src="${PHOTOS[p]}" alt="">`).join('')}</div></div>` : ''}
+    <p class="csr-note"><b>${L.notes} :</b> ${esc(c.notes || '')}</p>
+    <p class="csr-note"><b>${L.done} :</b> ${esc(r.summary)} · ${hrs(r.hours)} · ${esc(r.no)} / ${tk.id}</p>
+    <div class="csr-sign"><div><div class="csr-sh">${L.eng}</div><div class="csr-sg typed">${esc(nameOf(r.by))}</div></div>
+      <div><div class="csr-sh">${L.contact}</div><div class="csr-sg">${so ? `<img src="${so.sig}" alt="">` : ''}</div><div class="csr-sn">( ${so ? esc(so.name) : L.sig} )</div></div></div>
+    ${r.photos?.length ? `<div class="p-newpage"><h2>${L.photos}</h2><div class="p-photos">${r.photos.filter(p => PHOTOS[p]).map(p => `<img src="${PHOTOS[p]}" alt="">`).join('')}</div></div>` : ''}
   </div>`;
 }
-function reportHtml(tk) {
+function reportHtml(tk, l) {
   const r = tk.report, s = siteOf(tk), so = r.signoff, st = signState(tk);
   const started = tk.history.filter(h => h.to === 'in_progress').at(-1)?.at;
-  if (r.checklist) return csrDoc(tk);
+  if (r.checklist) return csrDoc(tk, l || 'en');
   return paperHead('ใบรายงานการปฏิบัติงาน', 'Service Report', `<div class="p-no">เลขที่ <b>${r.no}</b></div><div class="p-no">วันที่ ${fmtD(r.at)}</div>`)
   + `<table class="p-grid">
       <tr><th>ลูกค้า</th><td colspan="3"><b>${esc(custName(tk.customer))}</b></td></tr>

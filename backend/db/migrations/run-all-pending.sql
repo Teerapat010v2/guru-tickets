@@ -73,3 +73,12 @@ alter table users add column if not exists nickname text;
 -- ===== 007_line.sql =====
 -- ผูกบัญชีผู้ใช้กับ LINE (ส่งแจ้งเตือนเข้า LINE) — รันด้วยบัญชี postgres ใน pgAdmin
 alter table users add column if not exists line_user_id text unique;
+
+-- ===== 008_mailed.sql =====
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'reports' AND column_name = 'mailed_at') THEN
+    ALTER TABLE reports ADD COLUMN mailed_at timestamptz;
+    ALTER TABLE reports ADD COLUMN mailed_by text;
+    UPDATE reports SET mailed_at = at, mailed_by = by_user;   -- ใบรายงานเก่าถือว่าจัดการแล้ว (ทำเฉพาะตอนสร้างคอลัมน์ครั้งแรก — รันซ้ำปลอดภัย ไม่ล้างรายการค้างส่ง)
+  END IF;
+END $$;

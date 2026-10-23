@@ -358,7 +358,7 @@ http.createServer(async (req, res) => {
         // ลูกค้าเห็นเฉพาะความเห็นสาธารณะ และไม่เห็น work log (ข้อมูลภายใน)
         pool.query(`select id, ticket_id, by_user, vis, text, at from comments where ticket_id = any($1) ${staff ? '' : "and vis = 'public'"} order by at, id`, [ids]),
         staff ? pool.query('select id, ticket_id, by_user, text, photo_ids, at from worklogs where ticket_id = any($1) order by at, id', [ids]) : { rows: [] },
-        pool.query(`select r.ticket_id, r.no, r.summary, r.parts, r.hours, r.by_user, r.at, to_jsonb(r) -> 'checklist' as checklist,
+        pool.query(`select r.ticket_id, r.no, r.summary, r.parts, r.hours, r.by_user, r.at, to_jsonb(r) -> 'checklist' as checklist, to_jsonb(r) ->> 'mailed_at' as mailed_at,
                            s.name as s_name, s.position as s_position, s.via as s_via, s.by_user as s_by, s.at as s_at, s.signature,
                            rt.score, rt.comment as r_comment, rt.by_user as r_by, rt.via as r_via, rt.at as r_at
                     from reports r left join signoffs s on s.ticket_id = r.ticket_id left join ratings rt on rt.ticket_id = r.ticket_id
@@ -387,7 +387,7 @@ http.createServer(async (req, res) => {
           history, comments: (C[t.id] ?? []).map(c => ({ by: c.by_user, vis: c.vis, text: c.text, at: c.at, photos: P[`${t.id}:c${c.id}`] ?? [] })),
           worklogs: (W[t.id] ?? []).map(w => ({ by: w.by_user, text: w.text, at: w.at, photos: w.photo_ids })),
           report: r ? {
-            no: r.no, summary: r.summary, parts: r.parts, hours: Number(r.hours), by: r.by_user, at: r.at, photos: P[`${t.id}:r`] ?? [], checklist: r.checklist ?? null,
+            no: r.no, summary: r.summary, parts: r.parts, hours: Number(r.hours), by: r.by_user, at: r.at, photos: P[`${t.id}:r`] ?? [], checklist: r.checklist ?? null, mailedAt: r.mailed_at ?? null,
             signoff: r.s_via ? { name: r.s_name, position: r.s_position ?? '', via: r.s_via, by: r.s_by, at: r.s_at, sig: r.signature } : null,
             // ปิดงานโดยไม่มีลายเซ็น: เหตุผลอยู่ในประวัติการเปลี่ยนสถานะครั้งล่าสุด
             closedNoSign: !r.s_via && t.status === 'closed' ? history.findLast(h => h.to === 'closed')?.reason ?? '' : undefined,
@@ -431,7 +431,9 @@ http.createServer(async (req, res) => {
       // รูปทั้งหมดที่หน้าเว็บอ้างถึงได้ (ตรงกับที่ /api/photos/:id ยอมให้โหลด)
       const photoIds = [...tickets.flatMap(t => [...t.photos, ...t.comments.flatMap(c => c.photos), ...t.worklogs.flatMap(w => w.photos), ...(t.report?.photos ?? [])]),
         ...Object.values(users).map(u => u.photo).filter(Boolean), ...joinRequests.map(j => j.photo).filter(Boolean)];
-      return send(res, 200, { me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds });
+      // เปิดบังคับ "ส่งอีเมลยืนยัน" หลังจบงานได้ก็ต่อเมื่อรัน migration 008 แล้ว (ไม่งั้นทุกใบรายงานเก่าจะค้างส่ง)
+      const mailGate = (await pool.query("select 1 from information_schema.columns where table_name = 'reports' and column_name = 'mailed_at'")).rowCount > 0;
+      return send(res, 200, { me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate });
     }
     if (req.method === 'POST' && req.url === '/api/tickets') {
       const me = await currentUser(req);
@@ -470,7 +472,7 @@ http.createServer(async (req, res) => {
       }
     }
     // การกระทำกับงาน: ตรวจสิทธิ์ทุกครั้งที่ server
-    const act = req.method === 'POST' ? req.url.match(/^\/api\/tickets\/(T-\d{1,10})\/(status|assign|comments|worklog|resolve|signoff|rating|schedule|mode|emailreport)$/) : null;
+    const act = req.method === 'POST' ? req.url.match(/^\/api\/tickets\/(T-\d{1,10})\/(status|assign|comments|worklog|resolve|signoff|rating|schedule|mode|emailreport|mailed)$/) : null;
     if (act) {
       const me = await currentUser(req);
       if (!me) return send(res, 401, { error: 'not_signed_in' });
@@ -652,6 +654,15 @@ http.createServer(async (req, res) => {
         catch (err) { console.error('mail:', err.message); return send(res, 502, { error: 'mail_failed' }); }
         await audit(pool, me, `ส่งใบรายงานทางอีเมล ${id}`, `${sent}/${to.length} ที่อยู่`);
         return send(res, 200, { sent, total: to.length });
+      }
+      if (action === 'mailed') {
+        // ช่างกด "ส่งอีเมลยืนยัน" แล้ว (ระบบรู้แค่ว่ากดปุ่ม ไม่รู้ว่าอีเมลถูกส่งจริงหรือไม่ — ส่งจากแอปอีเมลของช่างเอง)
+        const { rows: [rep] } = await pool.query('select by_user from reports where ticket_id = $1', [id]);
+        if (!rep) return send(res, 404, { error: 'not_found' });
+        if (!isManager(me) && !(isStaff(me) && (rep.by_user === me.id || t.assignee_id === me.id))) return send(res, 403, { error: 'forbidden' });
+        await pool.query('update reports set mailed_at = now(), mailed_by = $2 where ticket_id = $1', [id, me.id]);
+        await audit(pool, me, `กดส่งอีเมลยืนยัน ${id}`, '');
+        return send(res, 200, { ok: true });
       }
       if (action === 'mode') {
         // ไปหน้างานหรือรีโมท: หัวหน้าทีม/ผู้ดูแล หรือช่างที่รับงานนั้น

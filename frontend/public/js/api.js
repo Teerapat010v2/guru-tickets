@@ -68,9 +68,11 @@ function clearData() {
 }
 
 // โหลดข้อมูลทั้งหมดที่ผู้ใช้คนนี้เห็นได้ แล้วแทนที่ของเดิม (ยังไม่เข้าสู่ระบบ = โยน Error)
+let mailGateOn = false;
 async function loadState() {
   const s = await api('/state');
   clearData();
+  mailGateOn = !!s.mailGate;   // เปิดเมื่อรัน migration 008 แล้ว
   Object.assign(users, s.users);
   Object.assign(customers, s.customers);
   tickets = s.tickets;

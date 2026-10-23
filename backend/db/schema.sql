@@ -105,7 +105,9 @@ CREATE TABLE reports (
   parts     text NOT NULL DEFAULT '',
   hours     numeric(6,2) NOT NULL DEFAULT 0,
   by_user   text NOT NULL,
-  at        timestamptz NOT NULL DEFAULT now()
+  at        timestamptz NOT NULL DEFAULT now(),
+  checklist jsonb,                          -- เช็กลิสต์ MA (migration 004)
+  mailed_at timestamptz, mailed_by text     -- ช่างกด "ส่งอีเมลยืนยัน" แล้วเมื่อไร (migration 008)
 );
 
 CREATE TABLE signoffs (

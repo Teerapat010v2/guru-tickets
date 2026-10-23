@@ -8,27 +8,29 @@ function Fail($m) { [System.Windows.Forms.MessageBox]::Show($m, 'Guru IT') | Out
 
 # ข้อมูลจากลิงก์ไม่น่าเชื่อถือ: ตรวจรูปแบบก่อนใช้ — สร้างได้แค่ "ร่าง" ไม่ส่งเอง และแนบได้เฉพาะ .pdf ในโฟลเดอร์ Downloads
 $q = [System.Web.HttpUtility]::ParseQueryString(([Uri]$Link).Query)
-$to = $q['to']; $subject = $q['subject']; $body = $q['body']; $file = $q['file']
+$to = $q['to']; $subject = $q['subject']; $body = $q['body']; $files = @($q['file'], $q['file2']) | Where-Object { $_ }
 if ($to -notmatch '^[^\s@,;]+@[^\s@,;]+(,[^\s@,;]+@[^\s@,;]+)*$') { Fail 'ผู้รับอีเมลไม่ถูกต้อง' }
-if ($file -and $file -notmatch '^[A-Za-z0-9._-]{1,80}\.pdf$') { Fail 'ชื่อไฟล์แนบไม่ถูกต้อง' }
+foreach ($f in $files) { if ($f -notmatch '^[A-Za-z0-9._-]{1,80}\.pdf$') { Fail 'ชื่อไฟล์แนบไม่ถูกต้อง' } }
 
-$path = $null
-if ($file) {
-  $path = Join-Path (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path $file
-  # เบราว์เซอร์อาจยังดาวน์โหลดไม่เสร็จ: รอไฟล์ปรากฏและเปิดอ่านได้ (สูงสุด 20 วินาที)
+$dl = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
+$paths = @()
+foreach ($f in $files) {
+  $p = Join-Path $dl $f
+  # เบราว์เซอร์อาจยังดาวน์โหลดไม่เสร็จ: รอไฟล์ปรากฏและเปิดอ่านได้ (สูงสุด 20 วินาที/ไฟล์)
   for ($i = 0; $i -lt 40; $i++) {
-    if (Test-Path $path) { try { [IO.File]::Open($path, 'Open', 'Read', 'None').Close(); break } catch { } }
+    if (Test-Path $p) { try { [IO.File]::Open($p, 'Open', 'Read', 'None').Close(); break } catch { } }
     Start-Sleep -Milliseconds 500
   }
-  if (-not (Test-Path $path)) { Fail "ไม่พบไฟล์ $file ในโฟลเดอร์ Downloads" }
+  if (-not (Test-Path $p)) { Fail "ไม่พบไฟล์ $f ในโฟลเดอร์ Downloads" }
+  $paths += $p
 }
-if ($DryRun) { "to=$to"; "subject=$subject"; "file=$path"; "body=$body"; exit 0 }
+if ($DryRun) { "to=$to"; "subject=$subject"; "files=$($paths -join ';')"; "body=$body"; exit 0 }
 
 try { $ol = New-Object -ComObject Outlook.Application } catch { Fail 'ไม่พบ Outlook คลาสสิกในเครื่องนี้ (ตัวช่วยนี้ใช้กับ Outlook แบบ Desktop เท่านั้น)' }
 $m = $ol.CreateItem(0)
 $m.To = $to.Replace(',', ';')
 $m.Subject = $subject
-if ($path) { $m.Attachments.Add($path) | Out-Null }
+foreach ($p in $paths) { $m.Attachments.Add($p) | Out-Null }
 $m.Display()   # เปิดหน้าต่างก่อน เพื่อให้ Outlook ใส่ลายเซ็นเริ่มต้นของบัญชีนี้ลงในเนื้อความ แล้วค่อยเติมข้อความไว้ก่อนลายเซ็น
 $html = '<div style="font-family:Calibri,sans-serif;font-size:11pt">' + ([System.Net.WebUtility]::HtmlEncode($body) -replace "`r?`n", '<br>') + '</div>'
 $cur = $m.HTMLBody
