@@ -773,10 +773,10 @@ const dispatchers = () => Object.values(users).filter(u => isManager(u) && !u.re
 // การแจ้งเตือนสร้างที่ server แล้ว (ดู backend/server.js) หน้าเว็บแค่โหลดและแสดง
 function notify() {}
 let audioCtx = null;
-function chime() {
+function chime(notes = [880, 1320]) {   // แชทใช้โน้ตสูงสามตัว แยกจากงาน
   try {
     audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
-    [880, 1320].forEach((f, i) => {
+    notes.forEach((f, i) => {
       const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t0 = audioCtx.currentTime + i * .18;
       o.frequency.value = f; o.connect(g); g.connect(audioCtx.destination);
       g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.25, t0 + .02); g.gain.exponentialRampToValueAtTime(.0001, t0 + .35);
@@ -791,7 +791,9 @@ function deliverNotifs() {
   const fresh = myNotifs().filter(n => !n.read && !shownIds.has(n.id));
   if (!fresh.length) return;
   fresh.forEach(n => shownIds.add(n.id));
-  chime();
+  const chat = isChat(fresh[0]);
+  chime(chat ? [1046, 1318, 1568] : [880, 1320]);
+  if (chat) navigator.vibrate?.([120, 80, 120]);   // มือถือ: สั่นสองครั้งให้รู้ว่าเป็นแชท
   // เปิดหน้าอยู่: แสดงแบบบับเบิลในจอ · แท็บอยู่เบื้องหลัง: แจ้งเตือนของเครื่อง (ถ้าอนุญาต)
   let shown = false;
   if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
