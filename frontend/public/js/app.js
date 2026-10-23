@@ -792,12 +792,13 @@ function deliverNotifs() {
   if (!fresh.length) return;
   fresh.forEach(n => shownIds.add(n.id));
   chime();
+  // เปิดหน้าอยู่: แสดงแบบบับเบิลในจอ · แท็บอยู่เบื้องหลัง: แจ้งเตือนของเครื่อง (ถ้าอนุญาต)
   let shown = false;
-  if ('Notification' in window && Notification.permission === 'granted') {
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
     try { fresh.slice(0, 3).forEach(n => { const x = new Notification(n.title, { body: n.body, icon: 'img/icon-192.png', tag: n.id }); x.onclick = () => { window.focus(); openNotif(n.id); }; }); shown = true; }
     catch { /* มือถือบางรุ่นเด้งได้เฉพาะผ่าน service worker */ }
   }
-  if (!shown) toast(`🔔 ${fresh[0].title} — ${fresh[0].body}`);
+  if (!shown) toast(`🔔 ${fresh[0].title} — ${fresh[0].body}`, 4000);
 }
 async function enableSystemNotifs() {
   if (!('Notification' in window)) return toast('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน');

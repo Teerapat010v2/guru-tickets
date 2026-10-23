@@ -708,11 +708,13 @@ http.createServer(async (req, res) => {
         await inTx(async c => {
           const { rows: [cm] } = await c.query('insert into comments (ticket_id, by_user, vis, text) values ($1, $2, $3, $4) returning id', [id, me.id, vis, text]);
           await savePhotos(c, id, `c${cm.id}`, photos);
-          // ลูกค้าส่งคำขอถึงบทบาทที่ระบุ (เช่น ขอเลื่อนนัด → หัวหน้าทีม) — ความเห็นปกติไม่แจ้งใคร
-          if (me.role === 'customer' && ROUTES.includes(body.route)) {
-            const { rows: [x] } = await c.query('select subject from tickets where id = $1', [id]);
-            await notify(c, await byRole(c, body.route), 'ลูกค้าขอเลื่อนนัด', `${x.subject} — ${text}`, id);
-          }
+          const { rows: [x] } = await c.query('select subject, customer_id, assignee_id from tickets where id = $1', [id]);
+          // แชทแจ้งฝั่งตรงข้าม: ลูกค้า → ช่าง (หรือหัวหน้าถ้ายังไม่มอบหมาย) · ทีมงาน → บริษัทลูกค้า (internal → ทีมงานด้วยกัน)
+          const staffSide = x.assignee_id ? [x.assignee_id] : await dispatchers(c);
+          const who = me.role === 'customer' ? staffSide : vis === 'public' ? await companyUsers(c, x.customer_id) : staffSide;
+          await notify(c, who.filter(u => u !== me.id), `ข้อความใหม่ · ${x.subject}`, text ? text.slice(0, 120) : 'ส่งรูปภาพ', id);
+          // ลูกค้าส่งคำขอถึงบทบาทที่ระบุ (เช่น ขอเลื่อนนัด → หัวหน้าทีม)
+          if (me.role === 'customer' && ROUTES.includes(body.route)) await notify(c, await byRole(c, body.route), 'ลูกค้าขอเลื่อนนัด', `${x.subject} — ${text}`, id);
         });
         return send(res, 200, { ok: true });
       }
