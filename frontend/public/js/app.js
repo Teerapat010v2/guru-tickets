@@ -93,6 +93,8 @@ let filter = 'all';
 let doneTab = false;   // false = ยังไม่เสร็จ · true = เสร็จแล้ว (resolved/closed)
 function setDoneTab(v) { doneTab = v === 'done'; filter = 'all'; renderAll(); }
 let homeTab = null;
+let histTab = 'ma';   // แท็บย่อยในประวัติงานของบริษัท: งาน MA · แจ้งเหตุ
+function setHistTab(k) { histTab = k; renderSheet(); }
 let techTab = 'jobs';   // แท็บหน้าหลักช่าง: งานที่ได้รับมอบหมาย · ปฏิทินงาน (แทนการเลื่อนลง)
 let jobType = 'service';   // ประเภทงานที่ทีมงานเลือกดู (บริการ / ร้องเรียน)
 let query = '', showSearch = false;
@@ -2432,6 +2434,9 @@ function partnerSheet(id) {
   // ช่างที่ประจำตารางนี้: จุดแดงถ้าเดือนนี้ยังไม่ได้ไป พร้อมวันที่ต้องไป
   const md = maDue.find(x => x.customerId === id), thisMonth = new Date().toLocaleDateString('sv').slice(0, 7);
   const maBadge = md ? (md.next.slice(0, 7) === thisMonth ? `<div class="card"><b><span class="mdot" aria-hidden="true"></span>เดือนนี้ยังไม่ได้ไป</b><small>ต้องไปวันที่ ${fmtD(new Date(md.next + 'T00:00'))}</small></div>` : `<div class="card"><b>เดือนนี้ไปแล้ว</b><small>ครั้งถัดไป ${fmtD(new Date(md.next + 'T00:00'))}</small></div>`) : '';
+  // ประวัติงาน: แยก งาน MA กับ แจ้งเหตุ เป็นแท็บย่อย (งานค้างอยู่ด้านบนของแต่ละกลุ่ม)
+  const histMA = tks.filter(isMAJob), histSvc = tks.filter(t => !isMAJob(t)), histTabNow = histTab === 'svc' ? 'svc' : 'ma';
+  const histBody = `<div class="tbar tk-tabs">${textTabs([['ma', 'งาน MA', histMA.length], ['svc', 'แจ้งเหตุ', histSvc.length]], histTabNow, 'setHistTab')}</div>${(histTabNow === 'svc' ? histSvc : histMA).length ? list(histTabNow === 'svc' ? histSvc : histMA) : empty(histTabNow === 'svc' ? 'ยังไม่มีงานแจ้งเหตุ' : 'ยังไม่มีงาน MA', 'list')}`;
   const info = `<div class="card">
       <div class="badges"><span class="tag">${CONTRACT_LABEL[c.contract] || '-'}</span><span class="sp"></span>${manage ? `<button class="btn sm" onclick="openPartnerForm('${id}')">${ic('pen', 15, 2)}แก้ไข</button>` : ''}</div>
       <h3 class="tk-title">${esc(c.name)}</h3>
@@ -2442,7 +2447,7 @@ function partnerSheet(id) {
     </div>`;
   return [c.name, `${maBadge}
     ${isManager(u) ? `<button class="mcard" onclick="rpt.partner='${id}';rpt.view='summary';goTab('reports')"><i>${ic('chart', 22)}</i><div><b>รายงานผลงานของบริษัทลูกค้านี้</b><small>สรุปงานที่ทำ พร้อมพิมพ์ส่งลูกค้า</small></div>${ic('right', 18, 2)}</button>` : ''}
-    ${paneTabs(id, [{ k: 'sites', l: 'สถานที่', n: c.sites.length, body: (siteCards || empty('ยังไม่มีสถานที่', 'pin')) + (manage ? `<button class="btn sm" onclick="openSiteForm('${id}')">${ic('plus', 15, 2)}เพิ่มสถานที่</button>` : '') }, { k: 'staff', l: 'พนักงาน', n: Object.values(users).filter(x => x.role === 'customer' && x.customer === id && !x.removed).length + joinRequests.filter(r => r.customer === id && r.status === 'pending').length, body: staffPane(id) }, { k: 'inv', l: 'อุปกรณ์', n: assets.filter(x => x.customer === id).length, body: invList(id, true) }, { k: 'ma', l: 'งาน MA', n: tks.filter(isMAJob).length, body: list(tks.filter(isMAJob)) || empty('ยังไม่มีงาน MA', 'list') }, { k: 'svc', l: 'แจ้งเหตุ', n: tks.filter(t => !isMAJob(t)).length, body: list(tks.filter(t => !isMAJob(t))) || empty('ยังไม่มีงานแจ้งเหตุ', 'list') }, manage && c.contract === 'ma' && { k: 'ma', l: 'MA ประจำเดือน', n: maSchedules.filter(x => x.customerId === id).length, body: maPane(id) }])}${fold('co-info', 'ข้อมูลบริษัท', info, { open: false })}`];
+    ${paneTabs(id, [{ k: 'sites', l: 'สถานที่', n: c.sites.length, body: (siteCards || empty('ยังไม่มีสถานที่', 'pin')) + (manage ? `<button class="btn sm" onclick="openSiteForm('${id}')">${ic('plus', 15, 2)}เพิ่มสถานที่</button>` : '') }, { k: 'staff', l: 'พนักงาน', n: Object.values(users).filter(x => x.role === 'customer' && x.customer === id && !x.removed).length + joinRequests.filter(r => r.customer === id && r.status === 'pending').length, body: staffPane(id) }, { k: 'inv', l: 'อุปกรณ์', n: assets.filter(x => x.customer === id).length, body: invList(id, true) }, { k: 'hist', l: 'ประวัติ', n: tks.length, body: histBody }, manage && c.contract === 'ma' && { k: 'ma', l: 'MA ประจำเดือน', n: maSchedules.filter(x => x.customerId === id).length, body: maPane(id) }])}${fold('co-info', 'ข้อมูลบริษัท', info, { open: false })}`];
 }
 const maDayOpts = sel => Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${(sel || new Date().getDate()) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('');
 const maTechOpts = sel => `<option value="">ยังไม่กำหนด (มอบหมายทีหลังได้)</option>${Object.values(users).filter(t => t.role === 'technician' && !t.removed).map(t => `<option value="${t.id}" ${sel === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}`;
