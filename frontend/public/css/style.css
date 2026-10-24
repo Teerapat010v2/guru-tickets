@@ -1356,3 +1356,6 @@ textarea,input,select{border-radius:14px}
 /* แจ้งเตือนแชท: แถบแดงด้านบนจอ ไม่ทับแถบด้านล่าง */
 .toast.chat{top:12px;bottom:auto;background:#D93A1A;color:#fff}
 @media (min-width:960px){.toast.chat{left:auto;right:24px;transform:none}}
+/* รายการแจ้งเตือนและประวัติช่าง: บรรทัดเดียว ตัดด้วย ... ไม่ให้ยาวจนอ่านยาก */
+.notif-r .tr-m{min-width:0}.notif-r .tr-m b,.notif-r .tr-m small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rr-sum{margin:2px 0 4px;font-size:0.8125rem;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

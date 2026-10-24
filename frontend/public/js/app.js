@@ -540,7 +540,7 @@ function renderHistory() {
   + (months.length ? months.map((g, i) => fold('h-' + g.k, g.d.toLocaleDateString(loc(), { month: 'long', year: 'numeric' }),
       `<div class="card">${g.rows.map(x => `<div class="rrow">
         <div class="rr-main" onclick="openTicket('${x.id}')"><div class="rr-top"><span>${fmtD(x.report.at)}</span><span>${hrs(x.report.hours)}</span></div>
-          <b>${esc(x.subject)}</b><small>${esc(custName(x.customer))} · ${esc(siteLabel(x))}</small>${signBadge(x)}</div>
+          <b>${esc(x.subject)}</b><p class="rr-sum">${esc(x.report.summary)}</p><small>${esc(custName(x.customer))} · ${esc(siteLabel(x))}${x.report.km != null ? ` · ${num(x.report.km)} กม.` : ''}</small>${signBadge(x)}</div>
         <button class="ibtn" onclick="openReport('${x.id}')" aria-label="ดูใบรายงาน ${x.report.no}" title="ดูใบรายงาน">${ic('doc', 20, 1.8)}</button></div>`).join('')}</div>`,
       { count: g.rows.length, open: i === 0 })).join('')
     : empty('ยังไม่มีงานที่ทำเสร็จ — งานที่ออกใบรายงานแล้วจะมาอยู่ที่นี่', 'clock'));
@@ -812,7 +812,7 @@ async function enableSystemNotifs() {
 const isChat = n => n.title.startsWith('ข้อความใหม่');
 function openNotifs() {
   const list = myNotifs(), perm = 'Notification' in window ? Notification.permission : 'unsupported';
-  const row = n => `<button class="trow ${n.read ? '' : 'unread'}" onclick="openNotif('${n.id}')"><span class="sdot ${n.read ? '' : 'd-new'}" aria-hidden="true"></span>
+  const row = n => `<button class="trow notif-r ${n.read ? '' : 'unread'}" onclick="openNotif('${n.id}')"><span class="sdot ${n.read ? '' : 'd-new'}" aria-hidden="true"></span>
       <div class="tr-m"><b>${esc(n.title)}</b><small>${esc(n.body)} · ${ago(n.at)}</small></div>${ic('right', 16, 2)}</button>`;
   const sec = (name, arr, cls = '') => arr.length ? `<div class="sec-h"><h2>${name} <span class="cnt ${cls}">${arr.length}</span></h2></div><div class="list dense">${arr.map(row).join('')}</div>` : '';
   openModal(`<div class="mh"><h3>การแจ้งเตือน</h3>${xbtn()}</div>
@@ -1476,6 +1476,7 @@ function openResolve(id) {
     ${thumbsBox('report')}
     <div class="two"><label class="fl">อุปกรณ์ / อะไหล่ที่ใช้<input id="rParts" placeholder="ไม่มีให้เว้นว่าง"></label>
     <label class="fl">เวลาที่ใช้ (ชั่วโมง)<input id="rHours" type="number" min="0" step="0.5" value="${suggestHours(tk)}" inputmode="decimal"></label></div>
+    <label class="fl">ระยะทางที่ไปหน้างาน (กม.)<input id="rKm" type="number" min="0" step="0.1" inputmode="decimal" placeholder="ไม่มีให้เว้นว่าง" value="${esc(tk.report?.km ?? '')}"></label>
     <div class="fl">ขั้นตอนถัดไป<div class="opts" style="margin-top:6px">
       ${onsite ? `<label class="opt"><input type="radio" name="nextSign" value="now" checked><div><b>ให้ลูกค้าเซ็นบนเครื่องนี้ทันที</b><small>เหมาะเมื่ออยู่หน้างานกับลูกค้า</small></div></label>` : ''}
       <label class="opt"><input type="radio" name="nextSign" value="app" ${onsite ? '' : 'checked'}><div><b>ส่งให้ลูกค้าเซ็นในแอป</b><small>ลูกค้าจะเห็น "รอคุณเซ็นรับ"</small></div></label>
@@ -1492,7 +1493,7 @@ async function submitResolve(id) {
   if (!canResolveWithReport(u, tk)) return;
   stopVoice();
   const next = document.querySelector('input[name=nextSign]:checked')?.value;
-  if (!await call(`/tickets/${id}/resolve`, { summary, parts: $('rParts').value.trim(), hours: Math.max(0, +$('rHours').value || 0), photos: pending.report.map(p => PHOTOS[p]), checklist: maBox(tk) }, 'rErr')) return;
+  if (!await call(`/tickets/${id}/resolve`, { summary, parts: $('rParts').value.trim(), hours: Math.max(0, +$('rHours').value || 0), km: $('rKm').value.trim(), photos: pending.report.map(p => PHOTOS[p]), checklist: maBox(tk) }, 'rErr')) return;
   clearPending('report');
   const no = tickets.find(x => x.id === id)?.report?.no;
   if (next !== 'now') notify(Object.values(users).filter(x => x.customer === tk.customer).map(x => x.id), 'งานเสร็จแล้ว — กรุณาเซ็นรับ', tk.subject, id);

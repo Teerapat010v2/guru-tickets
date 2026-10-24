@@ -370,7 +370,7 @@ http.createServer(async (req, res) => {
         // ลูกค้าเห็นเฉพาะความเห็นสาธารณะ และไม่เห็น work log (ข้อมูลภายใน)
         pool.query(`select id, ticket_id, by_user, vis, text, at from comments where ticket_id = any($1) ${staff ? '' : "and vis = 'public'"} order by at, id`, [ids]),
         staff ? pool.query('select id, ticket_id, by_user, text, photo_ids, at from worklogs where ticket_id = any($1) order by at, id', [ids]) : { rows: [] },
-        pool.query(`select r.ticket_id, r.no, r.summary, r.parts, r.hours, r.by_user, r.at, to_jsonb(r) -> 'checklist' as checklist, to_jsonb(r) ->> 'mailed_at' as mailed_at,
+        pool.query(`select r.ticket_id, r.no, r.summary, r.parts, r.hours, r.by_user, r.at, to_jsonb(r) -> 'checklist' as checklist, to_jsonb(r) ->> 'mailed_at' as mailed_at, to_jsonb(r) ->> 'km' as km,
                            s.name as s_name, s.position as s_position, s.via as s_via, s.by_user as s_by, s.at as s_at, s.signature,
                            rt.score, rt.comment as r_comment, rt.by_user as r_by, rt.via as r_via, rt.at as r_at
                     from reports r left join signoffs s on s.ticket_id = r.ticket_id left join ratings rt on rt.ticket_id = r.ticket_id
@@ -402,7 +402,7 @@ http.createServer(async (req, res) => {
           history, comments: (C[t.id] ?? []).map(c => ({ by: c.by_user, vis: c.vis, text: c.text, at: c.at, photos: P[`${t.id}:c${c.id}`] ?? [] })),
           worklogs: (W[t.id] ?? []).map(w => ({ by: w.by_user, text: w.text, at: w.at, photos: w.photo_ids })),
           report: r ? {
-            no: r.no, summary: r.summary, parts: r.parts, hours: Number(r.hours), by: r.by_user, at: r.at, photos: P[`${t.id}:r`] ?? [], checklist: r.checklist ?? null, mailedAt: r.mailed_at ?? null,
+            no: r.no, summary: r.summary, parts: r.parts, hours: Number(r.hours), by: r.by_user, at: r.at, photos: P[`${t.id}:r`] ?? [], checklist: r.checklist ?? null, mailedAt: r.mailed_at ?? null, km: r.km == null ? null : Number(r.km),
             signoff: r.s_via ? { name: r.s_name, position: r.s_position ?? '', via: r.s_via, by: r.s_by, at: r.s_at, sig: r.signature } : null,
             // ปิดงานโดยไม่มีลายเซ็น: เหตุผลอยู่ในประวัติการเปลี่ยนสถานะครั้งล่าสุด
             closedNoSign: !r.s_via && t.status === 'closed' ? history.findLast(h => h.to === 'closed')?.reason ?? '' : undefined,
@@ -556,6 +556,8 @@ http.createServer(async (req, res) => {
         const hours = Number(body.hours ?? 0);
         if (!summary || summary.length > 2000) return send(res, 400, { error: 'invalid_text' });
         if (!Number.isFinite(hours) || hours < 0 || hours > 999) return send(res, 400, { error: 'invalid_hours' });
+        const km = body.km === '' || body.km == null ? null : Number(body.km);   // ระยะทาง (กม.) ไม่กรอกได้
+        if (km !== null && (!Number.isFinite(km) || km < 0 || km > 9999)) return send(res, 400, { error: 'invalid_km' });
         // เช็กลิสต์ MA (ไม่ส่ง = ไม่มี): จำกัดจำนวนแถวและความยาวข้อความ
         const c0 = body.checklist && typeof body.checklist === 'object' ? body.checklist : null;
         const checklist = c0 && {
@@ -575,6 +577,8 @@ http.createServer(async (req, res) => {
                            hours = excluded.hours, by_user = excluded.by_user, at = now()`, [id, summary, parts, hours, me.id]);
           // คอลัมน์ checklist ต้องรัน migrations/004 ก่อน — งานทั่วไปที่ไม่มีเช็กลิสต์จึงไม่แตะคอลัมน์นี้
           if (checklist) await c.query('update reports set checklist = $2::jsonb where ticket_id = $1', [id, JSON.stringify(checklist)]);
+          // คอลัมน์ km ต้องรัน migrations/011 ก่อน — ใส่เฉพาะเมื่อช่างกรอกระยะทาง
+          if (km !== null) await c.query('update reports set km = $2 where ticket_id = $1', [id, km]);
           await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, $2, $3, $4, $5)',
             [id, t.status, 'resolved', me.id, summary.slice(0, 500)]);
           // รูปหลังซ่อมของใบรายงานใหม่แทนชุดเดิม (งานที่ถูกเปิดซ้ำแล้วทำเสร็จอีกครั้ง)
@@ -712,7 +716,7 @@ http.createServer(async (req, res) => {
           // แชทแจ้งฝั่งตรงข้าม: ลูกค้า → ช่าง (หรือหัวหน้าถ้ายังไม่มอบหมาย) · ทีมงาน → บริษัทลูกค้า (internal → ทีมงานด้วยกัน)
           const staffSide = x.assignee_id ? [x.assignee_id] : await dispatchers(c);
           const who = me.role === 'customer' ? staffSide : vis === 'public' ? await companyUsers(c, x.customer_id) : staffSide;
-          await notify(c, who.filter(u => u !== me.id), `ข้อความใหม่ · ${x.subject}`, text ? text.slice(0, 120) : 'ส่งรูปภาพ', id);
+          await notify(c, who.filter(u => u !== me.id), `ข้อความใหม่ · ${id}`, text ? text.slice(0, 120) : 'ส่งรูปภาพ', id);
           // ลูกค้าส่งคำขอถึงบทบาทที่ระบุ (เช่น ขอเลื่อนนัด → หัวหน้าทีม)
           if (me.role === 'customer' && ROUTES.includes(body.route)) await notify(c, await byRole(c, body.route), 'ลูกค้าขอเลื่อนนัด', `${x.subject} — ${text}`, id);
         });

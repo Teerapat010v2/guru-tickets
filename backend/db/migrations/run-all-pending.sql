@@ -112,3 +112,7 @@ CREATE TABLE IF NOT EXISTS assets (
 );
 CREATE INDEX IF NOT EXISTS assets_customer_idx ON assets(customer_id);
 GRANT SELECT, INSERT, UPDATE, DELETE ON assets TO guru_app;
+
+-- ===== 011_km.sql =====
+-- 011: ระยะทางที่ช่างไปหน้างาน (กม.) ต่อใบรายงาน — รันด้วยบัญชี postgres รันซ้ำได้
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS km numeric(7,1);
