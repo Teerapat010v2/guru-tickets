@@ -1364,7 +1364,7 @@ function ticketSheet(id) {
   const msgs = seen.map(c => {
     const mine = c.by === u.id, staff = users[c.by] ? isStaff(users[c.by]) : false;
     return `<div class="bubble ${mine ? 'me' : ''} ${c.vis === 'internal' ? 'internal' : ''}">
-      <div class="meta">${c.vis === 'internal' ? `${ic('lock', 12, 2.2)}บันทึกภายใน · ` : ''}${esc(nameOf(c.by))}${staff && cust ? ' (ทีมงาน)' : ''} · ${ago(c.at)}</div>${gallery(c.photos)}${c.text ? `<div class="btxt">${esc(c.text)}</div>` : ''}</div>`;
+      <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}${esc(nameOf(c.by))} · ${c.at.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}</div>${gallery(c.photos)}${c.text ? `<div class="btxt">${esc(c.text)}</div>` : ''}</div>`;
   }).join('') || '<div class="hint">ยังไม่มีข้อความ</div>';
   const convo = `<div class="card"><div class="thread">${msgs}</div>${composerHtml(tk)}</div>`;
   const timeline = `<div class="timeline">${tk.history.slice().reverse().map(h => `<div><b>${h.from ? STATUS_LABEL[h.from] + ' → ' : ''}${STATUS_LABEL[h.to]}</b> <span>โดย ${esc(nameOf(h.by))}</span><br><span class="mono">${fmt(h.at)}</span>${h.reason ? `<div class="reason">${esc(h.reason)}</div>` : ''}</div>`).join('')}</div>`;
