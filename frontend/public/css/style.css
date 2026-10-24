@@ -653,7 +653,7 @@ label.fl+.voicebox{margin-top:6px}
   .modal.open .modal-card{transform:none;opacity:1}
   .fab{position:fixed;right:32px;bottom:32px;width:auto;height:54px;padding:0 22px 0 18px;border-radius:27px;font-size:0.9688rem;font-weight:500}
   .fab span{display:inline}
-  .toast{position:fixed;bottom:32px;left:calc(50% + 116px)}
+  .toast{position:fixed;bottom:32px;left:50%}   /* งาน/ร้องเรียน: กลางจอด้านล่าง (แชทอยู่ด้านบนขวา) */
   .filters{max-width:640px}
   .kpis{grid-template-columns:repeat(5,1fr)}
   .profile,.sgroup{max-width:640px}
