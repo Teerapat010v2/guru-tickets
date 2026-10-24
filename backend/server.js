@@ -111,7 +111,7 @@ const openTicketTx = (me, t, desc, photos, route) => inTx(async c => {
   const title = (t.type === 'complaint' ? 'มีเรื่องร้องเรียนใหม่' : 'มีแจ้งเหตุใหม่') + (t.priority === 'urgent' ? ' · ด่วนมาก' : '');
   const { rows: [co] } = await c.query('select name from customers where id = $1', [t.customerId]);
   const to = me.role === 'customer' && ROUTES.includes(route) ? await byRole(c, route) : await dispatchers(c);
-  await notify(c, to.filter(x => x !== me.id), title, `${t.subject} — ${co?.name ?? '-'}`, tid);
+  await notify(c, to.filter(x => x !== me.id), title, `${t.subject} · ${co?.name ?? '-'}`, tid);
   return tid;
 });
 // ช่างผู้รับผิดชอบงาน (ผู้ส่งอีเมลใบรายงาน) — ไม่มีก็ใช้ชื่อกลางของระบบ

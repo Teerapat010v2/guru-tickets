@@ -800,7 +800,7 @@ function deliverNotifs() {
     try { fresh.slice(0, 3).forEach(n => { const x = new Notification(n.title, { body: n.body, icon: 'img/icon-192.png', tag: n.id }); x.onclick = () => { window.focus(); openNotif(n.id); }; }); shown = true; }
     catch { /* มือถือบางรุ่นเด้งได้เฉพาะผ่าน service worker */ }
   }
-  if (!shown) { toast(chat ? `🔔 ${fresh[0].body}` : `📋 ${fresh[0].title} — ${fresh[0].body}`, chat ? 10000 : 4000, () => openNotif(fresh[0].id)); $('toast').classList.toggle('chat', chat); }   // แชท: แถบแดงด้านบนจอ   // แตะบับเบิลแล้วเปิดงานแชททันที
+  if (!shown) { toast(chat ? `🔔 ${fresh[0].body}` : `📋 ${fresh[0].title} · ${fresh[0].body}`, chat ? 10000 : 4000, () => openNotif(fresh[0].id)); $('toast').classList.toggle('chat', chat); }   // แชท: แถบแดงด้านบนจอ   // แตะบับเบิลแล้วเปิดงานแชททันที
 }
 async function enableSystemNotifs() {
   if (!('Notification' in window)) return toast('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน');
