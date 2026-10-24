@@ -555,11 +555,11 @@ function maMonthFold(key, always = false) {
     const t = tickets.filter(x => x.customer === c.id && isMAJob(x) && monthKey(x.history[0].at) === ym).sort((a, b) => b.history[0].at - a.history[0].at)[0];
     const sch = maSchedules.filter(x => x.customerId === c.id && x.active), noSched = maLoaded && !maErr && !sch.length, noTech = sch.some(x => !x.assignee);
     const flags = [!t && 'ยังไม่มีงานเดือนนี้', t && !t.assignee && !['resolved', 'closed'].includes(t.status) && 'ยังไม่มอบหมายช่าง', noTech && !(t && !t.assignee) && 'ตารางยังไม่มีช่างประจำ', noSched && 'ยังไม่ตั้งตารางงาน MA'].filter(Boolean);
-    return { c, t, flags, rank: flags.length ? 0 : ['resolved', 'closed'].includes(t.status) ? 2 : 1 };
+    return { c, t, flags, due: maDue.find(x => x.customerId === c.id)?.next, rank: flags.length ? 0 : ['resolved', 'closed'].includes(t.status) ? 2 : 1 };
   }).sort((a, b) => a.rank - b.rank || custName(a.c.id).localeCompare(custName(b.c.id), 'th'));
   if (!rows.length) return always ? empty('ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ', 'building') : '';
   const open = rows.filter(r => r.rank < 2).length;
-  return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card">${rows.map(({ c, t, flags, rank }) => `<button class="trow" onclick="${t && !always ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><div class="tr-m"><b>${always && tickets.some(x => x.customer === c.id && isMAJob(x) && (isOpen(x) || x.status === 'resolved')) ? '<span class="mdot" aria-label="มีงานค้างหรือยังไม่เซ็น"></span>' : ''}${esc(c.name)}</b><small>${t ? STATUS_LABEL[t.status] : ''}${flags.length ? `<span class="prio-urgent">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: always || open > 0 });
+  return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card">${rows.map(({ c, t, flags, due, rank }) => `<button class="trow" onclick="${t && !always ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><div class="tr-m"><b>${always && tickets.some(x => x.customer === c.id && isMAJob(x) && (isOpen(x) || x.status === 'resolved')) ? '<span class="mdot" aria-label="มีงานค้างหรือยังไม่เซ็น"></span>' : ''}${esc(c.name)}</b><small>${t ? STATUS_LABEL[t.status] + ' · ' + esc(siteLabel(t)) : esc(c.sites[0]?.name || '')}${always && due ? ` · ต้องไปวันที่ ${fmtD(new Date(due + 'T00:00'))}` : ''}${flags.length ? `<span class="prio-urgent">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: always || open > 0 });
 }
 function homeLead(u) {
   const techs = assignableTechs(u);
