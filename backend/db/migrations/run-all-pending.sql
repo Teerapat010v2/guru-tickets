@@ -116,3 +116,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON assets TO guru_app;
 -- ===== 011_km.sql =====
 -- 011: ระยะทางที่ช่างไปหน้างาน (กม.) ต่อใบรายงาน — รันด้วยบัญชี postgres รันซ้ำได้
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS km numeric(7,1);
+
+-- ===== 012_specs.sql =====
+-- 012: เครื่องตรวจสเปคอัตโนมัติ — คีย์ของแต่ละอุปกรณ์ + ข้อมูลสเปคล่าสุดที่เครื่องส่งมา — รันด้วยบัญชี postgres รันซ้ำได้
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS collect_key text;
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS specs jsonb;
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS specs_at timestamptz;
+UPDATE assets SET collect_key = md5(random()::text || clock_timestamp()::text) WHERE collect_key IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS assets_collect_key_idx ON assets(collect_key);

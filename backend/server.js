@@ -472,7 +472,8 @@ http.createServer(async (req, res) => {
       let assets = [];
       try {
         const cols = 'id, customer_id as customer, site_id as site, type, name, serial, used_by as "usedBy", status, note';
-        if (isStaff(me)) assets = (await pool.query(`select ${cols} from assets where not removed order by customer_id, type, name`)).rows;
+        // สเปคและคีย์ของเครื่องตรวจ: ทีมงานเท่านั้น (to_jsonb ไม่ทำให้ error ถ้ายังไม่ได้รัน migration 012)
+        if (isStaff(me)) assets = (await pool.query(`select ${cols}, to_jsonb(assets) -> 'specs' as specs, to_jsonb(assets) ->> 'specs_at' as "specsAt", to_jsonb(assets) ->> 'collect_key' as "collectKey" from assets where not removed order by customer_id, type, name`)).rows;
         else if (me.role === 'customer' && me.approver) assets = (await pool.query(`select ${cols} from assets where customer_id = $1 and not removed order by type, name`, [me.customer_id])).rows;
       } catch (err) { if (err.code !== '42P01') throw err; }
       return send(res, 200, { me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners, assets });
@@ -941,6 +942,16 @@ http.createServer(async (req, res) => {
         throw err;
       }
     }
+    // เครื่องตรวจสเปคส่งข้อมูลด้วยคีย์ของอุปกรณ์ (ไม่ต้องเข้าสู่ระบบ) — คีย์ 16 ไบต์เดาไม่ได้ และรับเฉพาะฟิลด์ที่กำหนด
+    if (req.method === 'POST' && req.url === '/api/assets/collect') {
+      const b = await readJson(req), s = b.specs && typeof b.specs === 'object' ? b.specs : {}, key = String(b.key ?? '');
+      if (!/^[0-9a-f]{32}$/.test(key)) return send(res, 400, { error: 'invalid_key' });
+      const specs = { model: String(s.model ?? '').slice(0, 120), cpu: String(s.cpu ?? '').slice(0, 160), os: String(s.os ?? '').slice(0, 120), diskType: String(s.diskType ?? '').slice(0, 20),
+        ramGB: Math.min(Math.max(Number(s.ramGB) || 0, 0), 4096), diskGB: Math.min(Math.max(Number(s.diskGB) || 0, 0), 1000000), year: Number(s.year) || null };
+      const r = await pool.query('update assets set specs = $2::jsonb, specs_at = now() where collect_key = $1', [key, JSON.stringify(specs)]);
+      if (!r.rowCount) return send(res, 404, { error: 'not_found' });
+      return send(res, 200, { ok: true });
+    }
     // อินเวนเทอรี่อุปกรณ์ของบริษัทลูกค้า: POST /api/assets = เพิ่ม · /api/assets/:id = แก้ไข/ลบ (ทีมงานทุกบทบาทจัดการได้)
     const assetUrl = req.method === 'POST' && (req.url === '/api/assets' ? [] : req.url.match(/^\/api\/assets\/(A[0-9a-f]{8})$/));
     if (assetUrl) {
@@ -959,7 +970,7 @@ http.createServer(async (req, res) => {
         if (id) {
           const r = await pool.query('update assets set type = $2, name = $3, serial = $4, used_by = $5, status = $6, note = $7, site_id = $8, removed = $9 where id = $1 and customer_id = $10', [id, ...vals, b.removed === true, customerId]);
           if (!r.rowCount) return send(res, 404, { error: 'not_found' });
-        } else await pool.query('insert into assets (id, customer_id, type, name, serial, used_by, status, note, site_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)', [`A${randomBytes(4).toString('hex')}`, customerId, ...vals]);
+        } else await pool.query('insert into assets (id, customer_id, type, name, serial, used_by, status, note, site_id, collect_key) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)', [`A${randomBytes(4).toString('hex')}`, customerId, ...vals, randomBytes(16).toString('hex')]);
       } catch (err) { if (err.code === '23503') return send(res, 400, { error: 'invalid_company' }); throw err; }
       await audit(pool, me, id ? (b.removed === true ? 'ลบอุปกรณ์' : 'แก้ไขอุปกรณ์') : 'เพิ่มอุปกรณ์', `${name} (${customerId})`);
       return send(res, 200, { ok: true });
