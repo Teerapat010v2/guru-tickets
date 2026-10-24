@@ -187,7 +187,7 @@ async function runMaSchedules(now = new Date()) {
     if (sch.assignee_id || isDue(now, sch.day_of_month)) continue;
     const days = Math.ceil((new Date(`${dueDateThisMonth(now, sch.day_of_month)}T00:00:00+07:00`) - now) / 86400000);
     if (days < 0 || days > 3) continue;
-    const body = `${sch.cname}${sch.sname ? ' · ' + sch.sname : ''} — ${sch.name} (ตาราง #${sch.id} เดือน ${ym})`, title = 'ตารางงาน MA ยังไม่มีช่างประจำ — ถึงกำหนดอีก ' + days + ' วัน';
+    const body = `${sch.cname}${sch.sname ? ' · ' + sch.sname : ''} · ${sch.name} (ตาราง #${sch.id} เดือน ${ym})`, title = 'ตารางงาน MA ยังไม่มีช่างประจำ · ถึงกำหนดอีก ' + days + ' วัน';
     try { if (!(await pool.query('select 1 from notifications where body = $1 and title like $2 limit 1', [body, 'ตารางงาน MA ยังไม่มีช่างประจำ%'])).rowCount) await inTx(async c => notify(c, await dispatchers(c), title, body)); } catch (err) { console.error('ma remind:', err.message); }
   }
   for (const sch of rows) {
@@ -210,7 +210,7 @@ async function runMaSchedules(now = new Date()) {
         await c.query('update ma_runs set ticket_id = $3 where schedule_id = $1 and ym = $2', [sch.id, ym, tid]);
         await notify(c, [sch.assignee_id], 'มีงาน MA วันนี้', subject, tid);
         if (!sch.assignee_id) await notify(c, await dispatchers(c), 'งาน MA เดือนนี้ยังไม่ได้มอบหมายช่าง', subject, tid);   // กันลืม: เดิมไม่มีใครถูกแจ้งเลยเมื่อไม่มีช่างประจำ
-        if (plan) await notify(c, await companyUsers(c, sch.customer_id), 'ช่างจะเข้าไปที่สถานที่ของคุณ', `${subject} — ${plan[0]} ${String(plan[1]).slice(0, 5)}–${plan[2]}`, tid);
+        if (plan) await notify(c, await companyUsers(c, sch.customer_id), 'ช่างจะเข้าไปที่สถานที่ของคุณ', `${subject} · ${plan[0]} ${String(plan[1]).slice(0, 5)}–${plan[2]}`, tid);
         await audit(c, { name: 'ระบบ', role: 'system' }, `สร้างงาน MA ประจำเดือน ${tid}`, `ตาราง #${sch.id} เดือน ${ym}`);
         made++;
       });
@@ -544,7 +544,7 @@ http.createServer(async (req, res) => {
           await audit(c, me, `มอบหมาย ${id}`, `→ ${tech.name}`);
           const { rows: [x] } = await c.query('select t.subject, t.priority, t.location, s.name as site from tickets t left join sites s on s.id = t.site_id where t.id = $1', [id]);
           await notify(c, [tech.id], `ได้รับมอบหมาย${/^ตรวจเช็ก MA/.test(x.subject) ? ' MA' : 'งาน'}แล้ว${x.priority === 'urgent' ? ' · ด่วนมาก' : ''}`,
-            `${x.subject} — ${x.site ?? '-'}${x.location ? ` · ${x.location}` : ''}`, id);
+            `${x.subject} · ${x.site ?? '-'}${x.location ? ` · ${x.location}` : ''}`, id);
           return true;
         });
         return done ? send(res, 200, { ok: true }) : send(res, 409, { error: 'status_changed' });
@@ -587,9 +587,9 @@ http.createServer(async (req, res) => {
           await audit(c, me, `ออกใบรายงาน ${id}`, '→ รอลูกค้าเซ็นรับ');
           const { rows: [x] } = await c.query('select subject, customer_id from tickets where id = $1', [id]);
           // หัวหน้าทีม/ผู้ดูแลรู้ว่ามีใบรายงานรอตรวจ (พิมพ์ PDF/ส่งอีเมลได้จากใบรายงาน)
-          await notify(c, (await dispatchers(c)).filter(u => u !== me.id), 'ช่างออกใบรายงานแล้ว', `${x.subject} — ${body.checklist ? 'มีเช็กลิสต์ MA' : 'รอลูกค้าเซ็นรับ'}`, id);
+          await notify(c, (await dispatchers(c)).filter(u => u !== me.id), 'ช่างออกใบรายงานแล้ว', `${x.subject} · ${body.checklist ? 'มีเช็กลิสต์ MA' : 'รอลูกค้าเซ็นรับ'}`, id);
           // ให้ลูกค้าเซ็นในแอป: แจ้งทุกคนในบริษัท · เซ็นหน้างานทันที (signNow) ไม่ต้องแจ้ง
-          if (body.signNow !== true) await notify(c, await companyUsers(c, x.customer_id), 'งานเสร็จแล้ว — กรุณาเซ็นรับ', x.subject, id);
+          if (body.signNow !== true) await notify(c, await companyUsers(c, x.customer_id), 'งานเสร็จแล้ว · กรุณาเซ็นรับ', x.subject, id);
           return true;
         });
         return done ? send(res, 200, { ok: true }) : send(res, 409, { error: 'status_changed' });
@@ -667,8 +667,8 @@ http.createServer(async (req, res) => {
         Promise.all([sendScheduleMail(m?.cust, info), sendScheduleMail(m?.tech, info)]).catch(err => console.error('mail:', err.message));
         // แจ้งเตือนในแอป: พนักงานของบริษัทนั้นรู้ว่าช่างจะเข้า · ช่างที่รับงานเห็นนัดใหม่
         const when = `${date} ${from}–${to}`;
-        await notify(pool, await companyUsers(pool, t.customer_id), 'ช่างจะเข้าไปที่สถานที่ของคุณ', `${m?.subject} — ${when}`, id);
-        await notify(pool, [t.assignee_id], 'มีนัดหมายงาน', `${m?.subject} — ${when}`, id);
+        await notify(pool, await companyUsers(pool, t.customer_id), 'ช่างจะเข้าไปที่สถานที่ของคุณ', `${m?.subject} · ${when}`, id);
+        await notify(pool, [t.assignee_id], 'มีนัดหมายงาน', `${m?.subject} · ${when}`, id);
         await audit(pool, me, `วางแผนงาน ${id}`, `${date} ${from}-${to}`);
         return send(res, 200, { ok: true });
       }
@@ -718,7 +718,7 @@ http.createServer(async (req, res) => {
           const who = me.role === 'customer' ? staffSide : vis === 'public' ? await companyUsers(c, x.customer_id) : staffSide;
           await notify(c, who.filter(u => u !== me.id), `ข้อความใหม่ · ${id}`, text ? text.slice(0, 120) : 'ส่งรูปภาพ', id);
           // ลูกค้าส่งคำขอถึงบทบาทที่ระบุ (เช่น ขอเลื่อนนัด → หัวหน้าทีม)
-          if (me.role === 'customer' && ROUTES.includes(body.route)) await notify(c, await byRole(c, body.route), 'ลูกค้าขอเลื่อนนัด', `${x.subject} — ${text}`, id);
+          if (me.role === 'customer' && ROUTES.includes(body.route)) await notify(c, await byRole(c, body.route), 'ลูกค้าขอเลื่อนนัด', `${x.subject} · ${text}`, id);
         });
         return send(res, 200, { ok: true });
       }
@@ -1095,7 +1095,7 @@ http.createServer(async (req, res) => {
           await c.query('insert into projects (id, name, category, customer_id, site_id, owner_id, due) values ($1, $2, $3, $4, $5, $6, $7)',
             [id, name, category, customerId, siteId, ownerId, due]);
           for (let i = 0; i < tasks.length; i++) await c.query('insert into project_tasks (project_id, position, text) values ($1, $2, $3)', [id, i + 1, tasks[i]]);
-          await notify(c, [ownerId], 'ได้รับมอบหมายโปรเจกต์', `${name} — ${site.cust}`, null, 'projects');
+          await notify(c, [ownerId], 'ได้รับมอบหมายโปรเจกต์', `${name} · ${site.cust}`, null, 'projects');
           await audit(c, me, 'สร้างโปรเจกต์', name);
           return { id };
         });
