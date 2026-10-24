@@ -222,6 +222,23 @@ async function runMaSchedules(now = new Date()) {
 setTimeout(() => runMaSchedules().catch(err => console.error('ma:', err.message)), 15000);
 setInterval(() => runMaSchedules().catch(err => console.error('ma:', err.message)), 3600000);
 
+// กันลืม: งานยังไม่มีช่างเกิน 4 ชม. → แจ้งหัวหน้า · ช่างรับงานแล้วเกิน 4 ชม. ยังไม่กดเริ่ม → แจ้งช่าง (ซ้ำได้ไม่เกินวันละครั้งต่องาน)
+async function runReminders() {
+  const H4 = 4 * 3600000, now = Date.now();
+  const { rows } = await pool.query(`select t.id, t.subject, t.status, t.assignee_id,
+      (select min(h.at) from ticket_history h where h.ticket_id = t.id) as created,
+      (select max(h.at) from ticket_history h where h.ticket_id = t.id and h.to_status = 'assigned') as assigned_at
+    from tickets t where t.status in ('new', 'assigned')`);
+  const sent = (id, title) => pool.query("select 1 from notifications where ticket_id = $1 and title = $2 and at > now() - interval '24 hours' limit 1", [id, title]).then(r => r.rowCount > 0);
+  for (const t of rows) {
+    if (t.status === 'new' && !t.assignee_id && t.created && now - t.created > H4 && !(await sent(t.id, 'ยังไม่มีช่างรับงาน')))
+      await notify(pool, await dispatchers(pool), 'ยังไม่มีช่างรับงาน', t.subject, t.id);
+    if (t.status === 'assigned' && t.assignee_id && t.assigned_at && now - t.assigned_at > H4 && !(await sent(t.id, 'ยังไม่ได้กดเริ่มงาน')))
+      await notify(pool, [t.assignee_id], 'ยังไม่ได้กดเริ่มงาน', t.subject, t.id);
+  }
+}
+setInterval(() => runReminders().catch(err => console.error('remind:', err.message)), 3600000);
+
 // เลขแก้ไขล่าสุด: เพิ่มทุกครั้งที่มีคำสั่งแก้ไขสำเร็จ หน้าเว็บถามเลขนี้ทุก 3 วินาทีแล้วโหลดข้อมูลใหม่เมื่อเปลี่ยน (แชทเห็นข้อความใหม่โดยไม่ต้องรีเฟรช)
 // shortcut: นับในหน่วยความจำของ process เดียว และเป็นเลขรวมทุกคน — หลาย instance/ผู้ใช้มากต้องใช้ SSE/WebSocket หรือ Postgres LISTEN/NOTIFY
 let rev = 0;
