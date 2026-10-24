@@ -1362,4 +1362,4 @@ textarea,input,select{border-radius:14px}
 /* จุดแดง: เดือนนี้ยังไม่ได้ไปบริษัทที่ตั้งตาราง MA */
 .mdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#D93A1A;margin-right:8px;vertical-align:middle}
 /* หน้าบริษัทในมือถือ: ข้อมูลทีละบรรทัด (ชื่อเรื่องอยู่บน) ไม่บีบคอลัมน์ซ้าย และข้อความยาวตัดได้ */
-@media (max-width:959px){.sheet .card .facts{grid-template-columns:1fr;gap:0 0;font-size:0.9375rem}.sheet .card .facts dt{font-size:0.75rem;margin-top:10px}.sheet .card .facts dt:first-child{margin-top:0}.sheet .card .facts dd{overflow-wrap:anywhere}}
+@media (max-width:959px){.sheet .card .facts{grid-template-columns:1fr;gap:0 0;font-size:0.8125rem;line-height:1.35}.sheet .card .facts dt{font-size:0.6875rem;margin-top:6px}.sheet .card .facts dt:first-child{margin-top:0}.sheet .card .facts dd{overflow-wrap:anywhere}}
