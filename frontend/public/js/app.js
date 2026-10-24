@@ -820,7 +820,7 @@ function openNotifs() {
     ${perm === 'default' ? `<button class="mcard" onclick="enableSystemNotifs()"><i>${ic('bell', 22)}</i><div><b>เปิดการแจ้งเตือนบนเครื่องนี้</b><small>เด้งเตือนพร้อมเสียงเมื่อมีงานใหม่</small></div>${ic('right', 18, 2)}</button>` : ''}
     <div class="tbar">${textTabs([['chat', 'แชท', unread(chat)], ['job', 'งาน', unread(jobs)]], notifTab === 'job' ? 'job' : 'chat', 'setNotifTab')}</div>
     ${cur.length ? `<div class="list dense">${cur.map(row).join('')}</div>` : empty(notifTab === 'job' ? 'ยังไม่มีแจ้งเตือนงาน' : 'ยังไม่มีแจ้งเตือนแชท', 'bell')}
-    ${list.some(n => !n.read) ? `<div class="row center"><button class="btn link" onclick="markAllRead()">อ่านแล้วทั้งหมด</button></div>` : ''}`);
+    ${cur.some(n => !n.read) ? `<div class="row end"><button class="btn link" onclick="markTabRead()">อ่านแล้วในแท็บนี้</button></div>` : ''}`);
 }
 let notifTab = 'chat';   // แท็บในหน้าการแจ้งเตือน: แชท · งาน
 function setNotifTab(k) { notifTab = k; openNotifs(); }
@@ -830,7 +830,11 @@ function openNotif(id) {
   if (n.go) goTab(n.go); else renderAll();
   if (n.ticketId) openTicket(n.ticketId);
 }
-function markAllRead() { api('/notifications/read', {}).then(loadState).then(() => { closeModal(); renderAll(); }, () => {}); }
+// อ่านเฉพาะแท็บที่เปิดอยู่ (แชทหรืองาน) — ทีละรายการ เพราะ server อ่านได้ทีละ id หรือทั้งหมด
+function markTabRead() {
+  const want = notifTab !== 'job', unread = myNotifs().filter(n => !n.read && isChat(n) === want);
+  Promise.all(unread.map(n => api('/notifications/read', { id: n.id }))).then(loadState).then(() => { renderAll(); openNotifs(); }, () => {});
+}
 
 /* ---------- เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน (ตรวจที่ server) ---------- */
 /* หน้าลูกค้า / หน้าเจ้าหน้าที่ ต่างกันแค่ข้อความ — ทุกบัญชีเข้าได้จากทั้งสองหน้า */
