@@ -814,13 +814,16 @@ function openNotifs() {
   const list = myNotifs(), perm = 'Notification' in window ? Notification.permission : 'unsupported';
   const row = n => `<button class="trow notif-r ${n.read ? '' : 'unread'}" onclick="openNotif('${n.id}')"><span class="sdot ${n.read ? '' : 'd-new'}" aria-hidden="true"></span>
       <div class="tr-m"><b>${esc(n.title)}</b><small>${esc(n.body)} · ${ago(n.at)}</small></div>${ic('right', 16, 2)}</button>`;
-  const sec = (name, arr, cls = '') => arr.length ? `<div class="sec-h"><h2>${name} <span class="cnt ${cls}">${arr.length}</span></h2></div><div class="list dense">${arr.map(row).join('')}</div>` : '';
+  const chat = list.filter(isChat), jobs = list.filter(n => !isChat(n)), cur = notifTab === 'job' ? jobs : chat;
+  const unread = arr => arr.filter(n => !n.read).length || null;
   openModal(`<div class="mh"><h3>การแจ้งเตือน</h3>${xbtn()}</div>
     ${perm === 'default' ? `<button class="mcard" onclick="enableSystemNotifs()"><i>${ic('bell', 22)}</i><div><b>เปิดการแจ้งเตือนบนเครื่องนี้</b><small>เด้งเตือนพร้อมเสียงเมื่อมีงานใหม่</small></div>${ic('right', 18, 2)}</button>` : ''}
-    ${sec('แชท', list.filter(isChat), 'chat')}${sec('งาน', list.filter(n => !isChat(n)))}
-    ${list.length ? '' : empty('ยังไม่มีการแจ้งเตือน', 'bell')}
+    <div class="tbar">${textTabs([['chat', 'แชท', unread(chat)], ['job', 'งาน', unread(jobs)]], notifTab === 'job' ? 'job' : 'chat', 'setNotifTab')}</div>
+    ${cur.length ? `<div class="list dense">${cur.map(row).join('')}</div>` : empty(notifTab === 'job' ? 'ยังไม่มีแจ้งเตือนงาน' : 'ยังไม่มีแจ้งเตือนแชท', 'bell')}
     ${list.some(n => !n.read) ? `<div class="row center"><button class="btn link" onclick="markAllRead()">อ่านแล้วทั้งหมด</button></div>` : ''}`);
 }
+let notifTab = 'chat';   // แท็บในหน้าการแจ้งเตือน: แชท · งาน
+function setNotifTab(k) { notifTab = k; openNotifs(); }
 function openNotif(id) {
   const n = notifs.find(x => x.id === id && x.to === currentUser?.id); if (!n) return;
   n.read = true; api('/notifications/read', { id }).catch(() => {}); closeModal();
