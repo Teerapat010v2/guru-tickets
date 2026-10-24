@@ -2421,7 +2421,7 @@ function partnerSheet(id) {
   const c = customers[id], u = currentUser;
   if (!c || !canSeeCompany(u, id)) return [id, empty('ไม่พบข้อมูล', 'search')];
   const tks = tickets.filter(t => t.customer === id).sort(byPriority);
-  const done = tks.filter(t => t.report), manage = canManagePartners(u), avg = avgRating(tks);
+  const manage = canManagePartners(u);
   const siteCards = c.sites.map(s => { const n = tks.filter(t => t.siteId === s.id && isOpen(t)).length;
     return `<div class="card site">
       <div class="site-head"><i>${ic('pin', 18, 2)}</i><b>${esc(s.name)}</b>${n ? `<span class="pill p-in_progress">${n} งานเปิด</span>` : ''}</div>
@@ -2441,12 +2441,6 @@ function partnerSheet(id) {
         <dt>อีเมล</dt><dd>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '-'}</dd></dl>
     </div>
     ${maBadge}
-    <div class="kpis in-sheet">
-      <div class="kpi"><b>${c.sites.length}</b><span>สถานที่</span></div>
-      <div class="kpi"><b>${openCount(id)}</b><span>งานเปิด</span></div>
-      <div class="kpi"><b>${done.length}</b><span>งานเสร็จ</span></div>
-      <div class="kpi"><b>${avg ? `★ ${num(avg)}` : '–'}</b><span>ความพึงพอใจ</span></div>
-    </div>
     ${isManager(u) ? `<button class="mcard" onclick="rpt.partner='${id}';rpt.view='summary';goTab('reports')"><i>${ic('chart', 22)}</i><div><b>รายงานผลงานของบริษัทลูกค้านี้</b><small>สรุปงานที่ทำ พร้อมพิมพ์ส่งลูกค้า</small></div>${ic('right', 18, 2)}</button>` : ''}
     ${paneTabs(id, [{ k: 'sites', l: 'สถานที่', n: c.sites.length, body: (siteCards || empty('ยังไม่มีสถานที่', 'pin')) + (manage ? `<button class="btn sm" onclick="openSiteForm('${id}')">${ic('plus', 15, 2)}เพิ่มสถานที่</button>` : '') }, { k: 'staff', l: 'พนักงาน', n: Object.values(users).filter(x => x.role === 'customer' && x.customer === id && !x.removed).length + joinRequests.filter(r => r.customer === id && r.status === 'pending').length, body: staffPane(id) }, { k: 'inv', l: 'อุปกรณ์', n: assets.filter(x => x.customer === id).length, body: invList(id, true) }, { k: 'ma', l: 'งาน MA', n: tks.filter(isMAJob).length, body: list(tks.filter(isMAJob)) || empty('ยังไม่มีงาน MA', 'list') }, { k: 'svc', l: 'แจ้งเหตุ', n: tks.filter(t => !isMAJob(t)).length, body: list(tks.filter(t => !isMAJob(t))) || empty('ยังไม่มีงานแจ้งเหตุ', 'list') }, manage && c.contract === 'ma' && { k: 'ma', l: 'MA ประจำเดือน', n: maSchedules.filter(x => x.customerId === id).length, body: maPane(id) }])}`];
 }
