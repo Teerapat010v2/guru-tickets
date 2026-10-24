@@ -1398,7 +1398,7 @@ function ticketSheet(id) {
     <div class="badges">${typeTag(tk)}<span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>${['urgent', 'high'].includes(tk.priority) ? `<span class="prio prio-${tk.priority}">${PRIORITY_LABEL[tk.priority]}</span>` : ''}<span class="sp"></span><span class="hint">${cat.label}</span></div>
     <h3 class="tk-title">${esc(tk.subject)}</h3>
     <dl class="facts">
-      <dt>ลูกค้า</dt><dd>${isManager(u) ? `<a class="lnk" onclick="openPartner('${tk.customer}')">${esc(custName(tk.customer))}</a>` : esc(custName(tk.customer))}</dd>
+      <dt>ลูกค้า</dt><dd>${canSeeCompany(u, tk.customer) ? `<a class="lnk" onclick="openPartner('${tk.customer}')">${esc(custName(tk.customer))}</a>` : esc(custName(tk.customer))}</dd>
       <dt>ผู้รับผิดชอบ</dt><dd>${tk.assignee ? (isManager(u) ? `<a class="lnk" onclick="openTech('${tk.assignee}')">${esc(nameOf(tk.assignee))}</a>` : esc(nameOf(tk.assignee))) : '<span class="prio-urgent">ยังไม่มอบหมาย</span>'}</dd>
     </dl>
     ${acts.length ? `<div class="row sq">${acts.map(a => `<button class="btn sqb ${a.primary ? 'primary' : ''}" onclick="${a.fn}" title="${esc(a.label)}" aria-label="${esc(a.label)}">${ic(a.icon, 22, 1.8)}<span>${esc(a.short || a.label)}</span></button>`).join('')}</div>`
@@ -2412,7 +2412,7 @@ function staffPane(cid) {
 }
 function partnerSheet(id) {
   const c = customers[id], u = currentUser;
-  if (!c || !canSeePartners(u)) return [id, empty('ไม่พบข้อมูล', 'search')];
+  if (!c || !canSeeCompany(u, id)) return [id, empty('ไม่พบข้อมูล', 'search')];
   const tks = tickets.filter(t => t.customer === id).sort(byPriority);
   const done = tks.filter(t => t.report), manage = canManagePartners(u), avg = avgRating(tks);
   const siteCards = c.sites.map(s => { const n = tks.filter(t => t.siteId === s.id && isOpen(t)).length;

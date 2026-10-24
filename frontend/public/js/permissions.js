@@ -56,6 +56,8 @@ function canSeeSummaryReport(u) { return isManager(u); }
 
 /* บริษัทลูกค้า / สถานที่ */
 function canSeePartners(u) { return isManager(u); }
+// ช่างที่ทำงาน MA ให้บริษัทไหน เห็นข้อมูลบริษัทนั้น (อุปกรณ์/สเปค) ได้ — ตารางที่หัวหน้าตั้งให้ช่างประจำก็นับ
+function canSeeCompany(u, cid) { return isManager(u) || (u.role === 'technician' && (tickets.some(t => t.customer === cid && t.assignee === u.id && isMAJob(t)) || maSchedules.some(s => s.customerId === cid && s.assignee === u.id))); }
 function canManagePartners(u) { return isManager(u); }
 function sitesFor(u, customerId) {
   if (u.role === 'customer' && u.customer !== customerId) return [];
