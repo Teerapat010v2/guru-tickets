@@ -2351,6 +2351,13 @@ function advice(x) {
   if ((s.os || '').includes('Windows 10') || s.ramGB < 8 || s.diskType === 'HDD') return ['ควรอัปเกรด', 'p-pending'];
   return ['ใช้งานได้ดี', 'p-in_progress'];
 }
+// การ์ดสเปคละเอียดของเครื่อง (ข้อมูลจากตัวเก็บสเปค) — แสดงในฟอร์มอุปกรณ์ ทีมงานอ่านอย่างเดียว
+function specsCard(x) {
+  const s = x?.specs; if (!s) return '';
+  const row = (l, v) => v ? `<dt>${l}</dt><dd>${v}</dd>` : '';
+  const disks = (s.disks || []).map(d => esc(`${d.name} · ${d.type || '-'} · ${d.sizeGB} GB`)).join('<br>');
+  return `<div class="card"><b>สเปคเครื่อง</b><dl class="facts" style="margin-top:8px">${row('รุ่น', esc(s.model))}${row('ชื่อเครื่อง', esc(s.hostname))}${row('CPU', esc(s.cpu))}${row('GPU', esc(s.gpu))}${row('RAM', esc(s.ram || (s.ramGB ? s.ramGB + ' GB' : '')))}${row('ดิสก์', disks)}${row('ระบบปฏิบัติการ', esc(s.os ? `${s.os} ${s.osBuild || ''}` : ''))}${row('BIOS', esc(s.bios))}${row('MAC', esc(s.mac))}${row('IP', esc(s.ip))}${row('เปิดเครื่องล่าสุด', esc(s.lastBoot))}${row('ปีที่ผลิต', esc(s.year))}</dl>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูล ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>`;
+}
 function invList(cid, edit) {
   const mine = assets.filter(x => x.customer === cid), sites = customers[cid]?.sites || [];
   const by = Object.fromEntries(ASSET_TYPES.map(([k]) => [k, mine.filter(x => x.type === k)])), shown = invType === 'all' ? mine : by[invType] || [];
@@ -2395,6 +2402,7 @@ function openAssetForm(cid, id) {
     ${c.sites.length > 1 ? `<label class="fl">สถานที่<select id="asSite"><option value="">ไม่ระบุ</option>${c.sites.map(s => `<option value="${s.id}" ${x?.site === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : `<input type="hidden" id="asSite" value="${c.sites[0]?.id || ''}">`}
     <label class="fl">สถานะ<select id="asStatus">${Object.entries(ASSET_STATUS).map(([k, l]) => `<option value="${k}" ${(x?.status || 'active') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="fl">หมายเหตุ<textarea id="asNote" rows="2" maxlength="500">${esc(x?.note || '')}</textarea></label>
+    ${specsCard(x)}
     ${x?.collectKey ? `<div class="card"><b>ตัวเก็บสเปคอัตโนมัติ</b><p class="hint" style="margin:4px 0 6px">คัดลอกคำสั่งนี้ไปรันใน PowerShell บนเครื่องนี้ จะขึ้น QR ให้ช่างสแกนด้วยปุ่มสแกนคิวอาร์ในหน้านี้</p><code class="mono" style="word-break:break-all;font-size:0.75rem">powershell -ExecutionPolicy Bypass -Command "iwr ${location.origin}/asset-collector/collect.ps1 -OutFile $env:TEMP\\collect.ps1; & $env:TEMP\\collect.ps1 -Key ${x.collectKey}"</code>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูลล่าสุด ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>` : ''}
     <div class="err" id="asErr" role="alert"></div>
     <div class="row end">${x ? `<button class="btn ghost-red" onclick="delAsset('${cid}', '${x.id}')">ลบ</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveAsset('${cid}', '${x?.id || ''}')">บันทึก</button></div>`);

@@ -954,8 +954,11 @@ http.createServer(async (req, res) => {
     if (req.method === 'POST' && req.url === '/api/assets/collect') {
       const b = await readJson(req), s = b.specs && typeof b.specs === 'object' ? b.specs : {}, key = String(b.key ?? '');
       if (!/^[0-9a-f]{32}$/.test(key)) return send(res, 400, { error: 'invalid_key' });
-      const specs = { model: String(s.model ?? '').slice(0, 120), cpu: String(s.cpu ?? '').slice(0, 160), os: String(s.os ?? '').slice(0, 120), diskType: String(s.diskType ?? '').slice(0, 20),
-        ramGB: Math.min(Math.max(Number(s.ramGB) || 0, 0), 4096), diskGB: Math.min(Math.max(Number(s.diskGB) || 0, 0), 1000000), year: Number(s.year) || null };
+      const str = (v, n = 160) => String(v ?? '').slice(0, n);
+      const specs = { model: str(s.model, 120), cpu: str(s.cpu), os: str(s.os, 120), osBuild: str(s.osBuild, 40), bios: str(s.bios, 60), hostname: str(s.hostname, 60), gpu: str(s.gpu),
+        ram: str(s.ram, 200), mac: str(s.mac, 40), ip: str(s.ip, 40), lastBoot: str(s.lastBoot, 30), diskType: str(s.diskType, 20),
+        ramGB: Math.min(Math.max(Number(s.ramGB) || 0, 0), 4096), diskGB: Math.min(Math.max(Number(s.diskGB) || 0, 0), 1000000), year: Number(s.year) || null,
+        disks: (Array.isArray(s.disks) ? s.disks : []).slice(0, 8).map(d => ({ name: str(d?.name, 80), type: str(d?.type, 20), sizeGB: Math.min(Math.max(Number(d?.sizeGB) || 0, 0), 1000000) })) };
       const r = await pool.query('update assets set specs = $2::jsonb, specs_at = now() where collect_key = $1', [key, JSON.stringify(specs)]);
       if (!r.rowCount) return send(res, 404, { error: 'not_found' });
       return send(res, 200, { ok: true });
