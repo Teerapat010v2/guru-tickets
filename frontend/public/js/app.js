@@ -546,18 +546,18 @@ function renderHistory() {
     : empty('ยังไม่มีงานที่ทำเสร็จ — งานที่ออกใบรายงานแล้วจะมาอยู่ที่นี่', 'clock'));
 }
 /* ลูกค้าสัญญา MA: เดือนนี้มีงาน MA แล้วหรือยัง ทำถึงไหน — คนที่ยังไม่มีงานขึ้นก่อน */
-function maMonthFold(key) {
+function maMonthFold(key, always = false) {
   if (!maLoaded && canManagePartners(currentUser)) { maLoaded = true; loadMaSchedules().then(renderAll); }   // ตารางงาน MA โหลดครั้งเดียว เพื่อรู้ว่าตารางไหนยังไม่มีช่างประจำ
   const ym = monthKey(new Date());
-  const rows = Object.values(customers).filter(c => c.contract === 'ma').map(c => {
+  const rows = Object.values(customers).filter(c => c.contract === 'ma' && canSeeCompany(currentUser, c.id)).map(c => {
     const t = tickets.filter(x => x.customer === c.id && isMAJob(x) && monthKey(x.history[0].at) === ym).sort((a, b) => b.history[0].at - a.history[0].at)[0];
     const sch = maSchedules.filter(x => x.customerId === c.id && x.active), noSched = maLoaded && !maErr && !sch.length, noTech = sch.some(x => !x.assignee);
     const flags = [!t && 'ยังไม่มีงานเดือนนี้', t && !t.assignee && !['resolved', 'closed'].includes(t.status) && 'ยังไม่มอบหมายช่าง', noTech && !(t && !t.assignee) && 'ตารางยังไม่มีช่างประจำ', noSched && 'ยังไม่ตั้งตารางงาน MA'].filter(Boolean);
     return { c, t, flags, rank: flags.length ? 0 : ['resolved', 'closed'].includes(t.status) ? 2 : 1 };
   }).sort((a, b) => a.rank - b.rank || custName(a.c.id).localeCompare(custName(b.c.id), 'th'));
-  if (!rows.length) return '';
+  if (!rows.length) return always ? empty('ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ', 'building') : '';
   const open = rows.filter(r => r.rank < 2).length;
-  return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card">${rows.map(({ c, t, flags, rank }) => `<button class="trow" onclick="${t ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><div class="tr-m"><b>${esc(c.name)}</b><small>${t ? STATUS_LABEL[t.status] : ''}${flags.length ? `<span class="prio-urgent">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: open > 0 });
+  return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card">${rows.map(({ c, t, flags, rank }) => `<button class="trow" onclick="${t ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><div class="tr-m"><b>${esc(c.name)}</b><small>${t ? STATUS_LABEL[t.status] : ''}${flags.length ? `<span class="prio-urgent">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: always || open > 0 });
 }
 function homeLead(u) {
   const techs = assignableTechs(u);
@@ -614,6 +614,8 @@ function renderTickets() {
   const title = { customer: 'งานของฉัน', technician: 'งานของฉัน', team_leader: 'งานทั้งหมด', admin: 'งานทั้งหมด' }[u.role];
   const sub = { customer: custName(u.customer), technician: 'เฉพาะงานที่มอบหมายให้คุณ', team_leader: 'ทุกงานในระบบ', admin: 'ทุกงานในระบบ' }[u.role];
   const vis = ofType(u, visibleTickets(u));
+  // ช่างในหมวด MA: เห็นเฉพาะบริษัทที่รับผิดชอบ เรียงแบบหน้าหัวหน้าทีม ไม่มีแท็บยังไม่เสร็จ/เสร็จแล้ว
+  if (u.role === 'technician' && jobType === 'ma') return pageHead(title, 'บริษัท MA ที่คุณรับผิดชอบ') + typeChips(u) + maMonthFold('t-ma', true);
   return pageHead(title, sub, ibtn('search', 'ค้นหา', 'toggleSearch()', showSearch))
   + (showSearch ? `<div class="searchbox">${ic('search', 18)}<input id="q" type="search" placeholder="ค้นหาเลขงาน หัวข้อ สถานที่…" value="${esc(query)}" oninput="query=this.value;$('tlist').innerHTML=ticketListHtml()" aria-label="ค้นหางาน"></div>` : '')
   + (isStaff(u) ? typeChips(u) : '')
