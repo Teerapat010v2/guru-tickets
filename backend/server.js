@@ -199,7 +199,8 @@ async function runMaSchedules(now = new Date()) {
         await c.query("select pg_advisory_xact_lock(hashtext('ticket_id'))");
         const { rows: [{ n }] } = await c.query("select coalesce(max(substr(id, 3)::bigint), 1000) + 1 as n from tickets");
         const tid = `T-${n}`, subject = `ตรวจเช็ก MA ${months[now.getMonth()]} ${now.getFullYear() + 543} · ${sch.name}`.slice(0, 120);
-        const plan = hasPlan && sch.start_time ? [dueDateThisMonth(now, sch.day_of_month), sch.start_time, new Date(new Date(`1970-01-01T${sch.start_time}Z`).getTime() + 3 * 3600000).toISOString().slice(11, 16)] : null;
+        // ไม่ได้ตั้งเวลาเริ่มก็วางไว้ 09:00 — งานที่ไม่มีวันนัดจะไม่ขึ้นในปฏิทินของช่าง
+        const start = sch.start_time || '09:00', plan = hasPlan ? [dueDateThisMonth(now, sch.day_of_month), start, new Date(new Date(`1970-01-01T${start}Z`).getTime() + 3 * 3600000).toISOString().slice(11, 16)] : null;
         await c.query(`insert into tickets (id, type, customer_id, site_id, subject, category, priority, status, assignee_id${plan ? ', planned_on, planned_from, planned_to' : ''})
                        values ($1, 'service', $2, $3, $4, 'other', $5, $6, $7${plan ? ', $8, $9, $10' : ''})`,
           [tid, sch.customer_id, sch.site_id, subject, sch.priority, sch.assignee_id ? 'assigned' : 'new', sch.assignee_id, ...(plan ?? [])]);
