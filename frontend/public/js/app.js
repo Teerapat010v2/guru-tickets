@@ -2348,7 +2348,28 @@ function invList(cid, edit) {
   const row = x => `<${edit ? `button class="trow" onclick="openAssetForm('${cid}', '${x.id}')"` : 'div class="trow"'}><div class="tr-m"><b>${esc(x.name)}</b><small>${ASSET_TYPES.find(t => t[0] === x.type)[1]}${x.usedBy ? ' · ผู้ใช้: ' + esc(x.usedBy) : ''}${x.serial ? ' · S/N ' + esc(x.serial) : ''}${x.specs ? ` · ${esc(x.specs.cpu || '-')} · RAM ${x.specs.ramGB || '-'} GB` : ''}${sites.length > 1 && x.site ? ' · ' + esc(sites.find(s => s.id === x.site)?.name || '') : ''}</small></div>${x.status !== 'active' ? `<span class="pill p-pending">${ASSET_STATUS[x.status]}</span>` : ''}${edit && x.collectKey !== undefined ? `<span class="pill ${advice(x)[1]}">${advice(x)[0]}</span>` : ''}${edit ? ic('pen', 16, 2) : ''}</${edit ? 'button' : 'div'}>`;
   return `<p class="hint" style="margin:0 0 8px">${mine.length ? ASSET_TYPES.filter(([k]) => by[k].length).map(([k, l]) => `${l} ${by[k].length}`).join(' · ') + ` — รวม ${mine.length} รายการ` : 'ยังไม่มีข้อมูลอุปกรณ์'}</p>`
     + (mine.length ? `<div class="tbar tk-tabs">${textTabs(tabs, invType, 'setInvType')}</div><div class="card">${shown.map(row).join('') || '<p class="hint">ไม่มีรายการในหมวดนี้</p>'}</div>` : '')
-    + (edit ? `<button class="btn sm" onclick="openAssetForm('${cid}')">${ic('plus', 15, 2)}เพิ่มอุปกรณ์</button>` : '');
+    + (edit ? `<div class="row"><button class="btn sm" onclick="openAssetForm('${cid}')">${ic('plus', 15, 2)}เพิ่มอุปกรณ์</button><button class="btn sm" onclick="openScan()">${ic('camera', 15, 2)}สแกนคิวอาร์</button></div>` : '');
+}
+/* สแกน QR จากโปรแกรมบนเครื่องลูกค้า (asset-collector/collect.ps1): อ่าน {key, specs} แล้วบันทึกลงอุปกรณ์นั้น */
+async function openScan() {
+  if (!isStaff(currentUser)) return;
+  openModal(`<div class="mh"><h3>สแกนคิวอาร์เครื่องลูกค้า</h3>${xbtn()}</div><video id="qrv" playsinline muted style="width:100%;border-radius:12px;background:#000"></video><p class="hint" id="qrMsg">กำลังเปิดกล้อง…</p>`);
+  try {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js');
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }), v = $('qrv'), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+    v.srcObject = stream; await v.play();
+    const stop = () => { clearInterval(timer); stream.getTracks().forEach(t => t.stop()); };
+    const timer = setInterval(async () => {
+      if (!$('modal').classList.contains('open')) return stop();   // ปิดหน้าต่างแล้ว → ปิดกล้อง
+      if (!v.videoWidth) return;
+      c.width = v.videoWidth; c.height = v.videoHeight; g.drawImage(v, 0, 0);
+      const code = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+      let p = null; try { p = code && JSON.parse(code.data); } catch { /* QR อื่นที่ไม่ใช่ของระบบ */ }
+      if (!p?.key || !p.specs) return;
+      stop();
+      try { await api('/assets/collect', p); await loadState(); closeModal(); toast('บันทึกสเปคแล้ว'); renderAll(); } catch (e) { toast(e.message); }
+    }, 250);
+  } catch { $('qrMsg').textContent = 'เปิดกล้องไม่ได้ — อนุญาตกล้องให้เว็บนี้ (ต้องเปิดผ่าน https หรือ localhost)'; }
 }
 /* Contact Person ดูรายการอุปกรณ์ของบริษัทตัวเอง (ดูอย่างเดียว) */
 function openInventory() { const cid = currentUser.customer; openModal(`<div class="mh"><h3>อุปกรณ์ของบริษัท</h3>${xbtn()}</div>${invList(cid, false)}`); }
@@ -2364,7 +2385,7 @@ function openAssetForm(cid, id) {
     ${c.sites.length > 1 ? `<label class="fl">สถานที่<select id="asSite"><option value="">ไม่ระบุ</option>${c.sites.map(s => `<option value="${s.id}" ${x?.site === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : `<input type="hidden" id="asSite" value="${c.sites[0]?.id || ''}">`}
     <label class="fl">สถานะ<select id="asStatus">${Object.entries(ASSET_STATUS).map(([k, l]) => `<option value="${k}" ${(x?.status || 'active') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="fl">หมายเหตุ<textarea id="asNote" rows="2" maxlength="500">${esc(x?.note || '')}</textarea></label>
-    ${x?.collectKey ? `<div class="card"><b>ตัวเก็บสเปคอัตโนมัติ</b><p class="hint" style="margin:4px 0 6px">คัดลอกคำสั่งนี้ไปรันใน PowerShell บนเครื่องนี้ ระบบจะส่งสเปคและอัปเดตคำแนะนำให้เอง</p><code class="mono" style="word-break:break-all;font-size:0.75rem">powershell -ExecutionPolicy Bypass -Command "iwr ${location.origin}/asset-collector/collect.ps1 -OutFile $env:TEMP\\collect.ps1; & $env:TEMP\\collect.ps1 -Server ${location.origin} -Key ${x.collectKey}"</code>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูลล่าสุด ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>` : ''}
+    ${x?.collectKey ? `<div class="card"><b>ตัวเก็บสเปคอัตโนมัติ</b><p class="hint" style="margin:4px 0 6px">คัดลอกคำสั่งนี้ไปรันใน PowerShell บนเครื่องนี้ จะขึ้น QR ให้ช่างสแกนด้วยปุ่มสแกนคิวอาร์ในหน้านี้</p><code class="mono" style="word-break:break-all;font-size:0.75rem">powershell -ExecutionPolicy Bypass -Command "iwr ${location.origin}/asset-collector/collect.ps1 -OutFile $env:TEMP\\collect.ps1; & $env:TEMP\\collect.ps1 -Key ${x.collectKey}"</code>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูลล่าสุด ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>` : ''}
     <div class="err" id="asErr" role="alert"></div>
     <div class="row end">${x ? `<button class="btn ghost-red" onclick="delAsset('${cid}', '${x.id}')">ลบ</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveAsset('${cid}', '${x?.id || ''}')">บันทึก</button></div>`);
 }
