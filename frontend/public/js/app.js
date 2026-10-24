@@ -797,7 +797,7 @@ function deliverNotifs() {
   // เปิดหน้าอยู่และอยู่หน้าต่างนี้: แสดงแบบบับเบิลในจอ · ไม่ได้อยู่หน้าต่างนี้: แจ้งเตือนของเครื่อง (ถ้าอนุญาต) — แชทค้างจนกว่าจะกด
   let shown = false;
   if ((document.hidden || !document.hasFocus()) && 'Notification' in window && Notification.permission === 'granted') {
-    try { fresh.slice(0, 3).forEach(n => { const x = new Notification(n.title, { body: n.body, icon: 'img/icon-192.png', tag: n.id, requireInteraction: isChat(n) }); x.onclick = () => { window.focus(); openNotif(n.id); }; }); shown = true; }
+    try { fresh.slice(0, 3).forEach(n => { const x = new Notification(n.title, { body: n.body, icon: 'img/icon-192.png', tag: n.id, requireInteraction: true }); x.onclick = () => { window.focus(); openNotif(n.id); }; }); shown = true; }
     catch { /* มือถือบางรุ่นเด้งได้เฉพาะผ่าน service worker */ }
   }
   if (!shown) { toast(chat ? `🔔 ${fresh[0].body}` : `📋 ${fresh[0].title} · ${fresh[0].body}`, chat ? 10000 : 4000, () => openNotif(fresh[0].id)); $('toast').classList.toggle('chat', chat); }   // แชท: แถบแดงด้านบนจอ   // แตะบับเบิลแล้วเปิดงานแชททันที
