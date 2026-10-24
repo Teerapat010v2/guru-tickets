@@ -557,7 +557,7 @@ function maMonthFold(key, always = false) {
   }).sort((a, b) => a.rank - b.rank || custName(a.c.id).localeCompare(custName(b.c.id), 'th'));
   if (!rows.length) return always ? empty('ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ', 'building') : '';
   const open = rows.filter(r => r.rank < 2).length;
-  return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card">${rows.map(({ c, t, flags, rank }) => `<button class="trow" onclick="${t && !always ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><div class="tr-m"><b>${always && tickets.some(x => x.customer === c.id && (isOpen(x) || x.status === 'resolved')) ? '<span class="mdot" aria-label="มีงานค้างหรือยังไม่เซ็น"></span>' : ''}${esc(c.name)}</b><small>${t ? STATUS_LABEL[t.status] : ''}${flags.length ? `<span class="prio-urgent">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: always || open > 0 });
+  return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card">${rows.map(({ c, t, flags, rank }) => `<button class="trow" onclick="${t && !always ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><div class="tr-m"><b>${always && tickets.some(x => x.customer === c.id && isMAJob(x) && (isOpen(x) || x.status === 'resolved')) ? '<span class="mdot" aria-label="มีงานค้างหรือยังไม่เซ็น"></span>' : ''}${esc(c.name)}</b><small>${t ? STATUS_LABEL[t.status] : ''}${flags.length ? `<span class="prio-urgent">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: always || open > 0 });
 }
 function homeLead(u) {
   const techs = assignableTechs(u);
