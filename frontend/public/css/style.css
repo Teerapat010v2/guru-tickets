@@ -1359,3 +1359,5 @@ textarea,input,select{border-radius:14px}
 /* รายการแจ้งเตือนและประวัติช่าง: บรรทัดเดียว ตัดด้วย ... ไม่ให้ยาวจนอ่านยาก */
 .notif-r .tr-m{min-width:0}.notif-r .tr-m b,.notif-r .tr-m small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rr-sum{margin:2px 0 4px;font-size:0.8125rem;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* จุดแดง: เดือนนี้ยังไม่ได้ไปบริษัทที่ตั้งตาราง MA */
+.mdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#D93A1A;margin-right:8px;vertical-align:middle}

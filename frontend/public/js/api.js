@@ -64,7 +64,7 @@ async function api(path, body) {
 
 function clearData() {
   for (const o of [users, customers]) for (const k of Object.keys(o)) delete o[k];
-  partners = []; assets = []; tickets = []; auditLog = []; joinRequests = []; projects = []; notifs = [];
+  partners = []; assets = []; maDue = []; tickets = []; auditLog = []; joinRequests = []; projects = []; notifs = [];
 }
 
 // โหลดข้อมูลทั้งหมดที่ผู้ใช้คนนี้เห็นได้ แล้วแทนที่ของเดิม (ยังไม่เข้าสู่ระบบ = โยน Error)
@@ -72,7 +72,7 @@ let mailGateOn = false, partners = [], assets = [];   // assets = อินเ�
 async function loadState() {
   const s = await api('/state');
   clearData();
-  mailGateOn = !!s.mailGate; partners = s.partners ?? []; assets = s.assets ?? [];   // เปิดเมื่อรัน migration 008 แล้ว
+  mailGateOn = !!s.mailGate; partners = s.partners ?? []; assets = s.assets ?? []; maDue = s.maDue ?? [];   // เปิดเมื่อรัน migration 008 แล้ว
   Object.assign(users, s.users);
   Object.assign(customers, s.customers);
   tickets = s.tickets;

@@ -476,7 +476,14 @@ http.createServer(async (req, res) => {
         if (isStaff(me)) assets = (await pool.query(`select ${cols}, to_jsonb(assets) -> 'specs' as specs, to_jsonb(assets) ->> 'specs_at' as "specsAt", to_jsonb(assets) ->> 'collect_key' as "collectKey" from assets where not removed order by customer_id, type, name`)).rows;
         else if (me.role === 'customer' && me.approver) assets = (await pool.query(`select ${cols} from assets where customer_id = $1 and not removed order by type, name`, [me.customer_id])).rows;
       } catch (err) { if (err.code !== '42P01') throw err; }
-      return send(res, 200, { me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners, assets });
+      // ตาราง MA ที่ตั้งให้ช่างคนนี้ประจำ: บอกว่าเดือนนี้ไปแล้วหรือยังและครั้งถัดไปวันไหน
+      let maDue = [];
+      if (me.role === 'technician') {
+        try { maDue = (await pool.query('select s.customer_id, s.day_of_month, (select max(ym) from ma_runs r where r.schedule_id = s.id) as last_ym from ma_schedules s where s.active and s.assignee_id = $1', [me.id])).rows
+          .map(r => ({ customerId: r.customer_id, next: nextDueDate(new Date(), r.day_of_month, r.last_ym) })); }
+        catch (err) { if (err.code !== '42P01') throw err; }
+      }
+      return send(res, 200, { me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners, assets, maDue });
     }
     if (req.method === 'POST' && req.url === '/api/tickets') {
       const me = await currentUser(req);
