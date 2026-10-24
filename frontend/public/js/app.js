@@ -2284,7 +2284,7 @@ function maPane(cid) {
     <dl class="facts"><dt>ทุกวันที่</dt><dd>${x.dayOfMonth}${x.startTime ? ' · ' + x.startTime : ''}${x.active ? '' : ' · พักอยู่'}</dd>
       <dt>ช่างประจำ</dt><dd>${x.assignee ? esc(nameOf(x.assignee)) : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>
       <dt>สถานที่</dt><dd>${esc(c.sites.find(s => s.id === x.siteId)?.name || 'ทุกสถานที่')}</dd></dl>
-    <div class="row"><button class="btn sm" onclick="openMaForm('${cid}', ${x.id})">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm ${maArm === x.id ? 'primary' : ''}" onclick="deleteMa('${x.id}')">${ic('trash', 15, 2)}${maArm === x.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ'}</button></div></div>`;
+    <div class="row"><button class="btn sm" onclick="openMaForm('${cid}', '${x.id}')">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm ${maArm === x.id ? 'primary' : ''}" onclick="deleteMa('${x.id}')">${ic('trash', 15, 2)}${maArm === x.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ'}</button></div></div>`;
   const quick = `<div class="card"><p class="hint" style="margin:0 0 8px">ตั้งครั้งเดียว ระบบสร้างงานและมอบหมายช่างให้อัตโนมัติทุกเดือน — แก้เมื่อมีการเปลี่ยนแปลงเท่านั้น</p>
     <div class="two"><label class="fl">ทำทุกวันที่<select id="mqDay">${maDayOpts()}</select></label><label class="fl">ช่างประจำ<select id="mqWho">${maTechOpts()}</select></label></div>
     <div class="err" id="mqErr" role="alert"></div><button class="btn primary block" onclick="saveMaQuick('${cid}')">ตั้งเวลา MA ประจำ</button></div>`;
@@ -2311,7 +2311,7 @@ function openMaForm(cid, id) {
     </details>
     ${x ? '' : '<label class="fl" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="maNow" style="width:20px;height:20px;min-height:0" checked>สร้างงานของเดือนนี้ทันที (ถ้าถึงวันที่กำหนดแล้ว)</label>'}
     <div class="err" id="maErrBox" role="alert"></div>
-    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveMa('${cid}', ${x ? x.id : 'null'})">${x ? 'บันทึก' : 'สร้าง'}</button></div>`);
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveMa('${cid}', ${x ? `'${x.id}'` : 'null'})">${x ? 'บันทึก' : 'สร้าง'}</button></div>`);
 }
 async function saveMa(cid, id) {
   const body = { customerId: cid, name: $('maName').value.trim() || maAuto(cid, $('maSite').value), description: $('maDesc').value.trim(), dayOfMonth: +$('maDay').value, startTime: $('maTime').value, siteId: $('maSite').value, assignee: $('maWho').value, priority: $('maPri').value, active: $('maOn').checked };
