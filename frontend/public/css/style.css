@@ -1365,3 +1365,5 @@ textarea,input,select{border-radius:14px}
 @media (max-width:959px){.sheet .card .facts{grid-template-columns:1fr;gap:0 0;font-size:0.8125rem;line-height:1.35}.sheet .card .facts dt{font-size:0.6875rem;margin-top:6px}.sheet .card .facts dt:first-child{margin-top:0}.sheet .card .facts dd{overflow-wrap:anywhere}}
 /* หน้าบริษัทบนมือถือ: การ์ดและตัวเลขให้เล็กลง ดูโล่งขึ้น */
 @media (max-width:959px){.sheet .card{padding:14px 16px}.sheet .kpis.in-sheet{gap:6px}.sheet .kpis.in-sheet .kpi{padding:10px 4px}.sheet .kpis.in-sheet .kpi b{font-size:1.125rem}}
+/* แท็บในหน้าบริษัทบนมือถือ: ขึ้นบรรทัดใหม่แทนการเลื่อนซ้ายขวา ให้เห็นครบทุกปุ่ม */
+@media (max-width:959px){.tk-tabs .ttabs{flex-wrap:wrap;overflow:visible;row-gap:6px}}
