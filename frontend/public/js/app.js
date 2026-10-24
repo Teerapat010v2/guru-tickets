@@ -628,8 +628,11 @@ function ticketListHtml() {
   if (arr.length) return list(arr, { quick: true });
   return currentUser.role === 'customer' && !visibleTickets(currentUser).length
     ? empty('ยังไม่มีงาน — มีอะไรให้ช่วย กดปุ่ม + ได้เลย', 'inbox')
+    : !doneTab && doneCount() ? `${empty('ยังไม่มีงานที่ยังไม่เสร็จในหมวดนี้', 'check')}<div class="row center"><button class="btn sm" onclick="setDoneTab('done')">ดูงานที่เสร็จแล้ว (${doneCount()}) ›</button></div>`
     : empty('ไม่พบงานที่ตรงเงื่อนไข', 'search');
 }
+// จำนวนงานที่เสร็จแล้วในหมวดที่เปิดอยู่ (ไม่นับตัวกรองสถานะ) — ใช้ชี้ไปแท็บเสร็จแล้วเมื่อแท็บยังไม่เสร็จว่าง
+const doneCount = () => ofType(currentUser, visibleTickets(currentUser)).filter(x => !isOpen(x)).length;
 function setFilter(k) { filter = k; renderAll(); }
 
 /* ---------- สมัครใช้งานจากลิงก์ชวนของContact Person (?join=รหัสบริษัท) ---------- */
