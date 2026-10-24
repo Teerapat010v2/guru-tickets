@@ -108,7 +108,7 @@ const openTicketTx = (me, t, desc, photos, route) => inTx(async c => {
   await savePhotos(c, tid, 't', photos);
   await audit(c, me, `เปิดงาน ${tid}`, t.subject);
   // แจ้งคนกระจายงาน (ยกเว้นคนที่เปิดงานเอง)
-  const title = me.role !== 'customer' ? 'งานใหม่' : t.type === 'complaint' ? 'เรื่องร้องเรียนใหม่' : `งานใหม่${t.priority === 'urgent' ? ' · ด่วนมาก' : ''}`;
+  const title = (t.type === 'complaint' ? 'มีเรื่องร้องเรียนใหม่' : 'มีแจ้งเหตุใหม่') + (t.priority === 'urgent' ? ' · ด่วนมาก' : '');
   const { rows: [co] } = await c.query('select name from customers where id = $1', [t.customerId]);
   const to = me.role === 'customer' && ROUTES.includes(route) ? await byRole(c, route) : await dispatchers(c);
   await notify(c, to.filter(x => x !== me.id), title, `${t.subject} — ${co?.name ?? '-'}`, tid);
@@ -208,7 +208,7 @@ async function runMaSchedules(now = new Date()) {
         if (sch.assignee_id) await c.query("insert into ticket_history (ticket_id, from_status, to_status, by_user) values ($1, 'new', 'assigned', $2)", [tid, by]);
         if (sch.description) await c.query("insert into comments (ticket_id, by_user, vis, text) values ($1, $2, 'internal', $3)", [tid, by, sch.description]);
         await c.query('update ma_runs set ticket_id = $3 where schedule_id = $1 and ym = $2', [sch.id, ym, tid]);
-        await notify(c, [sch.assignee_id], 'งาน MA ประจำเดือน', subject, tid);
+        await notify(c, [sch.assignee_id], 'มีงาน MA วันนี้', subject, tid);
         if (!sch.assignee_id) await notify(c, await dispatchers(c), 'งาน MA เดือนนี้ยังไม่ได้มอบหมายช่าง', subject, tid);   // กันลืม: เดิมไม่มีใครถูกแจ้งเลยเมื่อไม่มีช่างประจำ
         if (plan) await notify(c, await companyUsers(c, sch.customer_id), 'ช่างจะเข้าไปที่สถานที่ของคุณ', `${subject} — ${plan[0]} ${String(plan[1]).slice(0, 5)}–${plan[2]}`, tid);
         await audit(c, { name: 'ระบบ', role: 'system' }, `สร้างงาน MA ประจำเดือน ${tid}`, `ตาราง #${sch.id} เดือน ${ym}`);
@@ -543,7 +543,7 @@ http.createServer(async (req, res) => {
             [id, t.status, t.status === 'new' ? 'assigned' : t.status, me.id, `มอบหมายให้ ${tech.name}`]);
           await audit(c, me, `มอบหมาย ${id}`, `→ ${tech.name}`);
           const { rows: [x] } = await c.query('select t.subject, t.priority, t.location, s.name as site from tickets t left join sites s on s.id = t.site_id where t.id = $1', [id]);
-          await notify(c, [tech.id], `ได้รับมอบหมายงาน${x.priority === 'urgent' ? ' · ด่วนมาก' : ''}`,
+          await notify(c, [tech.id], `ได้รับมอบหมาย${/^ตรวจเช็ก MA/.test(x.subject) ? ' MA' : 'งาน'}แล้ว${x.priority === 'urgent' ? ' · ด่วนมาก' : ''}`,
             `${x.subject} — ${x.site ?? '-'}${x.location ? ` · ${x.location}` : ''}`, id);
           return true;
         });
