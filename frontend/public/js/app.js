@@ -1323,6 +1323,7 @@ function renderSheet() {
     ${ibtn('fold', 'ย่อ / ขยายทั้งหมด', "toggleAllFolds('sheetInner')")}</div>
     <div class="sheet-body" data-key="${v.t + v.id}"><div class="sheet-inner" id="sheetInner">${inner}</div></div>`;
   $('sheet').querySelector('.sheet-body').scrollTop = keep;
+  const thread = $('sheet').querySelector('.thread'); if (thread) thread.scrollTop = thread.scrollHeight;   // ข้อความล่าสุดอยู่ล่างกล่องแชท
 }
 
 /* ---------- รายละเอียดงาน (แต่ละส่วนย่อ/ขยายได้) ---------- */
