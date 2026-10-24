@@ -821,7 +821,7 @@ function openNotifs() {
   const list = myNotifs(), perm = 'Notification' in window ? Notification.permission : 'unsupported';
   const row = n => `<button class="trow notif-r ${n.read ? '' : 'unread'}" onclick="openNotif('${n.id}')"><span class="sdot ${n.read ? '' : 'd-new'}" aria-hidden="true"></span>
       <div class="tr-m"><b>${esc(n.title)}</b><small>${esc(n.body)} · ${ago(n.at)}</small></div>${ic('right', 16, 2)}</button>`;
-  const chat = list.filter(isChat), jobs = list.filter(n => !isChat(n)), cur = notifTab === 'job' ? jobs : chat;
+  const chat = list.filter(isChat), jobs = list.filter(n => !isChat(n)), cur = (notifTab === 'job' ? jobs : chat).sort((a, b) => a.read - b.read);   // ยังไม่อ่านขึ้นก่อน (เรียงตามเวลาในแต่ละกลุ่ม)
   const unread = arr => arr.filter(n => !n.read).length || null;
   openModal(`<div class="mh"><h3>การแจ้งเตือน</h3>${xbtn()}</div>
     ${perm === 'default' ? `<button class="mcard" onclick="enableSystemNotifs()"><i>${ic('bell', 22)}</i><div><b>เปิดการแจ้งเตือนบนเครื่องนี้</b><small>เด้งเตือนพร้อมเสียงเมื่อมีงานใหม่</small></div>${ic('right', 18, 2)}</button>` : ''}
