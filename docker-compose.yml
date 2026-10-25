@@ -1,0 +1,47 @@
+# รันทั้งระบบ: docker compose up -d --build แล้วเปิด http://<server>:3000
+# ต้องมีไฟล์ .env ที่รากโปรเจกต์ (คัดลอกจาก .env.docker.example)
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: guru_desk
+      POSTGRES_USER: guru
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?ตั้ง DB_PASSWORD ใน .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      # โหลดโครงสร้างตารางครั้งแรกที่ volume ยังว่างเท่านั้น
+      - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U guru -d guru_desk"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://guru:${DB_PASSWORD}@db:5432/guru_desk
+      PORT: 4000
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      LINE_CHANNEL_SECRET: ${LINE_CHANNEL_SECRET:-}
+      LINE_CHANNEL_TOKEN: ${LINE_CHANNEL_TOKEN:-}
+      LINE_OA_ID: ${LINE_OA_ID:-}
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on: [backend]
+
+volumes:
+  pgdata:

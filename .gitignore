@@ -5,5 +5,7 @@ desktop.ini
 note.txt
 # ความลับของ backend (รหัสผ่านฐานข้อมูล) และไลบรารีที่ติดตั้งในเครื่อง
 backend/.env
+# ความลับของ docker compose (คัดลอกจาก .env.docker.example)
+.env
 backend/node_modules/
 backups/
