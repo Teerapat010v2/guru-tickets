@@ -1,6 +1,6 @@
 // ทดสอบ SMTP: ส่งใบรายงานตัวอย่าง (มีเช็กลิสต์ MA) และคำเชิญปฏิทินไปที่อีเมลที่ระบุ
 // ใช้: node --env-file=.env scripts/test-mail.ts you@company.com
-import { sendReportMail, sendScheduleMail } from '../src/mail.ts';
+import { sendReportMail, sendScheduleMail } from '../src/modules/mail/mail.ts';
 
 const to = process.argv[2];
 if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { console.error('ใช้: node --env-file=.env scripts/test-mail.ts you@company.com'); process.exit(1); }

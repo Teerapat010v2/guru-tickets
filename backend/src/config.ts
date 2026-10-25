@@ -1,0 +1,11 @@
+export const port = Number(process.env.PORT || 4000);
+export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const ROLES = ['admin', 'team_leader', 'technician', 'customer'];
+export const CATEGORIES = ['printer', 'network', 'account', 'install', 'repair', 'cctv', 'other'];
+export const PRIORITIES = ['urgent', 'high', 'medium', 'low'];
+export const COOKIE = 'gd_session';
+export const SESSION_HOURS = 12;
+export const LOCK_MS = 15 * 60000;
+// คำขอของลูกค้าส่งตรงถึงบทบาทเดียว: เลื่อนนัด → หัวหน้าทีม · ขอสร้างบัญชี → ผู้ดูแล (ไม่ส่ง route = แจ้งทั้งสองบทบาท)
+export const ROUTES = ['team_leader', 'admin'];
+export const STATUS_TH = { new: 'ใหม่', assigned: 'มอบหมายแล้ว', in_progress: 'กำลังดำเนินการ', pending: 'พักงาน', resolved: 'รอลูกค้าเซ็นรับ', closed: 'ปิดงาน' };

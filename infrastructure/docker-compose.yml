@@ -1,5 +1,6 @@
-# รันทั้งระบบ: docker compose up -d --build แล้วเปิด http://<server>:3000
-# ต้องมีไฟล์ .env ที่รากโปรเจกต์ (คัดลอกจาก .env.docker.example)
+# รันทั้งระบบจากรากโปรเจกต์: docker compose -f infrastructure/docker-compose.yml up -d --build แล้วเปิด http://<server>:3000
+# ต้องมีไฟล์ infrastructure/.env (คัดลอกจาก infrastructure/.env.example) · ย่อได้เป็น npm run docker:up
+name: guru-service-desk
 services:
   db:
     image: postgres:18-alpine
@@ -7,18 +8,18 @@ services:
     environment:
       POSTGRES_DB: guru_desk
       POSTGRES_USER: guru
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?ตั้ง DB_PASSWORD ใน .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?ตั้ง DB_PASSWORD ใน infrastructure/.env}
     volumes:
       - pgdata:/var/lib/postgresql
       # โหลดโครงสร้างตารางครั้งแรกที่ volume ยังว่างเท่านั้น
-      - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../backend/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U guru -d guru_desk"]
       interval: 5s
       retries: 10
 
   backend:
-    build: { context: ., dockerfile: backend/Dockerfile }
+    build: { context: .., dockerfile: backend/Dockerfile }
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://guru:${DB_PASSWORD}@db:5432/guru_desk
@@ -37,7 +38,7 @@ services:
       db: { condition: service_healthy }
 
   web:
-    build: { context: ., dockerfile: frontend/Dockerfile }
+    build: { context: .., dockerfile: frontend/Dockerfile }
     restart: unless-stopped
     ports:
       - "3000:3000"

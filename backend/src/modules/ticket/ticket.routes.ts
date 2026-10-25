@@ -1,0 +1,288 @@
+import type http from 'node:http';
+import { sendReportMail, sendScheduleMail } from '../mail/mail.ts';
+import { isStaff, isManager, canTransition, canCreateTicket, canAssign, canAssignTech, canWorklog, canResolve, canSignOff, canRate, canReject } from '../../common/rules.ts';
+import { CATEGORIES, PRIORITIES, ROUTES, STATUS_TH } from '../../config.ts';
+import { pool, audit, inTx } from '../../database/pool.ts';
+import { send, PHOTO_BODY, readJson } from '../../common/http.ts';
+import { currentUser, visibleTicket } from '../../common/session.ts';
+import { validPng, parsePhotos, savePhotos } from '../photo/photo.service.ts';
+import { notify, dispatchers, byRole, companyUsers } from '../notification/notification.service.ts';
+import { openTicketTx, reMail, senderOf, reportRecipients } from './ticket.service.ts';
+
+export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
+  if (req.method === 'POST' && req.url === '/api/tickets') {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (!canCreateTicket(me)) return send(res, 403, { error: 'forbidden' });
+    const b = await readJson(req, PHOTO_BODY);
+    const type = b.type === 'complaint' ? 'complaint' : 'service';
+    const desc = String(b.desc ?? '').trim();
+    const photos = parsePhotos(b.photos);
+    if (desc.length > 2000) return send(res, 400, { error: 'invalid_text' });
+    if (!photos) return send(res, 400, { error: 'invalid_photo' });
+    let t;
+    if (me.role === 'customer') {
+      // ลูกค้าเล่าปัญหาช่องเดียว: บรรทัดแรกเป็นหัวข้อ ทีมงานแก้หมวดทีหลังได้ · ร้องเรียนให้ความสำคัญสูงเสมอ
+      // แนบรูปอย่างเดียวได้ (ไม่ต้องพิมพ์)
+      if (!desc && !photos.length) return send(res, 400, { error: 'invalid_text' });
+      const first = desc.split('\n')[0].trim() || 'แจ้งปัญหาพร้อมรูปภาพ';
+      // หมวดที่หน้าเว็บเดาจากข้อความ (ไม่ถูกก็ใช้ "อื่น ๆ")
+      t = { type, customerId: me.customer_id, location: null, category: CATEGORIES.includes(b.category) && type === 'service' ? b.category : 'other',
+        subject: first.length > 60 ? `${first.slice(0, 57)}…` : first,
+        priority: type === 'complaint' ? 'high' : b.urgent === true ? 'urgent' : 'medium' };
+    } else {
+      t = { type, customerId: String(b.customerId ?? ''), location: String(b.location ?? '').trim().slice(0, 100) || null,
+        category: String(b.category ?? ''), subject: String(b.subject ?? '').trim(), priority: String(b.priority ?? '') };
+      if (!t.subject || t.subject.length > 120) return send(res, 400, { error: 'invalid_subject' });
+      if (!CATEGORIES.includes(t.category)) return send(res, 400, { error: 'invalid_category' });
+      if (!PRIORITIES.includes(t.priority)) return send(res, 400, { error: 'invalid_priority' });
+    }
+    t.siteId = b.siteId ? String(b.siteId) : null;
+    try {
+      const id = await openTicketTx(me, t, desc, photos, b.route);
+      return id ? send(res, 200, { id }) : send(res, 400, { error: 'invalid_site' });
+    } catch (err) {
+      if (err.code === '23503') return send(res, 400, { error: 'invalid_company' });   // บริษัทไม่มีอยู่จริง
+      throw err;
+    }
+  }
+  // การกระทำกับงาน: ตรวจสิทธิ์ทุกครั้งที่ server
+  const act = req.method === 'POST' ? req.url.match(/^\/api\/tickets\/(T-\d{1,10})\/(status|assign|comments|worklog|resolve|signoff|rating|schedule|mode|emailreport|mailed)$/) : null;
+  if (act) {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    const [, id, action] = act;
+    const t = await visibleTicket(me, id);
+    if (!t) return send(res, 404, { error: 'not_found' });
+    const body = await readJson(req, PHOTO_BODY);
+    const text = String(body.text ?? '').trim();
+    const photos = parsePhotos(body.photos);
+    if (!photos) return send(res, 400, { error: 'invalid_photo' });
+    const reason = String(body.reason ?? '').trim().slice(0, 500) || null;
+
+    if (action === 'status') {
+      const to = String(body.to ?? '');
+      // ทำเสร็จต้องมีใบรายงาน ใช้ /resolve เท่านั้น
+      if (to === 'resolved') return send(res, 400, { error: 'use_resolve' });
+      const reject = to === 'in_progress' && canReject(me, t);
+      if (!canTransition(me, t, to) && !reject) return send(res, 403, { error: 'forbidden' });
+      if (reject && !reason) return send(res, 400, { error: 'invalid_text' });   // ลูกค้าต้องบอกว่ายังพบปัญหาอะไร
+      const done = await inTx(async c => {
+        // เงื่อนไข status เดิมกันคนสองคนเปลี่ยนสถานะพร้อมกัน
+        const r = await c.query('update tickets set status = $2, version = version + 1 where id = $1 and status = $3', [id, to, t.status]);
+        if (r.rowCount === 0) return false;
+        if (reject) await c.query("insert into comments (ticket_id, by_user, vis, text) values ($1, $2, 'public', $3)", [id, me.id, `ยังไม่เรียบร้อย: ${reason}`]);
+        await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, $2, $3, $4, $5)',
+          [id, t.status, to, me.id, reject ? `ลูกค้าแจ้งว่ายังไม่เรียบร้อย: ${reason}` : reason]);
+        await audit(c, me, reject ? `ลูกค้าส่งงานกลับ ${id}` : `เปลี่ยนสถานะ ${id}`, `→ ${STATUS_TH[to]}${reason ? ` · ${reason}` : ''}`);
+        return true;
+      });
+      return done ? send(res, 200, { ok: true }) : send(res, 409, { error: 'status_changed' });
+    }
+    if (action === 'assign') {
+      if (!canAssign(me, t)) return send(res, 403, { error: 'forbidden' });
+      const { rows: [tech] } = await pool.query(
+        "select id, name, team from users where id = $1 and role = 'technician' and removed = false", [String(body.assigneeId ?? '')]);
+      if (!tech || !canAssignTech(me, tech)) return send(res, 400, { error: 'invalid_assignee' });
+      const done = await inTx(async c => {
+        const r = await c.query(
+          "update tickets set assignee_id = $2, status = case when status = 'new' then 'assigned' else status end, version = version + 1 where id = $1 and status = $3",
+          [id, tech.id, t.status]);
+        if (r.rowCount === 0) return false;
+        await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, $2, $3, $4, $5)',
+          [id, t.status, t.status === 'new' ? 'assigned' : t.status, me.id, `มอบหมายให้ ${tech.name}`]);
+        await audit(c, me, `มอบหมาย ${id}`, `→ ${tech.name}`);
+        const { rows: [x] } = await c.query('select t.subject, t.priority, t.location, s.name as site from tickets t left join sites s on s.id = t.site_id where t.id = $1', [id]);
+        await notify(c, [tech.id], `ได้รับมอบหมาย${/^ตรวจเช็ก MA/.test(x.subject) ? ' MA' : 'งาน'}แล้ว${x.priority === 'urgent' ? ' · ด่วนมาก' : ''}`,
+          `${x.subject} · ${x.site ?? '-'}${x.location ? ` · ${x.location}` : ''}`, id);
+        return true;
+      });
+      return done ? send(res, 200, { ok: true }) : send(res, 409, { error: 'status_changed' });
+    }
+    if (action === 'resolve') {
+      if (!canResolve(me, t)) return send(res, 403, { error: 'forbidden' });
+      const summary = String(body.summary ?? '').trim();
+      const parts = String(body.parts ?? '').trim().slice(0, 1000);
+      const hours = Number(body.hours ?? 0);
+      if (!summary || summary.length > 2000) return send(res, 400, { error: 'invalid_text' });
+      if (!Number.isFinite(hours) || hours < 0 || hours > 999) return send(res, 400, { error: 'invalid_hours' });
+      const km = body.km === '' || body.km == null ? null : Number(body.km);   // ระยะทาง (กม.) ไม่กรอกได้
+      if (km !== null && (!Number.isFinite(km) || km < 0 || km > 9999)) return send(res, 400, { error: 'invalid_km' });
+      // เช็กลิสต์ MA (ไม่ส่ง = ไม่มี): จำกัดจำนวนแถวและความยาวข้อความ
+      const c0 = body.checklist && typeof body.checklist === 'object' ? body.checklist : null;
+      const checklist = c0 && {
+        hw: (Array.isArray(c0.hw) ? c0.hw : []).slice(0, 20).map(x => ({ item: String(x?.item ?? '').slice(0, 60), ok: x?.ok === true, note: String(x?.note ?? '').slice(0, 200) })),
+        pc: (Array.isArray(c0.pc) ? c0.pc : []).slice(0, 20).map(x => ({ name: String(x?.name ?? '').slice(0, 60), disk: x?.disk === true, win: x?.win === true, virus: x?.virus === true, note: String(x?.note ?? '').slice(0, 200) })),
+        notes: String(c0.notes ?? '').slice(0, 500),
+      };
+      const done = await inTx(async c => {
+        const r = await c.query("update tickets set status = 'resolved', version = version + 1 where id = $1 and status = $2", [id, t.status]);
+        if (r.rowCount === 0) return false;
+        // งานที่เคยลงนามแล้วถูกเปิดใหม่: ลายเซ็นและคะแนนเดิมใช้กับใบรายงานใหม่ไม่ได้
+        await c.query('delete from ratings where ticket_id = $1', [id]);
+        await c.query('delete from signoffs where ticket_id = $1', [id]);
+        await c.query(`insert into reports (ticket_id, no, summary, parts, hours, by_user)
+                       values ($1, 'SR-' || extract(year from now())::int || '-' || lpad(nextval('report_seq')::text, 4, '0'), $2, $3, $4, $5)
+                       on conflict (ticket_id) do update set summary = excluded.summary, parts = excluded.parts,
+                         hours = excluded.hours, by_user = excluded.by_user, at = now()`, [id, summary, parts, hours, me.id]);
+        // คอลัมน์ checklist ต้องรัน migrations/004 ก่อน — งานทั่วไปที่ไม่มีเช็กลิสต์จึงไม่แตะคอลัมน์นี้
+        if (checklist) await c.query('update reports set checklist = $2::jsonb where ticket_id = $1', [id, JSON.stringify(checklist)]);
+        // คอลัมน์ km ต้องรัน migrations/011 ก่อน — ใส่เฉพาะเมื่อช่างกรอกระยะทาง
+        if (km !== null) await c.query('update reports set km = $2 where ticket_id = $1', [id, km]);
+        await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, $2, $3, $4, $5)',
+          [id, t.status, 'resolved', me.id, summary.slice(0, 500)]);
+        // รูปหลังซ่อมของใบรายงานใหม่แทนชุดเดิม (งานที่ถูกเปิดซ้ำแล้วทำเสร็จอีกครั้ง)
+        await c.query('delete from photos where id like $1', [`${id}:r:%`]);
+        await savePhotos(c, id, 'r', photos);
+        await audit(c, me, `ออกใบรายงาน ${id}`, '→ รอลูกค้าเซ็นรับ');
+        const { rows: [x] } = await c.query('select subject, customer_id from tickets where id = $1', [id]);
+        // หัวหน้าทีม/ผู้ดูแลรู้ว่ามีใบรายงานรอตรวจ (พิมพ์ PDF/ส่งอีเมลได้จากใบรายงาน)
+        await notify(c, (await dispatchers(c)).filter(u => u !== me.id), 'ช่างออกใบรายงานแล้ว', `${x.subject} · ${body.checklist ? 'มีเช็กลิสต์ MA' : 'รอลูกค้าเซ็นรับ'}`, id);
+        // ให้ลูกค้าเซ็นในแอป: แจ้งทุกคนในบริษัท · เซ็นหน้างานทันที (signNow) ไม่ต้องแจ้ง
+        if (body.signNow !== true) await notify(c, await companyUsers(c, x.customer_id), 'งานเสร็จแล้ว · กรุณาเซ็นรับ', x.subject, id);
+        return true;
+      });
+      return done ? send(res, 200, { ok: true }) : send(res, 409, { error: 'status_changed' });
+    }
+    if (action === 'signoff') {
+      const { rows: [rep] } = await pool.query(
+        'select s.via, s.at from reports r left join signoffs s on s.ticket_id = r.ticket_id where r.ticket_id = $1', [id]);
+      const sState = { report: !!rep, signed: rep?.via ? { via: rep.via, at: rep.at } : null, rated: false };
+      if (!canSignOff(me, t, sState)) return send(res, 403, { error: 'forbidden' });
+      const name = String(body.name ?? '').trim().slice(0, 100);
+      const position = String(body.position ?? '').trim().slice(0, 100);
+      const sig = String(body.signature ?? '');
+      if (!name) return send(res, 400, { error: 'invalid_name' });
+      if (!validPng(sig)) return send(res, 400, { error: 'invalid_signature' });
+      // ลูกค้าลงนามเอง = app · ช่างยื่นเครื่องให้เซ็นหน้างาน = onsite
+      const via = me.role === 'customer' ? 'app' : 'onsite';
+      const label = via === 'app' ? 'ลูกค้าลงนามรับงาน' : 'ลูกค้าลงนามรับงานหน้างาน';
+      const done = await inTx(async c => {
+        const r = await c.query("update tickets set status = 'closed', version = version + 1 where id = $1 and status = 'resolved'", [id]);
+        if (r.rowCount === 0) return false;
+        await c.query('insert into signoffs (ticket_id, name, position, via, by_user, signature) values ($1, $2, $3, $4, $5, $6)',
+          [id, name, position, via, me.id, sig]);
+        await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, $2, $3, $4, $5)',
+          [id, 'resolved', 'closed', me.id, `${label} (${name})`]);
+        await audit(c, me, `${label} ${id}`, name);
+        return true;
+      });
+      if (done) {
+        await reMail(id);
+        // ส่งใบรายงานให้ลูกค้าอัตโนมัติ — ส่งไม่ได้ก็ไม่ทำให้การปิดงานล้ม
+        const { rows: [m] } = await pool.query("select r.no, r.summary, r.parts, r.hours, to_jsonb(r) -> 'checklist' as checklist, t.subject from tickets t join reports r on r.ticket_id = t.id where t.id = $1", [id]);
+        const to = await reportRecipients(pool, id), sender = await senderOf(pool, id);
+        Promise.all(to.map(a => sendReportMail(a, { no: m?.no, subject: m?.subject, summary: m?.summary, parts: m?.parts, hours: m?.hours, signName: name, checklist: m?.checklist }, sender)))
+          .catch(err => console.error('mail:', err.message));
+      }
+      return done ? send(res, 200, { ok: true }) : send(res, 409, { error: 'status_changed' });
+    }
+    if (action === 'rating') {
+      const { rows: [rep] } = await pool.query(`
+        select s.via, s.at, (rt.ticket_id is not null) as rated
+        from reports r
+        left join signoffs s on s.ticket_id = r.ticket_id
+        left join ratings rt on rt.ticket_id = r.ticket_id
+        where r.ticket_id = $1`, [id]);
+      const sState = { report: !!rep, signed: rep?.via ? { via: rep.via, at: rep.at } : null, rated: !!rep?.rated };
+      if (!canRate(me, t, sState)) return send(res, 403, { error: 'forbidden' });
+      const score = Number(body.score);
+      if (!Number.isInteger(score) || score < 1 || score > 5) return send(res, 400, { error: 'invalid_score' });
+      const comment = String(body.comment ?? '').trim().slice(0, 500);
+      const via = me.role === 'customer' ? 'app' : 'onsite';
+      const r = await pool.query(
+        'insert into ratings (ticket_id, score, comment, by_user, via) values ($1, $2, $3, $4, $5) on conflict (ticket_id) do nothing',
+        [id, score, comment, me.id, via]);
+      if (r.rowCount) await reMail(id);
+      return r.rowCount ? send(res, 200, { ok: true }) : send(res, 409, { error: 'already_rated' });
+    }
+    if (action === 'schedule') {
+      // วางแผนงานในปฏิทิน: หัวหน้าทีม/ผู้ดูแลเท่านั้น · ไม่ส่งวันที่ = ล้างแผน
+      if (!isManager(me) || t.status === 'closed') return send(res, 403, { error: 'forbidden' });
+      const date = String(body.date ?? ''), from = String(body.from ?? ''), to = String(body.to ?? '');
+      if (!date) {
+        await pool.query('update tickets set planned_on = null, planned_from = null, planned_to = null where id = $1', [id]);
+        return send(res, 200, { ok: true });
+      }
+      if (!/^\d{4}-\d\d-\d\d$/.test(date) || new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) !== date) return send(res, 400, { error: 'invalid_date' });
+      const hm = /^([01]\d|2[0-3]):[0-5]\d$/;
+      if (!hm.test(from) || !hm.test(to)) return send(res, 400, { error: 'invalid_time' });
+      if (from >= to) return send(res, 400, { error: 'invalid_range' });
+      await pool.query('update tickets set planned_on = $2, planned_from = $3, planned_to = $4 where id = $1', [id, date, from, to]);
+      // ส่งนัดหมายให้ลูกค้าและช่างที่รับงาน — ส่งไม่ได้ก็ไม่ทำให้การวางแผนล้ม
+      const { rows: [m] } = await pool.query(`select c.email as cust, u.email as tech, t.subject, c.name as customer, c.contract, s.address
+                                              from tickets t join customers c on c.id = t.customer_id left join sites s on s.id = t.site_id
+                                              left join users u on u.id = t.assignee_id where t.id = $1`, [id]);
+      const info = { ticketId: id, subject: m?.subject, customer: m?.customer, contract: m?.contract, address: m?.address, date, from, to };
+      Promise.all([sendScheduleMail(m?.cust, info), sendScheduleMail(m?.tech, info)]).catch(err => console.error('mail:', err.message));
+      // แจ้งเตือนในแอป: พนักงานของบริษัทนั้นรู้ว่าช่างจะเข้า · ช่างที่รับงานเห็นนัดใหม่
+      const when = `${date} ${from}–${to}`;
+      await notify(pool, await companyUsers(pool, t.customer_id), 'ช่างจะเข้าไปที่สถานที่ของคุณ', `${m?.subject} · ${when}`, id);
+      await notify(pool, [t.assignee_id], 'มีนัดหมายงาน', `${m?.subject} · ${when}`, id);
+      await audit(pool, me, `วางแผนงาน ${id}`, `${date} ${from}-${to}`);
+      return send(res, 200, { ok: true });
+    }
+    if (action === 'emailreport') {
+      // หัวหน้าทีม/ผู้ดูแลส่งใบรายงานทางอีเมลตามกติกา reportRecipients (MA → หัวหน้าพนักงาน · แจ้งเหตุ → ผู้แจ้ง)
+      if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
+      const { rows: [m] } = await pool.query(`select r.no, r.summary, r.parts, r.hours, to_jsonb(r) -> 'checklist' as checklist, t.subject, s.name as sname
+                                              from tickets t join reports r on r.ticket_id = t.id left join signoffs s on s.ticket_id = t.id where t.id = $1`, [id]);
+      if (!m) return send(res, 404, { error: 'not_found' });
+      const to = await reportRecipients(pool, id), sender = await senderOf(pool, id);
+      if (!to.length) return send(res, 400, { error: 'no_recipient' });
+      let sent = 0;
+      try { for (const addr of to) if (await sendReportMail(addr, { no: m.no, subject: m.subject, summary: m.summary, parts: m.parts, hours: m.hours, signName: m.sname || '-', checklist: m.checklist }, sender)) sent++; }
+      catch (err) { console.error('mail:', err.message); return send(res, 502, { error: 'mail_failed' }); }
+      await audit(pool, me, `ส่งใบรายงานทางอีเมล ${id}`, `${sent}/${to.length} ที่อยู่`);
+      return send(res, 200, { sent, total: to.length });
+    }
+    if (action === 'mailed') {
+      // ช่างกด "ส่งอีเมลยืนยัน" แล้ว (ระบบรู้แค่ว่ากดปุ่ม ไม่รู้ว่าอีเมลถูกส่งจริงหรือไม่ — ส่งจากแอปอีเมลของช่างเอง)
+      const { rows: [rep] } = await pool.query('select by_user from reports where ticket_id = $1', [id]);
+      if (!rep) return send(res, 404, { error: 'not_found' });
+      if (!isManager(me) && !(isStaff(me) && (rep.by_user === me.id || t.assignee_id === me.id))) return send(res, 403, { error: 'forbidden' });
+      await pool.query('update reports set mailed_at = now(), mailed_by = $2 where ticket_id = $1', [id, me.id]);
+      await audit(pool, me, `กดส่งอีเมลยืนยัน ${id}`, '');
+      return send(res, 200, { ok: true });
+    }
+    if (action === 'mode') {
+      // ไปหน้างานหรือรีโมท: หัวหน้าทีม/ผู้ดูแล หรือช่างที่รับงานนั้น
+      if (!isManager(me) && !(me.role === 'technician' && t.assignee_id === me.id)) return send(res, 403, { error: 'forbidden' });
+      if (!['onsite', 'remote'].includes(body.mode)) return send(res, 400, { error: 'invalid_mode' });
+      await pool.query('update tickets set work_mode = $2 where id = $1', [id, body.mode]);
+      await audit(pool, me, `รูปแบบงาน ${id}`, body.mode);
+      return send(res, 200, { ok: true });
+    }
+    if (action === 'comments') {
+      // ลูกค้าโพสต์ได้เฉพาะความเห็นสาธารณะ
+      const vis = body.vis === 'internal' ? 'internal' : 'public';
+      if (vis === 'internal' && !isStaff(me)) return send(res, 403, { error: 'forbidden' });
+      // ส่งรูปอย่างเดียวได้
+      if ((!text && !photos.length) || text.length > 2000) return send(res, 400, { error: 'invalid_text' });
+      await inTx(async c => {
+        const { rows: [cm] } = await c.query('insert into comments (ticket_id, by_user, vis, text) values ($1, $2, $3, $4) returning id', [id, me.id, vis, text]);
+        await savePhotos(c, id, `c${cm.id}`, photos);
+        const { rows: [x] } = await c.query('select subject, customer_id, assignee_id from tickets where id = $1', [id]);
+        // แชทแจ้งฝั่งตรงข้าม: ลูกค้า → ช่าง (หรือหัวหน้าถ้ายังไม่มอบหมาย) · ทีมงาน → บริษัทลูกค้า (internal → ทีมงานด้วยกัน)
+        const staffSide = x.assignee_id ? [x.assignee_id] : await dispatchers(c);
+        const who = me.role === 'customer' ? staffSide : vis === 'public' ? await companyUsers(c, x.customer_id) : staffSide;
+        await notify(c, who.filter(u => u !== me.id), `ข้อความใหม่ · ${id}`, text ? text.slice(0, 120) : 'ส่งรูปภาพ', id);
+        // ลูกค้าส่งคำขอถึงบทบาทที่ระบุ (เช่น ขอเลื่อนนัด → หัวหน้าทีม)
+        if (me.role === 'customer' && ROUTES.includes(body.route)) await notify(c, await byRole(c, body.route), 'ลูกค้าขอเลื่อนนัด', `${x.subject} · ${text}`, id);
+      });
+      return send(res, 200, { ok: true });
+    }
+    if (action === 'worklog') {
+      if (!canWorklog(me, t)) return send(res, 403, { error: 'forbidden' });
+      if ((!text && !photos.length) || text.length > 2000) return send(res, 400, { error: 'invalid_text' });
+      await inTx(async c => {
+        const { rows: [w] } = await c.query('insert into worklogs (ticket_id, by_user, text) values ($1, $2, $3) returning id', [id, me.id, text]);
+        const pids = await savePhotos(c, id, `w${w.id}`, photos);
+        if (pids.length) await c.query('update worklogs set photo_ids = $2 where id = $1', [w.id, pids]);
+        if (pids.length) await audit(c, me, `บันทึก Work log ${id}`, `แนบรูป ${pids.length} รูป`);
+      });
+      return send(res, 200, { ok: true });
+    }
+  }
+  return false;
+}

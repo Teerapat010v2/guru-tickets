@@ -5,4 +5,5 @@
 .env*
 backups
 docs
+infrastructure
 note.txt

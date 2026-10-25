@@ -4,7 +4,7 @@
 // ใส่รหัสทาง environment ไม่ใช่ argument เพื่อไม่ให้รหัสไปติดในประวัติคำสั่ง
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
-import { hashPassword } from '../src/auth.ts';
+import { hashPassword } from '../src/common/auth.ts';
 
 const ROLES = ['admin', 'team_leader', 'technician', 'customer'];
 const { NAME = '', EMAIL = '', PASSWORD = '', ROLE = '', TEAM = '', CUSTOMER_ID = '' } = process.env;

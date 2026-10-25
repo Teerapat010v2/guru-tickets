@@ -1,4 +1,4 @@
-# หน้าเว็บ Guru IT Service Desk · build จากรากโปรเจกต์: docker compose build web
+# หน้าเว็บ Guru IT Service Desk · build จากรากโปรเจกต์: npm run docker:up (ดู infrastructure/docker-compose.yml)
 FROM node:24-alpine AS build
 WORKDIR /app
 COPY frontend/package*.json frontend/

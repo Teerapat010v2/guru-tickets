@@ -1,0 +1,18 @@
+import { randomBytes } from 'node:crypto';
+import { pushLine } from '../line/line.ts';
+
+// การแจ้งเตือน: server สร้างเองตามการกระทำ (ผู้ใช้ส่งแจ้งเตือนหาคนอื่นตรง ๆ ไม่ได้) · ข้ามบัญชีที่ปิดแล้ว
+export async function notify(q, toIds, title, body, ticketId = null, go = null) {
+  const to = [...new Set(toIds.filter(Boolean))];
+  if (!to.length) return;
+  const { rows } = await q.query("select id, to_jsonb(users)->>'line_user_id' as line from users where id = any($1) and removed = false", [to]);
+  for (const { id, line } of rows) {
+    await q.query('insert into notifications (id, to_user, title, body, ticket_id, go) values ($1, $2, $3, $4, $5, $6)',
+      [`N${randomBytes(6).toString('hex')}`, id, title.slice(0, 200), body.slice(0, 500), ticketId, go]);
+    if (line) pushLine(line, `${title}\n${body}\n${process.env.APP_URL || 'http://localhost:3000'}`).catch(err => console.error('line:', err.message));
+  }
+}
+// หัวหน้าทีมและผู้ดูแลที่ยังใช้งานอยู่ (คนกระจายงาน)
+export const dispatchers = async q => (await q.query("select id from users where role in ('team_leader', 'admin') and removed = false")).rows.map(r => r.id);
+export const byRole = async (q, role) => (await q.query('select id from users where role = $1 and removed = false', [role])).rows.map(r => r.id);
+export const companyUsers = async (q, cid) => (await q.query("select id from users where role = 'customer' and customer_id = $1", [cid])).rows.map(r => r.id);

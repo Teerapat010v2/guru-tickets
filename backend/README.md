@@ -4,9 +4,12 @@ Node.js (ไม่มี framework) ต่อ PostgreSQL ด้วยไลบ�
 
 ## ไฟล์
 
-- `src/server.ts` — เส้นทาง API ทั้งหมด (โมดูลอื่นใน `src/`: auth, mail, line, rules, ma-schedule พร้อม `*.test.ts`)
-- `rules.js` — กติกาสถานะและสิทธิ์ (ตรวจทุกการกระทำฝั่ง server)
-- `auth.js` — แฮชรหัสผ่าน (scrypt) และโทเคนของ session
+- `src/server.ts` — จุดเริ่ม: เปิด HTTP แล้วส่งคำขอให้ `*.routes.ts` ของแต่ละโมดูลตามลำดับ (ใครตอบก่อนจบ) · เริ่มงานตั้งเวลา
+- `src/config.ts` — ค่าคงที่ (พอร์ต บทบาท หมวดงาน ชื่อสถานะ)
+- `src/database/pool.ts` — `pool`, `inTx` (ธุรกรรม), `audit` (บันทึกตรวจสอบ)
+- `src/common/` — ของใช้ร่วม: `http.ts` (send/readJson/cookie), `session.ts` (ผู้ใช้ที่ล็อกอิน/งานที่เห็นได้), `rules.ts` (กติกาสถานะและสิทธิ์ ตรวจทุกการกระทำฝั่ง server), `auth.ts` (แฮชรหัสผ่าน scrypt และโทเคน session), `rev.ts` (เลขแก้ไขที่หน้าเว็บถามทุก 3 วินาที)
+- `src/modules/<โมดูล>/` — `*.routes.ts` = เส้นทาง API ของโมดูลนั้น (คืน `true` เมื่อตอบแล้ว) · `*.service.ts` / `*.jobs.ts` = ตรรกะที่ใช้ร่วมหรือรันตามเวลา · มี `*.test.ts` ข้างไฟล์ที่ทดสอบ
+  - `auth` `system` `state` `ticket` `ma` `user` `customer` `asset` `partner` `project` `join` `notification` `photo` `line` `mail`
 - `db/schema.sql` — โครงสร้างตาราง (รวม sessions, password_hash, report_seq)
 - `scripts/setup-db.ps1` — ตั้งค่าฐานข้อมูล ผู้ใช้ของแอป และ .env ในคำสั่งเดียว
 - `scripts/create-user.ps1` / `create-user.ts` — สร้างบัญชี (รวมผู้ดูแลระบบคนแรก)
