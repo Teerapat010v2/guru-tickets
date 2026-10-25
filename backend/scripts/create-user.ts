@@ -1,10 +1,10 @@
 // สร้างบัญชีผู้ใช้ (รวมผู้ดูแลระบบคนแรก):
-//   NAME="ชื่อ" EMAIL=a@b.com PASSWORD=รหัสอย่างน้อย8ตัว ROLE=admin node --env-file=.env scripts/create-user.js
+//   NAME="ชื่อ" EMAIL=a@b.com PASSWORD=รหัสอย่างน้อย8ตัว ROLE=admin node --env-file=.env scripts/create-user.ts
 // ROLE: admin | team_leader | technician | customer (customer ต้องมี CUSTOMER_ID) · TEAM ใช้กับช่างและหัวหน้าทีม
 // ใส่รหัสทาง environment ไม่ใช่ argument เพื่อไม่ให้รหัสไปติดในประวัติคำสั่ง
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
-import { hashPassword } from '../auth.js';
+import { hashPassword } from '../src/auth.ts';
 
 const ROLES = ['admin', 'team_leader', 'technician', 'customer'];
 const { NAME = '', EMAIL = '', PASSWORD = '', ROLE = '', TEAM = '', CUSTOMER_ID = '' } = process.env;

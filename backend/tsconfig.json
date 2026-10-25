@@ -1,0 +1,18 @@
+{
+  // backend รันไฟล์ .ts ตรง ๆ ด้วย Node 22.18+ (type stripping) ไม่มีขั้นตอน build · tsc ใช้ตรวจชนิดข้อมูลอย่างเดียว (npm run typecheck)
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["es2023"],
+    "types": ["node"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "strict": false,
+    "noImplicitAny": false
+  },
+  "include": ["src", "scripts"]
+}

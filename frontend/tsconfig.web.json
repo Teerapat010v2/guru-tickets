@@ -1,0 +1,20 @@
+{
+  // สคริปต์ของหน้าเว็บ (src/web/*.ts) → คอมไพล์เป็น public/js/*.js ที่ index.html โหลดด้วย <script defer> เหมือนเดิม
+  // ไฟล์เหล่านี้ไม่มี import/export จึงเป็นสคริปต์แบบ global ร่วมกัน (onclick="…" ใน HTML เรียกฟังก์ชันตามชื่อ)
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "module": "esnext",
+    "moduleDetection": "legacy",
+    "rootDir": "src/web",
+    "outDir": "public/js",
+    "incremental": true,
+    "tsBuildInfoFile": ".tsbuildinfo-web",
+    "removeComments": false,
+    "skipLibCheck": true,
+    "strict": false,
+    "noImplicitAny": false,
+    "noEmitOnError": false
+  },
+  "include": ["src/web/**/*.ts"]
+}

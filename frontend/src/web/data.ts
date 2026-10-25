@@ -10,11 +10,11 @@ console.assert(JSON.parse(JSON.stringify({ at: new Date(0) }), reviveDates).at i
 const db0 = (() => { try { return JSON.parse(localStorage.getItem(DB_KEY), reviveDates) || {}; } catch { return {}; } })();
 
 /* approver = Contact Personลูกค้า ผู้อนุมัติพนักงานที่สมัครเข้ามา · skills = หมวดงานที่ช่างถนัด · phone = ใช้เข้าสู่ระบบ */
-const users = {};
+const users: Record<string, any> = {};
 
 /* บริษัทลูกค้า (ลูกค้าองค์กร) → สถานที่ที่เราดูแล */
 const CONTRACT_LABEL = { ma: 'สัญญาดูแลรายปี (MA)', oncall: 'บริการรายครั้ง', project: 'งานโครงการ' };
-const customers = {};
+const customers: Record<string, any> = {};
 const teams = { T1: 'ทีมบริการภาคสนาม' };
 
 const STATUS_FLOW = {
@@ -92,7 +92,7 @@ let nextNotifNo = db0.nextNotifNo || 1;
 let joinRequests = db0.joinRequests || [];
 let nextJoinNo = db0.nextJoinNo || 1, nextUserNo = 1;   // nextUserNo: ใช้ตอนอนุมัติคำขอสมัคร (ยังไม่เชื่อมฐานข้อมูล)
 
-let missions = db0.missions || {};
+let missions: Record<string, any> = db0.missions || {};
 
 let auditLog = [];   // มาจาก server (audit_log) ตอนโหลดข้อมูล — เห็นเฉพาะหัวหน้าทีม/ผู้ดูแล
 function logAudit(u, action, detail) { auditLog.unshift({ at: new Date(), actor: u.name, role: u.role, action, detail }); }

@@ -1,5 +1,6 @@
-/** @type {import('next').NextConfig} */
-const nextConfig = {
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   // หน้าแรกคือแอปใน public/index.html · เบราว์เซอร์เรียก /api ที่พอร์ต 3000 เดียว แล้วส่งต่อไปยัง backend ที่พอร์ต 4000

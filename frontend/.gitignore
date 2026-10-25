@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# สคริปต์หน้าเว็บที่คอมไพล์จาก src/web (สร้างใหม่ด้วย npm run build:web)
+/public/js/
+.tsbuildinfo-web

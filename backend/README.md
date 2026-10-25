@@ -4,13 +4,13 @@ Node.js (ไม่มี framework) ต่อ PostgreSQL ด้วยไลบ�
 
 ## ไฟล์
 
-- `server.js` — เส้นทาง API ทั้งหมด
+- `src/server.ts` — เส้นทาง API ทั้งหมด (โมดูลอื่นใน `src/`: auth, mail, line, rules, ma-schedule พร้อม `*.test.ts`)
 - `rules.js` — กติกาสถานะและสิทธิ์ (ตรวจทุกการกระทำฝั่ง server)
 - `auth.js` — แฮชรหัสผ่าน (scrypt) และโทเคนของ session
 - `db/schema.sql` — โครงสร้างตาราง (รวม sessions, password_hash, report_seq)
 - `scripts/setup-db.ps1` — ตั้งค่าฐานข้อมูล ผู้ใช้ของแอป และ .env ในคำสั่งเดียว
-- `scripts/create-user.ps1` / `create-user.js` — สร้างบัญชี (รวมผู้ดูแลระบบคนแรก)
-- `scripts/set-password.js` — เปลี่ยนรหัสผ่านของบัญชีที่มีอยู่
+- `scripts/create-user.ps1` / `create-user.ts` — สร้างบัญชี (รวมผู้ดูแลระบบคนแรก)
+- `scripts/set-password.ts` — เปลี่ยนรหัสผ่านของบัญชีที่มีอยู่
 
 ## ตั้งค่า
 
@@ -23,17 +23,17 @@ Node.js (ไม่มี framework) ต่อ PostgreSQL ด้วยไลบ�
    ```
    powershell -ExecutionPolicy Bypass -File scripts\create-user.ps1
    ```
-   หรือแบบตัวแปร: `NAME=... EMAIL=... PASSWORD=... ROLE=admin node --env-file=.env scripts/create-user.js`
+   หรือแบบตัวแปร: `NAME=... EMAIL=... PASSWORD=... ROLE=admin node --env-file=.env scripts/create-user.ts`
    (`ROLE` เป็น `admin | team_leader | technician | customer` ลูกค้าต้องมี `CUSTOMER_ID` ช่างและหัวหน้าทีมใส่ `TEAM` ได้)
 3. เปลี่ยนรหัสผ่านของบัญชีที่มีอยู่:
    ```
-   PASSWORD=... node --env-file=.env scripts/set-password.js <email>
+   PASSWORD=... node --env-file=.env scripts/set-password.ts <email>
    ```
 
 ## รัน
 
 ```
-node --env-file=.env server.js
+npm start   # = node --env-file=.env src/server.ts (ต้องใช้ Node 22.18 ขึ้นไป รัน .ts ได้ตรง ๆ)
 ```
 
 พอร์ตเริ่มต้น 4000 (เปลี่ยนได้ด้วยตัวแปร `PORT`)
@@ -77,8 +77,8 @@ node --env-file=.env server.js
 ## ข้อมูลตัวอย่าง
 
 ```
-node --env-file=.env scripts/seed-demo.js           # เพิ่มบริษัท/งาน/โปรเจกต์/แจ้งเตือนตัวอย่าง (รันซ้ำได้)
-node --env-file=.env scripts/seed-demo.js --clear   # ลบทั้งหมดที่สคริปต์นี้สร้าง — ต้องรันก่อนใช้งานจริง
+node --env-file=.env scripts/seed-demo.ts           # เพิ่มบริษัท/งาน/โปรเจกต์/แจ้งเตือนตัวอย่าง (รันซ้ำได้)
+node --env-file=.env scripts/seed-demo.ts --clear   # ลบทั้งหมดที่สคริปต์นี้สร้าง — ต้องรันก่อนใช้งานจริง
 ```
 
 ใช้กับบัญชีทดสอบ `demo-*@example.test` ที่มีอยู่ นัดหมายและรูปแบบงานจะถูกใส่เมื่อรัน migration 002/003 แล้ว
@@ -86,7 +86,7 @@ node --env-file=.env scripts/seed-demo.js --clear   # ลบทั้งหม�
 ## ลืมรหัสผ่านและตารางงาน MA (ต้องรัน migration 005)
 
 - ตัวแปรใน `.env`: `SMTP_HOST` `SMTP_PORT` `SMTP_USER` `SMTP_PASS` `MAIL_FROM` (ส่งอีเมล) และ `APP_URL` (ที่อยู่เว็บที่ใช้ทำลิงก์รีเซ็ต เช่น https://desk.example.com) — ไม่ตั้ง SMTP = ลิงก์ไม่ถูกส่ง (หน้าเว็บยังตอบเหมือนเดิม) ให้ผู้ใช้ใช้ช่องทางติดต่อผู้ดูแลระบบแทน
-- ช่องทางติดต่อผู้ดูแลระบบที่แสดงในหน้า "ลืมรหัสผ่าน": แก้ค่า `SUPPORT` ใน `frontend/public/js/app.js`
+- ช่องทางติดต่อผู้ดูแลระบบที่แสดงในหน้า "ลืมรหัสผ่าน": แก้ค่า `SUPPORT` ใน `frontend/src/web/app.ts`
 - ตารางงาน MA: server สร้างงานให้เองตอนเริ่มและทุกชั่วโมง (ไม่ต้องเปิดเบราว์เซอร์) กันซ้ำด้วย `ma_runs` (ตาราง, เดือน) · เดือนที่ไม่มีวันที่ตั้งไว้ใช้วันสุดท้ายของเดือน · ทดสอบกติกาวันที่: `node ma-schedule.test.js`
 
 ## LINE (แจ้งเตือนเข้า LINE · ต้องรัน migration 007)

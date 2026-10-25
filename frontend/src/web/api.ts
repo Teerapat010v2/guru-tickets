@@ -46,15 +46,15 @@ const API_ERR = {
 };
 
 // เรียก API (มี body = POST) · คืนข้อมูลที่ได้ หรือโยน Error ที่มีข้อความภาษาไทยพร้อมแสดง
-async function api(path, body) {
-  let r;
+async function api(path: string, body?: any): Promise<any> {
+  let r: Response;
   try {
     r = await fetch(`/api${path}`, body === undefined ? { cache: 'no-store' }
       : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   } catch {
     throw new Error('ติดต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจการเชื่อมต่อ แล้วลองอีกครั้ง');
   }
-  let d = {};
+  let d: any = {};
   try { d = JSON.parse(await r.text() || '{}', reviveDates); } catch { /* ตอบไม่ใช่ JSON */ }
   if (r.ok) return d;
   // session หมดอายุระหว่างใช้งาน: กลับไปหน้าเข้าสู่ระบบ
@@ -70,7 +70,7 @@ function clearData() {
 // โหลดข้อมูลทั้งหมดที่ผู้ใช้คนนี้เห็นได้ แล้วแทนที่ของเดิม (ยังไม่เข้าสู่ระบบ = โยน Error)
 let mailGateOn = false, partners = [], assets = [];   // assets = อินเวนเทอรี่อุปกรณ์ของบริษัทลูกค้า   // partners = ผู้นำงานมาให้ (เฉพาะผู้ดูแล/หัวหน้าทีมได้รับ)
 async function loadState() {
-  const s = await api('/state');
+  const s: any = await api('/state');
   clearData();
   mailGateOn = !!s.mailGate; partners = s.partners ?? []; assets = s.assets ?? []; maDue = s.maDue ?? [];   // เปิดเมื่อรัน migration 008 แล้ว
   Object.assign(users, s.users);
@@ -98,7 +98,7 @@ async function loadPhotos(ids) {
 
 
 // ส่งคำสั่งแก้ไข แล้วโหลดข้อมูลล่าสุด · ไม่สำเร็จ: แสดงสาเหตุในช่อง errId (ถ้ามี) หรือ toast แล้วคืน null
-async function call(path, body, errId) {
+async function call(path: string, body?: any, errId?: string) {
   try {
     const d = await api(path, body);
     await loadState();
@@ -122,7 +122,7 @@ async function syncTick() {
     if (rev === syncRev) return;
     syncRev = rev;
     await loadState();
-    const a = document.activeElement;
+    const a = document.activeElement as HTMLInputElement;
     if (a?.matches?.('input,textarea,select') && (a.value || a.type === 'password')) syncPending = true; else renderAll();
     mailGateSoon();   // ลูกค้าเซ็น/ให้คะแนนแล้ว → เด้งให้ส่งอีเมลต่อ
     deliverNotifs();  // เดิมเด้งเฉพาะตอนเข้าระบบ ทำให้งานที่มอบหมายระหว่างใช้งานไม่เด้ง

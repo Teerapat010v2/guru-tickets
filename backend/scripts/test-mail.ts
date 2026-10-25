@@ -1,9 +1,9 @@
 // ทดสอบ SMTP: ส่งใบรายงานตัวอย่าง (มีเช็กลิสต์ MA) และคำเชิญปฏิทินไปที่อีเมลที่ระบุ
-// ใช้: node --env-file=.env scripts/test-mail.js you@company.com
-import { sendReportMail, sendScheduleMail } from '../mail.js';
+// ใช้: node --env-file=.env scripts/test-mail.ts you@company.com
+import { sendReportMail, sendScheduleMail } from '../src/mail.ts';
 
 const to = process.argv[2];
-if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { console.error('ใช้: node --env-file=.env scripts/test-mail.js you@company.com'); process.exit(1); }
+if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { console.error('ใช้: node --env-file=.env scripts/test-mail.ts you@company.com'); process.exit(1); }
 if (!process.env.SMTP_HOST) { console.error('ยังไม่ได้ตั้ง SMTP_HOST ใน backend/.env'); process.exit(1); }
 
 const tomorrow = new Date(Date.now() + 864e5 + 7 * 36e5).toISOString().slice(0, 10);

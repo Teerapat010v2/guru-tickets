@@ -1,4 +1,4 @@
-﻿# ตั้งค่าฐานข้อมูลหลักให้แอป (PostgreSQL 18 พอร์ต 5434) — รันเองครั้งเดียว รันซ้ำได้
+# ตั้งค่าฐานข้อมูลหลักให้แอป (PostgreSQL 18 พอร์ต 5434) — รันเองครั้งเดียว รันซ้ำได้
 # ถามรหัสผ่านของผู้ใช้ postgres (ที่ตั้งตอนติดตั้ง) แล้ว: สร้างฐานข้อมูล guru_desk, โหลด schema,
 # สร้างผู้ใช้ guru_app สิทธิ์จำกัดสำหรับแอป และเขียน backend/.env ให้แอปใช้ guru_app
 # รหัสผ่าน postgres ไม่ถูกบันทึกที่ไหน ใช้แค่ระหว่างรันสคริปต์นี้
@@ -73,4 +73,4 @@ $tables = Q 'guru_desk' "select count(*) from information_schema.tables where ta
 $env:PGPASSWORD = $null
 
 Write-Host "เสร็จแล้ว: ฐานข้อมูล guru_desk มี $tables ตาราง และแอปใช้ผู้ใช้ guru_app (สิทธิ์จำกัด)" -ForegroundColor Green
-Write-Host "ขั้นต่อไป: สร้างผู้ดูแลระบบคนแรกด้วย scripts/create-user.js"
+Write-Host "ขั้นต่อไป: สร้างผู้ดูแลระบบคนแรกด้วย scripts/create-user.ts"

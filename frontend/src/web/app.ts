@@ -1,6 +1,6 @@
 /* Guru IT Service Desk — UI แยกตามบทบาท เน้นลูกค้าใช้ง่าย · ใช้ได้ทั้งมือถือและคอมพิวเตอร์
    รูปแบบหน้า: หัวข้อใหญ่ · ไอคอนด้านขวา · ทางลัด · แท็บข้อความ · รายการ · ปุ่ม + ลอย · ทุกส่วนย่อ/ขยายได้ */
-const $ = id => document.getElementById(id);
+const $ = (id: string): any => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let locOverride = null;   // ใช้ตอนสร้าง PDF คนละภาษากับหน้าจอ (ทำแบบซิงโครนัส ไม่ให้หน้าจอกระพริบ)
 const loc = () => locOverride || (lang === 'en' ? 'en-GB' : 'th-TH');
@@ -112,14 +112,14 @@ let dense = store.get('gitsd-dense', false);         // มุมมองรา
 const isOpen = tk => !['resolved', 'closed'].includes(tk.status);
 // เรียงงาน: ค้างอยู่ก่อนเสมอ · ความสำคัญ (ด่วนมาก→ต่ำ) ถ้าเท่ากันให้งานที่แจ้งเก่าสุดก่อน · หรือเรียงตามวันที่แจ้ง (เก่าสุดก่อน)
 const submitted = tk => +tk.history[0].at;
-const byPriority = (a, b) => (isOpen(b) - isOpen(a)) || (PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]) || (submitted(a) - submitted(b));
-const byDate = (a, b) => (isOpen(b) - isOpen(a)) || (submitted(a) - submitted(b));
+const byPriority = (a, b) => (+isOpen(b) - +isOpen(a)) || (PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]) || (submitted(a) - submitted(b));
+const byDate = (a, b) => (+isOpen(b) - +isOpen(a)) || (submitted(a) - submitted(b));
 let sortBy = store.get('gitsd-sort', 'priority');
 function setSort(k) { sortBy = k; store.set('gitsd-sort', k); renderAll(); }
 
 /* ---------- Toast ---------- */
 let toastT;
-function toast(msg, ms = 2400, tap = null) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); el.classList.toggle('tap', !!tap); el.classList.remove('chat'); el.onclick = tap && (() => { el.classList.remove('show'); tap(); }); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
+function toast(msg: string, ms = 2400, tap: (() => void) | null = null) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); el.classList.toggle('tap', !!tap); el.classList.remove('chat'); el.onclick = tap && (() => { el.classList.remove('show'); tap(); }); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
 
 /* ---------- โหมดสี: กลางวัน / กลางคืน ---------- */
 const THEMES = [['light', 'กลางวัน', 'sun'], ['dark', 'กลางคืน', 'moon']];
@@ -137,7 +137,7 @@ function setTheme(t) {
 }
 
 /* ---------- ย่อ/ขยาย ---------- */
-function fold(key, title, body, opts = {}) {
+function fold(key, title, body, opts: any = {}) {
   // คอมพิวเตอร์: เปิดทุกส่วนไว้ก่อน (จอกว้างพอ ไม่ต้องกดหา) · ถ้าผู้ใช้พับ/ขยายเองก็ใช้ค่าที่เลือก
   const open = key in folds ? folds[key] : opts.open !== false || matchMedia('(min-width:960px)').matches;
   return `<section class="fold ${open ? 'open' : ''}" data-fold="${key}">
@@ -187,7 +187,7 @@ function closeTop() {
 /* ---------- พิมพ์ด้วยเสียง (Web Speech API, ภาษาไทย) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
-function voiceBtn(target, label) {
+function voiceBtn(target, label?) {
   if (!SR) return '';
   return `<button type="button" class="tool-btn mic" id="mic-${target}" onclick="toggleVoice('${target}')" aria-pressed="false" aria-label="พิมพ์ด้วยเสียง">${ic('mic', 20, 2)}${label ? `<span>${label}</span>` : ''}</button>`;
 }
@@ -249,9 +249,9 @@ function renderThumbs(key) {
   const el = $(`thumbs-${key}`); if (el) { el.innerHTML = thumbsHtml(key); el.hidden = !pending[key].length; }
   const n = $(`pcount-${key}`); if (n) n.textContent = pending[key].length ? ` ${pending[key].length}/${MAX_PHOTOS}` : '';
 }
-const photoBtn = (key, label) => `<button type="button" class="tool-btn" onclick="$('file-${key}').click()" aria-label="แนบรูป">${ic('camera', 20, 2)}${label ? `<span>${label}<b id="pcount-${key}">${pending[key].length ? ` ${pending[key].length}/${MAX_PHOTOS}` : ''}</b></span>` : ''}</button>
+const photoBtn = (key, label?) => `<button type="button" class="tool-btn" onclick="$('file-${key}').click()" aria-label="แนบรูป">${ic('camera', 20, 2)}${label ? `<span>${label}<b id="pcount-${key}">${pending[key].length ? ` ${pending[key].length}/${MAX_PHOTOS}` : ''}</b></span>` : ''}</button>
   <input type="file" id="file-${key}" accept="image/*" multiple hidden onchange="addPhotos('${key}',this)">`;
-const gallery = (ids, big) => ids?.length ? `<div class="gallery${big ? " big" : ""}">${ids.filter(id => PHOTOS[id]).map(id => `<button type="button" class="gimg" onclick="openLightbox('${id}')" aria-label="ดูรูปขนาดใหญ่"><img src="${PHOTOS[id]}" alt="" loading="lazy"></button>`).join('')}</div>` : '';
+const gallery = (ids, big?) => ids?.length ? `<div class="gallery${big ? " big" : ""}">${ids.filter(id => PHOTOS[id]).map(id => `<button type="button" class="gimg" onclick="openLightbox('${id}')" aria-label="ดูรูปขนาดใหญ่"><img src="${PHOTOS[id]}" alt="" loading="lazy"></button>`).join('')}</div>` : '';
 function openLightbox(id) { $('lbImg').src = PHOTOS[id]; $('lightbox').classList.add('open'); syncHistory(); }
 function closeLightbox() { $('lightbox').classList.remove('open'); syncHistory(); }
 
@@ -322,7 +322,7 @@ function renderFab() {
 }
 /* ประวัติหน้าในแอป — ปุ่มย้อนกลับพากลับหน้าก่อนหน้าจริง ๆ ไม่ใช่หน้าหลักเสมอ */
 let tabStack = [];
-function goTab(id, back) {
+function goTab(id, back?) {
   if (id === tab) return;
   if (back) tabStack.pop(); else { tabStack.push(tab); if (tabStack.length > 20) tabStack.shift(); }
   tab = id; filter = 'all'; homeTab = null; query = ''; showSearch = false; closeSheet(); renderAll(); $('screen').scrollTo(0, 0);
@@ -395,10 +395,10 @@ function custStatus(tk) {
 
 /* ---------- ส่วนประกอบหน้า ---------- */
 const xbtn = () => `<button class="xbtn" onclick="closeModal()" aria-label="ปิด">${ic('x', 18, 2.2)}</button>`;
-const ibtn = (icon, label, fn, pressed) => `<button class="ibtn ${pressed ? 'on' : ''}" onclick="${fn}" title="${label}" aria-label="${label}" ${pressed != null ? `aria-pressed="${!!pressed}"` : ''}>${ic(icon, 22, 1.7)}</button>`;
+const ibtn = (icon, label, fn, pressed?) => `<button class="ibtn ${pressed ? 'on' : ''}" onclick="${fn}" title="${label}" aria-label="${label}" ${pressed != null ? `aria-pressed="${!!pressed}"` : ''}>${ic(icon, 22, 1.7)}</button>`;
 const wordmark = () => '<span class="wm">Guru<b>IT</b></span>';
 const footLogo = '<img class="foot-logo" src="img/logo.png" alt="Guru IT Solution Co., Ltd." width="80" height="24">';
-function pageHead(title, sub = '', actions = '', opt = {}) {
+function pageHead(title, sub = '', actions = '', opt: any = {}) {
   /* ย้อนกลับได้ทุกหน้าที่เปิดต่อจากหน้าอื่น (opt.back = false เพื่อซ่อน) */
   const back = opt.back !== false && tabStack.length > 0 && !tabsFor(currentUser).some(t => t.id === tab);   // หน้าในเมนูล่างไม่ต้องมีปุ่มย้อนกลับ
   const unread = myNotifs().filter(n => !n.read).length;
@@ -430,7 +430,7 @@ function custProgress(tk) {
 }
 
 /* รายการงาน: แบบเต็ม (การ์ด) หรือแบบย่อ (แถวเดียว) */
-function ticketCard(tk, opts = {}) {
+function ticketCard(tk, opts: any = {}) {
   const u = currentUser, cust = u.role === 'customer';
   const quick = opts.quick ? quickFor(u, tk) : null;
   if (dense) {
@@ -457,7 +457,7 @@ function ticketCard(tk, opts = {}) {
       ${tk.rating ? starsHtml(tk.rating.score, 12) : ''}<span class="sp"></span>${qbtn}</div>
   </div>`;
 }
-const list = (arr, opts) => `<div class="list ${dense ? 'dense' : ''}">${arr.map(tk => ticketCard(tk, opts)).join('')}</div>`;
+const list = (arr, opts?: any) => `<div class="list ${dense ? 'dense' : ''}">${arr.map(tk => ticketCard(tk, opts)).join('')}</div>`;
 
 /* ---------- หน้าแรก: ลูกค้า ---------- */
 function homeCustomer(u) {
@@ -649,7 +649,7 @@ const normEmail = s => String(s || '').trim().toLowerCase();
 const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 console.assert(validEmail('a.b@guru-itsolution.com') && !validEmail('a@b') && !validEmail('a b@c.com') && normEmail(' A@B.Co ') === 'a@b.co', 'validEmail');
 const emailField = (id, v = '', extra = '') => `<label class="fl">อีเมล (ใช้เข้าสู่ระบบ) <em>*</em><input id="${id}" type="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="name@company.com" value="${esc(v)}" ${extra}></label>`;
-const emailErr = (e, exceptId) => !validEmail(e) ? 'อีเมลไม่ถูกต้อง (เช่น name@company.com)'
+const emailErr = (e, exceptId?) => !validEmail(e) ? 'อีเมลไม่ถูกต้อง (เช่น name@company.com)'
   : Object.values(users).some(x => x.email === e && x.id !== exceptId && !x.removed) ? 'อีเมลนี้มีในระบบแล้ว' : '';
 const approverOf = cid => Object.values(users).find(u => u.customer === cid && u.approver);
 function renderJoin() {
@@ -778,7 +778,7 @@ const avatarHtml = (u, s = 40) => u?.photo && PHOTOS[u.photo]
 const myNotifs = () => currentUser ? notifs.filter(n => n.to === currentUser.id).sort((a, b) => b.at - a.at) : [];
 const dispatchers = () => Object.values(users).filter(u => isManager(u) && !u.removed).map(u => u.id);
 // การแจ้งเตือนสร้างที่ server แล้ว (ดู backend/server.js) หน้าเว็บแค่โหลดและแสดง
-function notify() {}
+function notify(..._args: any[]) {}
 let audioCtx = null;
 function chime(notes = [880, 1320]) {   // ค่าเริ่มต้นคือเสียงงาน
   try {
@@ -1007,7 +1007,7 @@ function openTechForm(id) {
 async function saveTech(id) {
   const u = currentUser; if (!canManageTeam(u)) return;
   const name = $('tName').value.trim(), email = normEmail($('tEmail').value), phone = $('tPhone').value.replace(/[\s-]/g, ''), pw = $('tPw').value;
-  const skills = [...document.querySelectorAll('input[name=skill]:checked')].map(i => i.value);
+  const skills = [...document.querySelectorAll<HTMLInputElement>('input[name=skill]:checked')].map(i => i.value);
   const err = !name ? 'กรุณากรอกชื่อ' : emailErr(email, id) || (!validPhone(phone) ? 'เบอร์โทรไม่ถูกต้อง' : phoneTaken(phone, id) ? 'เบอร์นี้มีในระบบแล้ว' : pwErr(pw, !id));
   if (err) { $('tErr').textContent = err; return; }
   const x = id ? users[id] : { role: 'technician', team: u.team || 'T1' };
@@ -1144,7 +1144,7 @@ const evKey = () => `gitsd-events-${currentUser.id}`, firedKey = () => `gitsd-ev
 const myEvents = () => (currentUser && isStaff(currentUser) ? store.get(evKey(), []) : []);
 const REMIND = [[-1, 'ไม่เตือน'], [0, 'ตรงเวลา'], [15, 'ก่อน 15 นาที'], [60, 'ก่อน 1 ชั่วโมง'], [1440, 'ก่อน 1 วัน']];
 const calKey = x => (x.ev ? x.ev.from : x.plan.from);
-const evRow = e => `<button class="trow" onclick="openEvForm('${e.date}', '${e.id}')"><div class="tr-m"><b>${e.from}${e.to ? '–' + e.to : ''} · ${esc(e.title)}</b><small>นัดของฉัน${e.remind >= 0 ? ' · เตือน' + REMIND.find(r => r[0] === e.remind)[1].replace('ก่อน', 'ก่อน ') : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div>${ic('pen', 16, 2)}</button>`;
+const evRow = e => `<button class="trow" onclick="openEvForm('${e.date}', '${e.id}')"><div class="tr-m"><b>${e.from}${e.to ? '–' + e.to : ''} · ${esc(e.title)}</b><small>นัดของฉัน${e.remind >= 0 ? ' · เตือน' + String(REMIND.find(r => r[0] === e.remind)[1]).replace('ก่อน', 'ก่อน ') : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div>${ic('pen', 16, 2)}</button>`;
 function calInner(pl) {
   const now = new Date(), today = ymd(now.getFullYear(), now.getMonth(), now.getDate()), evs = myEvents(), canAdd = isStaff(currentUser);
   const base = calMonth || new Date((pl[0]?.plan.date || evs[0]?.date || today).slice(0, 7) + '-01T00:00');
@@ -1508,7 +1508,7 @@ async function submitResolve(id) {
   if (!summary) { $('rErr').textContent = 'กรุณาสรุปงานที่ทำ'; $('rSum').focus(); return; }
   if (!canResolveWithReport(u, tk)) return;
   stopVoice();
-  const next = document.querySelector('input[name=nextSign]:checked')?.value;
+  const next = document.querySelector<HTMLInputElement>('input[name=nextSign]:checked')?.value;
   if (!await call(`/tickets/${id}/resolve`, { summary, parts: $('rParts').value.trim(), hours: Math.max(0, +$('rHours').value || 0), km: $('rKm').value.trim(), photos: pending.report.map(p => PHOTOS[p]), checklist: maBox(tk) }, 'rErr')) return;
   clearPending('report');
   const no = tickets.find(x => x.id === id)?.report?.no;
@@ -1587,7 +1587,7 @@ function openRating(id, justSigned) {
 }
 function pickRate(n) {
   ratePick = n;
-  document.querySelectorAll('.stars button').forEach((b, i) => { b.classList.toggle('on', i < n); b.setAttribute('aria-checked', i === n - 1); });
+  document.querySelectorAll('.stars button').forEach((b, i) => { b.classList.toggle('on', i < n); b.setAttribute('aria-checked', String(i === n - 1)); });
   $('rateLabel').textContent = RATE_LABEL[n]; $('rateCmt').hidden = false; $('rateSend').disabled = false;
 }
 async function submitRating(id) {
@@ -1640,7 +1640,7 @@ function openContact() {
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveContact()">ส่ง</button></div>`);
 }
 async function saveContact() {
-  const kinds = [...document.querySelectorAll('input[name=ctype]:checked')].map(i => i.value), v = id => $(id).value.trim(), err = m => { $('ctErr').textContent = m; };
+  const kinds = [...document.querySelectorAll<HTMLInputElement>('input[name=ctype]:checked')].map(i => i.value), v = id => $(id).value.trim(), err = m => { $('ctErr').textContent = m; };
   if (!kinds.length) return err('กรุณาติ๊กเรื่องที่ต้องการอย่างน้อย 1 ข้อ');
   const date = kinds.includes('reschedule') && $('ctDate').value, from = kinds.includes('reschedule') && $('ctFrom').value, to = kinds.includes('reschedule') && $('ctTo').value;
   if (kinds.includes('reschedule')) {
@@ -1655,7 +1655,7 @@ async function saveContact() {
   }
   if (kinds.includes('other') && !v('ctOtherText')) return err('เรื่องอื่น ๆ: กรุณากรอกรายละเอียด');
   err(''); stopVoice();
-  const sent = k => { document.querySelector(`input[name=ctype][value=${k}]`).checked = false; $('ct-' + k).style.display = 'none'; };   // ส่งสำเร็จแล้วไม่ส่งซ้ำถ้าอีกเรื่องล้มเหลว
+  const sent = k => { document.querySelector<HTMLInputElement>(`input[name=ctype][value=${k}]`).checked = false; $('ct-' + k).style.display = 'none'; };   // ส่งสำเร็จแล้วไม่ส่งซ้ำถ้าอีกเรื่องล้มเหลว
   if (kinds.includes('reschedule')) {
     const why = v('ctRsText');
     if (!await call(`/tickets/${v('ctTicket')}/comments`, { text: `ขอเลื่อนนัดเป็น ${date} ${from}–${to}${why ? ' — ' + why : ''}`, vis: 'public', route: 'team_leader' }, 'ctErr')) return;
@@ -1734,7 +1734,7 @@ function openAssign(id) {
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="confirmAssign('${id}')">มอบหมาย</button></div>`);
 }
 async function confirmAssign(id) {
-  const tk = tickets.find(x => x.id === id), techId = document.querySelector('input[name=tech]:checked')?.value;
+  const tk = tickets.find(x => x.id === id), techId = document.querySelector<HTMLInputElement>('input[name=tech]:checked')?.value;
   if (!techId || !canAssign(currentUser, tk)) return;
   if (!await call(`/tickets/${id}/assign`, { assigneeId: techId })) return;
   notify([techId], `ได้รับมอบหมายงาน${tk.priority === 'urgent' ? ' · ด่วนมาก' : ''}`, `${tk.subject} — ${siteLabel(tk)}`, id);
@@ -1806,13 +1806,13 @@ function openCreate(mode = '', cat = '') {
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="submitCreate()">สร้างงาน</button></div>`);
 }
 async function submitCreate() {
-  const u = currentUser, cat = document.querySelector('input[name=cat]:checked')?.value, subj = $('fSubj').value.trim();
+  const u = currentUser, cat = document.querySelector<HTMLInputElement>('input[name=cat]:checked')?.value, subj = $('fSubj').value.trim();
   const customer = $('fCust').value, siteId = $('fSite').value;
   const err = !cat ? 'กรุณาเลือกประเภทปัญหา' : !subj ? 'กรุณากรอกหัวข้อ' : !sitesFor(u, customer).some(s => s.id === siteId) ? 'กรุณาเลือกสถานที่' : '';
   if (err) { $('fErr').textContent = err; return; }
   stopVoice();
   const d = await call('/tickets', { customerId: customer, siteId, location: $('fLoc').value.trim(), subject: subj, category: cat,
-    priority: document.querySelector('input[name=prio]:checked').value, desc: $('fDesc').value.trim(), photos: pending.create.map(p => PHOTOS[p]) }, 'fErr');
+    priority: document.querySelector<HTMLInputElement>('input[name=prio]:checked').value, desc: $('fDesc').value.trim(), photos: pending.create.map(p => PHOTOS[p]) }, 'fErr');
   if (!d) return;
   clearPending('create');
   notify(dispatchers().filter(x => x !== u.id), 'งานใหม่', `${subj} — ${custName(customer)}`, d.id);
@@ -1882,7 +1882,7 @@ const FORMAL_EN = [[/^What was done$/, 'Details of Work Performed'], [/^Start wo
 function formalEN(root) {
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
   for (let n = w.nextNode(); n; n = w.nextNode()) nodes.push(n);
-  for (const n of nodes) { const v = n.nodeValue.trim(); for (const [re, to] of FORMAL_EN) if (re.test(v)) { n.nodeValue = n.nodeValue.replace(v, v.replace(re, to)); break; } }
+  for (const n of nodes) { const v = n.nodeValue.trim(); for (const [re, to] of FORMAL_EN as [RegExp, string][]) if (re.test(v)) { n.nodeValue = n.nodeValue.replace(v, v.replace(re, to)); break; } }
 }
 async function reportPdf(tk, l = 'th') {
   if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
@@ -1898,7 +1898,7 @@ async function reportPdf(tk, l = 'th') {
     if (l === 'en') { translateTree(stage, true); formalEN(stage); }
     await document.fonts.ready;
     // รูปประกอบ (หน้าถัดไปในใบรายงาน MA) ต้องขึ้นต้นที่หน้าใหม่ ไม่ใช่ต่อท้ายหน้าแรกแล้วถูกตัดกลางรูป
-    const pageCss = 277 * 794 / 190, nb = stage.querySelector('.p-newpage');
+    const pageCss = 277 * 794 / 190, nb = stage.querySelector<HTMLElement>('.p-newpage');
     if (nb) nb.style.marginTop = `${(pageCss - (nb.offsetTop % pageCss)) % pageCss}px`;
     const cv = await html2canvas(stage, { scale: 2, backgroundColor: '#fff', useCORS: true });
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), W = 190, H = 277, pxMm = cv.width / W, slice = Math.floor(H * pxMm);
@@ -2057,7 +2057,7 @@ function csrDoc(tk, l = 'en') {
     ${r.photos?.length ? `<div class="p-newpage"><h2>${L.photos}</h2><div class="p-photos">${r.photos.filter(p => PHOTOS[p]).map(p => `<img src="${PHOTOS[p]}" alt="">`).join('')}</div></div>` : ''}
   </div>`;
 }
-function reportHtml(tk, l) {
+function reportHtml(tk, l?) {
   const r = tk.report, s = siteOf(tk), so = r.signoff, st = signState(tk);
   const started = tk.history.filter(h => h.to === 'in_progress').at(-1)?.at;
   if (r.checklist) return csrDoc(tk, l || 'en');
@@ -2094,13 +2094,13 @@ function openReport(id) {
 
 /* ---------- รายงานสรุป (หัวหน้าทีม / ผู้ดูแล) ---------- */
 const PERIODS = { 7: '7 วันล่าสุด', 30: '30 วันล่าสุด', 90: '90 วันล่าสุด', all: 'ทั้งหมด' };
-function reportRows(f = rpt) {
+function reportRows(f: any = rpt) {
   const since = f.period === 'all' ? 0 : Date.now() - (+f.period) * DAY * 1000;
   return visibleTickets(currentUser).filter(x => x.report && x.report.at.getTime() >= since && (f.partner === 'all' || x.customer === f.partner))
     .sort((a, b) => b.report.at - a.report.at);
 }
 function byPartner(rows) {
-  const g = {};
+  const g: Record<string, any> = {};
   rows.forEach(x => { const p = g[x.customer] ||= { id: x.customer, n: 0, signed: 0, hours: 0, sites: new Set(), rows: [] };
     p.n++; p.hours += +x.report.hours || 0; p.sites.add(x.siteId); p.rows.push(x); if (x.report.signoff) p.signed++; });
   return Object.values(g).sort((a, b) => b.n - a.n);
@@ -2110,7 +2110,7 @@ function setRptView(v) { rpt.view = v; renderAll(); }
 const DASH = [['partner', 'บริษัทลูกค้า'], ['tech', 'ช่าง'], ['cat', 'หมวดงาน'], ['status', 'สถานะ'], ['time', 'ตามเวลา']];
 function setRptDim(k) { rpt.dim = k; renderAll(); }
 function dashGroups(rows) {
-  const g = {}, add = (k, label, h) => { const o = g[k] ||= { label, n: 0, h: 0 }; o.n++; o.h += h; };
+  const g: Record<string, any> = {}, add = (k, label, h) => { const o = g[k] ||= { label, n: 0, h: 0 }; o.n++; o.h += h; };
   if (rpt.dim === 'status') visibleTickets(currentUser).filter(x => rpt.partner === 'all' || x.customer === rpt.partner).forEach(x => add(x.status, STATUS_LABEL[x.status], 0));
   else rows.forEach(x => { const h = +x.report.hours || 0;
     if (rpt.dim === 'tech') add(x.report.by, nameOf(x.report.by), h); else if (rpt.dim === 'cat') add(catOf(x), CATEGORIES[catOf(x)].label, h);
@@ -2147,13 +2147,13 @@ function execHtml() {
     return { label: new Date(end).toLocaleDateString(loc(), { day: 'numeric', month: 'short' }), created: all.filter(x => inW(x.history[0].at.getTime())).length, closed: all.filter(x => x.report && inW(x.report.at.getTime())).length };
   }).reverse();
   const wmax = Math.max(1, ...weeks.flatMap(w => [w.created, w.closed]));
-  const byCo = Object.values(done.reduce((g, x) => { (g[x.customer] ||= { id: x.customer, n: 0 }).n++; return g; }, {})).sort((a, b) => b.n - a.n).slice(0, 5);
+  const byCo = Object.values<any>(done.reduce((g: Record<string, any>, x) => { (g[x.customer] ||= { id: x.customer, n: 0 }).n++; return g; }, {})).sort((a, b) => b.n - a.n).slice(0, 5);
   const cmax = Math.max(1, ...byCo.map(c => c.n));
   // แท่งแนวนอนทุกการ์ดใช้ .xco เดียวกัน: ชื่อ · แท่ง · ตัวเลข
   const bl = (rows, empty) => rows.length ? rows.map(([l, n]) => `<div class="xco"><span>${esc(l)}</span><div class="xbar"><i style="width:${n / Math.max(1, ...rows.map(r => r[1])) * 100}%"></i></div><b>${n}</b></div>`).join('') : `<p class="hint">${empty}</p>`;
   const stat = ['new', 'assigned', 'in_progress', 'pending', 'resolved'].map(s => [STATUS_LABEL[s], all.filter(x => x.status === s).length]);
-  const ages = [['0–2 วัน', 0, 2], ['3–7 วัน', 3, 7], ['8–14 วัน', 8, 14], ['มากกว่า 14 วัน', 15, Infinity]].map(([l, a, b]) => [l, open.filter(x => { const d = Math.floor((now - x.history[0].at) / DAY_MS); return d >= a && d <= b; }).length]);
-  const techs = Object.entries(open.reduce((g, x) => { if (x.assignee) g[x.assignee] = (g[x.assignee] || 0) + 1; return g; }, {})).sort((a, b) => b[1] - a[1]).map(([id, n]) => [nameOf(id), n]);
+  const ages = ([['0–2 วัน', 0, 2], ['3–7 วัน', 3, 7], ['8–14 วัน', 8, 14], ['มากกว่า 14 วัน', 15, Infinity]] as [string, number, number][]).map(([l, a, b]) => [l, open.filter(x => { const d = Math.floor((now - x.history[0].at) / DAY_MS); return d >= a && d <= b; }).length]);
+  const techs = Object.entries<number>(open.reduce((g: Record<string, number>, x) => { if (x.assignee) g[x.assignee] = (g[x.assignee] || 0) + 1; return g; }, {} as Record<string, number>)).sort((a, b) => b[1] - a[1]).map(([id, n]) => [nameOf(id), n]);
   const kpi = (v, l) => `<div class="xk"><b>${v}</b><span>${l}</span></div>`;
   return `<div class="xkpis">${kpi(open.length, 'งานเปิดอยู่')}${kpi(overdue.length, 'เกินกำหนด')}${kpi(done.length, 'เสร็จในช่วงนี้')}${kpi(avgDays == null ? '–' : num(avgDays) + ' วัน', 'เวลาเฉลี่ยถึงปิดงาน')}${kpi(rate ? '★ ' + num(rate) : '–', 'ความพึงพอใจ')}${kpi(maDone == null ? '–' : maDone + '%', 'งาน MA ปิดแล้ว')}</div>
   <div class="xcols">
@@ -2458,8 +2458,8 @@ function partnerSheet(id) {
     ${isManager(u) ? `<button class="mcard" onclick="rpt.partner='${id}';rpt.view='summary';goTab('reports')"><i>${ic('chart', 22)}</i><div><b>รายงานผลงานของบริษัทลูกค้านี้</b><small>สรุปงานที่ทำ พร้อมพิมพ์ส่งลูกค้า</small></div>${ic('right', 18, 2)}</button>` : ''}
     ${paneTabs(id, [{ k: 'sites', l: 'สถานที่', n: c.sites.length, body: (siteCards || empty('ยังไม่มีสถานที่', 'pin')) + (manage ? `<button class="btn sm" onclick="openSiteForm('${id}')">${ic('plus', 15, 2)}เพิ่มสถานที่</button>` : '') }, { k: 'staff', l: 'พนักงาน', n: Object.values(users).filter(x => x.role === 'customer' && x.customer === id && !x.removed).length + joinRequests.filter(r => r.customer === id && r.status === 'pending').length, body: staffPane(id) }, { k: 'inv', l: 'อุปกรณ์', n: assets.filter(x => x.customer === id).length, body: invList(id, true) }, { k: 'hist', l: 'ประวัติ', n: tks.length, body: histBody }, manage && c.contract === 'ma' && { k: 'ma', l: 'MA ประจำเดือน', n: maSchedules.filter(x => x.customerId === id).length, body: maPane(id) }])}${fold('co-info', 'ข้อมูลบริษัท', info, { open: false })}`];
 }
-const maDayOpts = sel => Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${(sel || new Date().getDate()) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('');
-const maTechOpts = sel => `<option value="">ยังไม่กำหนด (มอบหมายทีหลังได้)</option>${Object.values(users).filter(t => t.role === 'technician' && !t.removed).map(t => `<option value="${t.id}" ${sel === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}`;
+const maDayOpts = (sel?) => Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${(sel || new Date().getDate()) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('');
+const maTechOpts = (sel?) => `<option value="">ยังไม่กำหนด (มอบหมายทีหลังได้)</option>${Object.values(users).filter(t => t.role === 'technician' && !t.removed).map(t => `<option value="${t.id}" ${sel === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}`;
 function openPartnerForm(id) {
   if (!canManagePartners(currentUser)) return;
   const c = id ? customers[id] : null;
@@ -2696,7 +2696,7 @@ function renderAll() {
 }
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeTop();
-  if (e.key === 'Enter' && (e.target.classList?.contains('tcard') || e.target.classList?.contains('trow'))) e.target.click();
+  if (e.key === 'Enter' && ((e.target as HTMLElement).classList?.contains('tcard') || (e.target as HTMLElement).classList?.contains('trow'))) (e.target as HTMLElement).click();
 });
 applyTheme();
 // เปิดหน้า: ถ้ายังมี session ที่ server ให้เข้าใช้งานต่อเลย ไม่งั้นแสดงหน้าเข้าสู่ระบบ

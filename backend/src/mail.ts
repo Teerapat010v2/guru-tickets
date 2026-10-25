@@ -43,7 +43,7 @@ export function reportMail({ no, subject, summary, parts, hours, signName, check
   };
 }
 
-export async function sendReportMail(to, report, sender) {
+export async function sendReportMail(to, report, sender?) {
   if (!transport || !to) return false;
   await transport.sendMail({ from: sentFrom(sender), ...(sender?.email ? { replyTo: sender.email } : {}), to, cc: SUPPORT_CC, ...reportMail(report, sender) });
   return true;

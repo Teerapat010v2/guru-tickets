@@ -1,7 +1,7 @@
 // node backend/line.test.js
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { validSignature } from './line.js';
+import { validSignature } from './line.ts';
 
 const body = Buffer.from('{"events":[]}'), secret = 's3cret';
 const sig = createHmac('sha256', secret).update(body).digest('base64');

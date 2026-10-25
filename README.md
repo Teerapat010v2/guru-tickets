@@ -6,10 +6,18 @@
 
 ```
 guru-service-desk/
-├── frontend/      หน้าเว็บ (แอปเดิมใน public/ ต่อฐานข้อมูลจริง) เปิดด้วย Next.js พอร์ต 3000 — ดู frontend/README.md
-├── backend/       API ต่อ PostgreSQL (Node.js) พอร์ต 4000 — ดู backend/README.md
-│   └── db/schema.sql   โครงสร้างฐานข้อมูล
-└── tools/         สคริปต์บันทึกอัตโนมัติ (autosave.sh)
+├── frontend/      หน้าเว็บ เปิดด้วย Next.js พอร์ต 3000 — ดู frontend/README.md
+│   ├── src/web/   สคริปต์หน้าเว็บ (TypeScript) → คอมไพล์เป็น public/js
+│   └── public/    index.html, css, img (ไฟล์ที่เบราว์เซอร์โหลดตรง)
+├── backend/       API ต่อ PostgreSQL (Node.js + TypeScript) พอร์ต 4000 — ดู backend/README.md
+│   ├── src/       server.ts และโมดูล (auth, mail, line, rules, ma-schedule) + test
+│   ├── scripts/   สคริปต์ดูแลระบบ (สร้างผู้ใช้ ตั้งรหัสผ่าน ข้อมูลตัวอย่าง)
+│   └── db/        schema.sql และ migrations
+└── tools/         สคริปต์ช่วย (stamp-version.mjs, autosave.sh)
+
+ภาษาที่ใช้: TypeScript ทั้งหมด · backend รันไฟล์ .ts ตรง ๆ ด้วย Node 22.18 ขึ้นไป (ไม่ต้อง build) · หน้าเว็บคอมไพล์ด้วย tsc ก่อนรัน
+ตรวจชนิดข้อมูล: 
+pm run typecheck ในแต่ละโฟลเดอร์ (backend และ frontend)
 ```
 
 หน้าเว็บคือแอปเดิม (หน้าตาเดิมทุกหน้า) ที่ย้ายข้อมูลจาก localStorage มาใช้ฐานข้อมูลจริงผ่าน backend แล้ว — ดูส่วนที่ยังเก็บในเครื่องได้ใน frontend/README.md
@@ -17,8 +25,8 @@ guru-service-desk/
 ## รันบนเครื่องนี้
 
 1. ฐานข้อมูล: PostgreSQL 18 พอร์ต 5434 (บริการ Windows เปิดเองตอนเปิดเครื่อง) ตั้งค่าครั้งแรกตาม `backend/README.md`
-2. backend: ในโฟลเดอร์ `backend` รัน `node --env-file=.env server.js`
-3. frontend: ในโฟลเดอร์ `frontend` รัน `npm.cmd run build` แล้ว `npm.cmd run start`
+2. backend: ในโฟลเดอร์ `backend` รัน `npm start`
+3. frontend: ในโฟลเดอร์ `frontend` รัน `npm run build` (คอมไพล์สคริปต์หน้าเว็บ + build Next.js) แล้ว `npm run start`
 4. เปิด http://localhost:3000
 
 ## ความปลอดภัย

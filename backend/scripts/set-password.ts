@@ -1,12 +1,12 @@
-// ตั้งรหัสผ่านให้บัญชี: PASSWORD=... node --env-file=.env scripts/set-password.js <email>
+// ตั้งรหัสผ่านให้บัญชี: PASSWORD=... node --env-file=.env scripts/set-password.ts <email>
 // ใส่รหัสทาง environment ไม่ใช่ argument เพื่อไม่ให้รหัสไปติดในประวัติคำสั่ง
 import pg from 'pg';
-import { hashPassword } from '../auth.js';
+import { hashPassword } from '../src/auth.ts';
 
 const email = String(process.argv[2] ?? '').trim().toLowerCase();
 const password = process.env.PASSWORD ?? '';
 if (!email || password.length < 8) {
-  console.error('ใช้: PASSWORD=รหัสอย่างน้อย8ตัว node --env-file=.env scripts/set-password.js <email>');
+  console.error('ใช้: PASSWORD=รหัสอย่างน้อย8ตัว node --env-file=.env scripts/set-password.ts <email>');
   process.exit(1);
 }
 

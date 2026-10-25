@@ -23,7 +23,7 @@ CREATE TABLE users (
   name        text NOT NULL,
   role        text NOT NULL CHECK (role IN ('customer','technician','team_leader','admin')),
   email       text UNIQUE,                  -- ใช้เข้าสู่ระบบ (เก็บตัวพิมพ์เล็ก)
-  password_hash text,                       -- scrypt$salt$key (ตั้งด้วย scripts/set-password.js)
+  password_hash text,                       -- scrypt$salt$key (ตั้งด้วย scripts/set-password.ts)
   phone       text,
   team        text,
   customer_id text REFERENCES customers(id),

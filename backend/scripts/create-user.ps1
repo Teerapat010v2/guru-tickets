@@ -1,4 +1,4 @@
-﻿# สร้างบัญชีผู้ใช้แบบถามทีละข้อ (สะดวกกว่าใส่ตัวแปรเอง) — ห่อ scripts/create-user.js
+# สร้างบัญชีผู้ใช้แบบถามทีละข้อ (สะดวกกว่าใส่ตัวแปรเอง) — ห่อ scripts/create-user.ts
 # รหัสผ่านถามแบบไม่แสดงตัวอักษรบนจอ และไม่ติดในประวัติคำสั่ง
 $backend = Split-Path -Parent $PSScriptRoot
 $env:NAME = Read-Host 'ชื่อ-นามสกุล'
@@ -11,6 +11,6 @@ if ($env:ROLE -eq 'customer') { $env:CUSTOMER_ID = Read-Host 'รหัสบร
 $sec = Read-Host 'รหัสผ่าน (อย่างน้อย 8 ตัว)' -AsSecureString
 $env:PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
 Push-Location $backend
-node --env-file=.env scripts/create-user.js
+node --env-file=.env scripts/create-user.ts
 Pop-Location
 foreach ($k in 'NAME', 'EMAIL', 'ROLE', 'TEAM', 'CUSTOMER_ID', 'PASSWORD') { Remove-Item "Env:$k" -ErrorAction SilentlyContinue }

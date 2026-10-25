@@ -2,11 +2,11 @@
 import http from 'node:http';
 import { randomBytes, randomInt } from 'node:crypto';
 import pg from 'pg';
-import { sendReportMail, sendScheduleMail, sendResetMail } from './mail.js';
-import { lineEnabled, pushLine, replyLine, validSignature } from './line.js';
-import { monthKey, isDue, dueDateThisMonth, nextDueDate } from './ma-schedule.js';
-import { hashPassword, verifyPassword, hashToken, newToken } from './auth.js';
-import { isStaff, isManager, canCreateTicket, canTransition, canReject, canAssign, canAssignTech, canWorklog, canResolve, canSignOff, canRate, canManagePartners, canManageTeam, canEditProject, canApproveMembers } from './rules.js';
+import { sendReportMail, sendScheduleMail, sendResetMail } from './mail.ts';
+import { lineEnabled, pushLine, replyLine, validSignature } from './line.ts';
+import { monthKey, isDue, dueDateThisMonth, nextDueDate } from './ma-schedule.ts';
+import { hashPassword, verifyPassword, hashToken, newToken } from './auth.ts';
+import { isStaff, isManager, canCreateTicket, canTransition, canReject, canAssign, canAssignTech, canWorklog, canResolve, canSignOff, canRate, canManagePartners, canManageTeam, canEditProject, canApproveMembers } from './rules.ts';
 
 const port = Number(process.env.PORT || 4000);
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
@@ -30,7 +30,7 @@ const send = (res, code, body, headers = {}) => {
 // ข้อมูลจากเบราว์เซอร์ไม่น่าเชื่อถือ: จำกัดขนาด (ภาษาไทย 1 ตัว = 3 ไบต์ ข้อความ 2000 ตัวจึงเกิน 4 KB) และถ้า JSON เสียให้ถือว่าว่าง
 // max: ลายเซ็นเป็นรูป PNG แบบ base64 จึงต้องใหญ่กว่าข้อความทั่วไป · คำสั่งที่แนบรูปได้ใช้ PHOTO_BODY
 const PHOTO_BODY = 4_000_000;
-const readJson = (req, max = 262144) => new Promise(resolve => {
+const readJson = (req: http.IncomingMessage, max = 262144) => new Promise<Record<string, any>>(resolve => {
   let s = '';
   req.on('data', c => { s += c; if (s.length > max) req.destroy(); });
   req.on('end', () => { try { resolve(JSON.parse(s || '{}')); } catch { resolve({}); } });
@@ -185,7 +185,7 @@ async function runMaSchedules(now = new Date()) {
   // เตือนล่วงหน้า 3 วัน: ตารางที่ยังไม่มีช่างประจำและเดือนนี้ยังไม่ถึงวันสร้างงาน (เตือนครั้งเดียวต่อตารางต่อเดือน)
   for (const sch of rows) {
     if (sch.assignee_id || isDue(now, sch.day_of_month)) continue;
-    const days = Math.ceil((new Date(`${dueDateThisMonth(now, sch.day_of_month)}T00:00:00+07:00`) - now) / 86400000);
+    const days = Math.ceil((new Date(`${dueDateThisMonth(now, sch.day_of_month)}T00:00:00+07:00`).getTime() - now.getTime()) / 86400000);
     if (days < 0 || days > 3) continue;
     const body = `${sch.cname}${sch.sname ? ' · ' + sch.sname : ''} · ${sch.name} (ตาราง #${sch.id} เดือน ${ym})`, title = 'ตารางงาน MA ยังไม่มีช่างประจำ · ถึงกำหนดอีก ' + days + ' วัน';
     try { if (!(await pool.query('select 1 from notifications where body = $1 and title like $2 limit 1', [body, 'ตารางงาน MA ยังไม่มีช่างประจำ%'])).rowCount) await inTx(async c => notify(c, await dispatchers(c), title, body)); } catch (err) { console.error('ma remind:', err.message); }
@@ -463,7 +463,7 @@ http.createServer(async (req, res) => {
         photo: j.photo_id, at: j.at, status: 'pending' }));
       // รูปทั้งหมดที่หน้าเว็บอ้างถึงได้ (ตรงกับที่ /api/photos/:id ยอมให้โหลด)
       const photoIds = [...tickets.flatMap(t => [...t.photos, ...t.comments.flatMap(c => c.photos), ...t.worklogs.flatMap(w => w.photos), ...(t.report?.photos ?? [])]),
-        ...Object.values(users).map(u => u.photo).filter(Boolean), ...joinRequests.map(j => j.photo).filter(Boolean)];
+        ...Object.values<any>(users).map(u => u.photo).filter(Boolean), ...joinRequests.map(j => j.photo).filter(Boolean)];
       // เปิดบังคับ "ส่งอีเมลยืนยัน" หลังจบงานได้ก็ต่อเมื่อรัน migration 008 แล้ว (ไม่งั้นทุกใบรายงานเก่าจะค้างส่ง)
       const mailGate = (await pool.query("select 1 from information_schema.columns where table_name = 'reports' and column_name = 'mailed_at'")).rowCount > 0;
       // พาร์ทเนอร์ (ผู้นำงานมาให้): ผู้ดูแล/หัวหน้าทีมเท่านั้น · ตารางมาจาก migration 009 (ยังไม่รัน = รายการว่าง)

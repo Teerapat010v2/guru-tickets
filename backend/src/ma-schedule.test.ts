@@ -1,6 +1,6 @@
 // รัน: node ma-schedule.test.js (ไม่ต้องใช้ฐานข้อมูล)
 import assert from 'node:assert/strict';
-import { daysInMonth, dueDay, monthKey, dueDateThisMonth, nextDueDate, isDue } from './ma-schedule.js';
+import { daysInMonth, dueDay, monthKey, dueDateThisMonth, nextDueDate, isDue } from './ma-schedule.ts';
 
 assert.equal(daysInMonth(2026, 1), 28);            // ก.พ. 2569 (ค.ศ. 2026) ไม่ใช่ปีอธิกสุรทิน
 assert.equal(daysInMonth(2028, 1), 29);            // ปีอธิกสุรทิน
