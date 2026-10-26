@@ -89,6 +89,9 @@ const store = {
 let currentUser = null;   // null = ยังไม่เข้าสู่ระบบ → หน้าล็อกอิน (ตั้งจาก session ที่ server ตอนเปิดหน้า — ดูท้ายไฟล์)
 let sheetStack = [];          // [{t:'ticket'|'partner', id}]
 let tab = 'home';
+// หน้าที่เปิดอยู่เก็บในแท็บเบราว์เซอร์นี้ เพื่อให้รีเฟรชแล้วยังอยู่หน้าเดิม (ปิดแท็บแล้วเริ่มที่หน้าหลัก)
+const TAB_KEY = 'gitsd-tab';
+const readTab = () => { try { return sessionStorage.getItem(TAB_KEY); } catch { return null; } };
 let filter = 'all';
 let doneTab = false;   // false = ยังไม่เสร็จ · true = เสร็จแล้ว (resolved/closed)
 function setDoneTab(v) { doneTab = v === 'done'; filter = 'all'; renderAll(); }
@@ -2734,6 +2737,7 @@ function toolBtns() {
 }
 function renderAll() {
   persist();
+  try { sessionStorage.setItem(TAB_KEY, tab); } catch { /* ใช้ไม่ได้ก็แค่เริ่มที่หน้าหลักหลังรีเฟรช */ }
   const u = currentUser;
   $('tabbar').hidden = !!joinCid || !u;
   if (joinCid || !u) { $('shell').className = 'shell joining'; $('fab').hidden = true; $('screen').innerHTML = `<div class="page">${resetToken ? renderReset() : joinCid ? renderJoin() : renderLogin()}</div>`; return; }
@@ -2755,5 +2759,6 @@ loadState().catch(() => {}).finally(() => {
   const jc = new URLSearchParams(location.search).get('join');
   if (resetToken && !currentUser) return renderAll();   // ลิงก์รีเซ็ตรหัสผ่านจากอีเมล
   if (jc && !currentUser) return pickJoin(jc);   // ลิงก์ชวนพนักงาน
+  if (currentUser) { const saved = readTab(); if (saved && screensFor(currentUser).has(saved)) tab = saved; }
   renderAll(); if (currentUser) setTimeout(deliverNotifs, 600);
 });
