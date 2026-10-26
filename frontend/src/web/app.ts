@@ -954,8 +954,8 @@ function renderTeam() {
       <div class="tc-f tc-f-wide">${skillTags(x) || '<span class="hint">ยังไม่ระบุความถนัด</span>'}</div>
       ${canManageTeam(currentUser) ? `<div class="row" onclick="event.stopPropagation()"><button class="btn sm" onclick="openMsgForm(['${x.id}'])">${ic('chat', 15, 2)}ส่งข้อความ</button>${x.email ? `<a class="btn sm" href="${teamsCall(x.email)}" target="_blank" rel="noopener">${ic('phone', 15, 2)}โทรผ่าน Teams</a>` : ''}</div>` : ''}</div>`; }).join('')}</div>` : empty('ยังไม่มีช่าง — กด + เพิ่มช่าง', 'team'));
 }
-// ลิงก์เปิดการโทรใน Microsoft Teams ไปหาช่างตามอีเมลที่ลงระบบ
-const teamsCall = email => `https://teams.microsoft.com/l/call/0/0?users=${encodeURIComponent(email)}`;
+// ลิงก์เปิดการโทรใน Microsoft Teams ไปหาช่างตามอีเมลที่ลงระบบ (msteams: เปิดแอปเดสก์ท็อปตรง ๆ)
+const teamsCall = email => `msteams:/l/call/0/0?users=${encodeURIComponent(email)}`;
 /* ส่งข้อความถึงช่าง: ids = รายคน · ไม่ส่ง = ทุกคน · ช่างเห็นเป็นแชท (แจ้งเตือนสีแดง) ตอบกลับไม่ได้ในนี้ */
 let msgTo = 'all';
 function openMsgForm(ids) {
