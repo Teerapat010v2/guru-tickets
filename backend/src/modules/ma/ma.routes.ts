@@ -6,6 +6,7 @@ import { pool, audit } from '../../database/pool.ts';
 import { send, readJson } from '../../common/http.ts';
 import { currentUser } from '../../common/session.ts';
 import { runMaSchedules } from './ma.jobs.ts';
+import { notify } from '../notification/notification.service.ts';
 
 export async function maRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   // ตารางงาน MA (หัวหน้าทีม/ผู้ดูแล): GET /api/ma-schedules · POST /api/ma-schedules (เพิ่ม) · POST /api/ma-schedules/:id (แก้ หรือ {active} อย่างเดียว = พัก/เปิด) · POST /api/ma-schedules/run (สร้างงานที่ถึงกำหนดของเดือนนี้ทันที)
@@ -43,9 +44,12 @@ export async function maRoutes(req: http.IncomingMessage, res: http.ServerRespon
       if (startTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) return send(res, 400, { error: 'invalid_time' });
       if (assignee && !(await pool.query("select 1 from users where id = $1 and role = 'technician' and removed = false", [assignee])).rowCount) return send(res, 400, { error: 'invalid_assignee' });
       if (maUrl[1]) {
+        const { rows: [before] } = await pool.query('select assignee_id from ma_schedules where id = $1', [maUrl[1]]);
         const r = await pool.query('update ma_schedules set name = $2, description = $3, day_of_month = $4, start_time = $5, priority = $6, assignee_id = $7, site_id = $8, active = $9 where id = $1',
           [maUrl[1], name, description, day, startTime, priority, assignee, siteId, b.active !== false]);
         if (!r.rowCount) return send(res, 404, { error: 'not_found' });
+        // แจ้งช่างทันทีเมื่อเปลี่ยนมาเป็นช่างประจำ (ไม่รอถึงวันที่กำหนด)
+        if (assignee && assignee !== before?.assignee_id) await notify(pool, [assignee], 'คุณได้รับตารางงาน MA ประจำ', `${name} · ทุกวันที่ ${day}`, null, 'home');
         await audit(pool, me, 'แก้ตารางงาน MA', `#${maUrl[1]} ${name}`);
       } else {
         const customerId = String(b.customerId ?? '');
@@ -53,6 +57,7 @@ export async function maRoutes(req: http.IncomingMessage, res: http.ServerRespon
         if (siteId && !(await pool.query('select 1 from sites where id = $1 and customer_id = $2', [siteId, customerId])).rowCount) return send(res, 400, { error: 'invalid_site' });
         await pool.query('insert into ma_schedules (customer_id, site_id, name, description, day_of_month, start_time, priority, assignee_id, active, created_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
           [customerId, siteId, name, description, day, startTime, priority, assignee, b.active !== false, me.id]);
+        if (assignee) await notify(pool, [assignee], 'คุณได้รับตารางงาน MA ประจำ', `${name} · ทุกวันที่ ${day}`, null, 'home');
         await audit(pool, me, 'เพิ่มตารางงาน MA', name);
       }
       return send(res, 200, { ok: true });
