@@ -1201,18 +1201,26 @@ textarea,input,select{border-radius:14px}
 }
 
 /* ปฏิทินรายเดือน */
-.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
-.cal-h b{font-size:0.9375rem;font-weight:600}
-.cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
-.cal-g span{font-size:0.6875rem;color:var(--text-2);padding:2px 0}
-.cal-c{position:relative;min-height:38px;border:0;border-radius:10px;background:none;color:var(--text);font:inherit;font-size:0.8125rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
-.cal-c:hover{background:var(--primary-s)}
-.cal-c u{text-decoration:none;font-size:0.625rem;font-weight:600;color:#fff;background:var(--primary);border-radius:99px;min-width:16px;padding:0 4px;line-height:15px}
+/* ปฏิทินงาน: การ์ดเดียว หัวเดือนชัด วันที่เป็นวงกลม วันที่มีนัดมีจุดนับจำนวน รายการนัดเป็นการ์ดย่อยด้านล่าง */
+.calwrap{background:var(--card);border-radius:var(--radius);padding:14px 12px 12px;box-shadow:var(--shadow-s)}
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cal-h b{font-size:1rem;font-weight:600;letter-spacing:0}
+.cal-h .ibtn{width:36px;height:36px;border-radius:50%}
+.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px 2px;text-align:center}
+.cal-g span{font-size:0.6875rem;font-weight:600;color:var(--text-2);padding:0 0 6px}
+.cal-g span:nth-child(1),.cal-g span:nth-child(7){color:var(--danger)}
+.cal-c{position:relative;width:100%;max-width:40px;height:40px;margin:0 auto;border:0;border-radius:50%;background:none;color:var(--text);font:inherit;font-size:0.875rem;font-weight:500;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;transition:background .15s,color .15s}
+.cal-c:hover{background:var(--card-2)}
+.cal-c u{position:absolute;bottom:1px;left:50%;transform:translateX(-50%);text-decoration:none;font-size:0.5625rem;font-weight:700;color:var(--primary);background:var(--primary-s);border-radius:99px;min-width:15px;padding:0 4px;line-height:14px;text-align:center}
+.cal-c.has{font-weight:600}
 .cal-c.today{box-shadow:inset 0 0 0 1.5px var(--primary)}
-.cal-c.sel{background:var(--primary);color:#fff}
+.cal-c.sel{background:var(--primary);color:#fff;box-shadow:0 4px 12px -4px var(--primary)}
 .cal-c.sel u{background:#fff;color:var(--primary)}
-.cal-none{text-align:center;margin:10px 0 0}
-.calwrap .cal-day{margin-top:10px}
+.cal-none{text-align:center;margin:12px 0 0}
+.calwrap .cal-day{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.cal-day>b{display:block;font-size:0.9375rem;font-weight:600;margin-bottom:8px}
+.cal-day .trow{background:var(--card-2);border-radius:14px;padding:10px 12px;margin-top:6px;border:0;box-shadow:inset 3px 0 0 var(--primary)}
+.cal-day .btn.sm{width:100%;justify-content:center;margin-top:10px;min-height:40px;border-radius:12px}
 
 /* ใบรายงาน MA แบบ CSR (A4 หน้าเดียว) */
 .csr{font-size:0.8125rem;color:#111;background:#fff}
