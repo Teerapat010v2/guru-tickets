@@ -342,8 +342,8 @@ function actionsFor(u, tk) {
   if (isManager(u) && tk.status !== 'closed') acts.push({ label: tk.plan ? 'แก้ไขวันและเวลา' : 'วางแผนวันและเวลา', short: 'วางแผน', fn: `openPlan('${tk.id}')`, primary: false, icon: 'clock' });
   if (canAssign(u, tk)) acts.push({ label: tk.assignee ? 'ย้ายผู้รับผิดชอบ' : 'มอบหมายช่าง', short: 'มอบหมาย', fn: `openAssign('${tk.id}')`, primary: !tk.assignee, icon: 'user' });
   if (isStaff(u) && tk.status !== 'closed' && (isManager(u) || tk.assignee === u.id)) {
-    const to = tk.mode === 'remote' ? 'ไปหน้างาน' : 'รีโมท';
-    acts.push({ label: `เปลี่ยนเป็น${to}`, short: to, fn: `setMode('${tk.id}', '${tk.mode === 'remote' ? 'onsite' : 'remote'}')`, primary: false, icon: 'pin' });
+    const to = tk.mode === 'remote' ? 'ลงพื้นที่' : 'รีโมท';
+    acts.push({ label: `เปลี่ยนเป็น${to}`, short: to, fn: `setMode('${tk.id}', '${tk.mode === 'remote' ? 'onsite' : 'remote'}')`, primary: false, icon: tk.mode === 'remote' ? 'car' : 'globe' });
   }
   if (canSignOff(u, tk) && u.role === 'technician') acts.push({ label: 'ให้ลูกค้าเซ็นรับงานบนเครื่องนี้', short: 'ให้ลูกค้าเซ็น', fn: `openSignOff('${tk.id}')`, primary: true, icon: 'pen' });
   (STATUS_FLOW[tk.status] || []).filter(to => canTransition(u, tk, to)).forEach(to => {
