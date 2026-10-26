@@ -1011,9 +1011,10 @@ textarea,input,select{border-radius:14px}
 .card>.row.sq .sqb svg{width:22px;height:22px}
 .card>.row.sq .sqb span{display:block}
 
-/* ปุ่มดำเนินการสี่เหลี่ยม: ขนาดสเกลตามความกว้างจอ (58–84px) และเรียงเต็มแถวก่อนขึ้นแถวใหม่ */
-.card>.row.sq{display:grid;grid-template-columns:repeat(auto-fill,clamp(58px,17vw,84px));gap:8px;justify-content:start}
-.card>.row.sq .sqb{width:100%;height:auto;aspect-ratio:1/1;padding:4px 2px}
+/* ปุ่มดำเนินการ: แถวปุ่มเม็ดยาว ไอคอนหน้าข้อความ กินพื้นที่น้อย (ทับกฎสี่เหลี่ยมด้านบน) */
+.card>.row.sq{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start}
+.card>.row.sq .sqb{width:auto;height:34px;min-height:0;aspect-ratio:auto;padding:0 12px;flex-direction:row;gap:6px;border-radius:999px;font-size:0.8125rem;line-height:1;white-space:nowrap}
+.card>.row.sq .sqb svg{width:16px;height:16px}
 
 /* รูปในแชท = ภาพเล็ก · รูปในแท็บรายละเอียด = ภาพใหญ่เต็มความกว้าง (แตะดูเต็มจอได้ทั้งคู่) */
 .bubble .gallery{grid-template-columns:repeat(auto-fill,56px);gap:4px}
