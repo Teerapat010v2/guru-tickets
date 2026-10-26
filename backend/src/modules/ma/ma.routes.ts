@@ -20,7 +20,7 @@ export async function maRoutes(req: http.IncomingMessage, res: http.ServerRespon
         const { rows } = await pool.query('select s.*, (select max(ym) from ma_runs r where r.schedule_id = s.id) as last_ym, (select ticket_id from ma_runs r where r.schedule_id = s.id order by ym desc limit 1) as last_ticket from ma_schedules s order by s.active desc, s.id');
         const now = new Date();
         return send(res, 200, rows.map(r => ({ id: r.id, customerId: r.customer_id, siteId: r.site_id, name: r.name, description: r.description, dayOfMonth: r.day_of_month,
-          startTime: r.start_time?.slice(0, 5) ?? '', priority: r.priority, assignee: r.assignee_id, active: r.active, lastTicket: r.last_ticket, next: nextDueDate(now, r.day_of_month, r.last_ym) })));
+          startTime: r.start_time?.slice(0, 5) ?? '', endTime: r.end_time?.slice(0, 5) ?? '', priority: r.priority, assignee: r.assignee_id, active: r.active, lastTicket: r.last_ticket, next: nextDueDate(now, r.day_of_month, r.last_ym) })));
       }
       if (maUrl[1] === 'run') return send(res, 200, { created: await runMaSchedules() });
       const b = await readJson(req);
@@ -37,16 +37,18 @@ export async function maRoutes(req: http.IncomingMessage, res: http.ServerRespon
         return send(res, 200, { ok: true });
       }
       const name = String(b.name ?? '').trim(), description = String(b.description ?? '').trim().slice(0, 1000), day = Number(b.dayOfMonth), priority = String(b.priority ?? 'medium');
-      const startTime = b.startTime ? String(b.startTime) : null, assignee = b.assignee ? String(b.assignee) : null, siteId = b.siteId ? String(b.siteId) : null;
+      const startTime = b.startTime ? String(b.startTime) : null, endTime = b.endTime ? String(b.endTime) : null, assignee = b.assignee ? String(b.assignee) : null, siteId = b.siteId ? String(b.siteId) : null;
       if (!name || name.length > 120) return send(res, 400, { error: 'invalid_name' });
       if (!Number.isInteger(day) || day < 1 || day > 31) return send(res, 400, { error: 'invalid_day' });
       if (!PRIORITIES.includes(priority)) return send(res, 400, { error: 'invalid_priority' });
       if (startTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) return send(res, 400, { error: 'invalid_time' });
+      if (endTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime)) return send(res, 400, { error: 'invalid_time' });
+      if (startTime && endTime && endTime <= startTime) return send(res, 400, { error: 'invalid_time_range' });
       if (assignee && !(await pool.query("select 1 from users where id = $1 and role = 'technician' and removed = false", [assignee])).rowCount) return send(res, 400, { error: 'invalid_assignee' });
       if (maUrl[1]) {
         const { rows: [before] } = await pool.query('select assignee_id from ma_schedules where id = $1', [maUrl[1]]);
-        const r = await pool.query('update ma_schedules set name = $2, description = $3, day_of_month = $4, start_time = $5, priority = $6, assignee_id = $7, site_id = $8, active = $9 where id = $1',
-          [maUrl[1], name, description, day, startTime, priority, assignee, siteId, b.active !== false]);
+        const r = await pool.query('update ma_schedules set name = $2, description = $3, day_of_month = $4, start_time = $5, priority = $6, assignee_id = $7, site_id = $8, active = $9, end_time = $10 where id = $1',
+          [maUrl[1], name, description, day, startTime, priority, assignee, siteId, b.active !== false, endTime]);
         if (!r.rowCount) return send(res, 404, { error: 'not_found' });
         // แจ้งช่างทันทีเมื่อเปลี่ยนมาเป็นช่างประจำ (ไม่รอถึงวันที่กำหนด)
         if (assignee && assignee !== before?.assignee_id) await notify(pool, [assignee], 'คุณได้รับตารางงาน MA ประจำ', `${name} · ทุกวันที่ ${day}`, null, 'home');
@@ -55,8 +57,8 @@ export async function maRoutes(req: http.IncomingMessage, res: http.ServerRespon
         const customerId = String(b.customerId ?? '');
         if (!(await pool.query('select 1 from customers where id = $1', [customerId])).rowCount) return send(res, 400, { error: 'invalid_company' });
         if (siteId && !(await pool.query('select 1 from sites where id = $1 and customer_id = $2', [siteId, customerId])).rowCount) return send(res, 400, { error: 'invalid_site' });
-        await pool.query('insert into ma_schedules (customer_id, site_id, name, description, day_of_month, start_time, priority, assignee_id, active, created_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-          [customerId, siteId, name, description, day, startTime, priority, assignee, b.active !== false, me.id]);
+        await pool.query('insert into ma_schedules (customer_id, site_id, name, description, day_of_month, start_time, priority, assignee_id, active, created_by, end_time) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+          [customerId, siteId, name, description, day, startTime, priority, assignee, b.active !== false, me.id, endTime]);
         if (assignee) await notify(pool, [assignee], 'คุณได้รับตารางงาน MA ประจำ', `${name} · ทุกวันที่ ${day}`, null, 'home');
         await audit(pool, me, 'เพิ่มตารางงาน MA', name);
       }
