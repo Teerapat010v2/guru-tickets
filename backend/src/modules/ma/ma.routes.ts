@@ -52,14 +52,16 @@ export async function maRoutes(req: http.IncomingMessage, res: http.ServerRespon
         if (!r.rowCount) return send(res, 404, { error: 'not_found' });
         // แจ้งช่างทันทีเมื่อเปลี่ยนมาเป็นช่างประจำ (ไม่รอถึงวันที่กำหนด)
         if (assignee && assignee !== before?.assignee_id) await notify(pool, [assignee], 'คุณได้รับตารางงาน MA ประจำ', `${name} · ทุกวันที่ ${day}`, null, 'home');
+        if (assignee && b.active !== false) await runMaSchedules(new Date(), Number(maUrl[1]));   // สร้างงานของเดือนนี้ทันที (ซ้ำไม่ได้ ดู ma_runs)
         await audit(pool, me, 'แก้ตารางงาน MA', `#${maUrl[1]} ${name}`);
       } else {
         const customerId = String(b.customerId ?? '');
         if (!(await pool.query('select 1 from customers where id = $1', [customerId])).rowCount) return send(res, 400, { error: 'invalid_company' });
         if (siteId && !(await pool.query('select 1 from sites where id = $1 and customer_id = $2', [siteId, customerId])).rowCount) return send(res, 400, { error: 'invalid_site' });
-        await pool.query('insert into ma_schedules (customer_id, site_id, name, description, day_of_month, start_time, priority, assignee_id, active, created_by, end_time) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+        const { rows: [added] } = await pool.query('insert into ma_schedules (customer_id, site_id, name, description, day_of_month, start_time, priority, assignee_id, active, created_by, end_time) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id',
           [customerId, siteId, name, description, day, startTime, priority, assignee, b.active !== false, me.id, endTime]);
         if (assignee) await notify(pool, [assignee], 'คุณได้รับตารางงาน MA ประจำ', `${name} · ทุกวันที่ ${day}`, null, 'home');
+        if (assignee && b.active !== false) await runMaSchedules(new Date(), added.id);   // สร้างงานของเดือนนี้ทันที (ซ้ำไม่ได้ ดู ma_runs)
         await audit(pool, me, 'เพิ่มตารางงาน MA', name);
       }
       return send(res, 200, { ok: true });

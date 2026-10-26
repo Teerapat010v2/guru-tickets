@@ -6,9 +6,10 @@ import { notify, dispatchers, companyUsers } from '../notification/notification.
 // ---------- งาน MA ประจำเดือน (ตาราง ma_schedules) ----------
 // ตัวสร้างงานทำงานที่ server เอง (ตอนเริ่มและทุกชั่วโมง) ไม่ต้องเปิดเบราว์เซอร์ · (ตาราง, เดือน) ซ้ำไม่ได้จาก ma_runs จึงไม่สร้างงานซ้ำ
 // ยังไม่รัน migration 005 = ข้ามเงียบๆ
-export async function runMaSchedules(now = new Date()) {
+// onlyId: สร้างงานของเดือนนี้ให้ตารางนั้นทันที (แม้ยังไม่ถึงวันที่กำหนด) — ใช้ตอนบันทึกตารางพร้อมช่าง
+export async function runMaSchedules(now = new Date(), onlyId = null) {
   let rows;
-  try { rows = (await pool.query('select s.*, c.name as cname, st.name as sname from ma_schedules s join customers c on c.id = s.customer_id left join sites st on st.id = s.site_id where s.active')).rows; }
+  try { rows = (await pool.query('select s.*, c.name as cname, st.name as sname from ma_schedules s join customers c on c.id = s.customer_id left join sites st on st.id = s.site_id where s.active and ($1::bigint is null or s.id = $1)', [onlyId])).rows; }
   catch (err) { if (err.code !== '42P01') console.error('ma:', err.message); return 0; }
   const ym = monthKey(now), months = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   const hasPlan = (await pool.query("select 1 from information_schema.columns where table_name = 'tickets' and column_name = 'planned_on'")).rowCount > 0;
@@ -22,7 +23,7 @@ export async function runMaSchedules(now = new Date()) {
     try { if (!(await pool.query('select 1 from notifications where body = $1 and title like $2 limit 1', [body, 'ตารางงาน MA ยังไม่มีช่างประจำ%'])).rowCount) await inTx(async c => notify(c, await dispatchers(c), title, body)); } catch (err) { console.error('ma remind:', err.message); }
   }
   for (const sch of rows) {
-    if (!isDue(now, sch.day_of_month)) continue;
+    if (!onlyId && !isDue(now, sch.day_of_month)) continue;
     try {
       await inTx(async c => {
         const ins = await c.query('insert into ma_runs (schedule_id, ym) values ($1, $2) on conflict do nothing', [sch.id, ym]);
@@ -41,7 +42,7 @@ export async function runMaSchedules(now = new Date()) {
         if (sch.assignee_id) await c.query("insert into ticket_history (ticket_id, from_status, to_status, by_user) values ($1, 'new', 'assigned', $2)", [tid, by]);
         if (sch.description) await c.query("insert into comments (ticket_id, by_user, vis, text) values ($1, $2, 'internal', $3)", [tid, by, sch.description]);
         await c.query('update ma_runs set ticket_id = $3 where schedule_id = $1 and ym = $2', [sch.id, ym, tid]);
-        await notify(c, [sch.assignee_id], 'มีงาน MA วันนี้', subject, tid);
+        await notify(c, [sch.assignee_id], 'มีงาน MA ประจำเดือนนี้', subject, tid);
         if (!sch.assignee_id) await notify(c, await dispatchers(c), 'งาน MA เดือนนี้ยังไม่ได้มอบหมายช่าง', subject, tid);   // กันลืม: เดิมไม่มีใครถูกแจ้งเลยเมื่อไม่มีช่างประจำ
         if (plan) await notify(c, await companyUsers(c, sch.customer_id), 'ช่างจะเข้าไปที่สถานที่ของคุณ', `${subject} · ${plan[0]} ${String(plan[1]).slice(0, 5)}–${plan[2]}`, tid);
         await audit(c, { name: 'ระบบ', role: 'system' }, `สร้างงาน MA ประจำเดือน ${tid}`, `ตาราง #${sch.id} เดือน ${ym}`);
