@@ -546,7 +546,8 @@ function maMonthFold(key, always = false) {
   if (!maLoaded && canManagePartners(currentUser)) { maLoaded = true; loadMaSchedules().then(renderAll); }   // ตารางงาน MA โหลดครั้งเดียว เพื่อรู้ว่าตารางไหนยังไม่มีช่างประจำ
   const ym = monthKey(new Date());
   const rows = Object.values(customers).filter(c => c.contract === 'ma' && canSeeCompany(currentUser, c.id)).map(c => {
-    const t = tickets.filter(x => x.customer === c.id && isMAJob(x) && monthKey(x.history[0].at) === ym).sort((a, b) => b.history[0].at - a.history[0].at)[0];
+    // ช่างเห็นเฉพาะงาน MA ที่มอบหมายให้ตัวเอง (หัวหน้าทีม/แอดมินเห็นทุกงาน) — เดิมหยิบงานล่าสุดของบริษัทโดยไม่ดูผู้รับผิดชอบ
+    const t = visibleTickets(currentUser).filter(x => x.customer === c.id && isMAJob(x) && monthKey(x.history[0].at) === ym).sort((a, b) => b.history[0].at - a.history[0].at)[0];
     const sch = maSchedules.filter(x => x.customerId === c.id && x.active), noSched = maLoaded && !maErr && !sch.length, noTech = sch.some(x => !x.assignee);
     const flags = [!t && 'ยังไม่มีงานเดือนนี้', t && !t.assignee && !['resolved', 'closed'].includes(t.status) && 'ยังไม่มอบหมายช่าง', noTech && !(t && !t.assignee) && 'ตารางยังไม่มีช่างประจำ', noSched && 'ยังไม่ตั้งตารางงาน MA'].filter(Boolean);
     return { c, t, flags, visit: t && isOpen(t) ? t.plan?.date || new Date(t.history[0].at).toLocaleDateString('sv') : null, due: maDue.find(x => x.customerId === c.id)?.next, rank: flags.length ? 0 : ['resolved', 'closed'].includes(t.status) ? 2 : 1 };
