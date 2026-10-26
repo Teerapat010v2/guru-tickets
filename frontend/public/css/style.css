@@ -1097,27 +1097,21 @@ textarea,input,select{border-radius:14px}
 .bubble{align-self:flex-start;border-radius:4px 14px 14px 14px}
 .bubble.me{align-self:flex-end;border-radius:14px 4px 14px 14px}
 
-/* การ์ดสถานะลูกค้าแบบมีวงกลมขั้นตอน (ตามภาพตัวอย่าง): ไอคอน+หัวข้อซ้าย · ป้ายสถานะขวาบน · วงกลมเชื่อมด้วยเส้น */
+/* การ์ดสถานะลูกค้า: ไอคอน+หัวข้อซ้าย · ป้ายสถานะขวาบน */
 .status-card .st-r{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none;max-width:42%}
 .spill{display:inline-flex;align-items:center;gap:6px;background:var(--primary-s);color:var(--primary);font-size:0.75rem;font-weight:600;padding:5px 12px;border-radius:999px;white-space:nowrap}
 .status-card .st-who{max-width:100%}
-.stepper{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:16px}
-.stp{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:0.75rem;line-height:1.3;color:var(--text-2)}
-.stp b{position:relative;z-index:1;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface);border:2px solid var(--line);color:var(--text-3)}
-.stp.ok b{background:var(--primary);border-color:var(--primary);color:#fff}
-.stp.now b{border-color:var(--primary)}
-.stp.now b u{display:block;width:12px;height:12px;border-radius:50%;background:var(--primary)}
-.stp.ok,.stp.now{color:var(--text)}
-.stp+.stp::before{content:'';position:absolute;top:13px;right:50%;width:100%;height:3px;border-radius:2px;background:var(--line)}
-.stp.ok::before,.stp.now::before{background:var(--primary)}
-.stp span{max-width:7em}
 
-/* การ์ดสถานะ: หัวข้อเต็มความกว้าง · แถวป้ายสถานะ/ชื่อช่างแยกลงมา · ขั้นตอนเรียงเท่ากัน ป้ายสั้นบรรทัดเดียว */
+/* การ์ดสถานะ: หัวข้อเต็มความกว้าง · แถวป้ายสถานะ/ชื่อช่างแยกลงมา · ป้ายสั้นบรรทัดเดียว */
 .status-card .st-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
 .status-card .st-meta .st-who{position:static;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;text-align:right}
 .status-card .st-t b{white-space:normal;overflow-wrap:anywhere}
-.stp b{flex:none;min-width:28px;min-height:28px}
-.stp span{max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+/* การ์ดรับเรื่องกระชับ: ไม่มีแถบขั้นตอนแล้ว ลดไอคอนและตัวอักษรลง (กฎนี้อยู่ท้ายสุดจึงทับกฎเดิมทุกจอ) */
+.status-card{padding:12px 14px}
+.status-card .st-ic{width:36px;height:36px;border-radius:11px}
+.status-card b{font-size:0.9375rem}
+.status-card small{font-size:0.75rem;margin-top:1px}
+.status-card .st-meta{margin-top:8px}
 
 /* ปุ่มเรียงงานปุ่มเดียว: แตะสลับ ความสำคัญ ⇄ วันที่แจ้ง */
 .sortline{display:flex;justify-content:flex-end;margin:2px 0 8px}

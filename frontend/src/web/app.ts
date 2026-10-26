@@ -423,12 +423,6 @@ function ticketIcon(tk) {
     : `<i class="tc-ic cat-${catOf(tk)}" title="${CATEGORIES[catOf(tk)].label}">${ic(CATEGORIES[catOf(tk)].icon, 22, 1.7)}</i>`;
 }
 
-function custProgress(tk) {
-  const st = CUST_STAGE[tk.status];
-  return `<div class="stepper" role="list">${CUST_STEPS.map((s, i) => { const done = i < st || (i === st && tk.status === 'closed'), now = i === st && !done;
-    return `<div class="stp ${done ? 'ok' : now ? 'now' : ''}" role="listitem" ${now ? 'aria-current="step"' : ''}><b>${now ? '<u></u>' : ic('check', 14, 3)}</b><span>${s}</span></div>`; }).join('')}</div>`;
-}
-
 /* รายการงาน: แบบเต็ม (การ์ด) หรือแบบย่อ (แถวเดียว) */
 function ticketCard(tk, opts: any = {}) {
   const u = currentUser, cust = u.role === 'customer';
@@ -1415,7 +1409,6 @@ function ticketSheet(id) {
       <div class="st-row"><div class="st-ic">${ic(cs.icon, 22, 1.9)}</div><div class="st-t"><b>${esc(cs.t)}</b><small>${esc(cs.d)}</small></div>
       </div>
       <div class="st-meta"><span class="spill">${ic('clock', 14, 2)}${STATUS_LABEL[tk.status]}</span>${tk.assignee ? `<small class="st-who" title="ช่างผู้ดูแลงาน">${esc(nameOf(tk.assignee))}</small>` : ''}</div>
-      ${custProgress(tk)}
     </div>`;
     const details = (`<div class="card"><h3 class="tk-title">${esc(tk.subject)}</h3>
       <dl class="facts"><dt>สถานที่</dt><dd>${esc(siteLabel(tk))}</dd><dt>แจ้งเมื่อ</dt><dd>${fmt(tk.history[0].at)}</dd></dl>
