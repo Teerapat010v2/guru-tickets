@@ -1,4 +1,4 @@
-# รันทั้งระบบจากรากโปรเจกต์: docker compose -f infrastructure/docker-compose.yml up -d --build แล้วเปิด http://<server>:3000
+# รันทั้งระบบจากรากโปรเจกต์: docker compose -f infrastructure/docker-compose.yml up -d --build แล้วเปิด https://<DOMAIN>
 # ต้องมีไฟล์ infrastructure/.env (คัดลอกจาก infrastructure/.env.example) · ย่อได้เป็น npm run docker:up
 name: guru-service-desk
 services:
@@ -24,8 +24,8 @@ services:
     environment:
       DATABASE_URL: postgres://guru:${DB_PASSWORD}@db:5432/guru_desk
       PORT: 4000
-      APP_URL: ${APP_URL:-http://localhost:3000}
-      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+      APP_URL: https://${DOMAIN}
+      COOKIE_SECURE: 1
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}
       SMTP_USER: ${SMTP_USER:-}
@@ -40,9 +40,22 @@ services:
   web:
     build: { context: .., dockerfile: frontend/Dockerfile }
     restart: unless-stopped
-    ports:
-      - "3000:3000"
     depends_on: [backend]
+
+  # HTTPS อัตโนมัติ (Let's Encrypt) — ต้องชี้โดเมนมาที่เซิร์ฟเวอร์และเปิดพอร์ต 80/443
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?ตั้ง DOMAIN ใน infrastructure/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [web]
 
 volumes:
   pgdata:
+  caddy_data:
