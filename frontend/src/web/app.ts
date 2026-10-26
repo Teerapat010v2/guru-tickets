@@ -1196,7 +1196,7 @@ function calInner(pl) {
   const inMonth = Object.keys(by).filter(d => d.startsWith(ym)).sort();
   const sel = calSel && calSel.startsWith(ym) ? calSel : (by[today] || (canAdd && today.startsWith(ym)) ? today : inMonth[0] || null);
   const cells = [...Array(first).fill('<i></i>'), ...Array.from({ length: days }, (_, i) => { const d = ymd(y, m, i + 1), n = by[d]?.length || 0;
-    return `<button class="cal-c${n ? ' has' : ''}${d === today ? ' today' : ''}${d === sel ? ' sel' : ''}" onclick="calPick('${d}')" aria-label="${i + 1} ${base.toLocaleDateString(loc(), { month: 'long' })}${n ? ' มีนัด ' + n + ' งาน' : ''}">${i + 1}${n ? `<u>${n}</u>` : ''}</button>`; })];
+    return `<button class="cal-c${n ? ' has' : ''}${d === today ? ' today' : ''}${d === sel ? ' sel' : ''}" onclick="calPick('${d}')"${isManager(currentUser) ? ` ondblclick="openJobForm('${d}')"` : ''} aria-label="${i + 1} ${base.toLocaleDateString(loc(), { month: 'long' })}${n ? ' มีนัด ' + n + ' งาน' : ''}">${i + 1}${n ? `<u>${n}</u>` : ''}</button>`; })];
   const rows = sel ? (by[sel] || []).sort((p, q) => (calKey(p) < calKey(q) ? -1 : 1)).map(x => (x.ev ? evRow(x.ev) : calRow(x))).join('') : '';
   return `<div class="cal-h"><button class="ibtn" onclick="calGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${base.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><button class="ibtn" onclick="calGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button></div>
     <div class="cal-g">${(lang === 'en' ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']).map(w => `<span>${w}</span>`).join('')}${cells.join('')}</div>
@@ -1261,12 +1261,18 @@ function openCalendar() { openModal(`<div class="mh"><h3>ปฏิทินง�
 function openJobForm(date) {
   const u = currentUser, firstCust = Object.keys(customers)[0];
   openModal(`<div class="mh"><h3>สร้างงานในปฏิทิน</h3>${xbtn()}</div>
-    <div class="fl">ประเภท <em>*</em><div class="catpick">
-      <label><input type="radio" name="jbType" value="ma" checked><span>MA (สัญญาบำรุงรักษา)</span></label>
-      <label><input type="radio" name="jbType" value="other"><span>อื่นๆ</span></label></div></div>
+    <div class="fl">ประเภทงาน <em>*</em><div class="catpick">
+      <label><input type="radio" name="jbType" value="ma" checked onchange="$('jbSvc').hidden = true"><span>งาน MA</span></label>
+      <label><input type="radio" name="jbType" value="service" onchange="$('jbSvc').hidden = false"><span>งานบริการ</span></label></div></div>
     <label class="fl">บริษัทลูกค้า <em>*</em><select id="jbCust" onchange="$('jbSite').innerHTML=siteOptions(this.value)">${Object.values(customers).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
     <label class="fl">สถานที่ <em>*</em><select id="jbSite">${siteOptions(firstCust)}</select></label>
-    <label class="fl">หัวข้อ<input id="jbSubj" maxlength="100" placeholder="MA: เว้นว่างได้ · อื่นๆ: กรอกหัวข้อ"></label>
+    <div id="jbSvc" hidden>
+      <div class="fl">ประเภทปัญหา <em>*</em><div class="catpick">${Object.entries(CATEGORIES).map(([k, c]) => `<label><input type="radio" name="jbCat" value="${k}"><span>${ic(c.icon, 18)}${c.label}</span></label>`).join('')}</div></div>
+      <label class="fl">หัวข้อ <em>*</em><input id="jbSubj" maxlength="120" placeholder="เช่น คอมพิวเตอร์เปิดไม่ติด"></label>
+      <label class="fl">ชั้น / ห้อง / จุด<input id="jbLoc" maxlength="100"></label>
+      <label class="fl">ความสำคัญ<select id="jbPrio">${Object.entries(PRIORITY_LABEL).map(([k, l]) => `<option value="${k}" ${k === 'medium' ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="fl">รายละเอียด<textarea id="jbDesc" rows="2" maxlength="2000"></textarea></label>
+    </div>
     <label class="fl">ผู้รับผิดชอบ<select id="jbWho"><option value="${u.id}">ตัวเอง (${esc(u.name)})</option>${assignableTechs(u).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>
     <label class="fl">วันที่ <em>*</em><input id="jbDate" type="date" value="${date}"></label>
     <div class="two"><label class="fl">เริ่ม <em>*</em><input id="jbFrom" type="time" value="09:00"></label><label class="fl">ถึง <em>*</em><input id="jbTo" type="time" value="12:00"></label></div>
@@ -1274,15 +1280,19 @@ function openJobForm(date) {
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveJob()">สร้างงาน</button></div>`);
 }
 async function saveJob() {
-  const u = currentUser, isMA = document.querySelector<HTMLInputElement>('input[name=jbType]:checked')?.value === 'ma';
+  const u = currentUser, svc = document.querySelector<HTMLInputElement>('input[name=jbType]:checked')?.value === 'service';
   const cid = $('jbCust').value, sid = $('jbSite').value, who = $('jbWho').value, date = $('jbDate').value, from = $('jbFrom').value, to = $('jbTo').value;
-  const typed = $('jbSubj').value.trim();
-  const err = !date ? 'เลือกวันที่' : !from || !to ? 'เลือกเวลาเริ่มและถึง' : to <= from ? 'เวลาถึงต้องหลังเวลาเริ่ม' : !sitesFor(u, cid).some(s => s.id === sid) ? 'กรุณาเลือกสถานที่' : !isMA && !typed ? 'กรุณากรอกหัวข้อ' : '';
+  const cat = document.querySelector<HTMLInputElement>('input[name=jbCat]:checked')?.value, subj = $('jbSubj').value.trim();
+  const err = !date ? 'เลือกวันที่' : !from || !to ? 'เลือกเวลาเริ่มและถึง' : to <= from ? 'เวลาถึงต้องหลังเวลาเริ่ม' : !sitesFor(u, cid).some(s => s.id === sid) ? 'กรุณาเลือกสถานที่'
+    : svc && !cat ? 'กรุณาเลือกประเภทปัญหา' : svc && !subj ? 'กรุณากรอกหัวข้อ' : '';
   if (err) { $('jbErr').textContent = err; return; }
-  const subject = isMA ? `ตรวจเช็ก MA · ${typed || maAuto(cid, sid)}` : typed;
+  // งาน MA: หัวข้อตั้งให้จากบริษัท/สถานที่ (ตรงกับที่ระบบใช้ระบุงาน MA) · งานบริการ: กรอกเองเหมือนแจ้งปัญหาใหม่
+  const body = svc
+    ? { type: 'service', customerId: cid, siteId: sid, location: $('jbLoc').value.trim(), subject: subj, category: cat, priority: $('jbPrio').value, desc: $('jbDesc').value.trim(), photos: [] }
+    : { type: 'service', customerId: cid, siteId: sid, location: '', subject: `ตรวจเช็ก MA · ${maAuto(cid, sid)}`.slice(0, 120), category: 'other', priority: 'medium', desc: '', photos: [] };
   let d = null;
   try {
-    d = await api('/tickets', { type: 'service', customerId: cid, siteId: sid, location: '', subject, category: 'other', priority: 'medium', desc: '', photos: [] });
+    d = await api('/tickets', body);
     if (who) await api(`/tickets/${d.id}/assign`, { assigneeId: who });
     await api(`/tickets/${d.id}/schedule`, { date, from, to });
   } catch (e) {
