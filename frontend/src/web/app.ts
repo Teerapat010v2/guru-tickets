@@ -2295,6 +2295,7 @@ function renderCustomers() {
 /* ตารางงาน MA ประจำเดือน (หัวหน้าทีม/ผู้ดูแล): ตั้งวันที่ของเดือน ผู้รับผิดชอบ แล้ว server สร้างงานให้เองทุกเดือน — เดือนที่ไม่มีวันนั้นใช้วันสุดท้ายของเดือน */
 let maSchedules = [], maErr = '', maLoaded = false;
 let maDue = [];   // ตาราง MA ที่ช่างคนนี้ประจำ (ช่างเท่านั้น): เดือนนี้ไปแล้วหรือยัง
+let mqDayPick = null;   // วันที่ที่เลือกในฟอร์ม MA ประจำ — คงไว้ตอนหน้าวาดใหม่ (ไม่งั้นกลับไปเป็นวันนี้)
 async function loadMaSchedules() { try { maSchedules = await api('/ma-schedules'); maErr = ''; maLoaded = true; } catch (e) { maSchedules = []; maErr = e.message; } }
 function maPane(cid) {
   const list = maSchedules.filter(x => x.customerId === cid), c = customers[cid];
@@ -2304,7 +2305,7 @@ function maPane(cid) {
       <dt>สถานที่</dt><dd>${esc(c.sites.find(s => s.id === x.siteId)?.name || 'ทุกสถานที่')}</dd></dl>
     <div class="row"><button class="btn sm" onclick="openMaForm('${cid}', '${x.id}')">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm ${maArm === x.id ? 'primary' : ''}" onclick="deleteMa('${x.id}')">${ic('trash', 15, 2)}${maArm === x.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ'}</button></div></div>`;
   const quick = `<div class="card"><p class="hint" style="margin:0 0 8px">ตั้งครั้งเดียว ระบบสร้างงานและมอบหมายช่างให้อัตโนมัติทุกเดือน — แก้เมื่อมีการเปลี่ยนแปลงเท่านั้น</p>
-    <div class="two"><label class="fl">ทำทุกวันที่<select id="mqDay">${maDayOpts()}</select></label><label class="fl">ช่างประจำ<select id="mqWho">${maTechOpts()}</select></label></div>
+    <div class="two"><label class="fl">ทำทุกวันที่<select id="mqDay" onchange="mqDayPick = +this.value">${maDayOpts(mqDayPick)}</select></label><label class="fl">ช่างประจำ<select id="mqWho">${maTechOpts()}</select></label></div>
     <div class="err" id="mqErr" role="alert"></div><button class="btn primary block" onclick="saveMaQuick('${cid}')">ตั้งเวลา MA ประจำ</button></div>`;
   return (maErr ? `<div class="locked">${ic('alert', 18)}<div>${esc(maErr)}</div></div>` : '') + (list.length ? list.map(row).join('') + `<div class="row"><button class="btn sm" onclick="openMaForm('${cid}')">${ic('plus', 15, 2)}เพิ่มตารางอีกชุด (เช่น แยกตามสถานที่)</button></div>` : quick);
 }
@@ -2349,6 +2350,7 @@ async function deleteMa(id) {
 async function saveMaQuick(cid) {
   try { await api('/ma-schedules', { customerId: cid, name: customers[cid].name, description: '', startTime: '', siteId: '', priority: 'medium', active: true, dayOfMonth: +$('mqDay').value, assignee: $('mqWho').value }); }
   catch (e) { $('mqErr').textContent = e.message; return; }
+  mqDayPick = null;
   await loadMaSchedules(); renderSheet(); toast('ตั้งเวลา MA ประจำแล้ว — ระบบสร้างงานให้ทุกเดือน');
   await runMaNow();
 }
