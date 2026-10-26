@@ -1,5 +1,5 @@
 import type http from 'node:http';
-import { isStaff, canApproveMembers } from '../../common/rules.ts';
+import { isStaff, isManager, canApproveMembers } from '../../common/rules.ts';
 import { pool } from '../../database/pool.ts';
 import { send } from '../../common/http.ts';
 import { currentUser, visibleTicket } from '../../common/session.ts';
@@ -23,6 +23,10 @@ export async function photoRoutes(req: http.IncomingMessage, res: http.ServerRes
     } else if (kind === 'j') {
       const { rows: [x] } = await pool.query('select customer_id from join_requests where id = $1', [owner]);
       ok = !!x && canApproveMembers(me, x.customer_id);
+    } else if (kind === 'p' && n) {
+      // หลักฐานขั้นตอนโปรเจกต์: เห็นได้เท่าที่เห็นโปรเจกต์ (กฎเดียวกับ canSeeProject)
+      const { rows: [x] } = await pool.query('select p.customer_id, p.owner_id from project_tasks t join projects p on p.id = t.project_id where t.id = $1 and p.id = $2', [n, owner]);
+      ok = !!x && (isManager(me) || x.owner_id === me.id || (me.role === 'customer' && x.customer_id === me.customer_id));
     }
     const ph = ok ? (await pool.query('select data from photos where id = $1', [pid])).rows[0] : null;
     if (!ph) return send(res, 404, { error: 'not_found' });

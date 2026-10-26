@@ -1105,18 +1105,39 @@ function openProject(id) { pushSheet({ t: 'project', id }); }
 function projectSheet(id) {
   const p = projects.find(x => x.id === id), u = currentUser;
   if (!p || !canSeeProject(u, p)) return [id, empty('ไม่พบโปรเจกต์', 'search')];
-  const edit = canEditProject(u, p);
-  return [p.name, `<div class="card"><div class="badges"><span class="tag">${CATEGORIES[p.category]?.label || ''}</span><span class="sp"></span><b class="pct big">${pct(p)}%</b></div>
-      <h3 class="tk-title">${esc(p.name)}</h3><div class="pbar"><i style="width:${pct(p)}%"></i></div>
-      <dl class="facts" style="margin-top:12px"><dt>ลูกค้า</dt><dd>${esc(custName(p.customer))}</dd><dt>สถานที่</dt><dd>${esc(siteById(p.siteId)?.name || '-')}</dd>
+  const edit = canEditProject(u, p), done = p.tasks.filter(x => x.done).length, total = p.tasks.length;
+  const steps = p.tasks.map((x, i) => `<div class="pj-step ${x.done ? 'done' : ''}">
+        <label class="pj-step-main"><input type="checkbox" ${x.done ? 'checked' : ''} ${edit ? `onchange="toggleTask('${id}',${i})"` : 'disabled'}>
+          <span class="pj-step-no">${x.done ? ic('check', 14, 3) : i + 1}</span><span class="pj-step-t">${esc(x.text)}</span></label>
+        ${(x.proof && PHOTOS[x.proof]) || edit ? `<div class="pj-step-proof">
+          ${x.proof && PHOTOS[x.proof] ? `<button type="button" class="proof-img" onclick="openLightbox('${x.proof}')" aria-label="ดูรูปหลักฐาน"><img src="${PHOTOS[x.proof]}" alt="รูปหลักฐานขั้นตอนที่ ${i + 1}"></button>` : ''}
+          ${edit ? `<label class="proof-btn">${ic('camera', 15, 2)}<span>${x.proof ? 'เปลี่ยนรูป' : 'แนบรูปหลักฐาน'}</span><input type="file" accept="image/*" hidden onchange="attachProof('${id}',${i},this)"></label>${x.proof ? `<button type="button" class="proof-btn danger" onclick="removeProof('${id}',${i})" aria-label="ลบรูปหลักฐาน">${ic('trash', 15, 2)}</button>` : ''}` : ''}
+        </div>` : ''}</div>`).join('');
+  return [p.name, `<div class="card pj-hero"><div class="pj-top"><span class="tag">${CATEGORIES[p.category]?.label || ''}</span><span class="sp"></span>${total && done === total ? '<span class="tag tagok">เสร็จครบแล้ว</span>' : ''}<b class="pct big">${pct(p)}%</b></div>
+      <h3 class="tk-title">${esc(p.name)}</h3><div class="pbar pj-bar"><i style="width:${pct(p)}%"></i></div>
+      <dl class="facts"><dt>ลูกค้า</dt><dd>${esc(custName(p.customer))}</dd><dt>สถานที่</dt><dd>${esc(siteById(p.siteId)?.name || '-')}</dd>
         <dt>ผู้รับผิดชอบ</dt><dd>${isManager(u) ? `<a class="lnk" onclick="openTech('${p.owner}')">${esc(nameOf(p.owner))}</a>` : esc(nameOf(p.owner))}</dd><dt>กำหนดเสร็จ</dt><dd>${fmtD(p.due)}</dd></dl></div>
-    ${fold('pj-tasks', 'ขั้นตอนงาน', `<div class="card">${p.tasks.map((x, i) => `<label class="task ${x.done ? 'done' : ''}"><input type="checkbox" ${x.done ? 'checked' : ''} ${edit ? `onchange="toggleTask('${id}',${i})"` : 'disabled'}><span>${esc(x.text)}</span></label>`).join('') || '<p class="hint">ยังไม่มีขั้นตอน</p>'}
-      ${edit ? `<div class="cbox" style="margin-top:10px"><input id="newTask" placeholder="เพิ่มขั้นตอน…" maxlength="120" aria-label="ขั้นตอนใหม่" onkeydown="if(event.key==='Enter')addTask('${id}')"><button class="btn primary send" onclick="addTask('${id}')" aria-label="เพิ่มขั้นตอน">${ic('plus', 18, 2.4)}</button></div>` : ''}</div>`,
-      { count: `${p.tasks.filter(x => x.done).length}/${p.tasks.length}` })}`];
+    ${fold('pj-tasks', 'ขั้นตอนงาน', `<div class="pj-steps">${steps || '<p class="hint">ยังไม่มีขั้นตอน</p>'}</div>
+      ${edit ? `<div class="cbox" style="margin-top:12px"><input id="newTask" placeholder="เพิ่มขั้นตอน…" maxlength="120" aria-label="ขั้นตอนใหม่" onkeydown="if(event.key==='Enter')addTask('${id}')"><button class="btn primary send" onclick="addTask('${id}')" aria-label="เพิ่มขั้นตอน">${ic('plus', 18, 2.4)}</button></div>` : ''}`,
+      { count: `${done}/${total}`, open: true })}`];
 }
 async function toggleTask(id, i) {
   const p = projects.find(x => x.id === id); if (!p || !canEditProject(currentUser, p)) return;
   await call(`/projects/${id}/tasks/${p.tasks[i].id}`, { done: !p.tasks[i].done });
+  renderAll();
+}
+/* รูปหลักฐานของขั้นตอน: ย่อรูปเหมือนรูปแนบงาน แล้วเก็บในเซิร์ฟเวอร์ (แทนรูปเดิมของขั้นตอนนั้น) */
+async function attachProof(id, i, input) {
+  const file = input.files?.[0]; input.value = '';
+  const p = projects.find(x => x.id === id); if (!file || !p || !canEditProject(currentUser, p)) return;
+  let photo;
+  try { const pid = await compressPhoto(file); photo = PHOTOS[pid]; dropPhoto(pid); } catch { return toast('เปิดไฟล์รูปนี้ไม่ได้'); }
+  if (await call(`/projects/${id}/tasks/${p.tasks[i].id}`, { photo })) toast('แนบรูปหลักฐานแล้ว');
+  renderAll();
+}
+async function removeProof(id, i) {
+  const p = projects.find(x => x.id === id); if (!p || !canEditProject(currentUser, p)) return;
+  if (await call(`/projects/${id}/tasks/${p.tasks[i].id}`, { photo: null })) toast('ลบรูปหลักฐานแล้ว');
   renderAll();
 }
 async function addTask(id) {

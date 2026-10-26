@@ -144,7 +144,8 @@ CREATE TABLE project_tasks (
   project_id text NOT NULL REFERENCES projects(id),
   position   integer NOT NULL,
   text       text NOT NULL,
-  done       boolean NOT NULL DEFAULT false
+  done       boolean NOT NULL DEFAULT false,
+  proof      text                          -- รหัสรูปหลักฐาน (ตาราง photos)
 );
 
 CREATE TABLE notifications (

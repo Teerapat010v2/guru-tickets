@@ -3,9 +3,10 @@ import { randomBytes } from 'node:crypto';
 import { isManager, canEditProject } from '../../common/rules.ts';
 import { CATEGORIES } from '../../config.ts';
 import { pool, audit, inTx } from '../../database/pool.ts';
-import { send, readJson } from '../../common/http.ts';
+import { send, readJson, PHOTO_BODY } from '../../common/http.ts';
 import { currentUser } from '../../common/session.ts';
 import { notify, dispatchers, companyUsers } from '../notification/notification.service.ts';
+import { parsePhotos } from '../photo/photo.service.ts';
 
 export async function projectRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   // โปรเจกต์: POST /api/projects = สร้าง (หัวหน้าทีม/ผู้ดูแล) · /api/projects/:id/tasks = เพิ่มขั้นตอน · /tasks/:tid = ติ๊กเสร็จ/ยกเลิก
@@ -14,7 +15,7 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
     const [, pid, taskId] = pjUrl;
-    const b = await readJson(req);
+    const b = await readJson(req, PHOTO_BODY);
     if (!pid) {
       if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
       const name = String(b.name ?? '').trim(), due = String(b.due ?? ''), category = String(b.category ?? '');
@@ -49,6 +50,22 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
         await c.query('insert into project_tasks (project_id, position, text) select $1, coalesce(max(position), 0) + 1, $2 from project_tasks where project_id = $1', [pid, text]);
       });
       return send(res, 200, { ok: true });
+    }
+    // หลักฐาน: {photo: dataURL} แนบรูปแทนรูปเดิม · {photo: null} ลบรูป
+    if (b.photo !== undefined) {
+      if (b.photo !== null && !parsePhotos([b.photo], 1)) return send(res, 400, { error: 'invalid_photo' });
+      const ok = await inTx(async c => {
+        const { rows: [t] } = await c.query('select proof from project_tasks where id = $1 and project_id = $2 for update', [taskId, pid]);
+        if (!t) return false;
+        if (t.proof) await c.query('delete from photos where id = $1', [t.proof]);
+        // รหัส = เจ้าของ(รหัสโปรเจกต์):p<รหัสขั้นตอน>:สุ่ม — ให้ /api/photos ตรวจสิทธิ์ได้
+        const proof = b.photo ? `${pid}:p${taskId}:${randomBytes(6).toString('hex')}` : null;
+        if (proof) await c.query('insert into photos (id, data) values ($1, $2)', [proof, b.photo]);
+        await c.query('update project_tasks set proof = $3 where id = $1 and project_id = $2', [taskId, pid, proof]);
+        await audit(c, me, `โปรเจกต์ ${p.name}`, proof ? '📎 แนบรูปหลักฐานขั้นตอน' : 'ลบรูปหลักฐานขั้นตอน');
+        return true;
+      });
+      return ok ? send(res, 200, { ok: true }) : send(res, 404, { error: 'not_found' });
     }
     const done = b.done === true;
     const ok = await inTx(async c => {

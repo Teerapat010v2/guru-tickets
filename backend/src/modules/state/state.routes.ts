@@ -81,9 +81,11 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       users[u.id].photo = P[`${u.id}:u`]?.at(-1) ?? null;
     }
     // โปรเจกต์: หัวหน้าทีม/ผู้ดูแลเห็นทั้งหมด · ช่างเห็นที่ตัวเองรับผิดชอบ · ลูกค้าเห็นของบริษัทตัวเอง (กฎเดียวกับ canSeeProject)
+    // รูปหลักฐานขั้นตอน ใช้ได้เมื่อรัน migration 014 แล้วเท่านั้น (ยังไม่รัน = ไม่มีรูป ข้อมูลอื่นยังขึ้น)
+    const proofCol = (await pool.query("select 1 from information_schema.columns where table_name = 'project_tasks' and column_name = 'proof'")).rowCount > 0;
     const [pjs, notes, auditRows] = await Promise.all([
       pool.query(`select p.id, p.name, p.category, p.customer_id, p.site_id, p.owner_id, to_char(p.due, 'YYYY-MM-DD') as due, p.created_at,
-                         coalesce(json_agg(json_build_object('id', t.id, 'text', t.text, 'done', t.done) order by t.position, t.id) filter (where t.id is not null), '[]') as tasks
+                         coalesce(json_agg(json_build_object('id', t.id, 'text', t.text, 'done', t.done, 'proof', ${proofCol ? 't.proof' : 'null'}) order by t.position, t.id) filter (where t.id is not null), '[]') as tasks
                   from projects p left join project_tasks t on t.project_id = p.id
                   where $1 = 'all' or ($1 = 'technician' and p.owner_id = $2) or ($1 = 'customer' and p.customer_id = $3)
                   group by p.id order by p.due, p.id`, [scopeOf(me), me.id, me.customer_id]),
@@ -98,7 +100,8 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       photo: j.photo_id, at: j.at, status: 'pending' }));
     // รูปทั้งหมดที่หน้าเว็บอ้างถึงได้ (ตรงกับที่ /api/photos/:id ยอมให้โหลด)
     const photoIds = [...tickets.flatMap(t => [...t.photos, ...t.comments.flatMap(c => c.photos), ...t.worklogs.flatMap(w => w.photos), ...(t.report?.photos ?? [])]),
-      ...Object.values<any>(users).map(u => u.photo).filter(Boolean), ...joinRequests.map(j => j.photo).filter(Boolean)];
+      ...Object.values<any>(users).map(u => u.photo).filter(Boolean), ...joinRequests.map(j => j.photo).filter(Boolean),
+      ...projects.flatMap(p => p.tasks.map(t => t.proof)).filter(Boolean)];
     // เปิดบังคับ "ส่งอีเมลยืนยัน" หลังจบงานได้ก็ต่อเมื่อรัน migration 008 แล้ว (ไม่งั้นทุกใบรายงานเก่าจะค้างส่ง)
     const mailGate = (await pool.query("select 1 from information_schema.columns where table_name = 'reports' and column_name = 'mailed_at'")).rowCount > 0;
     // พาร์ทเนอร์ (ผู้นำงานมาให้): ผู้ดูแล/หัวหน้าทีมเท่านั้น · ตารางมาจาก migration 009 (ยังไม่รัน = รายการว่าง)

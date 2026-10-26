@@ -124,3 +124,7 @@ ALTER TABLE assets ADD COLUMN IF NOT EXISTS specs jsonb;
 ALTER TABLE assets ADD COLUMN IF NOT EXISTS specs_at timestamptz;
 UPDATE assets SET collect_key = md5(random()::text || clock_timestamp()::text) WHERE collect_key IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS assets_collect_key_idx ON assets(collect_key);
+
+-- ===== 014_task_proof.sql =====
+-- 014: รูปหลักฐานของขั้นตอนโปรเจกต์ (เก็บรหัสรูปในตาราง photos) — รันด้วยบัญชี postgres รันซ้ำได้
+ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS proof text;
