@@ -81,9 +81,11 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
     }
     if (action === 'assign') {
       if (!canAssign(me, t)) return send(res, 403, { error: 'forbidden' });
+      // หัวหน้าทีมรับงานเองได้ (สร้างงานในปฏิทินให้ตัวเอง) · ที่เหลือต้องเป็นช่าง
+      const aid = String(body.assigneeId ?? ''), self = me.role === 'team_leader' && aid === me.id;
       const { rows: [tech] } = await pool.query(
-        "select id, name, team from users where id = $1 and role = 'technician' and removed = false", [String(body.assigneeId ?? '')]);
-      if (!tech || !canAssignTech(me, tech)) return send(res, 400, { error: 'invalid_assignee' });
+        "select id, name, team from users where id = $1 and (role = 'technician' or $2::boolean) and removed = false", [aid, self]);
+      if (!tech || !(self || canAssignTech(me, tech))) return send(res, 400, { error: 'invalid_assignee' });
       const done = await inTx(async c => {
         const r = await c.query(
           "update tickets set assignee_id = $2, status = case when status = 'new' then 'assigned' else status end, version = version + 1 where id = $1 and status = $3",
@@ -93,7 +95,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
           [id, t.status, t.status === 'new' ? 'assigned' : t.status, me.id, `มอบหมายให้ ${tech.name}`]);
         await audit(c, me, `มอบหมาย ${id}`, `→ ${tech.name}`);
         const { rows: [x] } = await c.query('select t.subject, t.priority, t.location, s.name as site from tickets t left join sites s on s.id = t.site_id where t.id = $1', [id]);
-        await notify(c, [tech.id], `ได้รับมอบหมาย${/^ตรวจเช็ก MA/.test(x.subject) ? ' MA' : 'งาน'}แล้ว${x.priority === 'urgent' ? ' · ด่วนมาก' : ''}`,
+        if (!self) await notify(c, [tech.id], `ได้รับมอบหมาย${/^ตรวจเช็ก MA/.test(x.subject) ? ' MA' : 'งาน'}แล้ว${x.priority === 'urgent' ? ' · ด่วนมาก' : ''}`,
           `${x.subject} · ${x.site ?? '-'}${x.location ? ` · ${x.location}` : ''}`, id);
         return true;
       });
