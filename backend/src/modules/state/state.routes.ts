@@ -1,5 +1,5 @@
 import type http from 'node:http';
-import { nextDueDate } from '../ma/ma-schedule.ts';
+import { nextDueDate, dueDateThisMonth, monthKey } from '../ma/ma-schedule.ts';
 import { isStaff, isManager } from '../../common/rules.ts';
 import { pool } from '../../database/pool.ts';
 import { send } from '../../common/http.ts';
@@ -115,8 +115,12 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     // ตาราง MA ที่ตั้งให้ช่างคนนี้ประจำ: บอกว่าเดือนนี้ไปแล้วหรือยังและครั้งถัดไปวันไหน
     let maDue = [];
     if (me.role === 'technician') {
-      try { maDue = (await pool.query('select s.customer_id, s.day_of_month, (select max(ym) from ma_runs r where r.schedule_id = s.id) as last_ym from ma_schedules s where s.active and s.assignee_id = $1', [me.id])).rows
-        .map(r => ({ customerId: r.customer_id, next: nextDueDate(new Date(), r.day_of_month, r.last_ym) })); }
+      // เดือนนี้ "ไปแล้ว" ต่อเมื่องานของเดือนนี้ปิดแล้ว (ไม่ใช่แค่สร้างงานไว้แล้ว)
+      const now = new Date(), ym = monthKey(now);
+      try { maDue = (await pool.query(`select s.customer_id, s.day_of_month, (select max(ym) from ma_runs r where r.schedule_id = s.id) as last_ym,
+          (select t.status from ma_runs r join tickets t on t.id = r.ticket_id where r.schedule_id = s.id and r.ym = $2) as cur_status
+          from ma_schedules s where s.active and s.assignee_id = $1`, [me.id, ym])).rows
+        .map(r => ({ customerId: r.customer_id, next: r.last_ym === ym && !['resolved', 'closed'].includes(r.cur_status) ? dueDateThisMonth(now, r.day_of_month) : nextDueDate(now, r.day_of_month, r.last_ym) })); }
       catch (err) { if (err.code !== '42P01') throw err; }
     }
     return send(res, 200, { me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners, assets, maDue });
