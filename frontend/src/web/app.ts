@@ -2253,7 +2253,7 @@ function openRefForm(id) {
       <label class="fl">อีเมล<input id="rfEmail" type="email" inputmode="email" maxlength="100" value="${esc(p?.email || '')}"></label></div>
     <label class="fl">หมายเหตุ<textarea id="rfNote" rows="2" maxlength="500">${esc(p?.note || '')}</textarea></label>
     <div class="err" id="refErr" role="alert"></div>
-    <div class="row end">${p ? `<button class="btn ghost-red" onclick="delRef('${p.id}')">ลบ</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveRef('${p?.id || ''}')">บันทึก</button></div>`);
+    <div class="row end">${p ? `<button class="btn ghost-red ${refArm === p.id ? 'primary' : ''}" onclick="delRef('${p.id}')">${refArm === p.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ'}</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveRef('${p?.id || ''}')">บันทึก</button></div>`);
 }
 async function saveRef(id) {
   const body = { name: $('rfName').value.trim(), contact: $('rfContact').value.trim(), phone: $('rfPhone').value.trim(), email: $('rfEmail').value.trim(), note: $('rfNote').value.trim() };
@@ -2261,8 +2261,12 @@ async function saveRef(id) {
   if (!await call(id ? `/partners/${id}` : '/partners', body, 'refErr')) return;
   closeModal(); toast('บันทึกแล้ว'); renderAll();
 }
+/* ลบแบบกดสองครั้ง: window.confirm ถูกบล็อกในหน้าต่างแอป จึงไม่ใช้ (เหมือน deleteMa) */
+let refArm = null;
 async function delRef(id) {
-  const p = partners.find(x => x.id === id); if (!p || !confirm(`ลบพาร์ทเนอร์ "${p.name}" ?`)) return;
+  const p = partners.find(x => x.id === id); if (!p) return;
+  if (refArm !== id) { refArm = id; return openRefForm(id); }
+  refArm = null;
   if (!await call(`/partners/${id}`, { ...p, removed: true }, 'refErr')) return;
   closeModal(); toast('ลบแล้ว'); renderAll();
 }
@@ -2405,7 +2409,7 @@ function openAssetForm(cid, id) {
     ${specsCard(x)}
     ${x?.collectKey ? `<div class="card"><b>ตัวเก็บสเปคอัตโนมัติ</b><p class="hint" style="margin:4px 0 6px">คัดลอกคำสั่งนี้ไปรันใน PowerShell บนเครื่องนี้ จะขึ้น QR ให้ช่างสแกนด้วยปุ่มสแกนคิวอาร์ในหน้านี้</p><code class="mono" style="word-break:break-all;font-size:0.75rem">powershell -ExecutionPolicy Bypass -Command "iwr ${location.origin}/asset-collector/collect.ps1 -OutFile $env:TEMP\\collect.ps1; & $env:TEMP\\collect.ps1 -Key ${x.collectKey}"</code>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูลล่าสุด ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>` : ''}
     <div class="err" id="asErr" role="alert"></div>
-    <div class="row end">${x ? `<button class="btn ghost-red" onclick="delAsset('${cid}', '${x.id}')">ลบ</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveAsset('${cid}', '${x?.id || ''}')">บันทึก</button></div>`);
+    <div class="row end">${x ? `<button class="btn ghost-red ${asArm === x.id ? 'primary' : ''}" onclick="delAsset('${cid}', '${x.id}')">${asArm === x.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ'}</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveAsset('${cid}', '${x?.id || ''}')">บันทึก</button></div>`);
 }
 async function saveAsset(cid, id) {
   const body = { customerId: cid, type: $('asType').value, name: $('asName').value.trim(), usedBy: $('asUser').value.trim(), serial: $('asSerial').value.trim(), siteId: $('asSite').value, status: $('asStatus').value, note: $('asNote').value.trim() };
@@ -2413,8 +2417,12 @@ async function saveAsset(cid, id) {
   if (!await call(id ? `/assets/${id}` : '/assets', body, 'asErr')) return;
   closeModal(); toast('บันทึกแล้ว'); renderAll();
 }
+/* ลบแบบกดสองครั้ง: window.confirm ถูกบล็อกในหน้าต่างแอป จึงไม่ใช้ (เหมือน deleteMa) */
+let asArm = null;
 async function delAsset(cid, id) {
-  const x = assets.find(a => a.id === id); if (!x || !confirm(`ลบอุปกรณ์ "${x.name}" ?`)) return;
+  const x = assets.find(a => a.id === id); if (!x) return;
+  if (asArm !== id) { asArm = id; return openAssetForm(cid, id); }
+  asArm = null;
   if (!await call(`/assets/${id}`, { ...x, customerId: cid, siteId: x.site || '', removed: true }, 'asErr')) return;
   closeModal(); toast('ลบแล้ว'); renderAll();
 }
