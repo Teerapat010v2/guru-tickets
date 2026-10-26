@@ -953,11 +953,32 @@ const techStats = id => { const done = tickets.filter(t => t.report?.by === id);
 const skillTags = u => (u.skills || []).map(k => `<span class="tag">${ic(CATEGORIES[k]?.icon || 'help', 13, 2)}${CATEGORIES[k]?.label || k}</span>`).join('');
 function renderTeam() {
   const all = techs();
-  return pageHead('ทีมช่าง', `${all.length} คน · ${teams[currentUser.team] || teams.T1}`, canManageTeam(currentUser) ? ibtn('plus', 'เพิ่มช่าง', 'openTechForm()') : '')
+  return pageHead('ทีมช่าง', `${all.length} คน · ${teams[currentUser.team] || teams.T1}`, canManageTeam(currentUser) ? ibtn('send', 'ส่งหาทุกคน', 'openMsgForm()') + ibtn('plus', 'เพิ่มช่าง', 'openTechForm()') : '')
   + (all.length ? `<div class="list">${all.map(x => { const s = techStats(x.id);
     return `<div class="tcard" onclick="openTech('${x.id}')" role="button" tabindex="0">
       <div class="tc-h">${avatarHtml(x, 44)}<div class="tc-t"><b>${esc(x.name)}</b><small>${s.open ? `${s.open} งานเปิด` : 'ว่าง'} · เสร็จ ${s.done} งาน${s.avg ? ` · ★ ${num(s.avg)}` : ''}</small></div></div>
-      <div class="tc-f tc-f-wide">${skillTags(x) || '<span class="hint">ยังไม่ระบุความถนัด</span>'}</div></div>`; }).join('')}</div>` : empty('ยังไม่มีช่าง — กด + เพิ่มช่าง', 'team'));
+      <div class="tc-f tc-f-wide">${skillTags(x) || '<span class="hint">ยังไม่ระบุความถนัด</span>'}</div>
+      ${canManageTeam(currentUser) ? `<div class="row" onclick="event.stopPropagation()"><button class="btn sm" onclick="openMsgForm(['${x.id}'])">${ic('chat', 15, 2)}ส่งข้อความ</button>${x.email ? `<a class="btn sm" href="${teamsCall(x.email)}" target="_blank" rel="noopener">${ic('phone', 15, 2)}โทรผ่าน Teams</a>` : ''}</div>` : ''}</div>`; }).join('')}</div>` : empty('ยังไม่มีช่าง — กด + เพิ่มช่าง', 'team'));
+}
+// ลิงก์เปิดการโทรใน Microsoft Teams ไปหาช่างตามอีเมลที่ลงระบบ
+const teamsCall = email => `https://teams.microsoft.com/l/call/0/0?users=${encodeURIComponent(email)}`;
+/* ส่งข้อความถึงช่าง: ids = รายคน · ไม่ส่ง = ทุกคน · ช่างเห็นเป็นแชท (แจ้งเตือนสีแดง) ตอบกลับไม่ได้ในนี้ */
+let msgTo = 'all';
+function openMsgForm(ids) {
+  if (!canManageTeam(currentUser)) return;
+  msgTo = ids || 'all';
+  const label = ids ? esc(users[ids[0]]?.name || '') : `ช่างทุกคน (${techs().length} คน)`;
+  openModal(`<div class="mh"><h3>ส่งข้อความ</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0">ถึง: ${label}</p>
+    <label class="fl">ข้อความ <em>*</em><textarea id="msgText" rows="4" maxlength="500" placeholder="เช่น วันนี้ให้ไปชั้น 3 ก่อน 10 โมง"></textarea></label>
+    <div class="err" id="msgErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="sendTeamMsg()">ส่ง</button></div>`);
+}
+async function sendTeamMsg() {
+  const text = $('msgText').value.trim();
+  if (!text) { $('msgErr').textContent = 'กรุณาพิมพ์ข้อความ'; return; }
+  if (!await call('/team/message', { to: msgTo, text }, 'msgErr')) return;
+  closeModal(); toast('ส่งข้อความแล้ว');
 }
 function openTech(id) { pushSheet({ t: 'tech', id }); }
 /* หน้าข้อมูลช่าง/บริษัทลูกค้า: ส่วนต่าง ๆ เป็นแท็บ (จำแท็บตามรหัส) */
