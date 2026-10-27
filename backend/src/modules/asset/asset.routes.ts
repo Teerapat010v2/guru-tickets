@@ -5,6 +5,7 @@ import { pool, audit } from '../../database/pool.ts';
 import { send, readJson } from '../../common/http.ts';
 import { currentUser } from '../../common/session.ts';
 import { cleanSpecs } from './asset.specs.ts';
+import { techMaCustomers } from './asset.scope.ts';
 
 export async function assetRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   // เครื่องตรวจสเปคส่งข้อมูลด้วยคีย์ของอุปกรณ์ (ไม่ต้องเข้าสู่ระบบ) — คีย์ 16 ไบต์เดาไม่ได้ และรับเฉพาะฟิลด์ที่กำหนด
@@ -24,6 +25,8 @@ export async function assetRoutes(req: http.IncomingMessage, res: http.ServerRes
     if (!isStaff(me)) return send(res, 403, { error: 'forbidden' });
     const b = await readJson(req), id = assetUrl[1] ?? null, clip = (v, n) => String(v ?? '').trim().slice(0, n);
     const type = String(b.type ?? ''), status = String(b.status ?? 'active'), name = clip(b.name, 100), customerId = String(b.customerId ?? '');
+    // ช่างเพิ่ม/แก้อุปกรณ์ได้เฉพาะบริษัทที่ตัวเองรับผิดชอบงาน MA
+    if (me.role === 'technician' && !(await techMaCustomers(pool, me.id)).includes(customerId)) return send(res, 403, { error: 'forbidden' });
     if (!['computer', 'laptop', 'printer', 'network', 'server', 'cctv', 'other'].includes(type)) return send(res, 400, { error: 'invalid_category' });
     if (!['active', 'repair', 'retired'].includes(status)) return send(res, 400, { error: 'invalid_status' });
     if (!name) return send(res, 400, { error: 'invalid_name' });

@@ -5,6 +5,7 @@ import { pool } from '../../database/pool.ts';
 import { send } from '../../common/http.ts';
 import { scopeOf, currentUser } from '../../common/session.ts';
 import { PHOTO_ID } from '../photo/photo.service.ts';
+import { techMaCustomers } from '../asset/asset.scope.ts';
 
 export async function stateRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   // ข้อมูลทั้งหมดที่ผู้ใช้คนนี้มีสิทธิ์เห็น ในรูปแบบเดียวกับที่หน้าเว็บ (js/app.js) ใช้ — โหลดใหม่หลังทุกการกระทำ
@@ -64,7 +65,9 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       };
     });
     // บริษัทที่เห็นได้: หัวหน้าทีม/ผู้ดูแลเห็นทั้งหมด · ช่างเห็นเฉพาะที่มีงานของตัวเอง · ลูกค้าเห็นบริษัทตัวเอง
-    const seeCust = new Set(isManager(me) ? cs.rows.map(c => c.id) : me.role === 'customer' ? [me.customer_id] : tks.map(t => t.customer_id));
+    // ช่าง: บริษัทที่มีงานของตัวเอง + บริษัทที่รับผิดชอบงาน MA (เห็นอุปกรณ์ได้เฉพาะกลุ่มหลัง)
+    const maCust = me.role === 'technician' ? await techMaCustomers(pool, me.id) : [];
+    const seeCust = new Set(isManager(me) ? cs.rows.map(c => c.id) : me.role === 'customer' ? [me.customer_id] : [...tks.map(t => t.customer_id), ...maCust]);
     const sites = by(ss.rows.filter(s => seeCust.has(s.customer_id)), 'customer_id');
     const customers = Object.fromEntries(cs.rows.filter(c => seeCust.has(c.id)).map(c => [c.id, {
       id: c.id, name: c.name, contract: c.contract, contact: c.contact ?? '', phone: c.phone ?? '', email: c.email ?? '',
@@ -112,7 +115,9 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     try {
       const cols = 'id, customer_id as customer, site_id as site, type, name, serial, used_by as "usedBy", status, note';
       // สเปคและคีย์ของเครื่องตรวจ: ทีมงานเท่านั้น (to_jsonb ไม่ทำให้ error ถ้ายังไม่ได้รัน migration 012)
-      if (isStaff(me)) assets = (await pool.query(`select ${cols}, to_jsonb(assets) -> 'specs' as specs, to_jsonb(assets) ->> 'specs_at' as "specsAt", to_jsonb(assets) ->> 'collect_key' as "collectKey" from assets where not removed order by customer_id, type, name`)).rows;
+      // ช่างเห็นเฉพาะอุปกรณ์ของบริษัทที่ตัวเองรับผิดชอบงาน MA · หัวหน้าทีม/ผู้ดูแลเห็นทุกบริษัท
+      if (isStaff(me)) assets = (await pool.query(`select ${cols}, to_jsonb(assets) -> 'specs' as specs, to_jsonb(assets) ->> 'specs_at' as "specsAt", to_jsonb(assets) ->> 'collect_key' as "collectKey" from assets where not removed and ($1::text[] is null or customer_id = any($1)) order by customer_id, type, name`,
+        [me.role === 'technician' ? maCust : null])).rows;
       else if (me.role === 'customer' && me.approver) assets = (await pool.query(`select ${cols} from assets where customer_id = $1 and not removed order by type, name`, [me.customer_id])).rows;
     } catch (err) { if (err.code !== '42P01') throw err; }
     // ตาราง MA ที่ตั้งให้ช่างคนนี้ประจำ: บอกว่าเดือนนี้ไปแล้วหรือยังและครั้งถัดไปวันไหน

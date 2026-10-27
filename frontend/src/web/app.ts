@@ -523,6 +523,7 @@ function homeTech(u) {
   const doneMonth = historyRows(u).filter(x => monthKey(x.report.at) === monthKey(new Date())).length;
   return pageHead(`สวัสดี ${u.name}`, teams[u.team], '', { tools: false })
   + `<div class="kpis tech-kpis"><div class="kpi"><b>${todo}</b><span>ต้องทำ</span></div><div class="kpi"><b>${todayN}</b><span>นัดวันนี้</span></div><div class="kpi"><b>${doneMonth}</b><span>เสร็จเดือนนี้</span></div></div>`
+  + `<button class="mcard" onclick="openDevices()"><i>${ic('tool', 22, 1.8)}</i><div><b>อุปกรณ์ลูกค้า</b><small>${devCompanies(u).length} บริษัท MA ที่คุณรับผิดชอบ</small></div>${ic('right', 18, 2)}</button>`
   + (m ? `<button class="mcard" onclick="goTab('mission')"><i>${ic('pin', 22, 1.8)}</i><div><b>ภารกิจที่กำลังทำ</b><small>${MISSION_LABEL[m.status]}</small></div>${ic('right', 18, 2)}</button>` : '')
   + (() => { const a = mine.filter(x => x.assignee === u.id && isOpen(x)).sort(byPriority), pl = plannedTickets(u);
     const panes = [{ k: 'jobs', l: 'งานที่ได้รับมอบหมาย', n: a.length, body: a.length ?`<div class="card">${a.slice(0, 3).map(x => `<button class="trow" onclick="openTicket('${x.id}')">${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small>${TYPE_LABEL[typeOf(x)]} · ${x.mode === 'remote' ? 'รีโมท' : esc(siteLabel(x))} · ${STATUS_LABEL[x.status]}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div><button class="btn sm" onclick="goTab('tickets')">ดูทั้งหมด ›</button>` : empty('ไม่มีงานที่ได้รับมอบหมาย') },
@@ -566,6 +567,7 @@ function homeLead(u) {
   + '<div class="hm-main">' + tiles([
       { icon: 'pin', label: 'ติดตามช่าง', fn: "goTab('mission')" },
       { icon: 'building', label: 'ลูกค้า', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
+      { icon: 'tool', label: 'อุปกรณ์ลูกค้า', sub: `${assets.length} เครื่อง`, fn: 'openDevices()' },
       { icon: 'chart', label: 'สรุปผล', sub: `${done7.length} งาน · 7 วัน`, fn: "rpt.view='summary';goTab('reports')" }])
   + (() => { const q = tickets.filter(t => t.status === 'new' && !t.assignee).sort(byPriority);   // งานรอมอบหมาย: แค่บอกว่าทำอะไรที่ไหน
     return `<div class="sec-h"><h2>ยังไม่มอบหมาย${q.length ? ` <span class="cnt hot">${q.length}</span>` : ''}</h2>${q.length ? `<button onclick="goTab('tickets');setFilter('new')">ดูทั้งหมด ›</button>` : ''}</div>`
@@ -586,6 +588,7 @@ function homeAdmin(u) {
   + '<div class="hm-main">' + tiles([
       { icon: 'team', label: 'ผู้ใช้และสิทธิ์', sub: `${Object.keys(users).length} คน`, fn: "goTab('users')" },
       { icon: 'building', label: 'ลูกค้า', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
+      { icon: 'tool', label: 'อุปกรณ์ลูกค้า', sub: `${assets.length} เครื่อง`, fn: 'openDevices()' },
       { icon: 'chart', label: 'รายงาน', fn: "rpt.view='summary';goTab('reports')" }])
   + workSection(u) + '</div><div class="hm-side">'
   + fold('a-plan', 'ปฏิทินงาน', calHtml(plannedTickets(u)), { count: plannedTickets(u).length, open: true })
@@ -1938,7 +1941,7 @@ function openModal(html) {
   syncHistory();
 }
 function closeModal() {
-  if (modalLock) return;   // หน้าต่าง "ต้องส่งอีเมลยืนยัน" ปิดไม่ได้จนกว่าจะกดส่ง
+  if (modalLock) return; devCid = null;   // หน้าต่าง "ต้องส่งอีเมลยืนยัน" ปิดไม่ได้จนกว่าจะกดส่ง
   stopVoice(); $('modal').classList.remove('open'); $('modal').setAttribute('aria-hidden', 'true'); syncHistory();
   if (modalReturn?.isConnected) modalReturn.focus({ preventScroll: true }); modalReturn = null;
   setTimeout(mailGateSoon, 400);
@@ -2492,7 +2495,23 @@ async function runMaNow() { try { const d = await api('/ma-schedules/run', {}); 
 const ASSET_TYPES = [['computer', 'คอมพิวเตอร์ตั้งโต๊ะ'], ['laptop', 'โน้ตบุ๊ก'], ['printer', 'เครื่องพิมพ์'], ['network', 'อุปกรณ์เครือข่าย'], ['server', 'เซิร์ฟเวอร์'], ['cctv', 'กล้องวงจรปิด'], ['other', 'อื่น ๆ']];
 const ASSET_STATUS = { active: 'ใช้งานอยู่', repair: 'ซ่อม', retired: 'เลิกใช้' };
 let invType = 'all';
-function setInvType(k) { invType = k; if (sheetStack.length) renderSheet(); else openInventory(); }
+function setInvType(k) { invType = k; if (sheetStack.length) renderSheet(); else if (devCid) openDevicesOf(devCid); else openInventory(); }
+/* อุปกรณ์ลูกค้า: หัวหน้าทีม/ผู้ดูแลเห็นทุกบริษัท · ช่างเห็นเฉพาะบริษัทที่ตัวเองรับผิดชอบงาน MA (server ส่งมาให้เท่านั้น) — เลือกบริษัท → รายการอุปกรณ์ (สแกน QR เพิ่ม/อัปเดตได้) */
+let devCid = null;
+const devCompanies = u => Object.values(customers).filter(c => canSeeCompany(u, c.id)).sort((a, b) => a.name.localeCompare(b.name, 'th'));
+function openDevices() {
+  const u = currentUser; if (!isStaff(u)) return;
+  devCid = null;
+  const list = devCompanies(u);
+  openModal(`<div class="mh"><h3>อุปกรณ์ลูกค้า</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 8px">${isManager(u) ? 'ทุกบริษัท' : 'เฉพาะบริษัทที่คุณรับผิดชอบงาน MA'} · เลือกบริษัทเพื่อดูอุปกรณ์ที่สแกนเข้าระบบ</p>
+    ${list.length ? `<div class="card">${list.map(c => { const n = assets.filter(a => a.customer === c.id).length; return `<button class="trow" onclick="openDevicesOf('${c.id}')"><div class="tr-m"><b>${esc(c.name)}</b><small>${n ? n + ' เครื่อง' : 'ยังไม่มีอุปกรณ์'}${c.contract === 'ma' ? ' · MA' : ''}</small></div>${ic('right', 16, 2)}</button>`; }).join('')}</div>` : empty('ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ', 'building')}`);
+}
+function openDevicesOf(cid) {
+  const c = customers[cid]; if (!c || !canSeeCompany(currentUser, cid)) return;
+  devCid = cid;
+  openModal(`<div class="mh"><button class="ibtn" onclick="openDevices()" aria-label="กลับไปรายชื่อบริษัท">${ic('back', 18, 2)}</button><h3>${esc(c.name)}</h3>${xbtn()}</div>${invList(cid, true)}`);
+}
 // คำแนะนำจากสเปคที่เครื่องส่งมา: อายุ 6 ปีขึ้นไปควรเปลี่ยน · Windows 10 / RAM ต่ำกว่า 8 GB / ฮาร์ดดิสก์ HDD ควรอัปเกรด
 function advice(x) {
   if (!x.specs) return ['ยังไม่มีข้อมูลสเปค', ''];
@@ -2521,6 +2540,7 @@ function invList(cid, edit) {
 /* สแกน QR จากโปรแกรมบนเครื่องลูกค้า — 2 แบบ: (1) asset-collector/collect.ps1: {key, specs} บันทึกลงอุปกรณ์ที่มีคีย์ (2) โปรแกรมบันทึกสเปค (pcinfo): {v:1, kind, specs} ไม่มีคีย์
    = ลงทะเบียนเครื่องใหม่ในบริษัทที่เปิดรายการอยู่ (cid) หรืออัปเดตเครื่องเดิมถ้า Serial ตรงกัน */
 async function openScan(cid) {
+  const back = devCid;
   if (!isStaff(currentUser)) return;
   openModal(`<div class="mh"><h3>สแกนคิวอาร์เครื่องลูกค้า</h3>${xbtn()}</div><video id="qrv" playsinline muted style="width:100%;border-radius:12px;background:#000"></video><p class="hint" id="qrMsg">กำลังเปิดกล้อง…</p>`);
   try {
@@ -2538,20 +2558,21 @@ async function openScan(cid) {
       if (!fromTool && !(p?.key && p.specs)) return;
       stop();
       if (fromTool) return registerScan(cid, p);
-      try { await api('/assets/collect', p); await loadState(); closeModal(); toast('บันทึกสเปคแล้ว'); renderAll(); } catch (e) { toast(e.message); }
+      try { await api('/assets/collect', p); await loadState(); closeModal(); toast('บันทึกสเปคแล้ว'); renderAll(); if (back) openDevicesOf(back); } catch (e) { toast(e.message); }
     }, 250);
   } catch { $('qrMsg').textContent = 'เปิดกล้องไม่ได้ — อนุญาตกล้องให้เว็บนี้ (ต้องเปิดผ่าน https หรือ localhost)'; }
 }
 async function registerScan(cid, p) {
+  const back = devCid;
   const sn = String(p.specs.serial || '').trim().toLowerCase(), found = sn && assets.find(a => (a.serial || '').trim().toLowerCase() === sn && a.collectKey);
   if (!found) { closeModal(); return openAssetForm(cid, '', p); }
   try {
     await api('/assets/collect', { key: found.collectKey, specs: p.specs }); await loadState(); closeModal();
-    toast(`อัปเดตสเปค ${found.name} แล้ว${found.customer !== cid ? ` (เครื่องนี้อยู่ในบริษัท ${custName(found.customer)})` : ''}`, 5000); renderAll();
+    toast(`อัปเดตสเปค ${found.name} แล้ว${found.customer !== cid ? ` (เครื่องนี้อยู่ในบริษัท ${custName(found.customer)})` : ''}`, 5000); renderAll(); if (back) openDevicesOf(back);
   } catch (e) { toast(e.message); }
 }
 /* Contact Person ดูรายการอุปกรณ์ของบริษัทตัวเอง (ดูอย่างเดียว) */
-function openInventory() { const cid = currentUser.customer; openModal(`<div class="mh"><h3>อุปกรณ์ของบริษัท</h3>${xbtn()}</div>${invList(cid, false)}`); }
+function openInventory() { devCid = null; const cid = currentUser.customer; openModal(`<div class="mh"><h3>อุปกรณ์ของบริษัท</h3>${xbtn()}</div>${invList(cid, false)}`); }
 let scanPre = null;   // {kind, specs} จาก QR ที่สแกน — ใช้เติมฟอร์มและแนบสเปคตอนบันทึกเครื่องใหม่
 function openAssetForm(cid, id, pre = null) {
   if (!isStaff(currentUser)) return;
@@ -2572,20 +2593,22 @@ function openAssetForm(cid, id, pre = null) {
     <div class="row end">${x ? `<button class="btn ghost-red ${asArm === x.id ? 'primary' : ''}" onclick="delAsset('${cid}', '${x.id}')">${asArm === x.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ'}</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveAsset('${cid}', '${x?.id || ''}')">บันทึก</button></div>`);
 }
 async function saveAsset(cid, id) {
+  const back = devCid;
   const body: any = { customerId: cid, type: $('asType').value, name: $('asName').value.trim(), usedBy: $('asUser').value.trim(), serial: $('asSerial').value.trim(), siteId: $('asSite').value, status: $('asStatus').value, note: $('asNote').value.trim() };
   if (!body.name) { $('asErr').textContent = 'กรุณากรอกยี่ห้อ / รุ่น'; return; }
   if (!id && scanPre) body.specs = scanPre.specs;
   if (!await call(id ? `/assets/${id}` : '/assets', body, 'asErr')) return;
-  scanPre = null; closeModal(); toast(body.specs ? 'บันทึกอุปกรณ์พร้อมสเปคแล้ว' : 'บันทึกแล้ว'); renderAll();
+  scanPre = null; closeModal(); toast(body.specs ? 'บันทึกอุปกรณ์พร้อมสเปคแล้ว' : 'บันทึกแล้ว'); renderAll(); if (back) openDevicesOf(back);
 }
 /* ลบแบบกดสองครั้ง: window.confirm ถูกบล็อกในหน้าต่างแอป จึงไม่ใช้ (เหมือน deleteMa) */
 let asArm = null;
 async function delAsset(cid, id) {
+  const back = devCid;
   const x = assets.find(a => a.id === id); if (!x) return;
   if (asArm !== id) { asArm = id; return openAssetForm(cid, id); }
   asArm = null;
   if (!await call(`/assets/${id}`, { ...x, customerId: cid, siteId: x.site || '', removed: true }, 'asErr')) return;
-  closeModal(); toast('ลบแล้ว'); renderAll();
+  closeModal(); toast('ลบแล้ว'); renderAll(); if (back) openDevicesOf(back);
 }
 /* พนักงานของบริษัท: บัญชีที่ใช้งานอยู่ (Contact Person = หัวหน้าพนักงาน / พนักงาน) + คำขอสมัครที่ยังรอContact Personยืนยัน */
 function staffPane(cid) {
