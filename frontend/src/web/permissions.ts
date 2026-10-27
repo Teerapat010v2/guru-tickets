@@ -73,7 +73,7 @@ function canSeeLocation(u, m) {
 function canSeeMissions(u) { return u.role === 'technician' || u.role === 'team_leader'; }
 function canSeeAudit(u) { return isManager(u); }
 function canSeeWorklog(u) { return isStaff(u); }
-function canAddWorklog(u, tk) { return u.role === 'technician' && tk.assignee === u.id; }
+function canAddWorklog(u, tk) { return isStaff(u) && tk.assignee === u.id; }
 function canManageUsers(u) { return u.role === 'admin'; }
 
 /* ตารางสิทธิ์สำหรับหน้าผู้ดูแล (สรุปจากกฎด้านบน) */

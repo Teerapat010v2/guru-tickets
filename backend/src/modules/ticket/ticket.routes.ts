@@ -81,8 +81,8 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
     }
     if (action === 'assign') {
       if (!canAssign(me, t)) return send(res, 403, { error: 'forbidden' });
-      // หัวหน้าทีมรับงานเองได้ (สร้างงานในปฏิทินให้ตัวเอง) · ที่เหลือต้องเป็นช่าง
-      const aid = String(body.assigneeId ?? ''), self = me.role === 'team_leader' && aid === me.id;
+      // หัวหน้าทีม/ผู้ดูแลรับงานเองได้ (สร้างงานในปฏิทินให้ตัวเอง) · ที่เหลือต้องเป็นช่าง
+      const aid = String(body.assigneeId ?? ''), self = isManager(me) && aid === me.id;
       const { rows: [tech] } = await pool.query(
         "select id, name, team from users where id = $1 and (role = 'technician' or $2::boolean) and removed = false", [aid, self]);
       if (!tech || !(self || canAssignTech(me, tech))) return send(res, 400, { error: 'invalid_assignee' });

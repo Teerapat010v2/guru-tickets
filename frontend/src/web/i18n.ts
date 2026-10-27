@@ -425,6 +425,55 @@ const EN = {
   '(ตั้งครั้งเดียว ระบบสร้างงานและมอบหมายช่างให้ทุกเดือน)': '(set once — the system creates and assigns the job every month)', 'ช่างประจำ': 'Regular technician', 'ตั้งครั้งเดียว ระบบสร้างงานและมอบหมายช่างให้อัตโนมัติทุกเดือน — แก้เมื่อมีการเปลี่ยนแปลงเท่านั้น': 'Set it once — the system creates the job and assigns the technician automatically every month. Edit only when something changes.', 'ตั้งเวลา MA ประจำ': 'Set the regular MA schedule', 'ตั้งเวลา MA ประจำแล้ว — ระบบสร้างงานให้ทุกเดือน': 'Regular MA schedule saved — the system creates the job every month', 'เพิ่มตารางอีกชุด (เช่น แยกตามสถานที่)': 'Add another schedule (e.g. per site)',
 };
 
+/* คำแปลของฟีเจอร์ใหม่: ปฏิทินสร้างงาน · คำเชิญ Outlook และตัวช่วย · อุปกรณ์ลูกค้า · แก้ไข/ลบงาน — ใช้ Object.assign เพื่อไม่ชนคีย์เดิม (ค่าที่ใส่ทีหลังชนะ) */
+Object.assign(EN, {
+  /* สร้างงานจากปฏิทิน */
+  'สร้างงานในปฏิทิน': 'Create a job in the calendar', 'ประเภทงาน': 'Job type', 'งาน MA': 'MA job', 'งานบริการ': 'Service job', 'ประเภทปัญหา': 'Problem type',
+  'เลือกวันที่': 'Choose a date', 'เลือกเวลาเริ่มและถึง': 'Choose the start and end time', 'เวลาถึงต้องหลังเวลาเริ่ม': 'The end time must be after the start time',
+  'กรุณาเลือกสถานที่': 'Please choose a site', 'กรุณาเลือกประเภทปัญหา': 'Please choose a problem type', 'กรุณาเลือกประเภท': 'Please choose a type', 'กรุณากรอกหัวข้อ': 'Please enter a subject',
+  'ตัวเอง': 'Myself',
+  /* คำเชิญนัดหมาย Outlook */
+  'ส่งคำเชิญนัดหมายเข้า Outlook': 'Send the appointment invitation to Outlook', '· มอบหมายให้': '· assigned to',
+  '· ยังไม่มีวันเวลา (จะเปิดเป็นร่างอีเมลแจ้งผู้รับผิดชอบ)': '· no date or time yet (opens as an email draft telling the responsible person)',
+  'ระบบเขียนข้อความภาษาอังกฤษให้ — ผู้รับ:': 'The system writes the message in English for you — recipients:',
+  '(สำเนา Support) ตรวจแล้วกดส่งใน Outlook เอง': '(Support in copy). Check it, then press Send in Outlook yourself',
+  'ข้าม': 'Skip', 'เปิดใน Outlook': 'Open in Outlook', 'เปิดใน Outlook เว็บ': 'Open in Outlook on the web', 'อีเมลธรรมดา': 'Plain email', 'ติดตั้งตัวช่วย': 'Install the helper',
+  'Outlook ไม่ตอบสนอง': 'Outlook is not responding', 'Outlook เว็บ': 'Outlook on the web',
+  'เครื่องนี้ยังไม่ได้ติดตั้งตัวช่วย Outlook (หรือเบราว์เซอร์ไม่ได้รับอนุญาตให้เปิดโปรแกรม — ถามอนุญาตแล้วให้กด "เปิด" และติ๊ก "จำไว้") ใช้ Outlook เว็บได้ทันที ไม่ต้องติดตั้งอะไร (ต้องล็อกอินอีเมลบริษัทในเบราว์เซอร์) หรือติดตั้งตัวช่วยเพื่อเปิดในแอป Outlook โดยตรง':
+    'This computer does not have the Outlook helper (or the browser has not been allowed to open programs — when it asks, press "Open" and tick "Remember"). You can use Outlook on the web right away without installing anything (sign in to your company email in the browser), or install the helper to open directly in the Outlook app.',
+  'เปิด Outlook ไม่ได้': 'Cannot open Outlook',
+  'Outlook ไม่ตอบสนองภายใน 12 วินาที: เครื่องนี้อาจยังไม่ได้ติดตั้งตัวช่วย Outlook (ใช้กับ Outlook แบบ Desktop) หรือเบราว์เซอร์ยังไม่ได้รับอนุญาตให้เปิดโปรแกรม (ถามแล้วให้กด "เปิด" และติ๊ก "จำไว้") — ใช้ Outlook เว็บไปก่อนได้ หรือติดตั้งตัวช่วย (ครั้งเดียว) แล้วกด "ส่งอีเมลยืนยัน" อีกครั้ง':
+    'Outlook did not respond within 12 seconds: this computer may not have the Outlook helper yet (it works with the desktop Outlook), or the browser has not been allowed to open programs (when it asks, press "Open" and tick "Remember"). You can use Outlook on the web for now, or install the helper (once) and press "Send confirmation email" again.',
+  'Outlook เปิดร่างแล้ว': 'Outlook opened the draft', 'ใช้ Outlook เว็บ': 'Use Outlook on the web',
+  'ติดตั้งตัวช่วย Outlook': 'Install the Outlook helper',
+  'ดาวน์โหลดไฟล์ install-guru-outlook.cmd แล้ว — เปิดไฟล์นั้นหนึ่งครั้ง (ถ้าเบราว์เซอร์หรือ Windows ถาม ให้เลือกเก็บ/อนุญาต) หน้านี้จะตรวจเองเมื่อติดตั้งเสร็จ ไม่ต้องกดอะไรอีก':
+    'Downloaded install-guru-outlook.cmd — open that file once (if the browser or Windows asks, choose keep/allow). This page checks by itself when the installation finishes, so there is nothing else to press.',
+  'กำลังรอการติดตั้ง…': 'Waiting for the installation…',
+  'ยังไม่พบการติดตั้ง — เปิดไฟล์ที่ดาวน์โหลดแล้วลองใหม่ที่หน้า "ฉัน" › ตัวช่วย Outlook': 'Installation not found yet — open the downloaded file, then try again under "Me" › Outlook helper',
+  'ทำต่อ': 'Continue', 'ตกลง': 'OK', 'กำลังตรวจตัวช่วย Outlook…': 'Checking the Outlook helper…', 'กำลังเปิด Outlook…': 'Opening Outlook…',
+  'แตะเพื่อตรวจ และติดตั้งให้อัตโนมัติถ้ายังไม่มี': 'Tap to check; it installs automatically if missing',
+  'ดาวน์โหลดตัวติดตั้งไม่สำเร็จ ลองใหม่อีกครั้ง': 'Could not download the installer, please try again', 'ไม่พบอีเมลผู้รับของงานนี้': 'No recipient email found for this job',
+  /* อุปกรณ์ลูกค้า */
+  'อุปกรณ์ลูกค้า': 'Customer devices', 'เลือกบริษัทเพื่อดูอุปกรณ์ที่สแกนเข้าระบบ': 'choose a company to see the devices scanned into the system',
+  'เฉพาะบริษัทที่คุณรับผิดชอบงาน MA': 'Only companies where you handle the MA work', 'ยังไม่มีอุปกรณ์': 'No devices yet', 'กลับไปรายชื่อบริษัท': 'Back to the company list',
+  'ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ': 'You have no MA companies yet',
+  'ใช้งานได้ดี': 'In good shape', 'ควรอัปเกรด': 'Consider upgrading', 'ยังไม่มีข้อมูลสเปค': 'No spec data yet',
+  'สเปคเครื่อง': 'Machine specs', 'รุ่น': 'Model', 'ชื่อเครื่อง': 'Computer name', 'คะแนนสุขภาพ': 'Health score', 'ระบบปฏิบัติการ': 'Operating system', 'เปิดเครื่องล่าสุด': 'Last boot', 'ปีที่ผลิต': 'Year made',
+  'ดิสก์': 'Disks', 'สถานะ': 'Status', 'หมายเหตุ': 'Note', 'เช่น Dell OptiPlex 3080': 'e.g. Dell OptiPlex 3080', 'เพิ่มอุปกรณ์': 'Add device', 'สแกนคิวอาร์': 'Scan QR',
+  'สแกนคิวอาร์เครื่องลูกค้า': 'Scan the customer computer QR', 'กำลังเปิดกล้อง…': 'Opening the camera…', 'เปิดกล้องไม่ได้ — อนุญาตกล้องให้เว็บนี้ (ต้องเปิดผ่าน https หรือ localhost)': 'Cannot open the camera — allow the camera for this site (needs https or localhost)',
+  'บันทึกสเปคแล้ว': 'Specs saved', 'บันทึกอุปกรณ์พร้อมสเปคแล้ว': 'Device saved with its specs', 'บันทึกแล้ว': 'Saved', 'ลบแล้ว': 'Deleted',
+  /* หน้างาน: แก้ไข / ลบ / ส่งเมล */
+  'แก้ไข / จัดการงาน': 'Edit / manage job', 'แก้ไขรายละเอียดงาน': 'Edit job details', 'แก้ไขงาน': 'Edit job', 'แก้ไข': 'Edit', 'ลบ': 'Delete', 'ลบงาน': 'Delete job', 'ส่งเมล': 'Send email',
+  'ส่งเมลแจ้งเตือนอีกครั้ง': 'Send the notification email again', 'วางแผนวันและเวลา': 'Plan date and time', 'แก้ไขวันและเวลา': 'Change date and time', 'ย้ายผู้รับผิดชอบ': 'Reassign',
+  'เปลี่ยนเป็นรีโมท': 'Switch to remote', 'เปลี่ยนเป็นลงพื้นที่': 'Switch to on-site',
+  'งาน MA ใช้หัวข้อที่ขึ้นต้นด้วย "ตรวจเช็ก MA" — ถ้าลบคำนี้ออก ระบบจะไม่ถือเป็นงาน MA': 'MA jobs use a subject starting with "ตรวจเช็ก MA" — if you remove it, the system will not treat this as an MA job',
+  'ลบถาวร: ข้อความแชท ประวัติ รูป และ Work log ของงานนี้จะหายไปทั้งหมด ย้อนกลับไม่ได้ (บันทึกการลบเก็บไว้ในบันทึกตรวจสอบ)': 'Permanent delete: the chat, history, photos and work log of this job will all be removed and cannot be restored (the deletion is kept in the audit log)',
+  'งาน MA: เดือนนี้ระบบจะไม่สร้างงานนี้ใหม่เอง': 'MA job: the system will not recreate this job by itself this month', 'ลบงานถาวร': 'Delete job permanently',
+  'ลบไม่ได้ — งานนี้มีใบรายงานแล้ว (เป็นหลักฐานที่ส่งลูกค้า)': 'Cannot delete — this job already has a service report (it is evidence sent to the customer)',
+  'งานถูกแก้ไข': 'Job edited', 'งานถูกลบ': 'Job deleted', 'วางแผน': 'Plan', 'รีโมท': 'Remote',
+  'ตัวเก็บสเปคอัตโนมัติ': 'Automatic spec collector',
+  'คัดลอกคำสั่งนี้ไปรันใน PowerShell บนเครื่องนี้ จะขึ้น QR ให้ช่างสแกนด้วยปุ่มสแกนคิวอาร์ในหน้านี้': 'Copy this command and run it in PowerShell on this computer. A QR code appears for the technician to scan with the Scan QR button on this page.',
+});
 /* คำสั้นแปลเฉพาะทั้งก้อน · ส่วนที่ประกอบจากตัวเลข ("5 งาน" "2 วัน") ใช้กฎด้านล่างแทน */
 for (const k of Object.keys(EN)) if (k.replace(/[^฀-๿]/g, '').length <= 5) WHOLE_ONLY.add(k);
 const RULES = [
@@ -439,6 +488,17 @@ const RULES = [
   [/(\d+) งาน/g, '$1 jobs'], [/(\d+) คน/g, '$1 people'], [/(\d+) วัน/g, '$1 days'], [/(\d+) ชม\./g, '$1 h'], [/(\d+) นาที(?!ที่)/g, '$1 min'],
   [/(\d+) รูป/g, '$1 photos'], [/(\d+) ดาว/g, '$1 stars'], [/(\d+) โน้ต/g, '$1 notes'], [/(\d+) สถานที่/g, '$1 sites'], [/(\d+) บริษัทลูกค้า/g, '$1 customer companies'],
 ];
+/* กฎของข้อความที่ประกอบจากตัวเลข/ชื่อ ในฟีเจอร์ใหม่ */
+RULES.push(
+  [/(\d+) เครื่อง/g, '$1 devices'], [/(\d+) บริษัท MA ที่คุณรับผิดชอบ/g, '$1 MA companies you handle'],
+  [/ควรเปลี่ยนเครื่อง · อายุ (\d+) ปี/g, 'Replace soon · $1 years old'], [/ควรตรวจเช็ก · คะแนนสุขภาพ (\d+)/g, 'Needs a check · health score $1'],
+  [/อัปเดตสเปค (.+?) แล้ว/g, 'Updated the specs of $1'], [/\(เครื่องนี้อยู่ในบริษัท /g, '(this device belongs to '],
+  [/ตัวเอง \(/g, 'Myself ('], [/ลบ (T-\d+)\?/g, 'Delete $1?'], [/แก้ไข (T-\d+)/g, 'Edit $1'],
+  [/ช่าง (.+?) จะได้รับแจ้งว่างานถูกลบ/g, 'Technician $1 will be told the job was deleted'], [/ลบงาน (T-\d+) แล้ว/g, 'Deleted job $1'],
+  [/สร้างงาน (T-\d+) ในปฏิทินแล้ว/g, 'Created job $1 in the calendar'], [/— งาน (T-\d+) ถูกสร้างไว้แล้ว แก้วันหรือผู้รับผิดชอบได้ในหน้างาน/g, '— job $1 was already created; fix the date or assignee on the job page'],
+  [/ติดตั้งตัวช่วย Outlook แล้ว \(รุ่น (\d+)\)/g, 'Outlook helper installed (version $1)'], [/ตัวช่วย Outlook ติดตั้งแล้ว \(รุ่น (\d+)\) ใช้งานได้/g, 'Outlook helper is installed (version $1) and ready'],
+  [/ติดตั้งแล้ว — แตะเพื่อตรวจ\/อัปเดต \(รุ่น (\d+)\)/g, 'Installed — tap to check/update (version $1)'],
+);
 /* คีย์ยาวก่อน เพื่อไม่ให้คำสั้นไปตัดคำยาว */
 const EN_KEYS = Object.keys(EN).filter(k => !WHOLE_ONLY.has(k)).sort((a, b) => b.length - a.length);
 const EN_RE = new RegExp(EN_KEYS.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');

@@ -342,21 +342,21 @@ function actionLabel(tk, to) {
 function actionsFor(u, tk) {
   const acts = [];
   if (u.role === 'customer' && isOpen(tk)) acts.push({ label: 'ขอเลื่อนนัด', short: 'เลื่อนนัด', fn: `openReschedule('${tk.id}')`, primary: false, icon: 'clock' });
-  if (isManager(u) && tk.status !== 'closed') acts.push({ label: tk.plan ? 'แก้ไขวันและเวลา' : 'วางแผนวันและเวลา', short: 'วางแผน', fn: `openPlan('${tk.id}')`, primary: false, icon: 'clock' });
-  if (canAssign(u, tk)) acts.push({ label: tk.assignee ? 'ย้ายผู้รับผิดชอบ' : 'มอบหมายช่าง', short: 'มอบหมาย', fn: `openAssign('${tk.id}')`, primary: !tk.assignee, icon: 'user' });
+  if (isManager(u) && tk.status !== 'closed') acts.push({ label: tk.plan ? 'แก้ไขวันและเวลา' : 'วางแผนวันและเวลา', short: 'วางแผน', fn: `openPlan('${tk.id}')`, primary: false, icon: 'clock', manage: true });
+  if (canAssign(u, tk)) acts.push({ label: tk.assignee ? 'ย้ายผู้รับผิดชอบ' : 'มอบหมายช่าง', short: 'มอบหมาย', fn: `openAssign('${tk.id}')`, primary: !tk.assignee, icon: 'user', manage: true });
   if (isStaff(u) && tk.status !== 'closed' && (isManager(u) || tk.assignee === u.id)) {
     const to = tk.mode === 'remote' ? 'ลงพื้นที่' : 'รีโมท';
-    acts.push({ label: `เปลี่ยนเป็น${to}`, short: to, fn: `setMode('${tk.id}', '${tk.mode === 'remote' ? 'onsite' : 'remote'}')`, primary: false, icon: tk.mode === 'remote' ? 'car' : 'globe' });
+    acts.push({ label: `เปลี่ยนเป็น${to}`, short: to, fn: `setMode('${tk.id}', '${tk.mode === 'remote' ? 'onsite' : 'remote'}')`, primary: false, icon: tk.mode === 'remote' ? 'car' : 'globe', manage: isManager(u) });
   }
   if (canSignOff(u, tk) && u.role === 'technician') acts.push({ label: 'ให้ลูกค้าเซ็นรับงานบนเครื่องนี้', short: 'ให้ลูกค้าเซ็น', fn: `openSignOff('${tk.id}')`, primary: true, icon: 'pen' });
-  if (isManager(u) && tk.status !== 'closed') acts.push({ label: 'แก้ไขงาน', short: 'แก้ไข', fn: `openTicketEdit('${tk.id}')`, primary: false, icon: 'pen' });
+  if (isManager(u) && tk.status !== 'closed') acts.push({ label: 'แก้ไขรายละเอียดงาน', short: 'แก้ไข', fn: `openTicketEdit('${tk.id}')`, primary: false, icon: 'pen', manage: true });
   if (isManager(u) && tk.assignee) acts.push({ label: 'ส่งเมลแจ้งเตือนอีกครั้ง', short: 'ส่งเมล', fn: `offerInvite('${tk.id}')`, primary: false, icon: 'send' });
   (STATUS_FLOW[tk.status] || []).filter(to => canTransition(u, tk, to)).forEach(to => {
     const forward = to === 'resolved' || (to === 'in_progress' && ['assigned', 'pending'].includes(tk.status));
     const icon = to === 'pending' ? 'pause' : to === 'resolved' ? 'doc' : forward ? 'check' : 'undo';
     acts.push({ label: actionLabel(tk, to), short: to === 'resolved' ? 'ทำเสร็จ' : actionLabel(tk, to), fn: `requestTransition('${tk.id}','${to}')`, primary: forward, icon });
   });
-  if (isManager(u) && !tk.report) acts.push({ label: 'ลบงาน', short: 'ลบ', fn: `openTicketDelete('${tk.id}')`, primary: false, icon: 'trash' });
+  if (isManager(u) && !tk.report) acts.push({ label: 'ลบงาน', short: 'ลบ', fn: `openTicketDelete('${tk.id}')`, primary: false, icon: 'trash', manage: true });
   return acts;
 }
 function quickFor(u, tk) {
@@ -1469,7 +1469,9 @@ function ticketSheet(id) {
   if (!tk || !canSeeTicket(u, tk)) return [id, `<div class="card">${empty('ไม่พบงานนี้', 'search')}<p class="hint" style="text-align:center">(ระบบตอบ 404 แทน 403 เพื่อไม่ให้รู้ว่างานนี้มีอยู่)</p></div>`];
   const cat = CATEGORIES[tk.category] || CATEGORIES.other, cust = u.role === 'customer';
   const m = missionOf(tk);
-  const acts = actionsFor(u, tk);
+  const all = actionsFor(u, tk), vis = all.filter(a => !a.manage || a.primary);
+  const menuAct = all.some(a => a.manage) && isManager(u) ? { label: 'แก้ไข / จัดการงาน', short: 'แก้ไข', fn: `openTicketMenu('${tk.id}')`, primary: false, icon: 'pen' } : null;
+  const acts = menuAct ? [...vis.filter(a => a.manage), menuAct, ...vis.filter(a => !a.manage)] : all;
   const seen = tk.comments.filter(c => canSeeComment(u, c));
   const msgs = seen.map(c => {
     const mine = c.by === u.id, staff = users[c.by] ? isStaff(users[c.by]) : false;
@@ -1501,7 +1503,7 @@ function ticketSheet(id) {
     <h3 class="tk-title">${esc(tk.subject)}</h3>
     <dl class="facts">
       <dt>ลูกค้า</dt><dd>${canSeeCompany(u, tk.customer) ? `<a class="lnk" onclick="openPartner('${tk.customer}')">${esc(custName(tk.customer))}</a>` : esc(custName(tk.customer))}</dd>
-      <dt>ผู้รับผิดชอบ</dt><dd>${tk.assignee ? (isManager(u) ? `<a class="lnk" onclick="openTech('${tk.assignee}')">${esc(nameOf(tk.assignee))}</a>` : esc(nameOf(tk.assignee))) : '<span class="prio-urgent">ยังไม่มอบหมาย</span>'}</dd>
+      <dt>ผู้รับผิดชอบ</dt><dd>${tk.assignee ? (isManager(u) && users[tk.assignee]?.role === 'technician' ? `<a class="lnk" onclick="openTech('${tk.assignee}')">${esc(nameOf(tk.assignee))}</a>` : esc(nameOf(tk.assignee))) : '<span class="prio-urgent">ยังไม่มอบหมาย</span>'}</dd>
       <dt>วันและเวลา</dt><dd>${tk.plan ? `${thDate(tk.plan.date)} · ${tk.plan.from}–${tk.plan.to} น.` : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>
     </dl>
     ${acts.length ? `<div class="row sq">${acts.map(a => `<button class="btn sqb ${a.primary ? 'primary' : ''}" onclick="${a.fn}" title="${esc(a.label)}" aria-label="${esc(a.label)}">${ic(a.icon, 22, 1.8)}<span>${esc(a.short || a.label)}</span></button>`).join('')}</div>`
@@ -1815,6 +1817,14 @@ async function savePlan(id, clear = false) {
   closeModal(); toast(clear ? 'ล้างแผนแล้ว' : 'บันทึกแผนแล้ว'); renderAll();
   if (!clear && tickets.find(x => x.id === id)?.assignee) offerInvite(id);
 }
+/* เมนูแก้ไขของหน้างาน (หัวหน้าทีม/ผู้ดูแล): รวมวางแผน · มอบหมาย · รีโมท/ลงพื้นที่ · แก้ไขรายละเอียด · ลบ ไว้ที่เดียว */
+function openTicketMenu(id) {
+  const tk = tickets.find(x => x.id === id); if (!tk || !isManager(currentUser)) return;
+  const rows = actionsFor(currentUser, tk).filter(a => a.manage);
+  if (!rows.length) return;
+  openModal(`<div class="mh"><h3>แก้ไข ${tk.id}</h3>${xbtn()}</div><p class="hint" style="margin:0 0 8px">${esc(tk.subject)}</p>
+    <div class="card">${rows.map(a => `<button class="trow" onclick="closeModal();${a.fn}"><i>${ic(a.icon, 20, 1.8)}</i><div class="tr-m"><b class="${a.icon === 'trash' ? 'prio-urgent' : ''}">${esc(a.label)}</b></div>${ic('right', 16, 2)}</button>`).join('')}</div>`);
+}
 /* แก้รายละเอียดงาน / ลบงาน (หัวหน้าทีม/ผู้ดูแล) · ส่งเมลแจ้งเตือนซ้ำใช้ offerInvite · ลบได้เฉพาะงานที่ยังไม่มีใบรายงาน (server ตรวจซ้ำ) */
 function openTicketEdit(id) {
   const tk = tickets.find(x => x.id === id), c = customers[tk?.customer];
@@ -2122,7 +2132,7 @@ function mailGateSoon() {
 /* ตัวช่วยเปิด Outlook: ติดตั้งครั้งเดียวต่อเครื่อง (ไม่ต้องเป็นผู้ดูแลระบบ) — ไฟล์ติดตั้งประกอบจาก /outlook-helper/outlook.ps1 + install.template.cmd */
 function helperModal(id) {
   openModal(`<div class="mh"><h3>เปิด Outlook ไม่ได้</h3>${modalLock ? '' : xbtn()}</div>
-    <p class="hint">ถ้า Outlook ยังไม่เปิดร่างอีเมล แสดงว่าเครื่องนี้ยังไม่ได้ติดตั้ง <b>ตัวช่วย Outlook</b> (ใช้กับ Outlook แบบ Desktop) ติดตั้งครั้งเดียว: กดปุ่มด้านล่าง เปิดไฟล์ที่ดาวน์โหลด แล้วกด "ส่งอีเมลยืนยัน" อีกครั้ง — เบราว์เซอร์อาจถามให้ยืนยัน ให้เลือกอนุญาตและติ๊ก "จำไว้"</p>
+    <p class="hint">Outlook ไม่ตอบสนองภายใน 12 วินาที: เครื่องนี้อาจยังไม่ได้ติดตั้งตัวช่วย Outlook (ใช้กับ Outlook แบบ Desktop) หรือเบราว์เซอร์ยังไม่ได้รับอนุญาตให้เปิดโปรแกรม (ถามแล้วให้กด "เปิด" และติ๊ก "จำไว้") — ใช้ Outlook เว็บไปก่อนได้ หรือติดตั้งตัวช่วย (ครั้งเดียว) แล้วกด "ส่งอีเมลยืนยัน" อีกครั้ง</p>
     <div class="row end"><button class="btn" onclick="markMailed('${id}')">Outlook เปิดร่างแล้ว</button><button class="btn" onclick="useOutlookWeb('${id}')">ใช้ Outlook เว็บ</button><button class="btn primary" onclick="installHelper()">ติดตั้งตัวช่วย Outlook</button></div>`);
 }
 /* ตัวช่วย Outlook: ตรวจว่าติดตั้งแล้วและเป็นรุ่นล่าสุดหรือยัง · ยังไม่มี → ติดตั้งให้ครั้งเดียว แล้วทำงานต่อเอง
@@ -2158,7 +2168,7 @@ async function installHelper(then = null) {
     saveBlob(new Blob([tpl.replace('__CHUNKS__', chunks).replace('__PING__', ping)], { type: 'application/octet-stream' }), 'install-guru-outlook.cmd');
     helperThen = then;
     openModal(`<div class="mh"><h3>ติดตั้งตัวช่วย Outlook</h3>${modalLock ? '' : xbtn()}</div>
-      <p class="hint">ดาวน์โหลด <b>install-guru-outlook.cmd</b> แล้ว — เปิดไฟล์นั้นหนึ่งครั้ง (ถ้าเบราว์เซอร์หรือ Windows ถาม ให้เลือกเก็บ/อนุญาต) หน้านี้จะตรวจเองเมื่อติดตั้งเสร็จ ไม่ต้องกดอะไรอีก</p>
+      <p class="hint">ดาวน์โหลดไฟล์ install-guru-outlook.cmd แล้ว — เปิดไฟล์นั้นหนึ่งครั้ง (ถ้าเบราว์เซอร์หรือ Windows ถาม ให้เลือกเก็บ/อนุญาต) หน้านี้จะตรวจเองเมื่อติดตั้งเสร็จ ไม่ต้องกดอะไรอีก</p>
       <p class="hint" id="hpWait" role="status">กำลังรอการติดตั้ง…</p><div class="row end" id="hpBtns">${modalLock ? '' : '<button class="btn" onclick="closeModal()">ข้าม</button>'}</div>`);
     const v = await helperWait(t, 180000, 1500);
     if (!$('hpWait')) return;   // ผู้ใช้ปิดหน้าต่างไปแล้ว
@@ -2271,7 +2281,7 @@ function launchInvite(id) {
 }
 function inviteHelperModal(id) {
   openModal(`<div class="mh"><h3>Outlook ไม่ตอบสนอง</h3>${xbtn()}</div>
-    <p class="hint">เครื่องนี้ยังไม่ได้ติดตั้ง <b>ตัวช่วย Outlook</b> (หรือเบราว์เซอร์ไม่ได้รับอนุญาตให้เปิดโปรแกรม — ถามอนุญาตแล้วให้กด "เปิด" และติ๊ก "จำไว้") ใช้ <b>Outlook เว็บ</b> ได้ทันที ไม่ต้องติดตั้งอะไร (ต้องล็อกอินอีเมลบริษัทในเบราว์เซอร์) หรือติดตั้งตัวช่วยเพื่อเปิดในแอป Outlook โดยตรง</p>
+    <p class="hint">เครื่องนี้ยังไม่ได้ติดตั้งตัวช่วย Outlook (หรือเบราว์เซอร์ไม่ได้รับอนุญาตให้เปิดโปรแกรม — ถามอนุญาตแล้วให้กด "เปิด" และติ๊ก "จำไว้") ใช้ Outlook เว็บได้ทันที ไม่ต้องติดตั้งอะไร (ต้องล็อกอินอีเมลบริษัทในเบราว์เซอร์) หรือติดตั้งตัวช่วยเพื่อเปิดในแอป Outlook โดยตรง</p>
     <div class="row end"><button class="btn" onclick="closeModal();const d=inviteDraft('${id}');if(d)location.href='mailto:'+d.to+'?'+mailQuery(d).replace(/^to=[^&]*&/,'')">อีเมลธรรมดา</button><button class="btn" onclick="installHelper(() => launchInvite('${id}'))">ติดตั้งตัวช่วย</button><button class="btn primary" onclick="closeModal();outlookWebInvite('${id}')">เปิดใน Outlook เว็บ</button></div>`);
 }
 const reportMailBtns = id => isStaff(currentUser) ? `<button class="btn alert" onclick="sendConfirmMail('${id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>` : '';

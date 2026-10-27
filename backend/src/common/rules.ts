@@ -21,7 +21,7 @@ export const canCreateTicket = u => u.role === 'customer' ? !!u.customer_id : is
 export const canAssign =(u, t) => isManager(u) && ['new', 'assigned', 'pending'].includes(t.status);
 // หัวหน้าทีมมอบหมายได้เฉพาะช่างในทีมตัวเอง (ต้องมีทีมจริง) ผู้ดูแลได้ทุกคน
 export const canAssignTech = (u, tech) => u.role === 'admin' || (!!u.team && tech.team === u.team);
-export const canWorklog = (u, t) => u.role === 'technician' && t.assignee_id === u.id;
+export const canWorklog = (u, t) => isStaff(u) && t.assignee_id === u.id;
 
 // ทำเสร็จต้องมีใบรายงาน จึงใช้ปุ่มเฉพาะ (ไม่ผ่านการเปลี่ยนสถานะทั่วไป)
 export const canResolve = (u, t) => canTransition(u, t, 'resolved');
