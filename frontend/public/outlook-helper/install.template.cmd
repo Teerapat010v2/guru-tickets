@@ -9,5 +9,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "[IO.File]::WriteAllBytes
 reg add "HKCU\Software\Classes\guru-outlook" /ve /d "URL:Guru Outlook" /f >nul
 reg add "HKCU\Software\Classes\guru-outlook" /v "URL Protocol" /d "" /f >nul
 reg add "HKCU\Software\Classes\guru-outlook\shell\open\command" /ve /d "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%D%\outlook.ps1\" \"%%1\"" /f >nul
-echo Guru Outlook helper installed. Go back to the web page and click Send confirmation email again.
-pause
+rem Tell the Guru web page that the install finished (it is waiting for this and continues by itself)
+__PING__
+echo Guru Outlook helper installed. You can close this window - go back to the Guru web page.
+timeout /t 5 >nul

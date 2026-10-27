@@ -1316,7 +1316,7 @@ function renderMe() {
     ${['technician', 'team_leader'].includes(u.role) ? row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`) : ''}
     ${u.role === 'technician' ? row('clock', 'ประวัติการทำงาน', "goTab('history')", 'แยกตามเดือน') : ''}
     ${row('note', 'โน้ตส่วนตัว', 'openNotes()', `${store.get(notesKey(), []).length} โน้ต · เห็นเฉพาะคุณ`)}
-    ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('send', 'ตัวช่วย Outlook', 'installHelper()', 'ติดตั้ง/อัปเดตบนเครื่องนี้ — ทำใหม่เมื่อมีรุ่นใหม่ (แนบ PDF ภาษาอังกฤษ 1 ไฟล์)') : ''}
+    ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('send', 'ตัวช่วย Outlook', 'helperSetup()', helperCached() ? 'ติดตั้งแล้ว — แตะเพื่อตรวจ/อัปเดต (รุ่น ' + HELPER_VERSION + ')' : 'แตะเพื่อตรวจ และติดตั้งให้อัตโนมัติถ้ายังไม่มี') : ''}
     ${row('bell', 'การแจ้งเตือน', 'openNotifs()', !('Notification' in window) ? 'เบราว์เซอร์นี้แจ้งเตือนได้เฉพาะในแอป' : Notification.permission === 'granted' ? 'เด้งเตือนบนเครื่องนี้: เปิดอยู่' : 'แตะเพื่อเปิดเด้งเตือนบนเครื่องนี้')}
   </div>
   ${fold('me-disp', 'การแสดงผล', `<div class="sgroup">
@@ -2091,14 +2091,57 @@ function helperModal(id) {
     <p class="hint">ถ้า Outlook ยังไม่เปิดร่างอีเมล แสดงว่าเครื่องนี้ยังไม่ได้ติดตั้ง <b>ตัวช่วย Outlook</b> (ใช้กับ Outlook แบบ Desktop) ติดตั้งครั้งเดียว: กดปุ่มด้านล่าง เปิดไฟล์ที่ดาวน์โหลด แล้วกด "ส่งอีเมลยืนยัน" อีกครั้ง — เบราว์เซอร์อาจถามให้ยืนยัน ให้เลือกอนุญาตและติ๊ก "จำไว้"</p>
     <div class="row end"><button class="btn" onclick="markMailed('${id}')">Outlook เปิดร่างแล้ว</button><button class="btn" onclick="useOutlookWeb('${id}')">ใช้ Outlook เว็บ</button><button class="btn primary" onclick="installHelper()">ติดตั้งตัวช่วย Outlook</button></div>`);
 }
-async function installHelper() {
+/* ตัวช่วย Outlook: ตรวจว่าติดตั้งแล้วและเป็นรุ่นล่าสุดหรือยัง · ยังไม่มี → ติดตั้งให้ครั้งเดียว แล้วทำงานต่อเอง
+   ตรวจ: ขอรหัสครั้งเดียวจาก server → เปิด guru-outlook://ping → ตัวช่วยเรียกกลับ server พร้อมเลขรุ่น → หน้าเว็บเห็นผล (ไม่ตอบ = ยังไม่ติดตั้งหรือเป็นรุ่นเก่า)
+   ติดตั้ง: เว็บสั่งรันโปรแกรมบนเครื่องเองไม่ได้ จึงดาวน์โหลดตัวติดตั้งให้เปิดหนึ่งครั้ง — ตัวติดตั้งเรียกกลับ server เมื่อเสร็จ หน้าเว็บจับได้และแสดงปุ่มทำต่อ
+   shortcut: ผลตรวจจำไว้ในเบราว์เซอร์นี้ (ถ้าถอนตัวช่วยทีหลัง ตัวตรวจการเปิดจริงจะเตือนและเสนอติดตั้งใหม่) · ตัวช่วยรุ่นเก่า (v1) ไม่รู้จัก ping จะขึ้นกล่องแจ้งผิดพลาดหนึ่งครั้ง */
+const HELPER_VERSION = 2;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
+const helperKey = () => `gitsd-helper-v-${currentUser?.id}`;
+const helperCached = () => +store.get(helperKey(), 0) >= HELPER_VERSION;
+const helperAck = () => location.origin + '/api/helper/ack';
+async function helperWait(t, ms, every = 600) {
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    await new Promise(r => setTimeout(r, every));
+    try { const { v } = await api(`/helper/status?t=${t}`); if (v != null) return v; } catch { return null; }   // รหัสหมดอายุ/ออกจากระบบ = เลิกรอ
+  }
+  return null;
+}
+async function helperCheck() {
+  const t = (await api('/helper/nonce')).t;
+  location.href = `guru-outlook://ping?cb=${encodeURIComponent(helperAck())}&t=${t}`;
+  const v = await helperWait(t, 4000);
+  if (v != null && v >= HELPER_VERSION) store.set(helperKey(), v);
+  return v;
+}
+let helperThen = null;
+async function installHelper(then = null) {
   try {
+    const t = (await api('/helper/nonce')).t;
     const get = u => fetch(u, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(u); return r; });
     const enc = b64(new Uint8Array(await (await get('outlook-helper/outlook.ps1')).arrayBuffer())), tpl = (await (await get('outlook-helper/install.template.cmd')).text()).replace(/\r?\n/g, '\r\n');
     const chunks = enc.match(/.{1,3000}/g).map(c => `set "B=%B%${c}"`).join('\r\n');
-    saveBlob(new Blob([tpl.replace('__CHUNKS__', chunks)], { type: 'application/octet-stream' }), 'install-guru-outlook.cmd');
-    toast('ดาวน์โหลดตัวติดตั้งแล้ว — เปิดไฟล์ install-guru-outlook.cmd หนึ่งครั้ง');
+    const ping = `powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "%D%\\outlook.ps1" "guru-outlook://ping?cb=${encodeURIComponent(helperAck())}&t=${t}"`;
+    saveBlob(new Blob([tpl.replace('__CHUNKS__', chunks).replace('__PING__', ping)], { type: 'application/octet-stream' }), 'install-guru-outlook.cmd');
+    helperThen = then;
+    openModal(`<div class="mh"><h3>ติดตั้งตัวช่วย Outlook</h3>${modalLock ? '' : xbtn()}</div>
+      <p class="hint">ดาวน์โหลด <b>install-guru-outlook.cmd</b> แล้ว — เปิดไฟล์นั้นหนึ่งครั้ง (ถ้าเบราว์เซอร์หรือ Windows ถาม ให้เลือกเก็บ/อนุญาต) หน้านี้จะตรวจเองเมื่อติดตั้งเสร็จ ไม่ต้องกดอะไรอีก</p>
+      <p class="hint" id="hpWait" role="status">กำลังรอการติดตั้ง…</p><div class="row end" id="hpBtns">${modalLock ? '' : '<button class="btn" onclick="closeModal()">ข้าม</button>'}</div>`);
+    const v = await helperWait(t, 180000, 1500);
+    if (!$('hpWait')) return;   // ผู้ใช้ปิดหน้าต่างไปแล้ว
+    if (v == null) { $('hpWait').textContent = 'ยังไม่พบการติดตั้ง — เปิดไฟล์ที่ดาวน์โหลดแล้วลองใหม่ที่หน้า "ฉัน" › ตัวช่วย Outlook'; return; }
+    store.set(helperKey(), v);
+    $('hpWait').textContent = `ติดตั้งตัวช่วย Outlook แล้ว (รุ่น ${v})`;
+    $('hpBtns').innerHTML = helperThen ? '<button class="btn primary" onclick="helperContinue()">ทำต่อ</button>' : modalLock ? '<button class="btn primary" onclick="helperContinue()">ตกลง</button>' : '<button class="btn primary" onclick="closeModal()">ตกลง</button>';
   } catch { toast('ดาวน์โหลดตัวติดตั้งไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+}
+// ต้องกดปุ่มเอง (ไม่เปิด Outlook เองหลังรอนาน): เบราว์เซอร์ยอมให้เปิดโปรแกรมภายนอกเฉพาะตอนมีการกดล่าสุด
+function helperContinue() { const f = helperThen; helperThen = null; closeModal(); if (f) f(); else if (modalLock) mailGate(); }
+// หน้า "ฉัน" › ตัวช่วย Outlook: ตรวจ แล้วติดตั้งให้ถ้ายังไม่มี/เป็นรุ่นเก่า
+async function helperSetup() {
+  toast('กำลังตรวจตัวช่วย Outlook…', 4000);
+  let v = null; try { v = await helperCheck(); } catch { /* ออฟไลน์ */ }
+  if (v != null && v >= HELPER_VERSION) return toast(`ตัวช่วย Outlook ติดตั้งแล้ว (รุ่น ${v}) ใช้งานได้`, 4000);
+  installHelper();
 }
 function useOutlookWeb(id) { const l = modalLock; modalLock = false; closeModal(); modalLock = l; sendConfirmMail(id, true); }
 const SUPPORT_CC = 'Support@guru-itsolution.com';   // ทุกเมลใบรายงานส่งสำเนาให้ฝ่ายสนับสนุน
@@ -2152,10 +2195,19 @@ function offerInvite(id) {
     ระบบเขียนข้อความภาษาอังกฤษให้ — ผู้รับ: ${esc(d.to.split(',').join(', '))} (สำเนา Support) ตรวจแล้วกดส่งใน Outlook เอง</p>
     <div class="row end"><button class="btn" onclick="closeModal()">ข้าม</button><button class="btn primary" onclick="openMeetingInvite('${id}')">${ic('send', 16, 2)}เปิดใน Outlook</button></div>`);
 }
-function openMeetingInvite(id) {
+async function openMeetingInvite(id) {
   const d = inviteDraft(id);
   if (!d) return;
   closeModal();
+  if (/Windows/.test(navigator.userAgent) && !isPhone() && !helperCached()) {
+    let v = null; try { v = await helperCheck(); } catch { /* ออฟไลน์ */ }
+    if (v == null || v < HELPER_VERSION) return installHelper(() => launchInvite(id));
+  }
+  launchInvite(id);
+}
+function launchInvite(id) {
+  const d = inviteDraft(id);
+  if (!d) return;
   if (/Windows/.test(navigator.userAgent) && !isPhone()) {
     let opened = false; const seen = () => { opened = true; };
     window.addEventListener('blur', seen, { once: true }); document.addEventListener('visibilitychange', seen, { once: true });

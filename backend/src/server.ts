@@ -18,9 +18,10 @@ import { photoRoutes } from './modules/photo/photo.routes.ts';
 import { notificationRoutes } from './modules/notification/notification.routes.ts';
 import { projectRoutes } from './modules/project/project.routes.ts';
 import { joinRoutes } from './modules/join/join.routes.ts';
+import { helperRoutes } from './modules/helper/helper.routes.ts';
 
 // ลำดับไม่มีผล: แต่ละบล็อกจับคู่ method + path ของตัวเอง ไม่ซ้อนกัน
-const routes = [systemRoutes, authRoutes, lineRoutes, stateRoutes, ticketRoutes, maRoutes, userRoutes, assetRoutes, partnerRoutes, customerRoutes, photoRoutes, notificationRoutes, projectRoutes, joinRoutes];
+const routes = [systemRoutes, authRoutes, lineRoutes, stateRoutes, ticketRoutes, maRoutes, userRoutes, assetRoutes, partnerRoutes, customerRoutes, photoRoutes, notificationRoutes, projectRoutes, joinRoutes, helperRoutes];
 
 http.createServer(async (req, res) => {
   if (req.method === 'POST') res.on('finish', () => { if (res.statusCode < 300) bumpRev(); });

@@ -10,6 +10,18 @@ function Fail($m) { [System.Windows.Forms.MessageBox]::Show($m, 'Guru IT') | Out
 # ข้อมูลจากลิงก์ไม่น่าเชื่อถือ: ตรวจรูปแบบก่อนใช้ — สร้างได้แค่ "ร่าง" ไม่ส่งเอง และแนบได้เฉพาะ .pdf ในโฟลเดอร์ Downloads
 $uri = [Uri]$Link
 $q = [System.Web.HttpUtility]::ParseQueryString($uri.Query)
+# Helper version: keep equal to HELPER_VERSION in frontend/src/web/app.ts. The web page sends guru-outlook://ping?cb=<server>/api/helper/ack&t=<code>
+# to learn whether this helper is installed and current: we call the server back with our version (no UI, nothing else happens).
+$HelperVersion = 2
+if ($uri.Host -eq 'ping') {
+  $cb = $q['cb']; $t = $q['t']
+  # the callback must be an http(s) address ending in /api/helper/ack and the code a 24-char hex string: nothing else is ever requested
+  if ($cb -match '^https?://[A-Za-z0-9.:\[\]-]+/api/helper/ack$' -and $t -match '^[0-9a-f]{24}$') {
+    if ($DryRun) { "ping cb=$cb t=$t v=$HelperVersion" }
+    try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 -Uri "${cb}?t=$t&v=$HelperVersion" | Out-Null } catch { }
+  }
+  exit 0
+}
 $to = $q['to']; $cc = $q['cc']; $subject = $q['subject']; $body = $q['body']; $files = @($q['file'], $q['file2']) | Where-Object { $_ }
 $start = $q['start']; $end = $q['end']; $loc = $q['location']
 $meeting = $uri.Host -eq 'meeting'
