@@ -2498,6 +2498,7 @@ function advice(x) {
   if (!x.specs) return ['ยังไม่มีข้อมูลสเปค', ''];
   const s = x.specs, age = s.year ? new Date().getFullYear() - s.year : 0;
   if (age >= 6) return [`ควรเปลี่ยนเครื่อง · อายุ ${age} ปี`, 'p-pending'];
+  if (s.score != null && s.score < 60) return [`ควรตรวจเช็ก · คะแนนสุขภาพ ${s.score}`, 'p-pending'];
   if ((s.os || '').includes('Windows 10') || s.ramGB < 8 || s.diskType === 'HDD') return ['ควรอัปเกรด', 'p-pending'];
   return ['ใช้งานได้ดี', 'p-in_progress'];
 }
@@ -2506,7 +2507,7 @@ function specsCard(x) {
   const s = x?.specs; if (!s) return '';
   const row = (l, v) => v ? `<dt>${l}</dt><dd>${v}</dd>` : '';
   const disks = (s.disks || []).map(d => esc(`${d.name} · ${d.type || '-'} · ${d.sizeGB} GB`)).join('<br>');
-  return `<div class="card"><b>สเปคเครื่อง</b><dl class="facts" style="margin-top:8px">${row('รุ่น', esc(s.model))}${row('ชื่อเครื่อง', esc(s.hostname))}${row('CPU', esc(s.cpu))}${row('GPU', esc(s.gpu))}${row('RAM', esc(s.ram || (s.ramGB ? s.ramGB + ' GB' : '')))}${row('ดิสก์', disks)}${row('ระบบปฏิบัติการ', esc(s.os ? `${s.os} ${s.osBuild || ''}` : ''))}${row('BIOS', esc(s.bios))}${row('MAC', esc(s.mac))}${row('IP', esc(s.ip))}${row('เปิดเครื่องล่าสุด', esc(s.lastBoot))}${row('ปีที่ผลิต', esc(s.year))}</dl>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูล ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>`;
+  return `<div class="card"><b>สเปคเครื่อง</b><dl class="facts" style="margin-top:8px">${row('รุ่น', esc(s.model))}${row('ชื่อเครื่อง', esc(s.hostname))}${row('Serial', esc(s.serial))}${row('คะแนนสุขภาพ', s.score != null ? `${s.score}/100${s.verdict ? ' · ' + esc(s.verdict) : ''}` : '')}${row('CPU', esc(s.cpu))}${row('GPU', esc(s.gpu))}${row('RAM', esc(s.ram || (s.ramGB ? s.ramGB + ' GB' : '')))}${row('ดิสก์', disks)}${row('ระบบปฏิบัติการ', esc(s.os ? `${s.os} ${s.osBuild || ''}` : ''))}${row('BIOS', esc(s.bios))}${row('MAC', esc(s.mac))}${row('IP', esc(s.ip))}${row('เปิดเครื่องล่าสุด', esc(s.lastBoot))}${row('ปีที่ผลิต', esc(s.year))}</dl>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูล ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>`;
 }
 function invList(cid, edit) {
   const mine = assets.filter(x => x.customer === cid), sites = customers[cid]?.sites || [];
@@ -2515,10 +2516,11 @@ function invList(cid, edit) {
   const row = x => `<${edit ? `button class="trow" onclick="openAssetForm('${cid}', '${x.id}')"` : 'div class="trow"'}><div class="tr-m"><b>${esc(x.name)}</b><small>${ASSET_TYPES.find(t => t[0] === x.type)[1]}${x.usedBy ? ' · ผู้ใช้: ' + esc(x.usedBy) : ''}${x.serial ? ' · S/N ' + esc(x.serial) : ''}${x.specs ? ` · ${esc(x.specs.cpu || '-')} · RAM ${x.specs.ramGB || '-'} GB` : ''}${sites.length > 1 && x.site ? ' · ' + esc(sites.find(s => s.id === x.site)?.name || '') : ''}</small></div>${x.status !== 'active' ? `<span class="pill p-pending">${ASSET_STATUS[x.status]}</span>` : ''}${edit && x.collectKey !== undefined ? `<span class="pill ${advice(x)[1]}">${advice(x)[0]}</span>` : ''}${edit ? ic('pen', 16, 2) : ''}</${edit ? 'button' : 'div'}>`;
   return `<p class="hint" style="margin:0 0 8px">${mine.length ? ASSET_TYPES.filter(([k]) => by[k].length).map(([k, l]) => `${l} ${by[k].length}`).join(' · ') + ` — รวม ${mine.length} รายการ` : 'ยังไม่มีข้อมูลอุปกรณ์'}</p>`
     + (mine.length ? `<div class="tbar tk-tabs">${textTabs(tabs, invType, 'setInvType')}</div><div class="card">${shown.map(row).join('') || '<p class="hint">ไม่มีรายการในหมวดนี้</p>'}</div>` : '')
-    + (edit ? `<div class="row"><button class="btn sm" onclick="openAssetForm('${cid}')">${ic('plus', 15, 2)}เพิ่มอุปกรณ์</button><button class="btn sm" onclick="openScan()">${ic('camera', 15, 2)}สแกนคิวอาร์</button></div>` : '');
+    + (edit ? `<div class="row"><button class="btn sm" onclick="openAssetForm('${cid}')">${ic('plus', 15, 2)}เพิ่มอุปกรณ์</button><button class="btn sm" onclick="openScan('${cid}')">${ic('camera', 15, 2)}สแกนคิวอาร์</button></div>` : '');
 }
-/* สแกน QR จากโปรแกรมบนเครื่องลูกค้า (asset-collector/collect.ps1): อ่าน {key, specs} แล้วบันทึกลงอุปกรณ์นั้น */
-async function openScan() {
+/* สแกน QR จากโปรแกรมบนเครื่องลูกค้า — 2 แบบ: (1) asset-collector/collect.ps1: {key, specs} บันทึกลงอุปกรณ์ที่มีคีย์ (2) โปรแกรมบันทึกสเปค (pcinfo): {v:1, kind, specs} ไม่มีคีย์
+   = ลงทะเบียนเครื่องใหม่ในบริษัทที่เปิดรายการอยู่ (cid) หรืออัปเดตเครื่องเดิมถ้า Serial ตรงกัน */
+async function openScan(cid) {
   if (!isStaff(currentUser)) return;
   openModal(`<div class="mh"><h3>สแกนคิวอาร์เครื่องลูกค้า</h3>${xbtn()}</div><video id="qrv" playsinline muted style="width:100%;border-radius:12px;background:#000"></video><p class="hint" id="qrMsg">กำลังเปิดกล้อง…</p>`);
   try {
@@ -2532,36 +2534,49 @@ async function openScan() {
       c.width = v.videoWidth; c.height = v.videoHeight; g.drawImage(v, 0, 0);
       const code = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
       let p = null; try { p = code && JSON.parse(code.data); } catch { /* QR อื่นที่ไม่ใช่ของระบบ */ }
-      if (!p?.key || !p.specs) return;
+      const fromTool = !p?.key && p?.v === 1 && p.specs && typeof p.specs === 'object';
+      if (!fromTool && !(p?.key && p.specs)) return;
       stop();
+      if (fromTool) return registerScan(cid, p);
       try { await api('/assets/collect', p); await loadState(); closeModal(); toast('บันทึกสเปคแล้ว'); renderAll(); } catch (e) { toast(e.message); }
     }, 250);
   } catch { $('qrMsg').textContent = 'เปิดกล้องไม่ได้ — อนุญาตกล้องให้เว็บนี้ (ต้องเปิดผ่าน https หรือ localhost)'; }
 }
+async function registerScan(cid, p) {
+  const sn = String(p.specs.serial || '').trim().toLowerCase(), found = sn && assets.find(a => (a.serial || '').trim().toLowerCase() === sn && a.collectKey);
+  if (!found) { closeModal(); return openAssetForm(cid, '', p); }
+  try {
+    await api('/assets/collect', { key: found.collectKey, specs: p.specs }); await loadState(); closeModal();
+    toast(`อัปเดตสเปค ${found.name} แล้ว${found.customer !== cid ? ` (เครื่องนี้อยู่ในบริษัท ${custName(found.customer)})` : ''}`, 5000); renderAll();
+  } catch (e) { toast(e.message); }
+}
 /* Contact Person ดูรายการอุปกรณ์ของบริษัทตัวเอง (ดูอย่างเดียว) */
 function openInventory() { const cid = currentUser.customer; openModal(`<div class="mh"><h3>อุปกรณ์ของบริษัท</h3>${xbtn()}</div>${invList(cid, false)}`); }
-function openAssetForm(cid, id) {
+let scanPre = null;   // {kind, specs} จาก QR ที่สแกน — ใช้เติมฟอร์มและแนบสเปคตอนบันทึกเครื่องใหม่
+function openAssetForm(cid, id, pre = null) {
   if (!isStaff(currentUser)) return;
   const x = id ? assets.find(a => a.id === id) : null, c = customers[cid];
+  scanPre = x ? null : pre;
   const people = Object.values(users).filter(u => u.role === 'customer' && u.customer === cid && !u.removed).map(u => u.name);
   openModal(`<div class="mh"><h3>${x ? 'แก้ไขอุปกรณ์' : 'เพิ่มอุปกรณ์'}</h3>${xbtn()}</div><p class="hint" style="margin:0">${esc(c.name)}</p>
-    <label class="fl">ประเภท<select id="asType">${ASSET_TYPES.map(([k, l]) => `<option value="${k}" ${(x?.type || (invType !== 'all' ? invType : 'computer')) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label class="fl">ยี่ห้อ / รุ่น <em>*</em><input id="asName" maxlength="100" value="${esc(x?.name || '')}" placeholder="เช่น Dell OptiPlex 3080"></label>
+    <label class="fl">ประเภท<select id="asType">${ASSET_TYPES.map(([k, l]) => `<option value="${k}" ${(x?.type || (ASSET_TYPES.some(t => t[0] === scanPre?.kind) ? scanPre.kind : invType !== 'all' ? invType : 'computer')) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="fl">ยี่ห้อ / รุ่น <em>*</em><input id="asName" maxlength="100" value="${esc(x?.name || scanPre?.specs.model || '')}" placeholder="เช่น Dell OptiPlex 3080"></label>
     <div class="two"><label class="fl">ผู้ใช้งาน<input id="asUser" maxlength="100" list="asPeople" value="${esc(x?.usedBy || '')}" placeholder="ใครใช้เครื่องนี้"><datalist id="asPeople">${people.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
-      <label class="fl">Serial / Asset tag<input id="asSerial" maxlength="60" value="${esc(x?.serial || '')}"></label></div>
+      <label class="fl">Serial / Asset tag<input id="asSerial" maxlength="60" value="${esc(x?.serial || scanPre?.specs.serial || '')}"></label></div>
     ${c.sites.length > 1 ? `<label class="fl">สถานที่<select id="asSite"><option value="">ไม่ระบุ</option>${c.sites.map(s => `<option value="${s.id}" ${x?.site === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : `<input type="hidden" id="asSite" value="${c.sites[0]?.id || ''}">`}
     <label class="fl">สถานะ<select id="asStatus">${Object.entries(ASSET_STATUS).map(([k, l]) => `<option value="${k}" ${(x?.status || 'active') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="fl">หมายเหตุ<textarea id="asNote" rows="2" maxlength="500">${esc(x?.note || '')}</textarea></label>
-    ${specsCard(x)}
+    ${specsCard(x || (scanPre && { specs: scanPre.specs }))}
     ${x?.collectKey ? `<div class="card"><b>ตัวเก็บสเปคอัตโนมัติ</b><p class="hint" style="margin:4px 0 6px">คัดลอกคำสั่งนี้ไปรันใน PowerShell บนเครื่องนี้ จะขึ้น QR ให้ช่างสแกนด้วยปุ่มสแกนคิวอาร์ในหน้านี้</p><code class="mono" style="word-break:break-all;font-size:0.75rem">powershell -ExecutionPolicy Bypass -Command "iwr ${location.origin}/asset-collector/collect.ps1 -OutFile $env:TEMP\\collect.ps1; & $env:TEMP\\collect.ps1 -Key ${x.collectKey}"</code>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูลล่าสุด ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>` : ''}
     <div class="err" id="asErr" role="alert"></div>
     <div class="row end">${x ? `<button class="btn ghost-red ${asArm === x.id ? 'primary' : ''}" onclick="delAsset('${cid}', '${x.id}')">${asArm === x.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ'}</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveAsset('${cid}', '${x?.id || ''}')">บันทึก</button></div>`);
 }
 async function saveAsset(cid, id) {
-  const body = { customerId: cid, type: $('asType').value, name: $('asName').value.trim(), usedBy: $('asUser').value.trim(), serial: $('asSerial').value.trim(), siteId: $('asSite').value, status: $('asStatus').value, note: $('asNote').value.trim() };
+  const body: any = { customerId: cid, type: $('asType').value, name: $('asName').value.trim(), usedBy: $('asUser').value.trim(), serial: $('asSerial').value.trim(), siteId: $('asSite').value, status: $('asStatus').value, note: $('asNote').value.trim() };
   if (!body.name) { $('asErr').textContent = 'กรุณากรอกยี่ห้อ / รุ่น'; return; }
+  if (!id && scanPre) body.specs = scanPre.specs;
   if (!await call(id ? `/assets/${id}` : '/assets', body, 'asErr')) return;
-  closeModal(); toast('บันทึกแล้ว'); renderAll();
+  scanPre = null; closeModal(); toast(body.specs ? 'บันทึกอุปกรณ์พร้อมสเปคแล้ว' : 'บันทึกแล้ว'); renderAll();
 }
 /* ลบแบบกดสองครั้ง: window.confirm ถูกบล็อกในหน้าต่างแอป จึงไม่ใช้ (เหมือน deleteMa) */
 let asArm = null;
