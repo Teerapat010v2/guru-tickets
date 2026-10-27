@@ -471,6 +471,10 @@ Object.assign(EN, {
   'งาน MA: เดือนนี้ระบบจะไม่สร้างงานนี้ใหม่เอง': 'MA job: the system will not recreate this job by itself this month', 'ลบงานถาวร': 'Delete job permanently',
   'ลบไม่ได้ — งานนี้มีใบรายงานแล้ว (เป็นหลักฐานที่ส่งลูกค้า)': 'Cannot delete — this job already has a service report (it is evidence sent to the customer)',
   'งานถูกแก้ไข': 'Job edited', 'งานถูกลบ': 'Job deleted', 'วางแผน': 'Plan', 'รีโมท': 'Remote',
+  'อีเมลของระบบ': 'System email', 'แตะเพื่อตรวจ — ถ้าพร้อม ระบบส่งคำเชิญนัดหมายเองอัตโนมัติ': 'Tap to check — when ready, the system sends the appointment invitations by itself',
+  'กำลังตรวจอีเมลของระบบ…': 'Checking the system email…', 'อีเมลของระบบพร้อม — ส่งคำเชิญนัดหมายให้ลูกค้าและช่างเองอัตโนมัติ': 'System email is ready — appointment invitations to the customer and technician are sent automatically',
+  'ยังไม่ได้ตั้งค่า SMTP ที่เซิร์ฟเวอร์ (backend/.env) — ระบบยังส่งเมลเองไม่ได้ ใช้ Outlook ในเครื่องแทน': 'SMTP is not set up on the server (backend/.env) — the system cannot send email by itself yet, use Outlook on this computer instead',
+  'ระบบยังส่งอีเมลเองไม่ได้ (ยังไม่ได้ตั้งค่า SMTP)': 'The system cannot send email by itself yet (SMTP is not set up)', 'งานนี้ยังไม่มีวันและเวลานัด': 'This job has no date and time yet', 'งานนี้ยังไม่ได้มอบหมายช่าง': 'This job has not been assigned to a technician',
   'เปิดโปรแกรม Outlook จากเบราว์เซอร์นี้ไม่ได้': 'Cannot open the Outlook program from this browser',
   'เบราว์เซอร์ที่ใช้อยู่ตอนนี้ (หน้าต่างในแอป Claude) เปิดโปรแกรมบน Windows ไม่ได้ — เปิดหน้านี้ใน Edge หรือ Chrome แล้วกดอีกครั้ง หรือใช้ Outlook เว็บไปก่อน': 'The browser you are using now (the window inside the Claude app) cannot open programs on Windows — open this page in Edge or Chrome and press again, or use Outlook on the web for now',
   'เบราว์เซอร์นี้ (แอป Claude) ตรวจ/ติดตั้งตัวช่วย Outlook ไม่ได้ — เปิด Guru ใน Edge หรือ Chrome': 'This browser (the Claude app) cannot check or install the Outlook helper — open Guru in Edge or Chrome',
@@ -501,6 +505,8 @@ RULES.push(
   [/สร้างงาน (T-\d+) ในปฏิทินแล้ว/g, 'Created job $1 in the calendar'], [/— งาน (T-\d+) ถูกสร้างไว้แล้ว แก้วันหรือผู้รับผิดชอบได้ในหน้างาน/g, '— job $1 was already created; fix the date or assignee on the job page'],
   [/ติดตั้งตัวช่วย Outlook แล้ว \(รุ่น (\d+)\)/g, 'Outlook helper installed (version $1)'], [/ตัวช่วย Outlook ติดตั้งแล้ว \(รุ่น (\d+)\) ใช้งานได้/g, 'Outlook helper is installed (version $1) and ready'],
   [/ติดตั้งแล้ว — แตะเพื่อตรวจ\/อัปเดต \(รุ่น (\d+)\)/g, 'Installed — tap to check/update (version $1)'],
+  [/ระบบส่งคำเชิญนัดหมายแล้ว → /g, 'The system sent the appointment invitation → '], [/ระบบส่งคำเชิญเองไม่สำเร็จ \((.+?)\) — เปิดร่างใน Outlook แทน/g, 'The system could not send the invitation ($1) — opening a draft in Outlook instead'],
+  [/อีเมลของระบบใช้ไม่ได้ \((.+?)\) — ตรวจ SMTP_USER \/ SMTP_PASS ใน backend\/.env/g, 'The system email does not work ($1) — check SMTP_USER / SMTP_PASS in backend/.env'],
 );
 /* คีย์ยาวก่อน เพื่อไม่ให้คำสั้นไปตัดคำยาว */
 const EN_KEYS = Object.keys(EN).filter(k => !WHOLE_ONLY.has(k)).sort((a, b) => b.length - a.length);

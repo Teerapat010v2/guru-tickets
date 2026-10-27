@@ -107,3 +107,49 @@ export async function sendResetMail(to, link) {
       <p style="color:#5f6875;font-size:12px">ถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร รหัสผ่านเดิมยังใช้ได้</p></div>` });
   return true;
 }
+
+// ---------- สถานะอีเมลของระบบ + คำเชิญนัดหมายที่ระบบส่งเอง (ไม่ต้องใช้ Outlook ในเครื่องช่าง/หัวหน้า) ----------
+// สถานะตรวจจริงด้วย verify() (ต่อ SMTP + ล็อกอิน แต่ไม่ส่งเมล) จำผลไว้: ok 5 นาที · ล้มเหลว 1 นาที (แก้ .env แล้วรีสตาร์ตรู้ผลเร็ว) · reason = รหัสข้อผิดพลาดสั้นๆ (เช่น EAUTH) ไม่เปิดข้อความเต็ม
+let status = { state: transport ? 'unknown' : 'off', at: 0, reason: '' };
+export async function mailStatus() {
+  if (!transport) return { state: 'off', reason: '' };
+  if (Date.now() - status.at > (status.state === 'ok' ? 300000 : 60000)) {
+    try { await transport.verify(); status = { state: 'ok', at: Date.now(), reason: '' }; }
+    catch (err) { status = { state: 'failed', at: Date.now(), reason: String(err.code ?? 'ERROR') }; }
+  }
+  return { state: status.state, reason: status.reason };
+}
+
+// ผู้จัด = กล่องของระบบ (MAIL_FROM) · ผู้เข้าร่วมหลัก = ลูกค้า + ช่างผู้รับผิดชอบ · ผู้เข้าร่วมเสริม = Support · ฉบับเดียวถึงทุกคน
+// UID คงที่ต่อใบงาน + SEQUENCE เพิ่มทุกครั้ง: เลื่อนวัน/ส่งซ้ำแล้ว Outlook แทนนัดเดิม ไม่ซ้ำเป็นหลายนัด
+export interface InviteInfo { ticketId: string; subject: string; customer: string; engineer: string; place: string; mapUrl: string; date: string; from: string; to: string; required: string[]; optional: string[] }
+export function inviteContent(i: InviteInfo, organizer = (from() ?? '').replace(/^.*<([^>]+)>.*$/, '$1')) {
+  const [y, m, d] = i.date.split('-').map(Number), dayName = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  const ma = i.subject.startsWith('ตรวจเช็ก MA');
+  const intro = ma ? 'Kindly note our engineer will attend your office as per regular IT MA on the following date.' : `Kindly note our engineer will attend your office on the following date for: ${i.subject}.`;
+  const when = `${dayName} ${ordinal(d)} ${MONTHS[m - 1]} ${y}   ${i.from}–${i.to}   |   Engineer Name: ${i.engineer}`;
+  const lines = ['Dear All,', '', intro, '', when, ...(i.place ? [`Location: ${i.place}`] : []), ...(ma ? [] : [`Job: ${i.subject} (${i.ticketId})`]), '',
+    'Should the suggested time be convenient please suggest an alternative.', ...(i.mapUrl ? ['', `Map: ${i.mapUrl}`] : [])];
+  const text = lines.join('\n');
+  const subject = `${ma ? 'IT Maintenance Onsite Operation' : 'IT Service Onsite Operation'} ${i.customer} on ${d} ${MONTHS[m - 1]} ${y} (${i.ticketId})`;
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const ics = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Guru IT Service Desk//TH', 'METHOD:REQUEST', 'BEGIN:VEVENT',
+    `UID:${i.ticketId}@guru-service-desk`, `DTSTAMP:${stamp}`, `SEQUENCE:${Math.floor(Date.now() / 1000)}`,
+    `DTSTART:${utc(i.date, i.from)}`, `DTEND:${utc(i.date, i.to)}`, `SUMMARY:${ical(subject)}`, `DESCRIPTION:${ical(text)}`,
+    ...(i.place ? [`LOCATION:${ical(i.place)}`] : []), ...(i.mapUrl ? [`URL:${ical(i.mapUrl)}`] : []),
+    ...(organizer ? [`ORGANIZER;CN=Guru IT Support:mailto:${organizer}`] : []),
+    ...i.required.map(a => `ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:${a}`), ...i.optional.map(a => `ATTENDEE;ROLE=OPT-PARTICIPANT;RSVP=FALSE:mailto:${a}`),
+    'STATUS:CONFIRMED', 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR',
+  ].join('\r\n');
+  const html = `<div style="font-family:sans-serif;color:#18212d"><p>Dear All,</p><p>${esc(intro)}</p><p><b>${esc(when)}</b>${i.place ? `<br>Location: ${esc(i.place)}` : ''}${ma ? '' : `<br>Job: ${esc(i.subject)} (${esc(i.ticketId)})`}</p>
+    <p>Should the suggested time be convenient please suggest an alternative.</p>${i.mapUrl ? `<p>Map: <a href="${esc(i.mapUrl)}">${esc(i.mapUrl)}</a></p>` : ''}
+    <p style="color:#5f6875;font-size:12px">Sent automatically by Guru IT Service Desk</p></div>`;
+  return { subject, text, html, ics };
+}
+export async function sendInvite(i: InviteInfo) {
+  if (!transport) return false;
+  const c = inviteContent(i);
+  await transport.sendMail({ from: from(), to: i.required.join(','), ...(i.optional.length ? { cc: i.optional.join(',') } : {}), subject: c.subject, text: c.text, html: c.html, icalEvent: { method: 'REQUEST', content: c.ics } });
+  return true;
+}

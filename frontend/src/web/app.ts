@@ -1319,6 +1319,7 @@ function renderMe() {
     ${['technician', 'team_leader'].includes(u.role) ? row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`) : ''}
     ${u.role === 'technician' ? row('clock', 'ประวัติการทำงาน', "goTab('history')", 'แยกตามเดือน') : ''}
     ${row('note', 'โน้ตส่วนตัว', 'openNotes()', `${store.get(notesKey(), []).length} โน้ต · เห็นเฉพาะคุณ`)}
+    ${isManager(u) ? row('send', 'อีเมลของระบบ', 'mailStatusCheck()', 'แตะเพื่อตรวจ — ถ้าพร้อม ระบบส่งคำเชิญนัดหมายเองอัตโนมัติ') : ''}
     ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('send', 'ตัวช่วย Outlook', 'helperSetup()', helperCached() ? 'ติดตั้งแล้ว — แตะเพื่อตรวจ/อัปเดต (รุ่น ' + HELPER_VERSION + ')' : 'แตะเพื่อตรวจ และติดตั้งให้อัตโนมัติถ้ายังไม่มี') : ''}
     ${row('bell', 'การแจ้งเตือน', 'openNotifs()', !('Notification' in window) ? 'เบราว์เซอร์นี้แจ้งเตือนได้เฉพาะในแอป' : Notification.permission === 'granted' ? 'เด้งเตือนบนเครื่องนี้: เปิดอยู่' : 'แตะเพื่อเปิดเด้งเตือนบนเครื่องนี้')}
   </div>
@@ -2235,13 +2236,28 @@ function inviteDraft(id) {
   return { to: to.join(','), cc: SUPPORT_CC, body, start: p ? `${p.date}T${p.from}` : '', end: p ? `${p.date}T${p.to}` : '', location: place.slice(0, 250),
     subject: `${ma ? 'IT Maintenance Onsite Operation' : 'IT Service Onsite Operation'} ${co}${p ? ` on ${d} ${EN_MONTHS[m - 1]} ${y}` : ''} (${tk.id})` };
 }
-function offerInvite(id) {
+/* หลังมอบหมาย / วางนัด / ส่งเมลซ้ำ: อีเมลของระบบพร้อม (ตั้ง SMTP แล้วและล็อกอินผ่าน) → ระบบส่งคำเชิญนัดหมายถึงลูกค้า+ช่างเอง ไม่ต้องกดอะไร ไม่ต้องติดตั้งอะไร
+   ยังไม่พร้อม หรือยังไม่มีวันเวลา → เปิดหน้าต่างให้เปิดร่างใน Outlook เหมือนเดิม (ตัวช่วย Outlook / Outlook เว็บ) */
+async function offerInvite(id) {
+  const t0 = tickets.find(x => x.id === id);
+  if (t0?.plan && t0.assignee) {
+    let st = null; try { st = (await api('/mail/status')).state; } catch { /* ออฟไลน์ */ }
+    if (st === 'ok') {
+      try { const r = await api(`/tickets/${id}/invite`, {}); toast(`ระบบส่งคำเชิญนัดหมายแล้ว → ${r.to.join(', ')}`, 8000); return; }
+      catch (e) { toast(`ระบบส่งคำเชิญเองไม่สำเร็จ (${e.message}) — เปิดร่างใน Outlook แทน`, 6000); }
+    }
+  }
   const d = inviteDraft(id), tk = tickets.find(x => x.id === id);
   if (!d) return;
   openModal(`<div class="mh"><h3>ส่งคำเชิญนัดหมายเข้า Outlook</h3>${xbtn()}</div>
     <p class="hint">${esc(tk.subject)} · มอบหมายให้ ${esc(nameOf(tk.assignee))}${tk.plan ? ` · ${tk.plan.date} ${tk.plan.from}–${tk.plan.to}` : ' · ยังไม่มีวันเวลา (จะเปิดเป็นร่างอีเมลแจ้งผู้รับผิดชอบ)'}<br>
     ระบบเขียนข้อความภาษาอังกฤษให้ — ผู้รับ: ${esc(d.to.split(',').join(', '))} (สำเนา Support) ตรวจแล้วกดส่งใน Outlook เอง</p>
     <div class="row end"><button class="btn" onclick="closeModal()">ข้าม</button><button class="btn primary" onclick="openMeetingInvite('${id}')">${ic('send', 16, 2)}เปิดใน Outlook</button></div>`);
+}
+async function mailStatusCheck() {
+  toast('กำลังตรวจอีเมลของระบบ…', 4000);
+  let r = null; try { r = await api('/mail/status'); } catch (e) { return toast(e.message); }
+  toast(r.state === 'ok' ? 'อีเมลของระบบพร้อม — ส่งคำเชิญนัดหมายให้ลูกค้าและช่างเองอัตโนมัติ' : r.state === 'off' ? 'ยังไม่ได้ตั้งค่า SMTP ที่เซิร์ฟเวอร์ (backend/.env) — ระบบยังส่งเมลเองไม่ได้ ใช้ Outlook ในเครื่องแทน' : `อีเมลของระบบใช้ไม่ได้ (${r.reason}) — ตรวจ SMTP_USER / SMTP_PASS ใน backend/.env`, 9000);
 }
 /* เปิด Outlook ผ่านตัวช่วยแล้วรอสัญญาณว่าตัวช่วยตอบ: ตัวช่วยรุ่น 3 เรียกกลับ server ทันทีที่รับคำสั่ง (ack) · รุ่นเก่าไม่เรียกกลับ จึงถือว่าเปิดแล้วถ้าหน้าเว็บเสียโฟกัส (Outlook ขึ้นหน้าต่าง)
    ไม่มีสัญญาณใน 12 วินาที (ยังไม่ติดตั้ง / เบราว์เซอร์ไม่อนุญาต) → onFail เสนอทางเลือกที่ไม่ต้องติดตั้ง (Outlook เว็บ / อีเมลธรรมดา)

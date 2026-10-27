@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { inviteContent } from './mail.ts';
+
+const base = { ticketId: 'T-2030', subject: 'ตรวจเช็ก MA · Alpha', customer: 'Alpha Co', engineer: 'Nop', place: 'HQ OPS, 99 Rama 9 Rd', mapUrl: 'https://maps.example/x', date: '2026-10-27', from: '09:00', to: '17:00', required: ['a@x.com', 'nop@x.com'], optional: ['support@x.com'] };
+const c = inviteContent(base, 'desk@x.com');
+assert.equal(c.subject, 'IT Maintenance Onsite Operation Alpha Co on 27 October 2026 (T-2030)');
+assert.ok(c.text.includes('Tuesday 27th October 2026   09:00–17:00   |   Engineer Name: Nop'), 'when line');
+assert.ok(c.text.includes('Kindly note our engineer will attend your office as per regular IT MA'), 'MA intro');
+assert.ok(!c.text.includes('Job:'), 'MA has no Job line');
+assert.ok(c.text.includes('Location: HQ OPS, 99 Rama 9 Rd') && c.text.includes('Map: https://maps.example/x'), 'location + map');
+assert.ok(c.text.includes('Should the suggested time be convenient please suggest an alternative.'));
+assert.ok(c.ics.includes('METHOD:REQUEST') && c.ics.includes('DTSTART:20261027T020000Z') && c.ics.includes('DTEND:20261027T100000Z'), 'Thai time -> UTC');
+assert.ok(c.ics.includes('ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:nop@x.com') && c.ics.includes('ATTENDEE;ROLE=OPT-PARTICIPANT;RSVP=FALSE:mailto:support@x.com'), 'attendee roles');
+assert.ok(c.ics.includes('ORGANIZER;CN=Guru IT Support:mailto:desk@x.com') && c.ics.includes('UID:T-2030@guru-service-desk'), 'organizer + stable uid');
+assert.ok(c.ics.includes('\r\n') && !/[^\r]\n/.test(c.ics), 'CRLF line endings');
+const s = inviteContent({ ...base, subject: 'Printer not working', place: '', mapUrl: '', optional: [] }, 'desk@x.com');
+assert.equal(s.subject, 'IT Service Onsite Operation Alpha Co on 27 October 2026 (T-2030)');
+assert.ok(s.text.includes('for: Printer not working.') && s.text.includes('Job: Printer not working (T-2030)'), 'service wording');
+assert.ok(!s.text.includes('Location:') && !s.text.includes('Map:') && !s.ics.includes('OPT-PARTICIPANT'), 'optional parts omitted');
+console.log('mail.invite: all tests passed');
