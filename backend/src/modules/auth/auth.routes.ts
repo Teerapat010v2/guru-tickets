@@ -3,7 +3,8 @@ import { hashPassword, verifyPassword, hashToken, newToken } from '../../common/
 import { sendResetMail } from '../mail/mail.ts';
 import { EMAIL, SESSION_HOURS, LOCK_MS } from '../../config.ts';
 import { pool, audit, inTx } from '../../database/pool.ts';
-import { send, PHOTO_BODY, readJson, sessionToken, cookie } from '../../common/http.ts';
+import { send, PHOTO_BODY, readJson, sessionToken, cookie, clientIp } from '../../common/http.ts';
+import { lockedOut, bump } from '../../common/throttle.ts';
 import { currentUser } from '../../common/session.ts';
 import { parsePhotos, savePhotos } from '../photo/photo.service.ts';
 import { setNick } from '../user/user.service.ts';
@@ -19,18 +20,19 @@ export async function authRoutes(req: http.IncomingMessage, res: http.ServerResp
     const e = String(email ?? '').trim().toLowerCase();
     const pw = String(password ?? '');
     if (e.length > 100 || !EMAIL.test(e)) return send(res, 400, { error: 'invalid_email' });
-    const lock = failedLogins.get(e);
-    if (lock?.n >= 10 && Date.now() - lock.at < LOCK_MS) return send(res, 429, { error: 'too_many_attempts' });
+    // ล็อก 3 ชั้น: คู่ IP+อีเมล 10 ครั้ง (คนนอกล็อกบัญชีคนอื่นไม่ได้) · IP เดียว 30 ครั้ง (กันไล่เดาหลายอีเมล) · อีเมลเดียวจากทุก IP 100 ครั้ง (กันเดาแบบกระจาย IP)
+    const ip = clientIp(req), pair = `${ip}|${e}`, byIp = `ip:${ip}`;
+    if (lockedOut(failedLogins, pair, 10) || lockedOut(failedLogins, byIp, 30) || lockedOut(failedLogins, e, 100)) return send(res, 429, { error: 'too_many_attempts' });
     if (!pw || pw.length > 200) return send(res, 400, { error: 'invalid_password' });
 
     const { rows: [u] } = await pool.query(
       'select id, name, role, password_hash, removed, customer_id from users where email = $1', [e]);
     const ok = await verifyPassword(pw, u?.password_hash ?? DUMMY_HASH);
     if (!u || !u.password_hash || !ok) {
-      failedLogins.set(e, { n: (Date.now() - (lock?.at ?? 0) < LOCK_MS ? lock.n : 0) + 1, at: Date.now() });
+      for (const k of [pair, byIp, e]) bump(failedLogins, k);
       return send(res, 401, { error: 'bad_credentials' });
     }
-    failedLogins.delete(e);
+    failedLogins.delete(pair); failedLogins.delete(e);
     // บัญชีที่ยังรอContact Personยอมรับ: บอกให้รอเฉพาะเมื่อรหัสถูก จึงไม่เปิดเผยว่าอีเมลไหนมีบัญชี
     if (u.removed) {
       const { rowCount } = await pool.query("select 1 from join_requests where email = $1 and customer_id = $2 and status = 'pending'", [e, u.customer_id]);
@@ -58,7 +60,7 @@ export async function authRoutes(req: http.IncomingMessage, res: http.ServerResp
       if (u) {
         const token = newToken();
         await pool.query("insert into password_resets (token_hash, user_id, expires_at) values ($1, $2, now() + interval '30 minutes')", [hashToken(token), u.id]);
-        const sent = await sendResetMail(e, `${process.env.APP_URL || 'http://localhost:3000'}/?reset=${token}`);
+        const sent = await sendResetMail(e, `${process.env.APP_URL || `http://localhost:${process.env.WEB_PORT || 3000}`}/?reset=${token}`);
         if (!sent) console.warn('reset: ไม่ได้ส่งอีเมล (ยังไม่ตั้ง SMTP_HOST)');
       }
     } catch (err) { console.error('forgot:', err.message); }

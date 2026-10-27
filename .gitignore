@@ -10,3 +10,6 @@ backend/.env
 infrastructure/.env
 backend/node_modules/
 backups/
+
+# เก็บเลขโปรเซสและล็อกตอนรัน (start.cmd)
+.run/

@@ -8,7 +8,8 @@
   "engines": { "node": ">=22.18" },
   "scripts": {
     "start": "node --env-file=.env src/server.ts",
-    "set-password": "node --env-file=.env scripts/set-password.ts",
+    "migrate": "node --env-file=.env scripts/migrate.ts",
+    "set-password":"node --env-file=.env scripts/set-password.ts",
     "create-user": "node --env-file=.env scripts/create-user.ts",
     "seed-demo": "node --env-file=.env scripts/seed-demo.ts",
     "test": "node --test \"src/**/*.test.ts\"",

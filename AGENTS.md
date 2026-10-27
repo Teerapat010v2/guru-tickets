@@ -22,7 +22,7 @@ npm test            # ทดสอบ backend
 npm run build       # คอมไพล์หน้าเว็บ + next build
 ```
 
-รันเครื่องนี้: `start.cmd` / `stop.cmd` · backend `node --env-file=.env src/server.ts` ในโฟลเดอร์ `backend` · เว็บ `npx next start -p 3000` ในโฟลเดอร์ `frontend`
+รันเครื่องนี้: `start.cmd [เว็บ] [api]` / `stop.cmd` / `migrate.cmd` / `dev-all.cmd` (เครื่องนี้พอร์ต 3000/4000 มักถูกโปรเจกต์อื่นใช้ → `start.cmd 3100 4100`) · backend `node --env-file=.env src/server.ts` ในโฟลเดอร์ `backend` · เว็บ `npx next start -p 3000` ในโฟลเดอร์ `frontend`
 
 ## กฎที่ต้องจำ
 
