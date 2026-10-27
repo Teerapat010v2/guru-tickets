@@ -47,7 +47,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
     }
   }
   // การกระทำกับงาน: ตรวจสิทธิ์ทุกครั้งที่ server
-  const act = req.method === 'POST' ? req.url.match(/^\/api\/tickets\/(T-\d{1,10})\/(status|assign|comments|worklog|resolve|signoff|rating|schedule|mode|emailreport|mailed)$/) : null;
+  const act = req.method === 'POST' ? req.url.match(/^\/api\/tickets\/(T-\d{1,10})\/(status|assign|comments|worklog|resolve|signoff|rating|schedule|mode|emailreport|mailed|edit|delete)$/) : null;
   if (act) {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
@@ -245,6 +245,35 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       if (!isManager(me) && !(isStaff(me) && (rep.by_user === me.id || t.assignee_id === me.id))) return send(res, 403, { error: 'forbidden' });
       await pool.query('update reports set mailed_at = now(), mailed_by = $2 where ticket_id = $1', [id, me.id]);
       await audit(pool, me, `กดส่งอีเมลยืนยัน ${id}`, '');
+      return send(res, 200, { ok: true });
+    }
+    if (action === 'edit') {
+      // แก้รายละเอียดงาน (หัวข้อ ประเภท ความสำคัญ สถานที่) — หัวหน้าทีม/ผู้ดูแล · งานที่ปิดแล้วไม่ให้แก้ (ใบรายงานส่งลูกค้าไปแล้ว)
+      if (!isManager(me) || t.status === 'closed') return send(res, 403, { error: 'forbidden' });
+      const subject = String(body.subject ?? '').trim(), category = String(body.category ?? ''), priority = String(body.priority ?? '');
+      const location = String(body.location ?? '').trim().slice(0, 100) || null, siteId = body.siteId ? String(body.siteId) : null;
+      if (!subject || subject.length > 120) return send(res, 400, { error: 'invalid_subject' });
+      if (!CATEGORIES.includes(category)) return send(res, 400, { error: 'invalid_category' });
+      if (!PRIORITIES.includes(priority)) return send(res, 400, { error: 'invalid_priority' });
+      if (siteId && !(await pool.query('select 1 from sites where id = $1 and customer_id = $2', [siteId, t.customer_id])).rowCount) return send(res, 400, { error: 'invalid_site' });
+      await pool.query('update tickets set subject = $2, category = $3, priority = $4, location = $5, site_id = $6, version = version + 1 where id = $1', [id, subject, category, priority, location, siteId]);
+      await audit(pool, me, `แก้ไขงาน ${id}`, subject);
+      if (t.assignee_id && t.assignee_id !== me.id) await notify(pool, [t.assignee_id], 'งานถูกแก้ไข', subject, id);
+      return send(res, 200, { ok: true });
+    }
+    if (action === 'delete') {
+      // ลบงานถาวร: หัวหน้าทีม/ผู้ดูแล และเฉพาะงานที่ยังไม่มีใบรายงาน (ใบรายงาน/ลายเซ็นเป็นหลักฐานที่ส่งลูกค้าแล้ว) · เก็บร่องรอยไว้ใน audit
+      if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
+      const { rows: [x] } = await pool.query('select t.subject, c.name as customer, exists(select 1 from reports r where r.ticket_id = t.id) as has_report from tickets t join customers c on c.id = t.customer_id where t.id = $1', [id]);
+      if (x.has_report) return send(res, 409, { error: 'has_report' });
+      await inTx(async c => {
+        for (const tbl of ['ratings', 'signoffs', 'comments', 'worklogs', 'ticket_history', 'notifications']) await c.query(`delete from ${tbl} where ticket_id = $1`, [id]);
+        await c.query('delete from photos where id like $1', [`${id}:%`]);
+        await c.query('update ma_runs set ticket_id = null where ticket_id = $1', [id]);   // ยังจดว่าเดือนนี้สร้างงาน MA ไปแล้ว ระบบจะไม่สร้างซ้ำเอง
+        await c.query('delete from tickets where id = $1', [id]);
+        await audit(c, me, `ลบงาน ${id}`, `${x.subject} · ${x.customer}`);
+        if (t.assignee_id && t.assignee_id !== me.id) await notify(c, [t.assignee_id], 'งานถูกลบ', x.subject);
+      });
       return send(res, 200, { ok: true });
     }
     if (action === 'mode') {

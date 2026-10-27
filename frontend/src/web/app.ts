@@ -349,11 +349,14 @@ function actionsFor(u, tk) {
     acts.push({ label: `เปลี่ยนเป็น${to}`, short: to, fn: `setMode('${tk.id}', '${tk.mode === 'remote' ? 'onsite' : 'remote'}')`, primary: false, icon: tk.mode === 'remote' ? 'car' : 'globe' });
   }
   if (canSignOff(u, tk) && u.role === 'technician') acts.push({ label: 'ให้ลูกค้าเซ็นรับงานบนเครื่องนี้', short: 'ให้ลูกค้าเซ็น', fn: `openSignOff('${tk.id}')`, primary: true, icon: 'pen' });
+  if (isManager(u) && tk.status !== 'closed') acts.push({ label: 'แก้ไขงาน', short: 'แก้ไข', fn: `openTicketEdit('${tk.id}')`, primary: false, icon: 'pen' });
+  if (isManager(u) && tk.assignee) acts.push({ label: 'ส่งเมลแจ้งเตือนอีกครั้ง', short: 'ส่งเมล', fn: `offerInvite('${tk.id}')`, primary: false, icon: 'send' });
   (STATUS_FLOW[tk.status] || []).filter(to => canTransition(u, tk, to)).forEach(to => {
     const forward = to === 'resolved' || (to === 'in_progress' && ['assigned', 'pending'].includes(tk.status));
     const icon = to === 'pending' ? 'pause' : to === 'resolved' ? 'doc' : forward ? 'check' : 'undo';
     acts.push({ label: actionLabel(tk, to), short: to === 'resolved' ? 'ทำเสร็จ' : actionLabel(tk, to), fn: `requestTransition('${tk.id}','${to}')`, primary: forward, icon });
   });
+  if (isManager(u) && !tk.report) acts.push({ label: 'ลบงาน', short: 'ลบ', fn: `openTicketDelete('${tk.id}')`, primary: false, icon: 'trash' });
   return acts;
 }
 function quickFor(u, tk) {
@@ -1811,6 +1814,40 @@ async function savePlan(id, clear = false) {
   if (!await call(`/tickets/${id}/schedule`, body, 'plErr')) return;
   closeModal(); toast(clear ? 'ล้างแผนแล้ว' : 'บันทึกแผนแล้ว'); renderAll();
   if (!clear && tickets.find(x => x.id === id)?.assignee) offerInvite(id);
+}
+/* แก้รายละเอียดงาน / ลบงาน (หัวหน้าทีม/ผู้ดูแล) · ส่งเมลแจ้งเตือนซ้ำใช้ offerInvite · ลบได้เฉพาะงานที่ยังไม่มีใบรายงาน (server ตรวจซ้ำ) */
+function openTicketEdit(id) {
+  const tk = tickets.find(x => x.id === id), c = customers[tk?.customer];
+  if (!tk || !c || !isManager(currentUser) || tk.status === 'closed') return;
+  openModal(`<div class="mh"><h3>แก้ไข ${tk.id}</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0">${esc(c.name)}</p>
+    <div class="fl">ประเภท<div class="catpick">${Object.entries(CATEGORIES).map(([k, x]) => `<label><input type="radio" name="teCat" value="${k}" ${(tk.category || 'other') === k ? 'checked' : ''}><span>${ic(x.icon, 18)}${x.label}</span></label>`).join('')}</div></div>
+    <label class="fl">หัวข้อ <em>*</em><input id="teSubj" maxlength="120" value="${esc(tk.subject)}"></label>
+    <p class="hint" style="margin:-4px 0 8px">งาน MA ใช้หัวข้อที่ขึ้นต้นด้วย "ตรวจเช็ก MA" — ถ้าลบคำนี้ออก ระบบจะไม่ถือเป็นงาน MA</p>
+    <div class="two"><label class="fl">สถานที่<select id="teSite">${c.sites.map(s => `<option value="${s.id}" ${tk.siteId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
+    <label class="fl">ชั้น / ห้อง / จุด<input id="teLoc" maxlength="100" value="${esc(tk.location)}"></label></div>
+    <label class="fl">ความสำคัญ<select id="tePrio">${Object.entries(PRIORITY_LABEL).map(([k, l]) => `<option value="${k}" ${tk.priority === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="err" id="teErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveTicketEdit('${id}')">บันทึก</button></div>`);
+}
+async function saveTicketEdit(id) {
+  const subject = $('teSubj').value.trim(), category = document.querySelector<HTMLInputElement>('input[name=teCat]:checked')?.value;
+  if (!subject) { $('teErr').textContent = 'กรุณากรอกหัวข้อ'; return; }
+  if (!category) { $('teErr').textContent = 'กรุณาเลือกประเภท'; return; }
+  if (!await call(`/tickets/${id}/edit`, { subject, category, priority: $('tePrio').value, siteId: $('teSite').value, location: $('teLoc').value.trim() }, 'teErr')) return;
+  closeModal(); toast('บันทึกแล้ว'); renderAll();
+}
+function openTicketDelete(id) {
+  const tk = tickets.find(x => x.id === id);
+  if (!tk || !isManager(currentUser) || tk.report) return;
+  openModal(`<div class="mh"><h3>ลบ ${tk.id}?</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0">${esc(tk.subject)}<br>ลบถาวร: ข้อความแชท ประวัติ รูป และ Work log ของงานนี้จะหายไปทั้งหมด ย้อนกลับไม่ได้ (บันทึกการลบเก็บไว้ในบันทึกตรวจสอบ)${isMAJob(tk) ? '<br><b>งาน MA: เดือนนี้ระบบจะไม่สร้างงานนี้ใหม่เอง</b>' : ''}${tk.assignee ? `<br>ช่าง ${esc(nameOf(tk.assignee))} จะได้รับแจ้งว่างานถูกลบ` : ''}</p>
+    <div class="err" id="tdErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn ghost-red" onclick="confirmTicketDelete('${id}')">${ic('trash', 16, 2)}ลบงานถาวร</button></div>`);
+}
+async function confirmTicketDelete(id) {
+  if (!await call(`/tickets/${id}/delete`, {}, 'tdErr')) return;
+  closeModal(); closeSheet(); toast(`ลบงาน ${id} แล้ว`); renderAll();
 }
 function openAssign(id) {
   const tk = tickets.find(x => x.id === id);
