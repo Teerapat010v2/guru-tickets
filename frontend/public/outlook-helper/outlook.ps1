@@ -1,5 +1,6 @@
 ﻿# Guru IT: เปิดร่างอีเมลใน Outlook คลาสสิกทันที — ใส่ลายเซ็นเริ่มต้นของ Outlook และแนบ PDF จากโฟลเดอร์ Downloads
 # เรียกจากลิงก์ guru-outlook://compose?to=..&subject=..&body=..&file=ชื่อไฟล์.pdf (ตัวติดตั้งลงทะเบียนลิงก์นี้ให้ — ดูปุ่ม "ติดตั้งตัวช่วย Outlook" ในเว็บ)
+# guru-outlook://meeting?to=..&cc=..&subject=..&body=..&start=2026-10-27T09:00&end=2026-10-27T17:00&location=.. = คำเชิญนัดหมาย (ผู้เข้าร่วมหลัก = to, เสริม = cc) เปิดเป็นร่าง ผู้ใช้กดส่งเอง
 # ทดสอบโดยไม่เปิด Outlook: powershell -File outlook.ps1 "guru-outlook://compose?..." -DryRun
 param([Parameter(Position = 0)][string]$Link, [switch]$DryRun)
 Add-Type -AssemblyName System.Web
@@ -7,10 +8,14 @@ Add-Type -AssemblyName System.Windows.Forms
 function Fail($m) { [System.Windows.Forms.MessageBox]::Show($m, 'Guru IT') | Out-Null; exit 1 }
 
 # ข้อมูลจากลิงก์ไม่น่าเชื่อถือ: ตรวจรูปแบบก่อนใช้ — สร้างได้แค่ "ร่าง" ไม่ส่งเอง และแนบได้เฉพาะ .pdf ในโฟลเดอร์ Downloads
-$q = [System.Web.HttpUtility]::ParseQueryString(([Uri]$Link).Query)
+$uri = [Uri]$Link
+$q = [System.Web.HttpUtility]::ParseQueryString($uri.Query)
 $to = $q['to']; $cc = $q['cc']; $subject = $q['subject']; $body = $q['body']; $files = @($q['file'], $q['file2']) | Where-Object { $_ }
+$start = $q['start']; $end = $q['end']; $loc = $q['location']
+$meeting = $uri.Host -eq 'meeting'
 if ($to -notmatch '^[^\s@,;]+@[^\s@,;]+(,[^\s@,;]+@[^\s@,;]+)*$') { Fail 'ผู้รับอีเมลไม่ถูกต้อง' }
 if ($cc -and $cc -notmatch '^[^\s@,;]+@[^\s@,;]+(,[^\s@,;]+@[^\s@,;]+)*$') { Fail 'ผู้รับสำเนาไม่ถูกต้อง' }
+if ($meeting -and ($start -notmatch '^\d{4}-\d\d-\d\dT\d\d:\d\d$' -or $end -notmatch '^\d{4}-\d\d-\d\dT\d\d:\d\d$')) { Fail 'เวลานัดหมายไม่ถูกต้อง' }
 foreach ($f in $files) { if ($f -notmatch '^[A-Za-z0-9._-]{1,80}\.pdf$') { Fail 'ชื่อไฟล์แนบไม่ถูกต้อง' } }
 
 $dl = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
@@ -25,9 +30,22 @@ foreach ($f in $files) {
   if (-not (Test-Path $p)) { Fail "ไม่พบไฟล์ $f ในโฟลเดอร์ Downloads" }
   $paths += $p
 }
-if ($DryRun) { "to=$to"; "subject=$subject"; "files=$($paths -join ';')"; "body=$body"; exit 0 }
+if ($DryRun) { "mode=$($uri.Host)"; "to=$to"; "cc=$cc"; "subject=$subject"; "start=$start"; "end=$end"; "location=$loc"; "files=$($paths -join ';')"; "body=$body"; exit 0 }
 
 try { $ol = New-Object -ComObject Outlook.Application } catch { Fail 'ไม่พบ Outlook คลาสสิกในเครื่องนี้ (ตัวช่วยนี้ใช้กับ Outlook แบบ Desktop เท่านั้น)' }
+if ($meeting) {
+  $a = $ol.CreateItem(1)   # olAppointmentItem
+  $a.MeetingStatus = 1     # olMeeting: ใส่ผู้เข้าร่วมแล้วเป็นคำเชิญ (ยังไม่ส่ง จนกว่าผู้ใช้กดส่ง)
+  $a.Subject = $subject
+  $fmt = "yyyy-MM-dd'T'HH:mm"; $inv = [Globalization.CultureInfo]::InvariantCulture
+  $a.Start = [datetime]::ParseExact($start, $fmt, $inv); $a.End = [datetime]::ParseExact($end, $fmt, $inv)
+  if ($loc) { $a.Location = $loc }
+  $a.RequiredAttendees = $to.Replace(',', ';')
+  if ($cc) { $a.OptionalAttendees = $cc.Replace(',', ';') }
+  $a.Body = $body -replace "`r?`n", "`r`n"
+  $a.Display()
+  exit 0
+}
 $m = $ol.CreateItem(0)
 $m.To = $to.Replace(',', ';')
 $m.Subject = $subject

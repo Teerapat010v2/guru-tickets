@@ -1300,7 +1300,7 @@ async function saveJob() {
     await loadState(); renderAll(); return;
   }
   await loadState();
-  closeModal(); calSel = date; calMonth = new Date(date.slice(0, 7) + '-01T00:00'); toast(`สร้างงาน ${d.id} ในปฏิทินแล้ว`); renderAll();
+  closeModal(); calSel = date; calMonth = new Date(date.slice(0, 7) + '-01T00:00'); toast(`สร้างงาน ${d.id} ในปฏิทินแล้ว`); renderAll(); offerInvite(d.id);
 }
 /* ---------- หน้า "ฉัน": โปรไฟล์ · โหมดสี · ตั้งค่า ---------- */
 function renderMe() {
@@ -1807,6 +1807,7 @@ async function savePlan(id, clear = false) {
   if (!clear && !body.date) { $('plErr').textContent = 'กรุณาเลือกวันที่'; return; }
   if (!await call(`/tickets/${id}/schedule`, body, 'plErr')) return;
   closeModal(); toast(clear ? 'ล้างแผนแล้ว' : 'บันทึกแผนแล้ว'); renderAll();
+  if (!clear && tickets.find(x => x.id === id)?.assignee) offerInvite(id);
 }
 function openAssign(id) {
   const tk = tickets.find(x => x.id === id);
@@ -1826,7 +1827,7 @@ async function confirmAssign(id) {
   if (!techId || !canAssign(currentUser, tk)) return;
   if (!await call(`/tickets/${id}/assign`, { assigneeId: techId })) return;
   notify([techId], `ได้รับมอบหมายงาน${tk.priority === 'urgent' ? ' · ด่วนมาก' : ''}`, `${tk.subject} — ${siteLabel(tk)}`, id);
-  closeModal(); toast(`มอบหมาย ${id} ให้ ${nameOf(techId)} แล้ว`); renderAll();
+  closeModal(); toast(`มอบหมาย ${id} ให้ ${nameOf(techId)} แล้ว`); renderAll(); offerInvite(id);
 }
 
 /* ---------- แจ้งปัญหา (ลูกค้า): พิมพ์ / พูด / ถ่ายรูป — ช่องเดียวจบ ---------- */
@@ -2098,12 +2099,16 @@ async function installHelper() {
 }
 function useOutlookWeb(id) { const l = modalLock; modalLock = false; closeModal(); modalLock = l; sendConfirmMail(id, true); }
 const SUPPORT_CC = 'Support@guru-itsolution.com';   // ทุกเมลใบรายงานส่งสำเนาให้ฝ่ายสนับสนุน
+// ผู้รับฝั่งลูกค้า: งานแจ้งเหตุ → ผู้แจ้ง · งาน MA → Contact Person (ไม่มี → อีเมลบริษัท)
+function customerRecipients(tk) {
+  const reporter = users[tk.history[0]?.by]?.email;
+  const apprs = Object.values(users).filter(u => u.role === 'customer' && u.customer === tk.customer && u.approver && !u.removed && u.email).map(u => u.email);
+  return [...new Set(isMAJob(tk) || !reporter ? (apprs.length ? apprs : [customers[tk.customer]?.email].filter(Boolean)) : [reporter])];
+}
 function mailDraft(id) {
   const tk = tickets.find(x => x.id === id), r = tk?.report;
   if (!r) return null;
-  const reporter = users[tk.history[0]?.by]?.email;
-  const apprs = Object.values(users).filter(u => u.role === 'customer' && u.customer === tk.customer && u.approver && !u.removed && u.email).map(u => u.email);
-  const to = [...new Set(isMAJob(tk) || !reporter ? (apprs.length ? apprs : [customers[tk.customer]?.email].filter(Boolean)) : [reporter])];
+  const to = customerRecipients(tk);
   if (!to.length) { toast('ไม่พบอีเมลผู้รับของงานนี้'); return null; }
   const body = [`เรียน ${custName(tk.customer)},`, '', `งาน "${tk.subject}" (${tk.id}) ดำเนินการเสร็จเรียบร้อยแล้ว`, '', `สรุปงาน: ${r.summary}`, r.parts ? `อุปกรณ์/อะไหล่: ${r.parts}` : '', `เวลาที่ใช้: ${hrs(r.hours)}`, `เลขที่ใบรายงาน: ${r.no}`, '', 'แนบใบรายงานฉบับภาษาอังกฤษมาพร้อมอีเมลนี้', ''].filter((l, i, a) => l || a[i - 1]).join('\n');
   return { to: to.join(','), cc: SUPPORT_CC, subject: `ใบรายงาน ${r.no} — ${tk.subject}`, body };
@@ -2111,6 +2116,55 @@ function mailDraft(id) {
 const mailQuery = d => `to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`;
 function mailtoReport(id) { const d = mailDraft(id); if (d) location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`; }
 function outlookWebReport(id) { const d = mailDraft(id); if (d) window.open(`https://outlook.office.com/mail/deeplink/compose?${mailQuery(d)}`, '_blank', 'noopener'); }
+/* คำเชิญนัดหมายเมื่อมอบหมายงาน / วางนัด: อังกฤษ ตามรูปแบบเมลนัดหมายที่หัวหน้าส่งให้ลูกค้าเดิม (ผู้รับผิดชอบ สถานที่ แผนที่ เวลา รายละเอียดงาน)
+   มีวันเวลา → คำเชิญนัดหมายใน Outlook (ผู้เข้าร่วมหลัก = ลูกค้า + ช่าง · เสริม = Support) · ยังไม่มีวันเวลา → ร่างอีเมลแจ้งว่าใครรับผิดชอบ · ผู้ใช้กดส่งเอง
+   shortcut: Windows ใช้ตัวช่วย Outlook (ต้องติดตั้งรุ่นใหม่) · เครื่องอื่นเปิดร่างอีเมลธรรมดา (mailto) ไม่เป็นคำเชิญนัดหมาย */
+const EN_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const EN_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const ordinalEn = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+function inviteDraft(id) {
+  const tk = tickets.find(x => x.id === id), tech = users[tk?.assignee];
+  if (!tk || !tech) return null;
+  const to = [...new Set([...customerRecipients(tk), tech.email].filter(Boolean))];
+  if (!to.length) { toast('ไม่พบอีเมลผู้รับของงานนี้'); return null; }
+  const s = siteOf(tk), p = tk.plan, ma = isMAJob(tk), co = custName(tk.customer), eng = shortOf(tk.assignee);
+  const [y, m, d] = p ? p.date.split('-').map(Number) : [0, 0, 0];
+  const day = p ? `${EN_DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${ordinalEn(d)} ${EN_MONTHS[m - 1]} ${y}` : '';
+  const place = s ? `${s.name}${tk.location ? ` (${tk.location})` : ''}${s.address ? `, ${s.address}` : ''}` : '';
+  const map = s ? (s.lat && s.lng ? `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}` : mapUrl(s.address)) : '';
+  const body = ['Dear All,', '',
+    ma ? 'Kindly note our engineer will attend your office as per regular IT MA on the following date.' : `Kindly note our engineer will attend your office on the following date for: ${tk.subject}.`, '',
+    p ? `${day}   ${p.from}–${p.to}   |   Engineer Name: ${eng}` : `Date and time: to be confirmed   |   Engineer Name: ${eng}`,
+    place ? `Location: ${place}` : '', ma ? '' : `Job: ${tk.subject} (${tk.id})`, '',
+    p ? 'Should the suggested time be convenient please suggest an alternative.' : 'We will confirm the date and time shortly.', '',
+    map ? `Map: ${map}` : ''].filter((l, i, a) => l || (a[i - 1] && i < a.length - 1)).join('\n');
+  return { to: to.join(','), cc: SUPPORT_CC, body, start: p ? `${p.date}T${p.from}` : '', end: p ? `${p.date}T${p.to}` : '', location: place.slice(0, 250),
+    subject: `${ma ? 'IT Maintenance Onsite Operation' : 'IT Service Onsite Operation'} ${co}${p ? ` on ${d} ${EN_MONTHS[m - 1]} ${y}` : ''} (${tk.id})` };
+}
+function offerInvite(id) {
+  const d = inviteDraft(id), tk = tickets.find(x => x.id === id);
+  if (!d) return;
+  openModal(`<div class="mh"><h3>ส่งคำเชิญนัดหมายเข้า Outlook</h3>${xbtn()}</div>
+    <p class="hint">${esc(tk.subject)} · มอบหมายให้ ${esc(nameOf(tk.assignee))}${tk.plan ? ` · ${tk.plan.date} ${tk.plan.from}–${tk.plan.to}` : ' · ยังไม่มีวันเวลา (จะเปิดเป็นร่างอีเมลแจ้งผู้รับผิดชอบ)'}<br>
+    ระบบเขียนข้อความภาษาอังกฤษให้ — ผู้รับ: ${esc(d.to.split(',').join(', '))} (สำเนา Support) ตรวจแล้วกดส่งใน Outlook เอง</p>
+    <div class="row end"><button class="btn" onclick="closeModal()">ข้าม</button><button class="btn primary" onclick="openMeetingInvite('${id}')">${ic('send', 16, 2)}เปิดใน Outlook</button></div>`);
+}
+function openMeetingInvite(id) {
+  const d = inviteDraft(id);
+  if (!d) return;
+  closeModal();
+  if (/Windows/.test(navigator.userAgent) && !isPhone()) {
+    let opened = false; const seen = () => { opened = true; };
+    window.addEventListener('blur', seen, { once: true }); document.addEventListener('visibilitychange', seen, { once: true });
+    location.href = `guru-outlook://${d.start ? 'meeting' : 'compose'}?${mailQuery(d)}${d.start ? `&start=${d.start}&end=${d.end}&location=${encodeURIComponent(d.location)}` : ''}`;
+    setTimeout(() => { if (!opened) inviteHelperModal(id); }, 2500);
+  } else location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`;
+}
+function inviteHelperModal(id) {
+  openModal(`<div class="mh"><h3>เปิด Outlook ไม่ได้</h3>${xbtn()}</div>
+    <p class="hint">เครื่องนี้ยังไม่ได้ติดตั้ง <b>ตัวช่วย Outlook</b> (หรือเป็นรุ่นเก่าที่ยังไม่รองรับคำเชิญนัดหมาย) ติดตั้งครั้งเดียว: กดปุ่มด้านล่าง เปิดไฟล์ที่ดาวน์โหลด แล้วกด "เปิดใน Outlook" อีกครั้ง — หรือเปิดเป็นอีเมลธรรมดาไปก่อน</p>
+    <div class="row end"><button class="btn" onclick="closeModal();const d=inviteDraft('${id}');if(d)location.href='mailto:'+d.to+'?'+mailQuery(d).replace(/^to=[^&]*&/,'')">เปิดเป็นอีเมลธรรมดา</button><button class="btn primary" onclick="installHelper()">ติดตั้งตัวช่วย Outlook</button></div>`);
+}
 const reportMailBtns = id => isStaff(currentUser) ? `<button class="btn alert" onclick="sendConfirmMail('${id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>` : '';
 /* ใบรายงานงาน MA: รูปแบบ Customer Service Report ของบริษัท จบใน A4 หน้าเดียว (รูปประกอบถ้ามีไปต่อหน้าสอง) */
 const box = ok => (ok ? '&#9745;' : '&#9744;');
