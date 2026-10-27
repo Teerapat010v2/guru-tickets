@@ -2081,11 +2081,8 @@ async function sendConfirmMail(id, web = false) {
     if (/Windows/.test(navigator.userAgent)) {
       const names = [`${no}-EN-${stamp}.pdf`];
       saveBlob(pdfBlob(files[0].buf), names[0]);
-      let opened = false; const seen = () => { opened = true; };
-      window.addEventListener('blur', seen, { once: true }); document.addEventListener('visibilitychange', seen, { once: true });
-      location.href = `guru-outlook://compose?to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}&file=${names[0]}`;
-      // เปิดสำเร็จ (หน้าเสียโฟกัส) → ถือว่าส่งขั้นตอนแล้ว · ถ้าไม่ → ถามวิธีแก้ และยังไม่ปลดล็อก
-      setTimeout(() => { if (opened) markMailed(id); else helperModal(id); }, 2500);
+      // เปิดได้ (ตัวช่วยตอบ / หน้าเสียโฟกัส) → ถือว่าทำขั้นตอนแล้ว · ไม่ตอบใน 12 วินาที → เสนอทางแก้ และยังไม่ปลดล็อก
+      launchHelper(`guru-outlook://compose?to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}&file=${names[0]}`, () => markMailed(id), () => helperModal(id));
       return;
     }
     saveBlob(new Blob([buildEml(d, files)], { type: 'message/rfc822' }), `${no}.eml`);
@@ -2132,7 +2129,7 @@ function helperModal(id) {
    ตรวจ: ขอรหัสครั้งเดียวจาก server → เปิด guru-outlook://ping → ตัวช่วยเรียกกลับ server พร้อมเลขรุ่น → หน้าเว็บเห็นผล (ไม่ตอบ = ยังไม่ติดตั้งหรือเป็นรุ่นเก่า)
    ติดตั้ง: เว็บสั่งรันโปรแกรมบนเครื่องเองไม่ได้ จึงดาวน์โหลดตัวติดตั้งให้เปิดหนึ่งครั้ง — ตัวติดตั้งเรียกกลับ server เมื่อเสร็จ หน้าเว็บจับได้และแสดงปุ่มทำต่อ
    shortcut: ผลตรวจจำไว้ในเบราว์เซอร์นี้ (ถ้าถอนตัวช่วยทีหลัง ตัวตรวจการเปิดจริงจะเตือนและเสนอติดตั้งใหม่) · ตัวช่วยรุ่นเก่า (v1) ไม่รู้จัก ping จะขึ้นกล่องแจ้งผิดพลาดหนึ่งครั้ง */
-const HELPER_VERSION = 2;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
+const HELPER_VERSION = 3;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
 const helperKey = () => `gitsd-helper-v-${currentUser?.id}`;
 const helperCached = () => +store.get(helperKey(), 0) >= HELPER_VERSION;
 const helperAck = () => location.origin + '/api/helper/ack';
@@ -2232,30 +2229,50 @@ function offerInvite(id) {
     ระบบเขียนข้อความภาษาอังกฤษให้ — ผู้รับ: ${esc(d.to.split(',').join(', '))} (สำเนา Support) ตรวจแล้วกดส่งใน Outlook เอง</p>
     <div class="row end"><button class="btn" onclick="closeModal()">ข้าม</button><button class="btn primary" onclick="openMeetingInvite('${id}')">${ic('send', 16, 2)}เปิดใน Outlook</button></div>`);
 }
-async function openMeetingInvite(id) {
-  const d = inviteDraft(id);
-  if (!d) return;
+/* เปิด Outlook ผ่านตัวช่วยแล้วรอสัญญาณว่าตัวช่วยตอบ: ตัวช่วยรุ่น 3 เรียกกลับ server ทันทีที่รับคำสั่ง (ack) · รุ่นเก่าไม่เรียกกลับ จึงถือว่าเปิดแล้วถ้าหน้าเว็บเสียโฟกัส (Outlook ขึ้นหน้าต่าง)
+   ไม่มีสัญญาณใน 12 วินาที (ยังไม่ติดตั้ง / เบราว์เซอร์ไม่อนุญาต) → onFail เสนอทางเลือกที่ไม่ต้องติดตั้ง (Outlook เว็บ / อีเมลธรรมดา)
+   เปิดลิงก์ทันทีที่กด ไม่ตรวจล่วงหน้า: เบราว์เซอร์ถามขออนุญาตเปิดโปรแกรมครั้งเดียว (ให้ติ๊ก "จำไว้") และการรอผู้ใช้กดอนุญาตไม่ทำให้ถือว่าไม่ได้ติดตั้ง */
+async function launchHelper(url, onOpen, onFail) {
+  let t = null; try { t = (await api('/helper/nonce')).t; } catch { /* ออฟไลน์: ไม่มี ack ใช้สัญญาณเสียโฟกัสอย่างเดียว */ }
+  let done = false, poll = null, to = null;
+  const onBlur = () => finish(true), onVis = () => { if (document.hidden) finish(true); };
+  const finish = (opened) => {
+    if (done) return; done = true;
+    window.removeEventListener('blur', onBlur); document.removeEventListener('visibilitychange', onVis); clearInterval(poll); clearTimeout(to);
+    (opened ? onOpen : onFail)?.();
+  };
+  window.addEventListener('blur', onBlur); document.addEventListener('visibilitychange', onVis);
+  if (t) poll = setInterval(async () => { try { const { v } = await api(`/helper/status?t=${t}`); if (v != null) { store.set(helperKey(), v); finish(true); } } catch { /* รหัสหมดอายุ */ } }, 700);
+  to = setTimeout(() => finish(false), 12000);
+  location.href = url + (t ? `&cb=${encodeURIComponent(helperAck())}&t=${t}` : '');
+}
+// Outlook เว็บ (ไม่ต้องติดตั้งอะไร): มีวันเวลา = นัดหมายใหม่ที่กรอกให้แล้ว (ผู้เข้าร่วม = ลูกค้า+ช่าง) · ไม่มี = ร่างอีเมล · ต้องล็อกอินอีเมลบริษัท (Microsoft 365) ในเบราว์เซอร์
+// shortcut: เขตเวลาไทย +07:00 คงที่ · ผู้เข้าร่วมเสริม (Support) ใส่ไว้ท้ายเนื้อความ เพราะลิงก์นี้ไม่รองรับผู้เข้าร่วมเสริม
+function outlookWebInvite(id) {
+  const d = inviteDraft(id); if (!d) return;
+  const e = encodeURIComponent;
+  const url = d.start
+    ? `https://outlook.office.com/calendar/deeplink/compose?path=${e('/calendar/action/compose')}&rru=addevent&subject=${e(d.subject)}&body=${e(`${d.body}\n\nCc: ${d.cc}`)}&location=${e(d.location)}&startdt=${e(d.start + ':00+07:00')}&enddt=${e(d.end + ':00+07:00')}&to=${e(d.to.replace(/,/g, ';'))}`
+    : `https://outlook.office.com/mail/deeplink/compose?${mailQuery(d)}`;
+  window.open(url, '_blank', 'noopener');
+}
+function openMeetingInvite(id) {
+  if (!inviteDraft(id)) return;
   closeModal();
-  if (/Windows/.test(navigator.userAgent) && !isPhone() && !helperCached()) {
-    let v = null; try { v = await helperCheck(); } catch { /* ออฟไลน์ */ }
-    if (v == null || v < HELPER_VERSION) return installHelper(() => launchInvite(id));
-  }
   launchInvite(id);
 }
 function launchInvite(id) {
   const d = inviteDraft(id);
   if (!d) return;
   if (/Windows/.test(navigator.userAgent) && !isPhone()) {
-    let opened = false; const seen = () => { opened = true; };
-    window.addEventListener('blur', seen, { once: true }); document.addEventListener('visibilitychange', seen, { once: true });
-    location.href = `guru-outlook://${d.start ? 'meeting' : 'compose'}?${mailQuery(d)}${d.start ? `&start=${d.start}&end=${d.end}&location=${encodeURIComponent(d.location)}` : ''}`;
-    setTimeout(() => { if (!opened) inviteHelperModal(id); }, 2500);
+    toast('กำลังเปิด Outlook…', 6000);
+    launchHelper(`guru-outlook://${d.start ? 'meeting' : 'compose'}?${mailQuery(d)}${d.start ? `&start=${d.start}&end=${d.end}&location=${encodeURIComponent(d.location)}` : ''}`, null, () => inviteHelperModal(id));
   } else location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`;
 }
 function inviteHelperModal(id) {
-  openModal(`<div class="mh"><h3>เปิด Outlook ไม่ได้</h3>${xbtn()}</div>
-    <p class="hint">เครื่องนี้ยังไม่ได้ติดตั้ง <b>ตัวช่วย Outlook</b> (หรือเป็นรุ่นเก่าที่ยังไม่รองรับคำเชิญนัดหมาย) ติดตั้งครั้งเดียว: กดปุ่มด้านล่าง เปิดไฟล์ที่ดาวน์โหลด แล้วกด "เปิดใน Outlook" อีกครั้ง — หรือเปิดเป็นอีเมลธรรมดาไปก่อน</p>
-    <div class="row end"><button class="btn" onclick="closeModal();const d=inviteDraft('${id}');if(d)location.href='mailto:'+d.to+'?'+mailQuery(d).replace(/^to=[^&]*&/,'')">เปิดเป็นอีเมลธรรมดา</button><button class="btn primary" onclick="installHelper()">ติดตั้งตัวช่วย Outlook</button></div>`);
+  openModal(`<div class="mh"><h3>Outlook ไม่ตอบสนอง</h3>${xbtn()}</div>
+    <p class="hint">เครื่องนี้ยังไม่ได้ติดตั้ง <b>ตัวช่วย Outlook</b> (หรือเบราว์เซอร์ไม่ได้รับอนุญาตให้เปิดโปรแกรม — ถามอนุญาตแล้วให้กด "เปิด" และติ๊ก "จำไว้") ใช้ <b>Outlook เว็บ</b> ได้ทันที ไม่ต้องติดตั้งอะไร (ต้องล็อกอินอีเมลบริษัทในเบราว์เซอร์) หรือติดตั้งตัวช่วยเพื่อเปิดในแอป Outlook โดยตรง</p>
+    <div class="row end"><button class="btn" onclick="closeModal();const d=inviteDraft('${id}');if(d)location.href='mailto:'+d.to+'?'+mailQuery(d).replace(/^to=[^&]*&/,'')">อีเมลธรรมดา</button><button class="btn" onclick="installHelper(() => launchInvite('${id}'))">ติดตั้งตัวช่วย</button><button class="btn primary" onclick="closeModal();outlookWebInvite('${id}')">เปิดใน Outlook เว็บ</button></div>`);
 }
 const reportMailBtns = id => isStaff(currentUser) ? `<button class="btn alert" onclick="sendConfirmMail('${id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>` : '';
 /* ใบรายงานงาน MA: รูปแบบ Customer Service Report ของบริษัท จบใน A4 หน้าเดียว (รูปประกอบถ้ามีไปต่อหน้าสอง) */

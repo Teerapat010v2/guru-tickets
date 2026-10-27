@@ -10,18 +10,19 @@ function Fail($m) { [System.Windows.Forms.MessageBox]::Show($m, 'Guru IT') | Out
 # ข้อมูลจากลิงก์ไม่น่าเชื่อถือ: ตรวจรูปแบบก่อนใช้ — สร้างได้แค่ "ร่าง" ไม่ส่งเอง และแนบได้เฉพาะ .pdf ในโฟลเดอร์ Downloads
 $uri = [Uri]$Link
 $q = [System.Web.HttpUtility]::ParseQueryString($uri.Query)
-# Helper version: keep equal to HELPER_VERSION in frontend/src/web/app.ts. The web page sends guru-outlook://ping?cb=<server>/api/helper/ack&t=<code>
-# to learn whether this helper is installed and current: we call the server back with our version (no UI, nothing else happens).
-$HelperVersion = 2
-if ($uri.Host -eq 'ping') {
-  $cb = $q['cb']; $t = $q['t']
-  # the callback must be an http(s) address ending in /api/helper/ack and the code a 24-char hex string: nothing else is ever requested
+# Helper version: keep equal to HELPER_VERSION in frontend/src/web/app.ts.
+# The web page passes cb=<server>/api/helper/ack and t=<one-time code> in "ping" links and in compose/meeting links. We answer by calling the server
+# back with our version so the page knows the helper is installed and working (no UI). The callback must be an http(s) address ending in
+# /api/helper/ack and the code a 24-char hex string: nothing else is ever requested.
+$HelperVersion = 3
+$cb = $q['cb']; $t = $q['t']
+function Ack {
   if ($cb -match '^https?://[A-Za-z0-9.:\[\]-]+/api/helper/ack$' -and $t -match '^[0-9a-f]{24}$') {
-    if ($DryRun) { "ping cb=$cb t=$t v=$HelperVersion" }
+    if ($DryRun) { "ack cb=$cb t=$t v=$HelperVersion" }
     try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 -Uri "${cb}?t=$t&v=$HelperVersion" | Out-Null } catch { }
   }
-  exit 0
 }
+if ($uri.Host -eq 'ping') { Ack; exit 0 }
 $to = $q['to']; $cc = $q['cc']; $subject = $q['subject']; $body = $q['body']; $files = @($q['file'], $q['file2']) | Where-Object { $_ }
 $start = $q['start']; $end = $q['end']; $loc = $q['location']
 $meeting = $uri.Host -eq 'meeting'
@@ -29,6 +30,7 @@ if ($to -notmatch '^[^\s@,;]+@[^\s@,;]+(,[^\s@,;]+@[^\s@,;]+)*$') { Fail 'ผู
 if ($cc -and $cc -notmatch '^[^\s@,;]+@[^\s@,;]+(,[^\s@,;]+@[^\s@,;]+)*$') { Fail 'ผู้รับสำเนาไม่ถูกต้อง' }
 if ($meeting -and ($start -notmatch '^\d{4}-\d\d-\d\dT\d\d:\d\d$' -or $end -notmatch '^\d{4}-\d\d-\d\dT\d\d:\d\d$')) { Fail 'เวลานัดหมายไม่ถูกต้อง' }
 foreach ($f in $files) { if ($f -notmatch '^[A-Za-z0-9._-]{1,80}\.pdf$') { Fail 'ชื่อไฟล์แนบไม่ถูกต้อง' } }
+Ack   # tell the web page we are alive before the slow parts (waiting for the PDF, starting Outlook)
 
 $dl = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
 $paths = @()
