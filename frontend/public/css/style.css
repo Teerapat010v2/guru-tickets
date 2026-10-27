@@ -1393,3 +1393,15 @@ textarea,input,select{border-radius:14px}
 @media (max-width:959px){.sheet .card{padding:14px 16px}.sheet .kpis.in-sheet{gap:6px}.sheet .kpis.in-sheet .kpi{padding:10px 4px}.sheet .kpis.in-sheet .kpi b{font-size:1.125rem}}
 /* แท็บในหน้าบริษัทบนมือถือ: ขึ้นบรรทัดใหม่แทนการเลื่อนซ้ายขวา ให้เห็นครบทุกปุ่ม */
 @media (max-width:959px){.tk-tabs .ttabs{flex-wrap:wrap;overflow:visible;row-gap:6px}}
+
+/* ตรวจหน้าจอทุกบทบาท: ป้าย MA ถูก `:root[data-theme=light] .tag{background:var(--bg)}` ทับ จนตัวหนังสือขาวอยู่บนพื้นขาว (มองไม่เห็นในโหมดสว่าง) และขาวบนฟ้าอ่อนในโหมดมืด */
+:root .tag.ma{background:var(--btn);color:var(--on-btn);font-weight:600}
+/* วันที่ที่เลือกในปฏิทินโหมดมืด: ขาวบนฟ้าอ่อน 2.3:1 → ใช้สีปุ่ม · แถวเตือนในรายงานโหมดมืด: พื้นชมพูอ่อนตายตัว + ตัวหนังสือส้มสว่าง 2.25:1 */
+:root[data-theme=dark] .cal-c.sel{background:var(--btn);box-shadow:0 4px 12px -4px var(--btn)}
+:root[data-theme=dark] .cal-c.sel u{color:var(--btn)}
+:root[data-theme=dark] .xrow.hot b{background:var(--danger-s)}
+/* ขีด "–" ในตารางสิทธิ์ และบรรทัดท้ายเอกสาร: คอนทราสต์ต่ำ */
+.matrix .nope{color:var(--text-2)}
+.p-foot{color:#6B7280}
+/* ปุ่มเล็กบนมือถือ/จอสัมผัส: สูงอย่างน้อย 40px (เดิม 28–30px กดพลาดง่าย) */
+@media (pointer:coarse),(max-width:600px){.btn.sm,.btn.soft{min-height:40px}.tbar button{min-height:40px}.tcard .btn.sm{min-height:36px}a.lnk{display:inline-block;padding:7px 0}}

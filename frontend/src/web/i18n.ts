@@ -481,6 +481,23 @@ Object.assign(EN, {
   'ตัวเก็บสเปคอัตโนมัติ': 'Automatic spec collector',
   'คัดลอกคำสั่งนี้ไปรันใน PowerShell บนเครื่องนี้ จะขึ้น QR ให้ช่างสแกนด้วยปุ่มสแกนคิวอาร์ในหน้านี้': 'Copy this command and run it in PowerShell on this computer. A QR code appears for the technician to scan with the Scan QR button on this page.',
 });
+/* ตรวจทุกหน้า/ทุกบทบาท: ข้อความเก่าที่ยังไม่มีคำแปล (แดชบอร์ด รายงาน บันทึกตรวจสอบ เลื่อนนัด พนักงาน) */
+Object.assign(EN, {
+  'ยังไม่มีวันนัด': 'No appointment date yet', 'วันและเวลา': 'Date and time', 'สัญญาดูแลรายปี (MA)': 'Annual care contract (MA)', 'สัญญาดูแลรายปี': 'Annual care contract',
+  'แดชบอร์ด': 'Dashboard', 'เกินกำหนด': 'Overdue', 'เสร็จในช่วงนี้': 'Done in this period', 'เวลาเฉลี่ยถึงปิดงาน': 'Average time to close', 'ต้องดูแล': 'Needs attention',
+  'ใบรายงานยังไม่ได้ส่งอีเมล': 'Service reports not emailed yet', 'ตาราง MA ยังไม่มีช่างประจำ': 'MA schedules without a regular technician', 'สถานะงานตอนนี้': 'Job status right now',
+  'อายุงานที่ยังไม่ปิด': 'Age of jobs still open', '8 สัปดาห์ล่าสุด': 'Last 8 weeks', 'เปิดใหม่': 'Reopened', 'ภาระช่าง (งานค้าง)': 'Technician workload (open jobs)', 'งานเสร็จต่อบริษัท': 'Jobs done per company',
+  'หมวดงาน': 'Job category', 'ตามเวลา': 'Over time', 'ยังไม่มีข้อมูลในช่วงนี้': 'No data in this period', 'ไม่มีข้อมูลในช่วงนี้': 'No data in this period', 'ยังไม่มีงานเสร็จในช่วงนี้': 'No jobs done in this period',
+  'เพิ่มบัญชี': 'Add account', 'รูปแบบงาน': 'Job mode', 'ลบพาร์ทเนอร์': 'Delete partner', 'แก้ตารางงาน MA': 'Edit MA schedule', 'ลบตารางงาน MA': 'Delete MA schedule',
+  'วางแผนงาน': 'Plan job', 'เปิดงาน': 'Open job', 'กดส่งอีเมลยืนยัน': 'Pressed "Send confirmation email"', 'ส่งคำเชิญนัดหมาย': 'Sent appointment invitation',
+  'มีนัดหมายงาน': 'Job appointment scheduled', 'ข้อมูลบริษัท': 'Company details', 'เวลาเลิกงาน': 'End time', 'งานที่ทำ': 'Jobs done', 'เสร็จครบแล้ว': 'All done',
+  'ยังไม่มีแจ้งเตือนแชท': 'No chat notifications yet', 'เลื่อนนัดงาน': 'Reschedule a job', 'เลื่อนนัดงานไหน?': 'Which job do you want to reschedule?', 'ส่งถึงหัวหน้าทีม': 'Send to the team leader', 'ส่งถึงผู้ดูแลระบบ': 'Send to the administrator',
+  'ล้างแผน': 'Clear plan', 'ผู้ปฏิบัติงาน': 'Performed by', 'ช่างผู้ปฏิบัติงาน': 'Technician in charge', 'งานที่ได้รับมอบหมาย': 'Assigned jobs', 'ไม่มีงานที่ได้รับมอบหมาย': 'No assigned jobs',
+  'ยังไม่มีงานที่ทำเสร็จ — งานที่ออกใบรายงานแล้วจะมาอยู่ที่นี่': 'No jobs completed yet — jobs with an issued service report will appear here',
+  'ชวน เพิ่ม แก้ไข': 'invite, add, edit', 'สร้างบัญชีทันที ไม่ต้องรอสมัคร': 'Create the account right away, no need to wait for sign-up', 'เพิ่มพนักงานเอง': 'Add an employee yourself', 'เพิ่มพนักงาน': 'Add employee',
+  'เพิ่มหัวหน้าทีม': 'Add team leader', 'เพิ่มผู้ดูแลระบบ': 'Add administrator', 'เพิ่มช่างเทคนิค': 'Add technician', 'ถึง:': 'To:', 'โทรผ่าน Teams': 'Call on Teams', 'ส่งข้อความ': 'Send message',
+  'งาน MA ปิดแล้ว': 'MA jobs closed', 'มากกว่า': 'More than', 'เวลาเริ่มงาน': 'Start time',
+});
 /* คำสั้นแปลเฉพาะทั้งก้อน · ส่วนที่ประกอบจากตัวเลข ("5 งาน" "2 วัน") ใช้กฎด้านล่างแทน */
 for (const k of Object.keys(EN)) if (k.replace(/[^฀-๿]/g, '').length <= 5) WHOLE_ONLY.add(k);
 const RULES = [
@@ -507,6 +524,10 @@ RULES.push(
   [/ติดตั้งแล้ว — แตะเพื่อตรวจ\/อัปเดต \(รุ่น (\d+)\)/g, 'Installed — tap to check/update (version $1)'],
   [/ระบบส่งคำเชิญนัดหมายแล้ว → /g, 'The system sent the appointment invitation → '], [/ระบบส่งคำเชิญเองไม่สำเร็จ \((.+?)\) — เปิดร่างใน Outlook แทน/g, 'The system could not send the invitation ($1) — opening a draft in Outlook instead'],
   [/อีเมลของระบบใช้ไม่ได้ \((.+?)\) — ตรวจ SMTP_USER \/ SMTP_PASS ใน backend\/.env/g, 'The system email does not work ($1) — check SMTP_USER / SMTP_PASS in backend/.env'],
+);
+RULES.push(
+  [/มากกว่า (\d+) วัน/g, 'More than $1 days'], [/ขอเลื่อนนัด (T-\d+)/g, 'Request to reschedule $1'], [/ทีม (T\d+)/g, 'Team $1'],
+  [/^งาน MA(?= ·)/g, 'MA job'], [/(^|· )ใหม่(?= ·|$)/g, '$1New'],
 );
 /* คีย์ยาวก่อน เพื่อไม่ให้คำสั้นไปตัดคำยาว */
 const EN_KEYS = Object.keys(EN).filter(k => !WHOLE_ONLY.has(k)).sort((a, b) => b.length - a.length);
