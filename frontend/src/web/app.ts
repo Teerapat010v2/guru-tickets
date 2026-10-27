@@ -2092,7 +2092,7 @@ async function sendConfirmMail(id, web = false) {
       const names = [`${no}-EN-${stamp}.pdf`];
       saveBlob(pdfBlob(files[0].buf), names[0]);
       // เปิดได้ (ตัวช่วยตอบ / หน้าเสียโฟกัส) → ถือว่าทำขั้นตอนแล้ว · ไม่ตอบใน 12 วินาที → เสนอทางแก้ และยังไม่ปลดล็อก
-      launchHelper(`guru-outlook://compose?to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}&file=${names[0]}`, () => markMailed(id), () => helperModal(id));
+      launchHelper(`guru-outlook://compose?to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}&file=${names[0]}`, () => markMailed(id), (why) => helperModal(id, why));
       return;
     }
     saveBlob(new Blob([buildEml(d, files)], { type: 'message/rfc822' }), `${no}.eml`);
@@ -2130,15 +2130,18 @@ function mailGateSoon() {
   mailGate();
 }
 /* ตัวช่วยเปิด Outlook: ติดตั้งครั้งเดียวต่อเครื่อง (ไม่ต้องเป็นผู้ดูแลระบบ) — ไฟล์ติดตั้งประกอบจาก /outlook-helper/outlook.ps1 + install.template.cmd */
-function helperModal(id) {
+function helperModal(id, why = '') {
   openModal(`<div class="mh"><h3>เปิด Outlook ไม่ได้</h3>${modalLock ? '' : xbtn()}</div>
-    <p class="hint">Outlook ไม่ตอบสนองภายใน 12 วินาที: เครื่องนี้อาจยังไม่ได้ติดตั้งตัวช่วย Outlook (ใช้กับ Outlook แบบ Desktop) หรือเบราว์เซอร์ยังไม่ได้รับอนุญาตให้เปิดโปรแกรม (ถามแล้วให้กด "เปิด" และติ๊ก "จำไว้") — ใช้ Outlook เว็บไปก่อนได้ หรือติดตั้งตัวช่วย (ครั้งเดียว) แล้วกด "ส่งอีเมลยืนยัน" อีกครั้ง</p>
-    <div class="row end"><button class="btn" onclick="markMailed('${id}')">Outlook เปิดร่างแล้ว</button><button class="btn" onclick="useOutlookWeb('${id}')">ใช้ Outlook เว็บ</button><button class="btn primary" onclick="installHelper()">ติดตั้งตัวช่วย Outlook</button></div>`);
+    <p class="hint">${why === 'embedded' ? EMBEDDED_MSG : 'Outlook ไม่ตอบสนองภายใน 12 วินาที: เครื่องนี้อาจยังไม่ได้ติดตั้งตัวช่วย Outlook (ใช้กับ Outlook แบบ Desktop) หรือเบราว์เซอร์ยังไม่ได้รับอนุญาตให้เปิดโปรแกรม (ถามแล้วให้กด "เปิด" และติ๊ก "จำไว้") — ใช้ Outlook เว็บไปก่อนได้ หรือติดตั้งตัวช่วย (ครั้งเดียว) แล้วกด "ส่งอีเมลยืนยัน" อีกครั้ง'}</p>
+    <div class="row end"><button class="btn" onclick="markMailed('${id}')">Outlook เปิดร่างแล้ว</button><button class="btn" onclick="useOutlookWeb('${id}')">ใช้ Outlook เว็บ</button>${why === 'embedded' ? '' : '<button class="btn primary" onclick="installHelper()">ติดตั้งตัวช่วย Outlook</button>'}</div>`);
 }
 /* ตัวช่วย Outlook: ตรวจว่าติดตั้งแล้วและเป็นรุ่นล่าสุดหรือยัง · ยังไม่มี → ติดตั้งให้ครั้งเดียว แล้วทำงานต่อเอง
    ตรวจ: ขอรหัสครั้งเดียวจาก server → เปิด guru-outlook://ping → ตัวช่วยเรียกกลับ server พร้อมเลขรุ่น → หน้าเว็บเห็นผล (ไม่ตอบ = ยังไม่ติดตั้งหรือเป็นรุ่นเก่า)
    ติดตั้ง: เว็บสั่งรันโปรแกรมบนเครื่องเองไม่ได้ จึงดาวน์โหลดตัวติดตั้งให้เปิดหนึ่งครั้ง — ตัวติดตั้งเรียกกลับ server เมื่อเสร็จ หน้าเว็บจับได้และแสดงปุ่มทำต่อ
    shortcut: ผลตรวจจำไว้ในเบราว์เซอร์นี้ (ถ้าถอนตัวช่วยทีหลัง ตัวตรวจการเปิดจริงจะเตือนและเสนอติดตั้งใหม่) · ตัวช่วยรุ่นเก่า (v1) ไม่รู้จัก ping จะขึ้นกล่องแจ้งผิดพลาดหนึ่งครั้ง */
+// หน้าต่างเบราว์เซอร์ในแอป Claude (Electron) ส่งลิงก์ guru-outlook:// ให้ Windows ไม่ได้ — รู้ล่วงหน้าไม่ต้องรอ 12 วินาที
+const EMBEDDED = /Electron|Claude\//.test(navigator.userAgent);
+const EMBEDDED_MSG = 'เบราว์เซอร์ที่ใช้อยู่ตอนนี้ (หน้าต่างในแอป Claude) เปิดโปรแกรมบน Windows ไม่ได้ — เปิดหน้านี้ใน Edge หรือ Chrome แล้วกดอีกครั้ง หรือใช้ Outlook เว็บไปก่อน';
 const HELPER_VERSION = 3;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
 const helperKey = () => `gitsd-helper-v-${currentUser?.id}`;
 const helperCached = () => +store.get(helperKey(), 0) >= HELPER_VERSION;
@@ -2182,6 +2185,7 @@ async function installHelper(then = null) {
 function helperContinue() { const f = helperThen; helperThen = null; closeModal(); if (f) f(); else if (modalLock) mailGate(); }
 // หน้า "ฉัน" › ตัวช่วย Outlook: ตรวจ แล้วติดตั้งให้ถ้ายังไม่มี/เป็นรุ่นเก่า
 async function helperSetup() {
+  if (EMBEDDED) return toast('เบราว์เซอร์นี้ (แอป Claude) ตรวจ/ติดตั้งตัวช่วย Outlook ไม่ได้ — เปิด Guru ใน Edge หรือ Chrome', 6000);
   toast('กำลังตรวจตัวช่วย Outlook…', 4000);
   let v = null; try { v = await helperCheck(); } catch { /* ออฟไลน์ */ }
   if (v != null && v >= HELPER_VERSION) return toast(`ตัวช่วย Outlook ติดตั้งแล้ว (รุ่น ${v}) ใช้งานได้`, 4000);
@@ -2243,6 +2247,7 @@ function offerInvite(id) {
    ไม่มีสัญญาณใน 12 วินาที (ยังไม่ติดตั้ง / เบราว์เซอร์ไม่อนุญาต) → onFail เสนอทางเลือกที่ไม่ต้องติดตั้ง (Outlook เว็บ / อีเมลธรรมดา)
    เปิดลิงก์ทันทีที่กด ไม่ตรวจล่วงหน้า: เบราว์เซอร์ถามขออนุญาตเปิดโปรแกรมครั้งเดียว (ให้ติ๊ก "จำไว้") และการรอผู้ใช้กดอนุญาตไม่ทำให้ถือว่าไม่ได้ติดตั้ง */
 async function launchHelper(url, onOpen, onFail) {
+  if (EMBEDDED) { onFail?.('embedded'); return; }
   let t = null; try { t = (await api('/helper/nonce')).t; } catch { /* ออฟไลน์: ไม่มี ack ใช้สัญญาณเสียโฟกัสอย่างเดียว */ }
   let done = false, poll = null, to = null;
   const onBlur = () => finish(true), onVis = () => { if (document.hidden) finish(true); };
@@ -2275,14 +2280,15 @@ function launchInvite(id) {
   const d = inviteDraft(id);
   if (!d) return;
   if (/Windows/.test(navigator.userAgent) && !isPhone()) {
-    toast('กำลังเปิด Outlook…', 6000);
-    launchHelper(`guru-outlook://${d.start ? 'meeting' : 'compose'}?${mailQuery(d)}${d.start ? `&start=${d.start}&end=${d.end}&location=${encodeURIComponent(d.location)}` : ''}`, null, () => inviteHelperModal(id));
+    if (!EMBEDDED) toast('กำลังเปิด Outlook…', 6000);
+    launchHelper(`guru-outlook://${d.start ? 'meeting' : 'compose'}?${mailQuery(d)}${d.start ? `&start=${d.start}&end=${d.end}&location=${encodeURIComponent(d.location)}` : ''}`, null, (why) => inviteHelperModal(id, why));
   } else location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`;
 }
-function inviteHelperModal(id) {
-  openModal(`<div class="mh"><h3>Outlook ไม่ตอบสนอง</h3>${xbtn()}</div>
-    <p class="hint">เครื่องนี้ยังไม่ได้ติดตั้งตัวช่วย Outlook (หรือเบราว์เซอร์ไม่ได้รับอนุญาตให้เปิดโปรแกรม — ถามอนุญาตแล้วให้กด "เปิด" และติ๊ก "จำไว้") ใช้ Outlook เว็บได้ทันที ไม่ต้องติดตั้งอะไร (ต้องล็อกอินอีเมลบริษัทในเบราว์เซอร์) หรือติดตั้งตัวช่วยเพื่อเปิดในแอป Outlook โดยตรง</p>
-    <div class="row end"><button class="btn" onclick="closeModal();const d=inviteDraft('${id}');if(d)location.href='mailto:'+d.to+'?'+mailQuery(d).replace(/^to=[^&]*&/,'')">อีเมลธรรมดา</button><button class="btn" onclick="installHelper(() => launchInvite('${id}'))">ติดตั้งตัวช่วย</button><button class="btn primary" onclick="closeModal();outlookWebInvite('${id}')">เปิดใน Outlook เว็บ</button></div>`);
+function inviteHelperModal(id, why = '') {
+  const emb = why === 'embedded';
+  openModal(`<div class="mh"><h3>${emb ? 'เปิดโปรแกรม Outlook จากเบราว์เซอร์นี้ไม่ได้' : 'Outlook ไม่ตอบสนอง'}</h3>${xbtn()}</div>
+    <p class="hint">${emb ? EMBEDDED_MSG : 'เครื่องนี้ยังไม่ได้ติดตั้งตัวช่วย Outlook (หรือเบราว์เซอร์ไม่ได้รับอนุญาตให้เปิดโปรแกรม — ถามอนุญาตแล้วให้กด "เปิด" และติ๊ก "จำไว้") ใช้ Outlook เว็บได้ทันที ไม่ต้องติดตั้งอะไร (ต้องล็อกอินอีเมลบริษัทในเบราว์เซอร์) หรือติดตั้งตัวช่วยเพื่อเปิดในแอป Outlook โดยตรง'}</p>
+    <div class="row end"><button class="btn" onclick="closeModal();const d=inviteDraft('${id}');if(d)location.href='mailto:'+d.to+'?'+mailQuery(d).replace(/^to=[^&]*&/,'')">อีเมลธรรมดา</button>${emb ? '' : `<button class="btn" onclick="installHelper(() => launchInvite('${id}'))">ติดตั้งตัวช่วย</button>`}<button class="btn primary" onclick="closeModal();outlookWebInvite('${id}')">เปิดใน Outlook เว็บ</button></div>`);
 }
 const reportMailBtns = id => isStaff(currentUser) ? `<button class="btn alert" onclick="sendConfirmMail('${id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>` : '';
 /* ใบรายงานงาน MA: รูปแบบ Customer Service Report ของบริษัท จบใน A4 หน้าเดียว (รูปประกอบถ้ามีไปต่อหน้าสอง) */

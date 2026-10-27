@@ -471,6 +471,9 @@ Object.assign(EN, {
   'งาน MA: เดือนนี้ระบบจะไม่สร้างงานนี้ใหม่เอง': 'MA job: the system will not recreate this job by itself this month', 'ลบงานถาวร': 'Delete job permanently',
   'ลบไม่ได้ — งานนี้มีใบรายงานแล้ว (เป็นหลักฐานที่ส่งลูกค้า)': 'Cannot delete — this job already has a service report (it is evidence sent to the customer)',
   'งานถูกแก้ไข': 'Job edited', 'งานถูกลบ': 'Job deleted', 'วางแผน': 'Plan', 'รีโมท': 'Remote',
+  'เปิดโปรแกรม Outlook จากเบราว์เซอร์นี้ไม่ได้': 'Cannot open the Outlook program from this browser',
+  'เบราว์เซอร์ที่ใช้อยู่ตอนนี้ (หน้าต่างในแอป Claude) เปิดโปรแกรมบน Windows ไม่ได้ — เปิดหน้านี้ใน Edge หรือ Chrome แล้วกดอีกครั้ง หรือใช้ Outlook เว็บไปก่อน': 'The browser you are using now (the window inside the Claude app) cannot open programs on Windows — open this page in Edge or Chrome and press again, or use Outlook on the web for now',
+  'เบราว์เซอร์นี้ (แอป Claude) ตรวจ/ติดตั้งตัวช่วย Outlook ไม่ได้ — เปิด Guru ใน Edge หรือ Chrome': 'This browser (the Claude app) cannot check or install the Outlook helper — open Guru in Edge or Chrome',
   'ตัวเก็บสเปคอัตโนมัติ': 'Automatic spec collector',
   'คัดลอกคำสั่งนี้ไปรันใน PowerShell บนเครื่องนี้ จะขึ้น QR ให้ช่างสแกนด้วยปุ่มสแกนคิวอาร์ในหน้านี้': 'Copy this command and run it in PowerShell on this computer. A QR code appears for the technician to scan with the Scan QR button on this page.',
 });
