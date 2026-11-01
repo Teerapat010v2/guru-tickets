@@ -5,7 +5,7 @@ services:
     name: guru-api
     runtime: node
     rootDir: backend
-    plan: starter            # free หลับเมื่อไม่มีคนใช้ → งานตั้งเวลา (MA/เตือน) ไม่รัน
+    plan: free               # หลับเมื่อไม่มีคนใช้ → งานตั้งเวลา (MA/เตือน) ไม่รัน · ใช้จริงเปลี่ยนเป็น starter
     buildCommand: npm ci
     startCommand: node src/server.ts
     healthCheckPath: /api/health
