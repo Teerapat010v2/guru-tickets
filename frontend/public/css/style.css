@@ -932,7 +932,7 @@ textarea,input,select{border-radius:14px}
 #modalCard{border-top-left-radius:24px;border-top-right-radius:24px}
 /* โลโก้เป็นตัวหนังสือ: Guru น้ำเงิน · IT แดง — รูปโลโก้ไว้ล่างสุดและเล็ก */
 .wm{display:inline-block;font-weight:700;font-size:1.375rem;letter-spacing:-.4px;color:var(--primary);line-height:1}
-.wm b{font-weight:700;color:var(--danger);margin-left:3px}
+.wm b{font-weight:700;color:#FF5A14;margin-left:3px}
 .join .wm{display:block;margin:4px 0 14px}
 .foot-logo{display:block;width:80px;height:auto;opacity:.8;border-radius:4px}
 :root[data-theme=dark] .foot-logo{background:#fff;padding:3px 6px}
