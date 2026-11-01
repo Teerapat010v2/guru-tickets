@@ -18,14 +18,14 @@ const c = new pg.Client({ connectionString: admin.toString(), ssl: sslFor(admin.
 try { await c.connect(); } catch (e) { console.error(`ต่อฐานข้อมูลไม่ได้: ${e.message}`); process.exit(1); }
 
 try {
+  // ผู้ใช้ของแอป: อ่าน/เขียนข้อมูลได้ สร้างหรือลบตารางไม่ได้ · รหัสสุ่มใหม่ทุกครั้งที่รัน · สร้างก่อนโหลดตาราง เพราะ schema/migration มี GRANT ... TO guru_app
+  const pw = randomBytes(24).toString('base64url');
+  const { rows: [r] } = await c.query("select count(*)::int n from pg_roles where rolname = 'guru_app'");
+  await c.query(`${r.n ? 'alter' : 'create'} role guru_app with login password '${pw}'`);
   const { rows: [t] } = await c.query("select count(*)::int n from information_schema.tables where table_schema = 'public' and table_name = 'users'");
   if (t.n === 0) { await c.query(file('schema.sql')); console.log('โหลดโครงสร้างตารางแล้ว'); } else console.log('มีตารางอยู่แล้ว ไม่โหลดซ้ำ (ข้อมูลเดิมไม่ถูกแตะ)');
   await c.query(file('migrations/run-all-pending.sql')); console.log('รัน migration แล้ว');
 
-  // ผู้ใช้ของแอป: อ่าน/เขียนข้อมูลได้ สร้างหรือลบตารางไม่ได้ · รหัสสุ่มใหม่ทุกครั้งที่รัน
-  const pw = randomBytes(24).toString('base64url');
-  const { rows: [r] } = await c.query("select count(*)::int n from pg_roles where rolname = 'guru_app'");
-  await c.query(`${r.n ? 'alter' : 'create'} role guru_app with login password '${pw}'`);
   await c.query(`
     grant guru_app to current_user;
     grant usage on schema public to guru_app;
