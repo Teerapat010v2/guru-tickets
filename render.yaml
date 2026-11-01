@@ -1,0 +1,32 @@
+# Render Blueprint: backend (API) ของ Guru — เว็บอยู่ที่ Vercel, ฐานข้อมูลอยู่ที่ Supabase
+# รันเมื่อ New → Blueprint ใน Render · ค่าที่ sync:false ต้องกรอกเองในหน้า Environment (ห้ามใส่ในไฟล์นี้)
+services:
+  - type: web
+    name: guru-api
+    runtime: node
+    rootDir: backend
+    plan: starter            # free หลับเมื่อไม่มีคนใช้ → งานตั้งเวลา (MA/เตือน) ไม่รัน
+    buildCommand: npm ci
+    startCommand: node src/server.ts
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.18.0
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL
+        sync: false          # ลิงก์ guru_app ที่ setup-supabase พิมพ์ให้
+      - key: APP_URL
+        sync: false          # https://<ชื่อ>.vercel.app
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false

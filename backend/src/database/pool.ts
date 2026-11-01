@@ -1,6 +1,10 @@
 import pg from 'pg';
+import { sslFor } from './ssl.ts';
 
-export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+// ตัด ?sslmode=… ออกจาก URL: pg แปลค่านี้เป็นการตรวจใบรับรองเข้มงวดแล้วทับค่า ssl ที่เราตั้ง
+const url = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL) : null;
+url?.searchParams.delete('sslmode');
+export const pool = new pg.Pool({ connectionString: url?.toString(), ssl: url ? sslFor(url.hostname) : undefined });
 
 // บันทึกตรวจสอบ (เพิ่มอย่างเดียว) — q คือ pool หรือ client ของธุรกรรม
 export const audit = (q, me, action, detail = null) =>

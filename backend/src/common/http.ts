@@ -8,9 +8,10 @@ export const send = (res, code, body, headers = {}) => {
   return true;
 };
 // IP ของผู้ใช้: ผ่าน Next/Cloudflare (ต่อจาก localhost) ใช้ค่าที่ proxy ส่งมา · ต่อตรงใช้ที่อยู่ของ socket (ไม่เชื่อ header จากภายนอก)
+// TRUST_PROXY=1 (Render หลัง Vercel: socket เป็น IP ของ proxy ทุกคนจะถูกนับเป็นคนเดียว) เชื่อ x-forwarded-for ตัวแรก — ปลอมได้ ใช้เฉพาะช่วงทดลอง
 export const clientIp = (req: http.IncomingMessage) => {
   const a = req.socket.remoteAddress ?? '';
-  if (!/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(a)) return a;
+  if (process.env.TRUST_PROXY !== '1' && !/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(a)) return a;
   const f = req.headers['cf-connecting-ip'] ?? req.headers['x-forwarded-for'];
   return String((Array.isArray(f) ? f[0] : f) ?? a).split(',')[0].trim().slice(0, 64) || a;
 };

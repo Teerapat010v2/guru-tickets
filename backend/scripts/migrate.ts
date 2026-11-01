@@ -3,6 +3,7 @@
 // อ่านเครื่อง/พอร์ต/ชื่อฐานจาก DATABASE_URL ใน .env · เปลี่ยนบัญชีด้วย MIGRATE_USER
 import pg from 'pg';
 import { readFileSync } from 'node:fs';
+import { sslFor } from '../src/database/ssl.ts';
 
 const app = new URL(process.env.DATABASE_URL ?? '');
 const user = process.env.MIGRATE_USER || 'postgres', database = app.pathname.slice(1);
@@ -26,7 +27,7 @@ function ask(prompt: string): Promise<string> {
 const password = process.env.PGPASSWORD || await ask(`รหัสผ่านของ ${user} (${app.hostname}:${app.port}/${database}): `);
 if (!password) { console.error('ไม่มีรหัสผ่าน — ตั้ง PGPASSWORD หรือรันในหน้าต่างที่พิมพ์ได้'); process.exit(1); }
 
-const client = new pg.Client({ host: app.hostname, port: Number(app.port || 5432), database, user, password });
+const client = new pg.Client({ host: app.hostname, port: Number(app.port || 5432), database, user, password, ssl: sslFor(app.hostname) });
 try { await client.connect(); } catch (e) { console.error(`ต่อฐานข้อมูลไม่ได้: ${e.message}`); process.exit(1); }
 try {
   await client.query(readFileSync(new URL('../db/migrations/run-all-pending.sql', import.meta.url), 'utf8'));
