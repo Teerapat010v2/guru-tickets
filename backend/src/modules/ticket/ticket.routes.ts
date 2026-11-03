@@ -276,7 +276,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       // ผู้รับฝั่งลูกค้าใช้กติกาเดียวกับเมลใบรายงาน: งาน MA → Contact Person (ไม่มี → อีเมลบริษัท) · งานอื่น → ผู้แจ้ง
       if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
       const { rows: [x] } = await pool.query(`select t.subject, t.location, t.customer_id, t.planned_on, t.planned_from, t.planned_to, c.name as customer, c.email as cemail,
-          s.name as site, s.address, s.lat, s.lng, coalesce(to_jsonb(u)->>'nickname', u.name) as eng, u.email as eng_email,
+          s.name as site, s.address, s.lat, s.lng, to_jsonb(s)->>'map_url' as map_url, coalesce(to_jsonb(u)->>'nickname', u.name) as eng, u.email as eng_email,
           (select u2.email from ticket_history h join users u2 on u2.id = h.by_user where h.ticket_id = t.id and h.from_status is null order by h.id limit 1) as reporter
         from tickets t join customers c on c.id = t.customer_id left join sites s on s.id = t.site_id left join users u on u.id = t.assignee_id where t.id = $1`, [id]);
       if (!x.eng) return send(res, 400, { error: 'no_assignee' });
@@ -288,7 +288,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       if (!required.length) return send(res, 400, { error: 'no_recipient' });
       const st = await mailStatus();
       if (st.state !== 'ok') return send(res, st.state === 'off' ? 503 : 502, { error: st.state === 'off' ? 'mail_off' : 'mail_failed' });
-      const map = x.site ? (x.lat && x.lng ? `https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.address ?? '')}`) : '';
+      const map = x.site ? (x.map_url ? x.map_url : x.lat && x.lng ? `https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.address ?? '')}`) : '';
       const place = x.site ? `${x.site}${x.location ? ` (${x.location})` : ''}${x.address ? `, ${x.address}` : ''}` : '';
       try {
         await sendInvite({ ticketId: id, subject: x.subject, customer: x.customer, engineer: x.eng, place, mapUrl: map, date: x.planned_on.toLocaleDateString('sv-SE'),

@@ -17,6 +17,9 @@ function ago(d) {
 const nameOf = id => users[id]?.name || (id === 'system' ? 'ระบบ' : id);
 const shortOf = id => users[id]?.nick || nameOf(id);   // ที่แคบ (การ์ด ปฏิทิน) ใช้ชื่อเล่นแทนชื่อเต็มที่ยาว
 const mapUrl = addr => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`;
+const siteMap = s => (s?.mapUrl || (s?.lat && s?.lng ? `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}` : mapUrl(s?.address || '')));   // ลิงก์ที่ใส่ไว้ > พิกัด > ค้นจากที่อยู่
+const mapUrlErr = v => (v && !/^https?:\/\/\S+$/i.test(v) ? 'ลิงก์แผนที่ต้องขึ้นต้นด้วย https:// (คัดลอกจากปุ่มแชร์ใน Google Maps) หรือเว้นว่างไว้' : '');
+const MAP_FIELD = (id, v = '') => `<label class="fl">ลิงก์แผนที่ (Google Maps) <small class="muted">ไม่บังคับ</small><input id="${id}" type="url" inputmode="url" maxlength="500" autocomplete="off" placeholder="https://maps.app.goo.gl/…" value="${esc(v)}"></label><p class="hint" style="margin:-4px 0 6px">เปิด Google Maps → ค้นหาสถานที่ → แชร์ → คัดลอกลิงก์ แล้ววางที่นี่ (แยกจากที่อยู่ข้างบน)</p>`;
 const num = n => (+n || 0).toLocaleString(loc(), { maximumFractionDigits: 1 });
 const hrs = n => `${num(n)} ชม.`;
 
@@ -1504,7 +1507,7 @@ function siteBox(tk, withActions) {
   const s = siteOf(tk); if (!s) return '';
   return `<div class="sitebox"><i>${ic('building', 20)}</i><div><b>${esc(s.name)}${tk.location ? ` · ${esc(tk.location)}` : ''}</b><small>${esc(s.address)}</small>
     ${s.contact ? `<small>ผู้ติดต่อ: ${esc(s.contact)}${s.phone ? ` · <a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : ''}</small>` : ''}</div>
-    ${withActions ? `<a class="btn sm" href="${mapUrl(s.address)}" target="_blank" rel="noopener">${ic('pin', 15, 2)}แผนที่</a>` : ''}</div>`;
+    ${withActions ? `<a class="btn sm" href="${esc(siteMap(s))}" target="_blank" rel="noopener">${ic('pin', 15, 2)}แผนที่</a>` : ''}</div>`;
 }
 function reportCard(tk) {
   const u = currentUser, r = tk.report; if (!r || !canSeeReport(u, tk)) return '';
@@ -2332,7 +2335,7 @@ function inviteDraft(id) {
   const [y, m, d] = p ? p.date.split('-').map(Number) : [0, 0, 0];
   const day = p ? `${EN_DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${ordinalEn(d)} ${EN_MONTHS[m - 1]} ${y}` : '';
   const place = s ? `${s.name}${tk.location ? ` (${tk.location})` : ''}${s.address ? `, ${s.address}` : ''}` : '';
-  const map = s ? (s.lat && s.lng ? `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}` : mapUrl(s.address)) : '';
+  const map = s ? siteMap(s) : '';
   const body = ['Dear All,', '',
     ma ? 'Kindly note our engineer will attend your office as per regular IT MA on the following date.' : `Kindly note our engineer will attend your office on the following date for: ${tk.subject}.`, '',
     p ? `${day}   ${p.from}–${p.to}   |   Engineer Name: ${eng}` : `Date and time: to be confirmed   |   Engineer Name: ${eng}`,
@@ -2916,7 +2919,7 @@ function partnerSheet(id) {
       <div class="site-head"><i>${ic('pin', 18, 2)}</i><b>${esc(s.name)}</b>${n ? `<span class="pill p-in_progress">${n} งานเปิด</span>` : ''}</div>
       <p class="addr">${esc(s.address)}</p>
       ${s.contact || s.phone ? `<div class="hint">ผู้ติดต่อ: ${esc(s.contact || '-')}${s.phone ? ` · <a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : ''}</div>` : ''}
-      <div class="row"><a class="btn sm" href="${mapUrl(s.address)}" target="_blank" rel="noopener">${ic('pin', 15, 2)}เปิดแผนที่</a>
+      <div class="row"><a class="btn sm" href="${esc(siteMap(s))}" target="_blank" rel="noopener">${ic('pin', 15, 2)}เปิดแผนที่</a>
         ${manage ? `<button class="btn sm" onclick="openSiteForm('${id}','${s.id}')">${ic('pen', 15, 2)}แก้ไข</button>` : ''}</div></div>`; }).join('');
   // ช่างที่ประจำตารางนี้: จุดแดงถ้าเดือนนี้ยังไม่ได้ไป พร้อมวันที่ต้องไป
   const md = maDue.find(x => x.customerId === id), thisMonth = new Date().toLocaleDateString('sv').slice(0, 7);
@@ -2953,7 +2956,8 @@ function openPartnerForm(id) {
     <label class="fl">รหัสผ่านเริ่มต้นของตัวแทน<input id="pRepPw" type="password" autocomplete="new-password" maxlength="200" placeholder="อย่างน้อย 8 ตัว — ใส่เมื่อกรอกอีเมลตัวแทน"></label>`}
     ${c ? '' : `<div class="divider">สถานที่แรก</div>
     <label class="fl">ชื่อสถานที่ <em>*</em><input id="sName" placeholder="เช่น สำนักงานใหญ่"></label>
-    <label class="fl">ที่อยู่ <em>*</em><textarea id="sAddr" rows="2" placeholder="เลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์"></textarea></label>`}
+    <label class="fl">ที่อยู่ <em>*</em><textarea id="sAddr" rows="2" placeholder="เลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์"></textarea></label>
+    ${MAP_FIELD('sMap')}`}
     <div class="err" id="pErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="savePartner(${c ? `'${id}'` : ''})">บันทึก</button></div>`);
   focusLater('pName');
@@ -2968,8 +2972,9 @@ async function savePartner(id) {
   const repErr = !rep ? '' : !data.contact ? 'กรุณากรอกชื่อผู้ติดต่อหลัก (Contact Person)' : emailErr(rep) || pwErr(repPassword, true);
   if (repErr) { $('pErr').textContent = repErr; return; }
   const ma = !id && data.contract === 'ma' ? { dayOfMonth: +$('pMaDay').value, assignee: $('pMaWho').value } : null;   // อ่านก่อนปิดหน้าต่าง
-  const site = id ? undefined : { name: $('sName').value.trim(), address: $('sAddr').value.trim() };
+  const site = id ? undefined : { name: $('sName').value.trim(), address: $('sAddr').value.trim(), mapUrl: $('sMap').value.trim() };
   if (site && (!site.name || !site.address)) { $('pErr').textContent = 'กรุณากรอกชื่อและที่อยู่ของสถานที่แรก'; return; }
+  if (site && mapUrlErr(site.mapUrl)) { $('pErr').textContent = mapUrlErr(site.mapUrl); return; }
   const d = await call(id ? `/customers/${id}` : '/customers', { ...data, site, repEmail: rep, repPassword }, 'pErr');
   if (!d) return;
   if (ma) { try { await api('/ma-schedules', { customerId: d.id, name: customers[d.id]?.name || name, description: '', startTime: '', siteId: '', priority: 'medium', active: true, ...ma }); maLoaded = false; } catch (e) { toast(e.message); } }
@@ -2984,6 +2989,7 @@ function openSiteForm(cid, sid) {
     <p class="hint" style="margin:0">${esc(custName(cid))}</p>
     <label class="fl">ชื่อสถานที่ <em>*</em><input id="sName" value="${esc(s?.name || '')}" placeholder="เช่น สาขาบางนา"></label>
     <label class="fl">ที่อยู่ <em>*</em><textarea id="sAddr" rows="3" placeholder="เลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์">${esc(s?.address || '')}</textarea></label>
+    ${MAP_FIELD('sMap', s?.mapUrl || '')}
     <div class="two"><label class="fl">ผู้ติดต่อที่สถานที่<input id="sContact" value="${esc(s?.contact || '')}"></label>
     <label class="fl">โทร<input id="sPhone" type="tel" value="${esc(s?.phone || '')}"></label></div>
     <div class="err" id="sErr" role="alert"></div>
@@ -2992,8 +2998,9 @@ function openSiteForm(cid, sid) {
 }
 async function saveSite(cid, sid) {
   const u = currentUser; if (!canManagePartners(u)) return;
-  const data = { name: $('sName').value.trim(), address: $('sAddr').value.trim(), contact: $('sContact').value.trim(), phone: $('sPhone').value.trim() };
+  const data = { name: $('sName').value.trim(), address: $('sAddr').value.trim(), mapUrl: $('sMap').value.trim(), contact: $('sContact').value.trim(), phone: $('sPhone').value.trim() };
   if (!data.name || !data.address) { $('sErr').textContent = 'กรุณากรอกชื่อและที่อยู่'; return; }
+  if (mapUrlErr(data.mapUrl)) { $('sErr').textContent = mapUrlErr(data.mapUrl); return; }
   if (!await call(`/customers/${cid}/sites${sid ? `/${sid}` : ''}`, data, 'sErr')) return;
   closeModal(); toast('บันทึกสถานที่แล้ว'); renderAll();
 }

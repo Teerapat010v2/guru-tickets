@@ -6,18 +6,7 @@ import { send } from '../../common/http.ts';
 import { scopeOf, currentUser } from '../../common/session.ts';
 import { PHOTO_ID } from '../photo/photo.service.ts';
 import { techMaCustomers } from '../asset/asset.scope.ts';
-
-// มีคอลัมน์จาก migration นั้นแล้วหรือยัง — จำผลที่ "มีแล้ว" ไว้ตลอด (คอลัมน์ไม่หายไปเอง) ส่วน "ยังไม่มี" ตรวจใหม่ทุก 60 วินาที (เผื่อเพิ่งรัน migration)
-// เดิมตรวจทุกครั้งที่โหลดข้อมูล: เพิ่มรอบไปกลับฐานข้อมูลโดยไม่จำเป็น
-const colSeen: Record<string, true | number> = {};
-async function schemaHas(table: string, column: string): Promise<boolean> {
-  const k = `${table}.${column}`, c = colSeen[k];
-  if (c === true) return true;
-  if (typeof c === 'number' && Date.now() - c < 60_000) return false;
-  const ok = (await pool.query('select 1 from information_schema.columns where table_name = $1 and column_name = $2', [table, column])).rowCount > 0;
-  colSeen[k] = ok ? true : Date.now();
-  return ok;
-}
+import { schemaHas } from '../../common/schema.ts';
 
 export async function stateRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   // ข้อมูลทั้งหมดที่ผู้ใช้คนนี้มีสิทธิ์เห็น ในรูปแบบเดียวกับที่หน้าเว็บใช้ (แทนข้อมูลที่เคยอยู่ในเครื่อง)
@@ -46,7 +35,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       order by t.created_at desc`, [scopeOf(me), me.id, me.customer_id]));
     const usP = early(pool.query('select id, name, role, team, phone, email, customer_id, site_id, approver, skills, removed, to_jsonb(users)->>\'nickname\' as nickname, (to_jsonb(users)->>\'line_user_id\') is not null as line_linked from users order by name'));
     const csP = early(pool.query('select id, name, contract, contact, phone, email from customers order by name'));
-    const ssP = early(pool.query('select id, customer_id, name, address, contact, phone, lat, lng from sites order by id'));
+    const ssP = early(pool.query("select id, customer_id, name, address, contact, phone, lat, lng, to_jsonb(sites)->>'map_url' as map_url from sites order by id"));
     const notesP = early(pool.query('select id, title, body, ticket_id, go, read, at from notifications where to_user = $1 order by at desc limit 100', [me.id]));
     // บันทึกตรวจสอบ: หัวหน้าทีม/ผู้ดูแลเท่านั้น (ล่าสุด 300 รายการ)
     const auditP = early(isManager(me) ? pool.query('select at, actor_name as actor, role, action, detail from audit_log order by at desc, id desc limit 300') : Promise.resolve(none));
@@ -124,7 +113,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const sites = by(ss.rows.filter(s => seeCust.has(s.customer_id)), 'customer_id');
     const customers = Object.fromEntries(cs.rows.filter(c => seeCust.has(c.id)).map(c => [c.id, {
       id: c.id, name: c.name, contract: c.contract, contact: c.contact ?? '', phone: c.phone ?? '', email: c.email ?? '',
-      sites: (sites[c.id] ?? []).map(s => ({ id: s.id, name: s.name, address: s.address, contact: s.contact ?? '', phone: s.phone ?? '', lat: s.lat, lng: s.lng })),
+      sites: (sites[c.id] ?? []).map(s => ({ id: s.id, name: s.name, address: s.address, contact: s.contact ?? '', phone: s.phone ?? '', lat: s.lat, lng: s.lng, mapUrl: s.map_url ?? '' })),
     }]));
     // ข้อมูลติดต่อเต็ม: หัวหน้าทีม/ผู้ดูแลเห็นทุกคน · ช่างเห็นทีมงาน · ลูกค้าเห็นคนในบริษัทตัวเอง · คนอื่นเห็นแค่ชื่อ (ลูกค้าบริษัทอื่นไม่เห็นเลย)
     const users = {};

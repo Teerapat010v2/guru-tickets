@@ -6,6 +6,8 @@ import { EMAIL } from '../../config.ts';
 import { audit, inTx } from '../../database/pool.ts';
 import { send, readJson } from '../../common/http.ts';
 import { currentUser } from '../../common/session.ts';
+import { schemaHas } from '../../common/schema.ts';
+import { cleanMapUrl } from './map-url.ts';
 
 export async function customerRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   // บริษัทลูกค้า และสถานที่ — หัวหน้าทีม/ผู้ดูแล
@@ -19,18 +21,25 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
     const [path, cid, sid] = custUrl;
     const b = await readJson(req);
     const txt = (v, n = 100) => String(v ?? '').trim().slice(0, n);
-    const siteOf = x => ({ name: txt(x?.name), address: txt(x?.address, 300), contact: txt(x?.contact), phone: txt(x?.phone, 20) });
+    const siteOf = x => ({ name: txt(x?.name), address: txt(x?.address, 300), contact: txt(x?.contact), phone: txt(x?.phone, 20), mapUrl: cleanMapUrl(x?.mapUrl) });
+    // ลิงก์แผนที่เก็บคอลัมน์ map_url (migration 015): ยังไม่รัน migration = บันทึกส่วนอื่นได้ตามเดิม แต่ถ้าใส่ลิงก์จะแจ้งให้รัน migration
+    const hasMap = await schemaHas('sites', 'map_url');
     try {
       const out = await inTx(async c => {
         if (path.includes('/sites')) {
           const s = siteOf(b);
           if (!s.name || !s.address) return 'invalid_site';
+          if (s.mapUrl === null) return 'invalid_map_url';
+          if (s.mapUrl && !hasMap) return 'migration_needed';
           if (sid) {
-            const r = await c.query('update sites set name = $3, address = $4, contact = $5, phone = $6 where id = $1 and customer_id = $2',
-              [sid, cid, s.name, s.address, s.contact || null, s.phone || null]);
+            const r = hasMap
+              ? await c.query('update sites set name = $3, address = $4, contact = $5, phone = $6, map_url = $7 where id = $1 and customer_id = $2', [sid, cid, s.name, s.address, s.contact || null, s.phone || null, s.mapUrl || null])
+              : await c.query('update sites set name = $3, address = $4, contact = $5, phone = $6 where id = $1 and customer_id = $2', [sid, cid, s.name, s.address, s.contact || null, s.phone || null]);
             if (!r.rowCount) return 'not_found';
           } else {
-            await c.query('insert into sites (id, customer_id, name, address, contact, phone) values ($1, $2, $3, $4, $5, $6)',
+            if (hasMap) await c.query('insert into sites (id, customer_id, name, address, contact, phone, map_url) values ($1, $2, $3, $4, $5, $6, $7)',
+              [`S${randomBytes(4).toString('hex')}`, cid, s.name, s.address, s.contact || null, s.phone || null, s.mapUrl || null]);
+            else await c.query('insert into sites (id, customer_id, name, address, contact, phone) values ($1, $2, $3, $4, $5, $6)',
               [`S${randomBytes(4).toString('hex')}`, cid, s.name, s.address, s.contact || null, s.phone || null]);
           }
           await audit(c, me, `${sid ? 'แก้ไข' : 'เพิ่ม'}สถานที่`, s.name);
@@ -47,10 +56,14 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
         } else {
           const s = siteOf(b.site);
           if (!s.name || !s.address) return 'invalid_site';
+          if (s.mapUrl === null) return 'invalid_map_url';
+          if (s.mapUrl && !hasMap) return 'migration_needed';
           id = `C${randomBytes(4).toString('hex')}`;
           await c.query('insert into customers (id, name, contract, contact, phone, email) values ($1, $2, $3, $4, $5, $6)',
             [id, d.name, d.contract, d.contact || null, d.phone || null, d.email || null]);
-          await c.query('insert into sites (id, customer_id, name, address, contact, phone) values ($1, $2, $3, $4, $5, $6)',
+          if (hasMap) await c.query('insert into sites (id, customer_id, name, address, contact, phone, map_url) values ($1, $2, $3, $4, $5, $6, $7)',
+            [`S${randomBytes(4).toString('hex')}`, id, s.name, s.address, d.contact || null, d.phone || null, s.mapUrl || null]);
+          else await c.query('insert into sites (id, customer_id, name, address, contact, phone) values ($1, $2, $3, $4, $5, $6)',
             [`S${randomBytes(4).toString('hex')}`, id, s.name, s.address, d.contact || null, d.phone || null]);
         }
         // Contact Person = บัญชีลูกค้าคนแรกของบริษัท (approver) เข้าระบบด้วยอีเมลและรหัสผ่านเริ่มต้นที่ตั้งให้

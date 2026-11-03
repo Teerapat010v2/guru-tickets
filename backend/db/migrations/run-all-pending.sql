@@ -132,3 +132,7 @@ ALTER TABLE ma_schedules ADD COLUMN IF NOT EXISTS end_time time;
 -- ===== 014_task_proof.sql =====
 -- 014: รูปหลักฐานของขั้นตอนโปรเจกต์ (เก็บรหัสรูปในตาราง photos) — รันด้วยบัญชี postgres รันซ้ำได้
 ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS proof text;
+
+-- ===== 015_site_map_url.sql =====
+-- 015: ลิงก์แผนที่ของสถานที่ (เก็บแยกจากที่อยู่) — รันด้วยบัญชี postgres รันซ้ำได้
+ALTER TABLE sites ADD COLUMN IF NOT EXISTS map_url text;
