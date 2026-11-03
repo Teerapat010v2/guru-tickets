@@ -1412,3 +1412,10 @@ textarea,input,select{border-radius:14px}
 /* ใบรายงาน: กล่อง Customer Address สูงเท่าฝั่งซ้าย (2 แถว) เส้นล่างตรงกัน */
 .csr-info>div{display:flex;flex-direction:column}
 .csr-info>div>div{flex:1}
+
+/* แถบความคืบหน้าบนสุดขณะรอเซิร์ฟเวอร์ (ดู netBusy ใน api.ts) */
+html.net-busy{cursor:progress}
+html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;background:var(--primary);transform-origin:left;z-index:9999;animation:netbar 1.2s ease-in-out infinite}
+@keyframes netbar{0%{transform:scaleX(.04)}60%{transform:scaleX(.8)}100%{transform:scaleX(.98);opacity:.35}}
+@media (prefers-reduced-motion:reduce){html.net-busy::before{animation:none;transform:none;opacity:.6}}
+.btn:active:not(:disabled),.trow:active,.mcard:active,.tile:active,.srow:active{opacity:.75}

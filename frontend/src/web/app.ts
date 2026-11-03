@@ -615,7 +615,7 @@ function homeAdmin(u) {
   const roleCount = r => Object.values(users).filter(x => x.role === r).length;
   return pageHead('หน้าหลัก', `ผู้ดูแลระบบ · ${u.name}`)
   + '<div class="hm-main">' + tiles([
-      { icon: 'team', label: 'ผู้ใช้และสิทธิ์', sub: `${Object.keys(users).length} คน`, fn: "goTab('users')" },
+      { icon: 'team', label: 'ผู้ใช้และสิทธิ์', sub: `${Object.values<any>(users).filter(x => !x.removed).length} คน`, fn: "goTab('users')" },
       { icon: 'building', label: 'ลูกค้า', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
       { icon: 'devices', label: 'อุปกรณ์ลูกค้า', sub: `${assets.length} เครื่อง`, fn: 'openDevices()' },
       { icon: 'chart', label: 'รายงาน', fn: "rpt.view='summary';goTab('reports')" }])

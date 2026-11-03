@@ -7,42 +7,96 @@ import { scopeOf, currentUser } from '../../common/session.ts';
 import { PHOTO_ID } from '../photo/photo.service.ts';
 import { techMaCustomers } from '../asset/asset.scope.ts';
 
+// มีคอลัมน์จาก migration นั้นแล้วหรือยัง — จำผลที่ "มีแล้ว" ไว้ตลอด (คอลัมน์ไม่หายไปเอง) ส่วน "ยังไม่มี" ตรวจใหม่ทุก 60 วินาที (เผื่อเพิ่งรัน migration)
+// เดิมตรวจทุกครั้งที่โหลดข้อมูล: เพิ่มรอบไปกลับฐานข้อมูลโดยไม่จำเป็น
+const colSeen: Record<string, true | number> = {};
+async function schemaHas(table: string, column: string): Promise<boolean> {
+  const k = `${table}.${column}`, c = colSeen[k];
+  if (c === true) return true;
+  if (typeof c === 'number' && Date.now() - c < 60_000) return false;
+  const ok = (await pool.query('select 1 from information_schema.columns where table_name = $1 and column_name = $2', [table, column])).rowCount > 0;
+  colSeen[k] = ok ? true : Date.now();
+  return ok;
+}
+
 export async function stateRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
-  // ข้อมูลทั้งหมดที่ผู้ใช้คนนี้มีสิทธิ์เห็น ในรูปแบบเดียวกับที่หน้าเว็บ (js/app.js) ใช้ — โหลดใหม่หลังทุกการกระทำ
+  // ข้อมูลทั้งหมดที่ผู้ใช้คนนี้มีสิทธิ์เห็น ในรูปแบบเดียวกับที่หน้าเว็บใช้ (แทนข้อมูลที่เคยอยู่ในเครื่อง)
   // shortcut: ส่งทุกงานที่เห็นได้พร้อมลายเซ็นในครั้งเดียว — แบ่งหน้า/โหลดเฉพาะงานที่เปิดเมื่อมีงานหลายพันรายการ
   if (req.method === 'GET' && req.url === '/api/state') {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
     const staff = isStaff(me);
-    const { rows: tks } = await pool.query(`
+    // ฐานข้อมูลอาจอยู่คนละภูมิภาคกับเซิร์ฟเวอร์ (เช่น Render สหรัฐ ↔ Supabase เกาหลี: ไปกลับครั้งละ ~150 ms) จึงเริ่มทุกคำสั่งที่ไม่ขึ้นต่อกันพร้อมกัน
+    // แล้วค่อยรอผล (เดิมรอทีละคำสั่ง ~12 รอบต่อเนื่อง → ตอนนี้ 3 รอบ) · early: กันคำสั่งที่ล้มก่อนถึงจุดที่รอผล ไม่ให้เป็น unhandled rejection
+    const early = <T>(p: Promise<T>): Promise<T> => { p.catch(() => {}); return p; };
+    const none = { rows: [] as any[] };
+    const tolerant = <T>(p: Promise<T>, empty: T): Promise<T> => p.catch(err => { if (err.code !== '42P01') throw err; return empty; });   // ตารางจาก migration ที่ยังไม่รัน = ว่าง
+    const joinCols = 'id, customer_id, site_id, name, email, phone, photo_id, at';
+    // คำขอสมัครที่รออนุมัติ: ผู้ดูแล/หัวหน้าทีม: เห็นของทุกบริษัท (ดูเท่านั้น) · Contact Person: เฉพาะบริษัทตัวเอง
+    const joinsP = early(isManager(me)
+      ? pool.query(`select ${joinCols} from join_requests where status = 'pending' order by at`)
+      : me.role === 'customer' && me.approver
+        ? pool.query(`select ${joinCols} from join_requests where customer_id = $1 and status = 'pending' order by at`, [me.customer_id]) : Promise.resolve(none));
+    // ช่าง: บริษัทที่มีงานของตัวเอง + บริษัทที่รับผิดชอบงาน MA (เห็นอุปกรณ์ได้เฉพาะกลุ่มหลัง)
+    const maCustP = early(me.role === 'technician' ? techMaCustomers(pool, me.id) : Promise.resolve([] as string[]));
+    const proofColP = early(schemaHas('project_tasks', 'proof')), mailGateP = early(schemaHas('reports', 'mailed_at'));
+    const tksP = early(pool.query(`
       select t.* from tickets t
       where ($1 = 'all') or ($1 = 'technician' and t.assignee_id = $2) or ($1 = 'customer' and t.customer_id = $3)
-      order by t.created_at desc`, [scopeOf(me), me.id, me.customer_id]);
+      order by t.created_at desc`, [scopeOf(me), me.id, me.customer_id]));
+    const usP = early(pool.query('select id, name, role, team, phone, email, customer_id, site_id, approver, skills, removed, to_jsonb(users)->>\'nickname\' as nickname, (to_jsonb(users)->>\'line_user_id\') is not null as line_linked from users order by name'));
+    const csP = early(pool.query('select id, name, contract, contact, phone, email from customers order by name'));
+    const ssP = early(pool.query('select id, customer_id, name, address, contact, phone, lat, lng from sites order by id'));
+    const notesP = early(pool.query('select id, title, body, ticket_id, go, read, at from notifications where to_user = $1 order by at desc limit 100', [me.id]));
+    // บันทึกตรวจสอบ: หัวหน้าทีม/ผู้ดูแลเท่านั้น (ล่าสุด 300 รายการ)
+    const auditP = early(isManager(me) ? pool.query('select at, actor_name as actor, role, action, detail from audit_log order by at desc, id desc limit 300') : Promise.resolve(none));
+    // โปรเจกต์: หัวหน้าทีม/ผู้ดูแลเห็นทั้งหมด · ช่างเห็นที่ตัวเองรับผิดชอบ · ลูกค้าเห็นของบริษัทตัวเอง (กฎเดียวกับ canSeeProject)
+    // รูปหลักฐานขั้นตอน ใช้ได้เมื่อรัน migration 014 แล้วเท่านั้น (ยังไม่รัน = ไม่มีรูป ข้อมูลอื่นยังขึ้น)
+    const pjsP = early(proofColP.then(proofCol => pool.query(`select p.id, p.name, p.category, p.customer_id, p.site_id, p.owner_id, to_char(p.due, 'YYYY-MM-DD') as due, p.created_at,
+                         coalesce(json_agg(json_build_object('id', t.id, 'text', t.text, 'done', t.done, 'proof', ${proofCol ? 't.proof' : 'null'}) order by t.position, t.id) filter (where t.id is not null), '[]') as tasks
+                  from projects p left join project_tasks t on t.project_id = p.id
+                  where $1 = 'all' or ($1 = 'technician' and p.owner_id = $2) or ($1 = 'customer' and p.customer_id = $3)
+                  group by p.id order by p.due, p.id`, [scopeOf(me), me.id, me.customer_id])));
+    // พาร์ทเนอร์ (ผู้นำงานมาให้): ผู้ดูแล/หัวหน้าทีมเท่านั้น · ตารางมาจาก migration 009 (ยังไม่รัน = รายการว่าง)
+    const partnersP = early(isManager(me) ? tolerant(pool.query('select id, name, contact, phone, email, note from partners where not removed order by name'), none) : Promise.resolve(none));
+    // อินเวนเทอรี่: ทีมงานเห็นทุกบริษัท · Contact Person เห็นเฉพาะบริษัทตัวเอง (ตารางจาก migration 010)
+    const assetsP = early(tolerant((async () => {
+      const cols = 'id, customer_id as customer, site_id as site, type, name, serial, used_by as "usedBy", status, note';
+      // สเปคและคีย์ของเครื่องตรวจ: ทีมงานเท่านั้น (to_jsonb ไม่ทำให้ error ถ้ายังไม่ได้รัน migration 012)
+      // ช่างเห็นเฉพาะอุปกรณ์ของบริษัทที่ตัวเองรับผิดชอบงาน MA · หัวหน้าทีม/ผู้ดูแลเห็นทุกบริษัท
+      if (staff) return pool.query(`select ${cols}, to_jsonb(assets) -> 'specs' as specs, to_jsonb(assets) ->> 'specs_at' as "specsAt", to_jsonb(assets) ->> 'collect_key' as "collectKey" from assets where not removed and ($1::text[] is null or customer_id = any($1)) order by customer_id, type, name`,
+        [me.role === 'technician' ? await maCustP : null]);
+      if (me.role === 'customer' && me.approver) return pool.query(`select ${cols} from assets where customer_id = $1 and not removed order by type, name`, [me.customer_id]);
+      return none;
+    })(), none));
+    // ตาราง MA ที่ตั้งให้ช่างคนนี้ประจำ: บอกว่าเดือนนี้ไปแล้วหรือยังและครั้งถัดไปวันไหน
+    // เดือนนี้ "ไปแล้ว" ต่อเมื่องานของเดือนนี้ปิดแล้ว (ไม่ใช่แค่สร้างงานไว้แล้ว)
+    const now = new Date(), ym = monthKey(now);
+    const maDueP = early(me.role === 'technician' ? tolerant(pool.query(`select s.customer_id, s.day_of_month, (select max(ym) from ma_runs r where r.schedule_id = s.id) as last_ym,
+          (select t.status from ma_runs r join tickets t on t.id = r.ticket_id where r.schedule_id = s.id and r.ym = $2) as cur_status
+          from ma_schedules s where s.active and s.assignee_id = $1`, [me.id, ym]), none) : Promise.resolve(none));
+
+    // รอบที่ 1: รายการงาน + ผู้ใช้ + คำขอสมัคร (ทุกอย่างข้างบนวิ่งอยู่พร้อมกันแล้ว)
+    const { rows: tks } = await tksP;
     const ids = tks.map(t => t.id);
-    const [hist, cmts, wls, reps, us, cs, ss] = await Promise.all([
+    const [us, joinsR] = await Promise.all([usP, joinsP]);
+    const joins = joinsR.rows;
+    // รอบที่ 2: ข้อมูลของแต่ละงาน + รูป (ต้องรู้รหัสงาน/ผู้ใช้ก่อน)
+    const [hist, cmts, wls, reps, { rows: phs }] = await Promise.all([
       pool.query('select ticket_id, from_status, to_status, by_user, reason, at from ticket_history where ticket_id = any($1) order by at, id', [ids]),
       // ลูกค้าเห็นเฉพาะความเห็นสาธารณะ และไม่เห็น work log (ข้อมูลภายใน)
       pool.query(`select id, ticket_id, by_user, vis, text, at from comments where ticket_id = any($1) ${staff ? '' : "and vis = 'public'"} order by at, id`, [ids]),
-      staff ? pool.query('select id, ticket_id, by_user, text, photo_ids, at from worklogs where ticket_id = any($1) order by at, id', [ids]) : { rows: [] },
+      staff ? pool.query('select id, ticket_id, by_user, text, photo_ids, at from worklogs where ticket_id = any($1) order by at, id', [ids]) : Promise.resolve(none),
       pool.query(`select r.ticket_id, r.no, r.summary, r.parts, r.hours, r.by_user, r.at, to_jsonb(r) -> 'checklist' as checklist, to_jsonb(r) ->> 'mailed_at' as mailed_at, to_jsonb(r) ->> 'km' as km,
                          s.name as s_name, s.position as s_position, s.via as s_via, s.by_user as s_by, s.at as s_at, s.signature,
                          rt.score, rt.comment as r_comment, rt.by_user as r_by, rt.via as r_via, rt.at as r_at
                   from reports r left join signoffs s on s.ticket_id = r.ticket_id left join ratings rt on rt.ticket_id = r.ticket_id
                   where r.ticket_id = any($1)`, [ids]),
-      pool.query('select id, name, role, team, phone, email, customer_id, site_id, approver, skills, removed, to_jsonb(users)->>\'nickname\' as nickname, (to_jsonb(users)->>\'line_user_id\') is not null as line_linked from users order by name'),
-      pool.query('select id, name, contract, contact, phone, email from customers order by name'),
-      pool.query('select id, customer_id, name, address, contact, phone, lat, lng from sites order by id'),
+      // รหัสรูปของงาน ผู้ใช้ และคำขอสมัคร (ไม่ส่งตัวรูป — หน้าเว็บโหลดทีละรูปจาก /api/photos/:id ซึ่งตรวจสิทธิ์อีกชั้น)
+      // shortcut: split_part ใช้ดัชนีไม่ได้ — ย้ายเป็นคอลัมน์เจ้าของรูปเมื่อรูปมีหลายหมื่น
+      pool.query('select id from photos where split_part(id, \':\', 1) = any($1) order by id', [[...ids, ...us.rows.map(u => u.id), ...joins.map(j => j.id)]]),
     ]);
-    // คำขอสมัครที่รออนุมัติ: เฉพาะContact Personนั้น
-    const joinCols = 'id, customer_id, site_id, name, email, phone, photo_id, at';
-    const joins = isManager(me)   // ผู้ดูแล/หัวหน้าทีม: เห็นคำขอที่รอยืนยันของทุกบริษัท (ดูเท่านั้น) · Contact Person: เฉพาะบริษัทตัวเอง
-      ? (await pool.query(`select ${joinCols} from join_requests where status = 'pending' order by at`)).rows
-      : me.role === 'customer' && me.approver
-        ? (await pool.query(`select ${joinCols} from join_requests where customer_id = $1 and status = 'pending' order by at`, [me.customer_id])).rows : [];
-    // รหัสรูปของงาน ผู้ใช้ และคำขอสมัคร (ไม่ส่งตัวรูป — หน้าเว็บโหลดทีละรูปจาก /api/photos/:id ซึ่งตรวจสิทธิ์อีกชั้น)
-    // shortcut: split_part ใช้ดัชนีไม่ได้ — ย้ายเป็นคอลัมน์เจ้าของรูปเมื่อรูปมีหลายหมื่น
-    const { rows: phs } = await pool.query('select id from photos where split_part(id, \':\', 1) = any($1) order by id',
-      [[...ids, ...us.rows.map(u => u.id), ...joins.map(j => j.id)]]);
+    const [cs, ss] = await Promise.all([csP, ssP]);
     const P = {};
     for (const { id } of phs) { const [, owner, kind, n] = PHOTO_ID.exec(id) ?? []; if (owner) (P[`${owner}:${kind}${n}`] ||= []).push(id); }
     const by = (rows, k = 'ticket_id') => rows.reduce((m, r) => ((m[r[k]] ||= []).push(r), m), {});
@@ -64,9 +118,8 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
         rating: r?.score != null ? { score: r.score, comment: r.r_comment, by: r.r_by, via: r.r_via, at: r.r_at } : null,
       };
     });
-    // บริษัทที่เห็นได้: หัวหน้าทีม/ผู้ดูแลเห็นทั้งหมด · ช่างเห็นเฉพาะที่มีงานของตัวเอง · ลูกค้าเห็นบริษัทตัวเอง
-    // ช่าง: บริษัทที่มีงานของตัวเอง + บริษัทที่รับผิดชอบงาน MA (เห็นอุปกรณ์ได้เฉพาะกลุ่มหลัง)
-    const maCust = me.role === 'technician' ? await techMaCustomers(pool, me.id) : [];
+    // บริษัทที่เห็นได้: หัวหน้าทีม/ผู้ดูแลเห็นทั้งหมด · ช่างเห็นเฉพาะที่มีงานของตัวเอง + บริษัท MA ที่รับผิดชอบ · ลูกค้าเห็นบริษัทตัวเอง
+    const maCust = await maCustP;
     const seeCust = new Set(isManager(me) ? cs.rows.map(c => c.id) : me.role === 'customer' ? [me.customer_id] : [...tks.map(t => t.customer_id), ...maCust]);
     const sites = by(ss.rows.filter(s => seeCust.has(s.customer_id)), 'customer_id');
     const customers = Object.fromEntries(cs.rows.filter(c => seeCust.has(c.id)).map(c => [c.id, {
@@ -83,19 +136,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
         : { id: u.id, name: u.name, role: u.role, team: u.team, customer: u.customer_id, nick: u.nickname ?? '', line: u.id === me.id && u.line_linked, skills: [], removed: u.removed };
       users[u.id].photo = P[`${u.id}:u`]?.at(-1) ?? null;
     }
-    // โปรเจกต์: หัวหน้าทีม/ผู้ดูแลเห็นทั้งหมด · ช่างเห็นที่ตัวเองรับผิดชอบ · ลูกค้าเห็นของบริษัทตัวเอง (กฎเดียวกับ canSeeProject)
-    // รูปหลักฐานขั้นตอน ใช้ได้เมื่อรัน migration 014 แล้วเท่านั้น (ยังไม่รัน = ไม่มีรูป ข้อมูลอื่นยังขึ้น)
-    const proofCol = (await pool.query("select 1 from information_schema.columns where table_name = 'project_tasks' and column_name = 'proof'")).rowCount > 0;
-    const [pjs, notes, auditRows] = await Promise.all([
-      pool.query(`select p.id, p.name, p.category, p.customer_id, p.site_id, p.owner_id, to_char(p.due, 'YYYY-MM-DD') as due, p.created_at,
-                         coalesce(json_agg(json_build_object('id', t.id, 'text', t.text, 'done', t.done, 'proof', ${proofCol ? 't.proof' : 'null'}) order by t.position, t.id) filter (where t.id is not null), '[]') as tasks
-                  from projects p left join project_tasks t on t.project_id = p.id
-                  where $1 = 'all' or ($1 = 'technician' and p.owner_id = $2) or ($1 = 'customer' and p.customer_id = $3)
-                  group by p.id order by p.due, p.id`, [scopeOf(me), me.id, me.customer_id]),
-      pool.query('select id, title, body, ticket_id, go, read, at from notifications where to_user = $1 order by at desc limit 100', [me.id]),
-      // บันทึกตรวจสอบ: หัวหน้าทีม/ผู้ดูแลเท่านั้น (ล่าสุด 300 รายการ)
-      isManager(me) ? pool.query('select at, actor_name as actor, role, action, detail from audit_log order by at desc, id desc limit 300') : { rows: [] },
-    ]);
+    const [pjs, notes, auditRows] = await Promise.all([pjsP, notesP, auditP]);
     const projects = pjs.rows.map(p => ({ id: p.id, name: p.name, category: p.category, customer: p.customer_id, siteId: p.site_id,
       owner: p.owner_id, due: p.due, createdAt: p.created_at, tasks: p.tasks }));
     const notifs = notes.rows.map(n => ({ id: n.id, to: me.id, title: n.title, body: n.body, ticketId: n.ticket_id, go: n.go, read: n.read, at: n.at }));
@@ -106,31 +147,11 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       ...Object.values<any>(users).map(u => u.photo).filter(Boolean), ...joinRequests.map(j => j.photo).filter(Boolean),
       ...projects.flatMap(p => p.tasks.map(t => t.proof)).filter(Boolean)];
     // เปิดบังคับ "ส่งอีเมลยืนยัน" หลังจบงานได้ก็ต่อเมื่อรัน migration 008 แล้ว (ไม่งั้นทุกใบรายงานเก่าจะค้างส่ง)
-    const mailGate = (await pool.query("select 1 from information_schema.columns where table_name = 'reports' and column_name = 'mailed_at'")).rowCount > 0;
-    // พาร์ทเนอร์ (ผู้นำงานมาให้): ผู้ดูแล/หัวหน้าทีมเท่านั้น · ตารางมาจาก migration 009 (ยังไม่รัน = รายการว่าง)
-    let partners = [];
-    if (isManager(me)) { try { partners = (await pool.query('select id, name, contact, phone, email, note from partners where not removed order by name')).rows; } catch (err) { if (err.code !== '42P01') throw err; } }
-    // อินเวนเทอรี่: ทีมงานเห็นทุกบริษัท · Contact Person เห็นเฉพาะบริษัทตัวเอง (ตารางจาก migration 010)
-    let assets = [];
-    try {
-      const cols = 'id, customer_id as customer, site_id as site, type, name, serial, used_by as "usedBy", status, note';
-      // สเปคและคีย์ของเครื่องตรวจ: ทีมงานเท่านั้น (to_jsonb ไม่ทำให้ error ถ้ายังไม่ได้รัน migration 012)
-      // ช่างเห็นเฉพาะอุปกรณ์ของบริษัทที่ตัวเองรับผิดชอบงาน MA · หัวหน้าทีม/ผู้ดูแลเห็นทุกบริษัท
-      if (isStaff(me)) assets = (await pool.query(`select ${cols}, to_jsonb(assets) -> 'specs' as specs, to_jsonb(assets) ->> 'specs_at' as "specsAt", to_jsonb(assets) ->> 'collect_key' as "collectKey" from assets where not removed and ($1::text[] is null or customer_id = any($1)) order by customer_id, type, name`,
-        [me.role === 'technician' ? maCust : null])).rows;
-      else if (me.role === 'customer' && me.approver) assets = (await pool.query(`select ${cols} from assets where customer_id = $1 and not removed order by type, name`, [me.customer_id])).rows;
-    } catch (err) { if (err.code !== '42P01') throw err; }
-    // ตาราง MA ที่ตั้งให้ช่างคนนี้ประจำ: บอกว่าเดือนนี้ไปแล้วหรือยังและครั้งถัดไปวันไหน
-    let maDue = [];
-    if (me.role === 'technician') {
-      // เดือนนี้ "ไปแล้ว" ต่อเมื่องานของเดือนนี้ปิดแล้ว (ไม่ใช่แค่สร้างงานไว้แล้ว)
-      const now = new Date(), ym = monthKey(now);
-      try { maDue = (await pool.query(`select s.customer_id, s.day_of_month, (select max(ym) from ma_runs r where r.schedule_id = s.id) as last_ym,
-          (select t.status from ma_runs r join tickets t on t.id = r.ticket_id where r.schedule_id = s.id and r.ym = $2) as cur_status
-          from ma_schedules s where s.active and s.assignee_id = $1`, [me.id, ym])).rows
-        .map(r => ({ customerId: r.customer_id, next: r.last_ym === ym && !['resolved', 'closed'].includes(r.cur_status) ? dueDateThisMonth(now, r.day_of_month) : nextDueDate(now, r.day_of_month, r.last_ym) })); }
-      catch (err) { if (err.code !== '42P01') throw err; }
-    }
+    const mailGate = await mailGateP;
+    const partners = (await partnersP).rows;
+    const assets = (await assetsP).rows;
+    const maDue = (await maDueP).rows
+      .map(r => ({ customerId: r.customer_id, next: r.last_ym === ym && !['resolved', 'closed'].includes(r.cur_status) ? dueDateThisMonth(now, r.day_of_month) : nextDueDate(now, r.day_of_month, r.last_ym) }));
     return send(res, 200, { me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners, assets, maDue });
   }
   return false;

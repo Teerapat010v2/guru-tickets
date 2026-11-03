@@ -50,7 +50,15 @@ const API_ERR = {
 };
 
 // เรียก API (มี body = POST) · คืนข้อมูลที่ได้ หรือโยน Error ที่มีข้อความภาษาไทยพร้อมแสดง
+/* ตัวบอกว่ากำลังติดต่อเซิร์ฟเวอร์: เซิร์ฟเวอร์อยู่ไกล/ปลุกจากหลับ ตอบช้าได้หลายวินาที — แถบบนสุดขึ้นถ้ารอเกิน 150 มิลลิวินาที (การเช็กข้อมูลใหม่เบื้องหลังไม่นับ) */
+let netBusy = 0, netTimer: any = null;
+const netStart = () => { if (++netBusy === 1) netTimer = setTimeout(() => document.documentElement.classList.add('net-busy'), 150); };
+const netEnd = () => { if (--netBusy <= 0) { netBusy = 0; clearTimeout(netTimer); document.documentElement.classList.remove('net-busy'); } };
 async function api(path: string, body?: any): Promise<any> {
+  const track = path !== '/rev'; if (track) netStart();
+  try { return await apiRaw(path, body); } finally { if (track) netEnd(); }
+}
+async function apiRaw(path: string, body?: any): Promise<any> {
   let r: Response;
   try {
     r = await fetch(`/api${path}`, body === undefined ? { cache: 'no-store' }
