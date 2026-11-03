@@ -1057,16 +1057,16 @@ function openTechForm(id) {
     <div class="err" id="tErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveTech(${x ? `'${id}'` : ''})">บันทึก</button></div>`);
 }
-async function saveTech(id) {
+async function saveTech(id, reopen = false) {
   const u = currentUser; if (!canManageTeam(u)) return;
   const name = $('tName').value.trim(), email = normEmail($('tEmail').value), phone = $('tPhone').value.replace(/[\s-]/g, ''), pw = $('tPw').value;
   const skills = [...document.querySelectorAll<HTMLInputElement>('input[name=skill]:checked')].map(i => i.value);
   const dup = validEmail(email) && Object.values<any>(users).find(x => x.email === email && x.id !== id);   // รวมบัญชีที่ปิดไว้ (ยังถือครองอีเมลอยู่)
-  if (dup) { $('tErr').innerHTML = emailTakenHtml(dup); return; }
+  if (dup) { $('tErr').innerHTML = emailTakenHtml(dup, `saveTech('${dup.id}',true)`); return; }
   const err = !name ? 'กรุณากรอกชื่อ' : emailErr(email, id) || (!validPhone(phone) ? 'เบอร์โทรไม่ถูกต้อง' : phoneTaken(phone, id) ? 'เบอร์นี้มีในระบบแล้ว' : pwErr(pw, !id));
   if (err) { $('tErr').textContent = err; return; }
   const x = id ? users[id] : { role: 'technician', team: u.team || 'T1' };
-  if (!await call(id ? `/users/${id}` : '/users', { ...userBody({ ...x, name, nick: $('tNick').value.trim(), email, phone, skills }), password: pw, photo: techPhoto ? PHOTOS[techPhoto] : undefined }, 'tErr')) return;
+  if (!await call(id ? `/users/${id}` : '/users', { ...userBody({ ...x, name, nick: $('tNick').value.trim(), email, phone, skills }), ...(reopen ? { removed: false } : {}), password: pw, photo: techPhoto ? PHOTOS[techPhoto] : undefined }, 'tErr')) return;
   closeModal(); toast(id ? 'บันทึกแล้ว' : `เพิ่ม ${name} แล้ว — เข้าสู่ระบบด้วย ${email}`); renderAll();
 }
 /* ลบ = ปิดบัญชี (เก็บประวัติงานเดิมไว้) และต้องย้ายงาน/โปรเจกต์ที่ค้างก่อน ไม่ให้งานลูกค้าหลุด */
@@ -2785,28 +2785,68 @@ function invList(cid, edit) {
 }
 /* สแกน QR จากโปรแกรมบนเครื่องลูกค้า — 2 แบบ: (1) asset-collector/collect.ps1: {key, specs} บันทึกลงอุปกรณ์ที่มีคีย์ (2) โปรแกรมบันทึกสเปค (pcinfo): {v:1, kind, specs} ไม่มีคีย์
    = ลงทะเบียนเครื่องใหม่ในบริษัทที่เปิดรายการอยู่ (cid) หรืออัปเดตเครื่องเดิมถ้า Serial ตรงกัน */
+/* ข้อความบอกสาเหตุเมื่อเปิดกล้องไม่ได้ (เดิมขึ้นข้อความเดียวทุกกรณี จึงไม่รู้ว่าติดที่ไหน) */
+const camErr = (e, secure = window.isSecureContext) => !secure ? 'เปิดกล้องไม่ได้ — ต้องเปิดเว็บผ่าน https (หรือ localhost)'
+  : e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'กล้องถูกบล็อก — กดไอคอนกล้อง/กุญแจที่แถบที่อยู่เว็บ เลือก "อนุญาต" แล้วเปิดหน้าต่างนี้ใหม่ (หรือถ้า Windows ปิดกล้องไว้ ให้เปิดที่ การตั้งค่า > ความเป็นส่วนตัว > กล้อง)'
+  : e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError' ? 'ไม่พบกล้องในเครื่องนี้ — เปิดเว็บบนมือถือ หรือกด "เลือกรูปคิวอาร์" ด้านล่างเพื่อใช้รูป/ภาพหน้าจอแทน'
+  : e?.name === 'NotReadableError' || e?.name === 'AbortError' ? 'กล้องถูกใช้งานอยู่ (เช่น Teams / Zoom / แท็บอื่น) — ปิดโปรแกรมนั้นแล้วเปิดหน้าต่างนี้ใหม่'
+  : `เปิดกล้องไม่ได้ (${e?.name || e?.message || 'error'}) — ลอง "เลือกรูปคิวอาร์" ด้านล่างแทน`;
+let scanTake: ((data: string) => Promise<boolean>) | null = null;
 async function openScan(cid) {
   const back = devCid;
   if (!isStaff(currentUser)) return;
-  openModal(`<div class="mh"><h3>สแกนคิวอาร์เครื่องลูกค้า</h3>${xbtn()}</div><video id="qrv" playsinline muted style="width:100%;border-radius:12px;background:#000"></video><p class="hint" id="qrMsg">กำลังเปิดกล้อง…</p>`);
+  // รับข้อมูลจากคิวอาร์: true = เป็นคิวอาร์ของระบบและจัดการแล้ว · false = คิวอาร์อื่น (ข้าม)
+  scanTake = async data => {
+    let p = null; try { p = JSON.parse(data); } catch { return false; }   // QR อื่นที่ไม่ใช่ของระบบ
+    const fromTool = !p?.key && p?.v === 1 && p.specs && typeof p.specs === 'object';
+    if (!fromTool && !(p?.key && p.specs)) return false;
+    if (fromTool) { registerScan(cid, p); return true; }
+    try { await api('/assets/collect', p); await loadState(); closeModal(); toast('บันทึกสเปคแล้ว'); renderAll(); if (back) openDevicesOf(back); } catch (e) { toast(e.message); }
+    return true;
+  };
+  openModal(`<div class="mh"><h3>สแกนคิวอาร์เครื่องลูกค้า</h3>${xbtn()}</div><video id="qrv" playsinline muted style="width:100%;border-radius:12px;background:#000"></video><p class="hint" id="qrMsg" role="status">กำลังเปิดกล้อง…</p>
+    <label class="btn block" style="margin-top:6px">${ic('camera', 16, 2)}เลือกรูปคิวอาร์ / ถ่ายรูป<input type="file" accept="image/*" hidden onchange="scanFromImage(this)"></label>`);
+  const failCam = e => { $('qrv') && (($('qrv') as HTMLElement).hidden = true); if ($('qrMsg')) $('qrMsg').textContent = camErr(e); };
+  try { await loadScript('vendor/jsQR.js'); }
+  catch { if ($('qrv')) ($('qrv') as HTMLElement).hidden = true; if ($('qrMsg')) $('qrMsg').textContent = 'โหลดตัวอ่านคิวอาร์ไม่ได้ — ตรวจอินเทอร์เน็ต หรือเว็บ cdnjs.cloudflare.com ถูกบล็อกอยู่'; return; }
+  let stream: MediaStream;
   try {
-    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js');
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }), v = $('qrv'), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
-    v.srcObject = stream; await v.play();
+    if (!navigator.mediaDevices?.getUserMedia) return failCam(new Error('unsupported'));
+    // กล้องหลังก่อน ถ้าไม่มี (เช่น คอมพิวเตอร์ตั้งโต๊ะ) ใช้กล้องใดก็ได้
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+      .catch(e => (e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? Promise.reject(e) : navigator.mediaDevices.getUserMedia({ video: true })));
+  } catch (e) { return failCam(e); }
+  try {
+    const v = $('qrv') as HTMLVideoElement, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+    if (!v) { stream.getTracks().forEach(t => t.stop()); return; }
+    v.srcObject = stream; await v.play(); $('qrMsg').textContent = 'เล็งกล้องที่คิวอาร์บนหน้าจอเครื่องลูกค้า';
+    let busy = false;
     const stop = () => { clearInterval(timer); stream.getTracks().forEach(t => t.stop()); };
     const timer = setInterval(async () => {
       if (!$('modal').classList.contains('open')) return stop();   // ปิดหน้าต่างแล้ว → ปิดกล้อง
-      if (!v.videoWidth) return;
+      if (!v.videoWidth || busy) return;
       c.width = v.videoWidth; c.height = v.videoHeight; g.drawImage(v, 0, 0);
       const code = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
-      let p = null; try { p = code && JSON.parse(code.data); } catch { /* QR อื่นที่ไม่ใช่ของระบบ */ }
-      const fromTool = !p?.key && p?.v === 1 && p.specs && typeof p.specs === 'object';
-      if (!fromTool && !(p?.key && p.specs)) return;
-      stop();
-      if (fromTool) return registerScan(cid, p);
-      try { await api('/assets/collect', p); await loadState(); closeModal(); toast('บันทึกสเปคแล้ว'); renderAll(); if (back) openDevicesOf(back); } catch (e) { toast(e.message); }
+      if (!code) return;
+      busy = true;
+      if (await scanTake?.(code.data)) stop(); else busy = false;
     }, 250);
-  } catch { $('qrMsg').textContent = 'เปิดกล้องไม่ได้ — อนุญาตกล้องให้เว็บนี้ (ต้องเปิดผ่าน https หรือ localhost)'; }
+  } catch (e) { stream.getTracks().forEach(t => t.stop()); failCam(e); }
+}
+/* อ่านคิวอาร์จากรูป (ถ่ายด้วยกล้องเครื่อง หรือภาพหน้าจอ) — ใช้เมื่อเปิดกล้องสดไม่ได้ */
+async function scanFromImage(input: HTMLInputElement) {
+  const f = input.files?.[0]; input.value = ''; if (!f || !scanTake) return;
+  const msg = (t: string) => { if ($('qrMsg')) $('qrMsg').textContent = t; };
+  msg('กำลังอ่านรูป…');
+  try {
+    await loadScript('vendor/jsQR.js');
+    const bmp = await createImageBitmap(f), s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+    const code = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+    if (!code) return msg('ไม่พบคิวอาร์ในรูปนี้ — ถ่ายให้เห็นคิวอาร์ชัดเจนทั้งอัน แล้วลองใหม่');
+    if (!(await scanTake(code.data))) msg('คิวอาร์นี้ไม่ใช่ของโปรแกรมบันทึกสเปค Guru');
+  } catch { msg('อ่านรูปนี้ไม่ได้ — ลองรูปอื่น'); }
 }
 async function registerScan(cid, p) {
   const back = devCid;
@@ -3070,25 +3110,25 @@ function openUserForm(role, id) {
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveUser('${role}'${x ? `,'${id}'` : ''})">บันทึก</button></div>`);
   focusLater('usName');
 }
-async function saveUser(role, id) {
+async function saveUser(role, id, reopen = false) {   // reopen: เปิดใช้บัญชีที่ปิดไว้อีกครั้ง โดยใช้ชื่อ/เบอร์/รหัสที่กรอกในฟอร์ม
   const u = currentUser; if (!canManageUsers(u) || role === 'technician') return;
   const picked = ($('usRole') as HTMLSelectElement | null)?.value; if (picked === 'admin' || picked === 'team_leader') role = picked;   // เปลี่ยนบทบาทหัวหน้าทีม ↔ ผู้ดูแล (เฉพาะผู้ดูแลระบบ)
   const name = $('usName').value.trim(), email = normEmail($('usEmail').value), phone = $('usPhone').value.replace(/[\s-]/g, ''), pw = $('usPw').value;
   const cid = $('usCust')?.value;
   const dup = validEmail(email) && Object.values<any>(users).find(x => x.email === email && x.id !== id);   // รวมบัญชีที่ปิดไว้ (ยังถือครองอีเมลอยู่)
-  if (dup && !(currentUser.role === 'customer')) { $('usErr').innerHTML = emailTakenHtml(dup); return; }
+  if (dup && !(currentUser.role === 'customer')) { $('usErr').innerHTML = emailTakenHtml(dup, `saveUser('${role}','${dup.id}',true)`); return; }
   const err = !name ? 'กรุณากรอกชื่อ' : emailErr(email, id) || (!validPhone(phone) ? 'เบอร์โทรไม่ถูกต้อง' : phoneTaken(phone, id) ? 'เบอร์นี้มีในระบบแล้ว'
     : role === 'customer' && !customers[cid] ? 'กรุณาเลือกบริษัท' : pwErr(pw, !id));
   if (err) { $('usErr').textContent = err; return; }
   const data = { name, email, phone, role, ...(role === 'customer' ? { customer: cid, siteId: customers[cid].sites[0]?.id, approver: $('usRep').checked } : {}),
     ...(role === 'team_leader' ? { team: users[id]?.team || 'T1' } : {}) };
-  if (!await call(id ? `/users/${id}` : '/users', { ...userBody({ ...users[id], ...data }), password: pw }, 'usErr')) return;
+  if (!await call(id ? `/users/${id}` : '/users', { ...userBody({ ...users[id], ...data }), ...(reopen ? { removed: false } : {}), password: pw }, 'usErr')) return;
   closeModal(); toast(`บันทึก ${name} แล้ว — เข้าสู่ระบบด้วย ${email}`); renderAll();
 }
 /* อีเมลซ้ำ: บอกว่าเป็นของใคร แล้วให้ไปแก้ไขบัญชีนั้น หรือเปิดใช้อีกครั้งถ้าถูกปิดไว้ (บัญชีที่ปิดแล้วยังถือครองอีเมลอยู่ แต่ไม่แสดงในรายชื่อ) */
-const emailTakenHtml = o => `อีเมลนี้เป็นของ ${esc(o.name)} (${esc(ROLE_LABEL[o.role] || o.role)}${o.removed ? ' · ปิดบัญชีไว้' : ' · ใช้งานอยู่'})
+const emailTakenHtml = (o, reopenCall = '') => `อีเมลนี้เป็นของ ${esc(o.name)} (${esc(ROLE_LABEL[o.role] || o.role)}${o.removed ? ' · ปิดบัญชีไว้' : ' · ใช้งานอยู่'})
   <div class="row" style="margin-top:8px;justify-content:flex-start">${o.removed
-    ? `<button class="btn sm" onclick="restoreUser('${esc(o.id)}')">เปิดใช้บัญชีนี้อีกครั้ง</button>`
+    ? (reopenCall ? `<button class="btn sm" onclick="${reopenCall}">เปิดใช้บัญชีเดิมด้วยข้อมูลที่กรอก</button>` : `<button class="btn sm" onclick="restoreUser('${esc(o.id)}')">เปิดใช้บัญชีนี้อีกครั้ง</button>`)
     : `<button class="btn sm" onclick="editExistingUser('${esc(o.id)}','${esc(o.role)}')">ไปแก้ไขบัญชีนั้น</button>`}</div>`;
 function editExistingUser(id, role) { closeModal(); if (role === 'technician') openTechForm(id); else openUserForm(role, id); }
 async function restoreUser(id) {
