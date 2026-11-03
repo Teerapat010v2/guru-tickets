@@ -1405,3 +1405,6 @@ textarea,input,select{border-radius:14px}
 .p-foot{color:#6B7280}
 /* ปุ่มเล็กบนมือถือ/จอสัมผัส: สูงอย่างน้อย 40px (เดิม 28–30px กดพลาดง่าย) */
 @media (pointer:coarse),(max-width:600px){.btn.sm,.btn.soft{min-height:40px}.tbar button{min-height:40px}.tcard .btn.sm{min-height:36px}a.lnk{display:inline-block;padding:7px 0}}
+/* อุปกรณ์ลูกค้า: ป้ายไอคอนมุมมนหน้าแถวบริษัท/อุปกรณ์ (สีตามธีม) */
+.dev-ic{width:40px;height:40px;border-radius:12px;background:var(--primary-s);color:var(--primary);display:flex;align-items:center;justify-content:center;flex:none}
+.trow:hover .dev-ic{background:var(--card-2)}

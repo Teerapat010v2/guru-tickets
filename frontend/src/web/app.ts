@@ -62,6 +62,12 @@ const IC = {
   wifi: '<path d="M2.5 9.5a14 14 0 0119 0"/><path d="M5.5 13a9.5 9.5 0 0113 0"/><path d="M8.7 16.3a5 5 0 016.6 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/>',
   key: '<circle cx="8" cy="15.5" r="4"/><path d="M11 12.5L19.5 4"/><path d="M16 7.5l2.5 2.5M18.5 5l2 2"/>',
   pc: '<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M9 20h6M12 16v4"/>',
+  /* ไอคอนอุปกรณ์ลูกค้า: ภาพรวม (จอ + มือถือ) และแต่ละประเภท */
+  devices: '<rect x="2.5" y="4" width="13" height="9.5" rx="2"/><path d="M6 18.5h6.5M9.25 13.5v5"/><rect x="17" y="8.5" width="5" height="11" rx="1.6"/><path d="M19.5 17h.01"/>',
+  laptop: '<rect x="5" y="5" width="14" height="10" rx="2"/><path d="M2.5 19h19l-1.6-3.5H4.1z"/>',
+  server: '<rect x="3.5" y="4" width="17" height="6.5" rx="2"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="2"/><path d="M7.5 7.25h.01M7.5 16.75h.01M12 7.25h5M12 16.75h5"/>',
+  router: '<rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 17h.01M11 17h.01"/><path d="M8 11a5.5 5.5 0 018 0"/><path d="M5.5 8.2a9 9 0 0113 0"/>',
+  box: '<path d="M12 3l8 4.2v9.6L12 21l-8-4.2V7.2z"/><path d="M4 7.2l8 4.3 8-4.3M12 11.5V21"/>',
   tool: '<path d="M14.5 5.5a4 4 0 005 5l-9.3 9.3a2.1 2.1 0 01-3-3z"/><path d="M14.5 5.5L17 3l4 4-2.5 2.5"/>',
   cctv: '<path d="M3.5 7.5l13-3.5 2 6.5-13 3.5z"/><path d="M8.5 13l1.2 4H4v3"/><path d="M18.5 9.5l2.5-.7"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
@@ -526,7 +532,7 @@ function homeTech(u) {
   const doneMonth = historyRows(u).filter(x => monthKey(x.report.at) === monthKey(new Date())).length;
   return pageHead(`สวัสดี ${u.name}`, teams[u.team], '', { tools: false })
   + `<div class="kpis tech-kpis"><div class="kpi"><b>${todo}</b><span>ต้องทำ</span></div><div class="kpi"><b>${todayN}</b><span>นัดวันนี้</span></div><div class="kpi"><b>${doneMonth}</b><span>เสร็จเดือนนี้</span></div></div>`
-  + `<button class="mcard" onclick="openDevices()"><i>${ic('tool', 22, 1.8)}</i><div><b>อุปกรณ์ลูกค้า</b><small>${devCompanies(u).length} บริษัท MA ที่คุณรับผิดชอบ</small></div>${ic('right', 18, 2)}</button>`
+  + `<button class="mcard" onclick="openDevices()"><i>${ic('devices', 22, 1.8)}</i><div><b>อุปกรณ์ลูกค้า</b><small>${devCompanies(u).length} บริษัท MA ที่คุณรับผิดชอบ</small></div>${ic('right', 18, 2)}</button>`
   + (m ? `<button class="mcard" onclick="goTab('mission')"><i>${ic('pin', 22, 1.8)}</i><div><b>ภารกิจที่กำลังทำ</b><small>${MISSION_LABEL[m.status]}</small></div>${ic('right', 18, 2)}</button>` : '')
   + (() => { const a = mine.filter(x => x.assignee === u.id && isOpen(x)).sort(byPriority), pl = plannedTickets(u);
     const panes = [{ k: 'jobs', l: 'งานที่ได้รับมอบหมาย', n: a.length, body: a.length ?`<div class="card">${a.slice(0, 3).map(x => `<button class="trow" onclick="openTicket('${x.id}')">${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small>${TYPE_LABEL[typeOf(x)]} · ${x.mode === 'remote' ? 'รีโมท' : esc(siteLabel(x))} · ${STATUS_LABEL[x.status]}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div><button class="btn sm" onclick="goTab('tickets')">ดูทั้งหมด ›</button>` : empty('ไม่มีงานที่ได้รับมอบหมาย') },
@@ -570,7 +576,7 @@ function homeLead(u) {
   + '<div class="hm-main">' + tiles([
       { icon: 'pin', label: 'ติดตามช่าง', fn: "goTab('mission')" },
       { icon: 'building', label: 'ลูกค้า', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
-      { icon: 'tool', label: 'อุปกรณ์ลูกค้า', sub: `${assets.length} เครื่อง`, fn: 'openDevices()' },
+      { icon: 'devices', label: 'อุปกรณ์ลูกค้า', sub: `${assets.length} เครื่อง`, fn: 'openDevices()' },
       { icon: 'chart', label: 'สรุปผล', sub: `${done7.length} งาน · 7 วัน`, fn: "rpt.view='summary';goTab('reports')" }])
   + (() => { const q = tickets.filter(t => t.status === 'new' && !t.assignee).sort(byPriority);   // งานรอมอบหมาย: แค่บอกว่าทำอะไรที่ไหน
     return `<div class="sec-h"><h2>ยังไม่มอบหมาย${q.length ? ` <span class="cnt hot">${q.length}</span>` : ''}</h2>${q.length ? `<button onclick="goTab('tickets');setFilter('new')">ดูทั้งหมด ›</button>` : ''}</div>`
@@ -591,7 +597,7 @@ function homeAdmin(u) {
   + '<div class="hm-main">' + tiles([
       { icon: 'team', label: 'ผู้ใช้และสิทธิ์', sub: `${Object.keys(users).length} คน`, fn: "goTab('users')" },
       { icon: 'building', label: 'ลูกค้า', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
-      { icon: 'tool', label: 'อุปกรณ์ลูกค้า', sub: `${assets.length} เครื่อง`, fn: 'openDevices()' },
+      { icon: 'devices', label: 'อุปกรณ์ลูกค้า', sub: `${assets.length} เครื่อง`, fn: 'openDevices()' },
       { icon: 'chart', label: 'รายงาน', fn: "rpt.view='summary';goTab('reports')" }])
   + workSection(u) + '</div><div class="hm-side">'
   + fold('a-plan', 'ปฏิทินงาน', calHtml(plannedTickets(u)), { count: plannedTickets(u).length, open: true })
@@ -1381,7 +1387,7 @@ function renderMe() {
     <div class="theme-pick" role="radiogroup" aria-label="ภาษา">${LANGS.map(([k, l]) => `<button role="radio" aria-checked="${lang === k}" class="${lang === k ? 'on' : ''}" onclick="setLang('${k}')"><span class="sw sw-lang">${k.toUpperCase()}</span>${l}</button>`).join('')}</div>
     <button class="srow" onclick="setDense(${!dense})"><i>${ic(dense ? 'rows' : 'cards', 20, 1.8)}</i><span>มุมมองรายการ<small>${dense ? 'แบบย่อ — แถวเดียว' : 'แบบเต็ม — แสดงรายละเอียด'}</small></span><span class="switch ${dense ? 'on' : ''}" aria-hidden="true"></span></button>
   </div>`, { open: false })}
-  ${canApproveMembers(u, u.customer) ? `<div class="sgroup">${row('team', 'จัดการพนักงาน', 'openStaffHub()', `${companyStaff(u).length} คน · ชวน เพิ่ม แก้ไข`)}${row('tool', 'อุปกรณ์ของบริษัท', 'openInventory()', `${assets.length} รายการ · ดูอย่างเดียว`)}</div>` : ''}
+  ${canApproveMembers(u, u.customer) ? `<div class="sgroup">${row('team', 'จัดการพนักงาน', 'openStaffHub()', `${companyStaff(u).length} คน · ชวน เพิ่ม แก้ไข`)}${row('devices', 'อุปกรณ์ของบริษัท', 'openInventory()', `${assets.length} รายการ · ดูอย่างเดียว`)}</div>` : ''}
   ${isManager(u) ? `<div class="sgroup"><h4>จัดการ</h4>
     ${canManageUsers(u) ? row('team', 'ผู้ใช้และสิทธิ์', "goTab('users')") : ''}
     ${canSeeMissions(u) ? row('pin', 'ติดตามช่างภาคสนาม', "goTab('mission')") : ''}
@@ -2683,6 +2689,8 @@ async function runMaNow() { try { const d = await api('/ma-schedules/run', {}); 
    shortcut: ส่งทุกรายการมากับ /api/state (ทีมงานเห็นทุกบริษัท) — แยกโหลดต่อบริษัทเมื่ออุปกรณ์รวมหลายพันรายการ */
 const ASSET_TYPES = [['computer', 'คอมพิวเตอร์ตั้งโต๊ะ'], ['laptop', 'โน้ตบุ๊ก'], ['printer', 'เครื่องพิมพ์'], ['network', 'อุปกรณ์เครือข่าย'], ['server', 'เซิร์ฟเวอร์'], ['cctv', 'กล้องวงจรปิด'], ['other', 'อื่น ๆ']];
 const ASSET_STATUS = { active: 'ใช้งานอยู่', repair: 'ซ่อม', retired: 'เลิกใช้' };
+const ASSET_ICON = { computer: 'pc', laptop: 'laptop', printer: 'print', network: 'router', server: 'server', cctv: 'cctv', other: 'box' };
+const devChip = (name: string) => `<i class="dev-ic" aria-hidden="true">${ic(name, 20, 1.8)}</i>`;   // ป้ายไอคอนมุมมน หน้าแถวอุปกรณ์/บริษัท
 let invType = 'all';
 function setInvType(k) { invType = k; if (sheetStack.length) renderSheet(); else if (devCid) openDevicesOf(devCid); else openInventory(); }
 /* อุปกรณ์ลูกค้า: หัวหน้าทีม/ผู้ดูแลเห็นทุกบริษัท · ช่างเห็นเฉพาะบริษัทที่ตัวเองรับผิดชอบงาน MA (server ส่งมาให้เท่านั้น) — เลือกบริษัท → รายการอุปกรณ์ (สแกน QR เพิ่ม/อัปเดตได้) */
@@ -2694,7 +2702,7 @@ function openDevices() {
   const list = devCompanies(u);
   openModal(`<div class="mh"><h3>อุปกรณ์ลูกค้า</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 8px">${isManager(u) ? 'ทุกบริษัท' : 'เฉพาะบริษัทที่คุณรับผิดชอบงาน MA'} · เลือกบริษัทเพื่อดูอุปกรณ์ที่สแกนเข้าระบบ</p>
-    ${list.length ? `<div class="card">${list.map(c => { const n = assets.filter(a => a.customer === c.id).length; return `<button class="trow" onclick="openDevicesOf('${c.id}')"><div class="tr-m"><b>${esc(c.name)}</b><small>${n ? n + ' เครื่อง' : 'ยังไม่มีอุปกรณ์'}${c.contract === 'ma' ? ' · MA' : ''}</small></div>${ic('right', 16, 2)}</button>`; }).join('')}</div>` : empty('ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ', 'building')}`);
+    ${list.length ? `<div class="card">${list.map(c => { const n = assets.filter(a => a.customer === c.id).length; return `<button class="trow" onclick="openDevicesOf('${c.id}')">${devChip('building')}<div class="tr-m"><b>${esc(c.name)}</b><small>${n ? n + ' เครื่อง' : 'ยังไม่มีอุปกรณ์'}${c.contract === 'ma' ? ' · MA' : ''}</small></div>${ic('right', 16, 2)}</button>`; }).join('')}</div>` : empty('ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ', 'building')}`);
 }
 function openDevicesOf(cid) {
   const c = customers[cid]; if (!c || !canSeeCompany(currentUser, cid)) return;
@@ -2721,7 +2729,7 @@ function invList(cid, edit) {
   const mine = assets.filter(x => x.customer === cid), sites = customers[cid]?.sites || [];
   const by = Object.fromEntries(ASSET_TYPES.map(([k]) => [k, mine.filter(x => x.type === k)])), shown = invType === 'all' ? mine : by[invType] || [];
   const tabs = [['all', 'ทั้งหมด', mine.length], ...ASSET_TYPES.filter(([k]) => by[k].length).map(([k, l]) => [k, l, by[k].length])];
-  const row = x => `<${edit ? `button class="trow" onclick="openAssetForm('${cid}', '${x.id}')"` : 'div class="trow"'}><div class="tr-m"><b>${esc(x.name)}</b><small>${ASSET_TYPES.find(t => t[0] === x.type)[1]}${x.usedBy ? ' · ผู้ใช้: ' + esc(x.usedBy) : ''}${x.serial ? ' · S/N ' + esc(x.serial) : ''}${x.specs ? ` · ${esc(x.specs.cpu || '-')} · RAM ${x.specs.ramGB || '-'} GB` : ''}${sites.length > 1 && x.site ? ' · ' + esc(sites.find(s => s.id === x.site)?.name || '') : ''}</small></div>${x.status !== 'active' ? `<span class="pill p-pending">${ASSET_STATUS[x.status]}</span>` : ''}${edit && x.collectKey !== undefined ? `<span class="pill ${advice(x)[1]}">${advice(x)[0]}</span>` : ''}${edit ? ic('pen', 16, 2) : ''}</${edit ? 'button' : 'div'}>`;
+  const row = x => `<${edit ? `button class="trow" onclick="openAssetForm('${cid}', '${x.id}')"` : 'div class="trow"'}>${devChip(ASSET_ICON[x.type] || 'box')}<div class="tr-m"><b>${esc(x.name)}</b><small>${ASSET_TYPES.find(t => t[0] === x.type)[1]}${x.usedBy ? ' · ผู้ใช้: ' + esc(x.usedBy) : ''}${x.serial ? ' · S/N ' + esc(x.serial) : ''}${x.specs ? ` · ${esc(x.specs.cpu || '-')} · RAM ${x.specs.ramGB || '-'} GB` : ''}${sites.length > 1 && x.site ? ' · ' + esc(sites.find(s => s.id === x.site)?.name || '') : ''}</small></div>${x.status !== 'active' ? `<span class="pill p-pending">${ASSET_STATUS[x.status]}</span>` : ''}${edit && x.collectKey !== undefined ? `<span class="pill ${advice(x)[1]}">${advice(x)[0]}</span>` : ''}${edit ? ic('pen', 16, 2) : ''}</${edit ? 'button' : 'div'}>`;
   return `<p class="hint" style="margin:0 0 8px">${mine.length ? ASSET_TYPES.filter(([k]) => by[k].length).map(([k, l]) => `${l} ${by[k].length}`).join(' · ') + ` — รวม ${mine.length} รายการ` : 'ยังไม่มีข้อมูลอุปกรณ์'}</p>`
     + (mine.length ? `<div class="tbar tk-tabs">${textTabs(tabs, invType, 'setInvType')}</div><div class="card">${shown.map(row).join('') || '<p class="hint">ไม่มีรายการในหมวดนี้</p>'}</div>` : '')
     + (edit ? `<div class="row"><button class="btn sm" onclick="openAssetForm('${cid}')">${ic('plus', 15, 2)}เพิ่มอุปกรณ์</button><button class="btn sm" onclick="openScan('${cid}')">${ic('camera', 15, 2)}สแกนคิวอาร์</button></div>` : '');
