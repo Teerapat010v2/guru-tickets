@@ -1430,3 +1430,9 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .cal-r{justify-self:end}
 /* ไอคอนไม่มีพื้นหลังซ้อน: ทางลัดหน้าหลัก, การ์ดที่มีไอคอน, ป้ายไอคอนอุปกรณ์ (ปุ่ม/การ์ดมีพื้นของตัวเองอยู่แล้ว) */
 .tile i,.mcard>i,.dev-ic,.trow:hover .dev-ic{background:transparent}
+/* ปุ่มทางลัด/การ์ดที่มีไอคอนอยู่แล้ว: ไม่มีพื้นหลังของปุ่ม (เห็นพื้นเมื่อเอาเมาส์วาง/กด เพื่อบอกว่ากดได้) */
+.tile,.mcard{background:transparent}
+.tile:hover,.mcard:hover{background:var(--card-2)}
+/* (รวมกฎ .tiles.compact ที่เจาะจงกว่า และเงาของการ์ดในจอกว้าง) ทางลัดไม่มีพื้นหลังและเงา */
+.tile,.tiles.compact .tile,.mcard{background:transparent;box-shadow:none}
+.tile:hover,.tiles.compact .tile:hover,.mcard:hover{background:var(--card-2)}
