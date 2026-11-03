@@ -2129,22 +2129,50 @@ async function markMailed(id) {
   if (modalLock) { modalLock = false; closeModal(); }
   renderAll();
 }
+/* มือถือ: ส่งใบรายงานผ่านหน้าต่างแชร์ของเครื่อง (เลือก Outlook) แนบ PDF ได้
+   navigator.share ต้องถูกเรียกทันทีที่ผู้ใช้แตะปุ่ม — ถ้ารอสร้าง PDF (โหลดไลบรารี + เรนเดอร์ หลายวินาที) ก่อน เบราว์เซอร์จะปฏิเสธ (NotAllowedError) และ Outlook ไม่เด้ง
+   จึงสร้าง PDF ไว้ล่วงหน้า (mailPdfCache) แล้วให้ผู้ใช้แตะปุ่ม "ส่งทาง Outlook" อีกครั้งที่เรียกแชร์ทันที */
+const mailPdfCache: Record<string, ArrayBuffer> = {}, mailPdfBusy: Record<string, Promise<ArrayBuffer>> = {};
+const mailKey = tk => `${tk.id}|${tk.report.no}|${JSON.stringify(tk.report).length}`;
+function prefetchMailPdf(id: string): Promise<ArrayBuffer> {
+  const tk = tickets.find(x => x.id === id); if (!tk?.report) return Promise.reject(new Error('ยังไม่มีใบรายงาน'));
+  const k = mailKey(tk);
+  if (mailPdfCache[k]) return Promise.resolve(mailPdfCache[k]);
+  return mailPdfBusy[k] ||= reportPdf(tk, 'en').then(buf => (mailPdfCache[k] = buf)).finally(() => { delete mailPdfBusy[k]; });
+}
+function shareMailNow(id: string) {   // เรียกตรงจากการแตะปุ่มเท่านั้น: ห้ามมี await ก่อน navigator.share
+  const tk = tickets.find(x => x.id === id), d = mailDraft(id), buf = tk?.report && mailPdfCache[mailKey(tk)];
+  if (!d || !buf) return mailPhoneReady(id);
+  const name = `${tk.report.no}-EN.pdf`, list = [new File([buf], name, { type: 'application/pdf' })];
+  if (!navigator.share || !navigator.canShare?.({ files: list })) { saveBlob(pdfBlob(buf), name); mailtoReport(id); toast('แนบไฟล์ PDF ที่ดาวน์โหลดในอีเมล'); return markMailed(id); }
+  return navigator.share({ files: list, title: d.subject, text: `${d.body}\n\nถึง: ${d.to}${d.cc ? `\nสำเนา: ${d.cc}` : ''}` })
+    .then(() => markMailed(id))
+    .catch(e => { if (e?.name === 'AbortError') return; mailPhoneReady(id, `เปิดหน้าต่างแชร์ไม่ได้ (${e?.name || 'error'}) — ดาวน์โหลด PDF แล้วแนบในอีเมลเอง หรือส่งโดยไม่แนบไฟล์`); });
+}
+async function mailPhoneReady(id: string, note = '') {
+  const tk = tickets.find(x => x.id === id), d = mailDraft(id); if (!tk || !d) return;
+  const head = `<div class="mh"><h3>ส่งอีเมลยืนยัน</h3>${modalLock ? '' : xbtn()}</div>`;
+  if (!mailPdfCache[mailKey(tk)]) {
+    openModal(`${head}<p class="hint" role="status">กำลังเตรียมใบรายงาน (PDF)… รอสักครู่ แล้วกดปุ่มส่ง</p>`);
+    try { await prefetchMailPdf(id); } catch (e) { openModal(`${head}<p class="err">สร้าง PDF ไม่ได้: ${esc(e.message)}</p><div class="row end"><button class="btn primary" onclick="sendPlain('${id}')">ส่งโดยไม่แนบไฟล์</button></div>`); return; }
+  }
+  openModal(`${head}<p class="hint">เตรียมใบรายงาน (PDF) พร้อมแล้ว กดปุ่มด้านล่าง เลือก <b>Outlook</b> ในหน้าต่างแชร์ แล้วใส่ผู้รับตามด้านล่าง (สำเนา Support ใส่อัตโนมัติไม่ได้ ใส่เองในช่องสำเนา)</p>
+    ${note ? `<p class="err">${esc(note)}</p>` : ''}
+    <div class="card"><small>ผู้รับ</small><br><b style="word-break:break-all">${esc(d.to)}</b>${d.cc ? `<br><small>สำเนา: ${esc(d.cc)}</small>` : ''}</div>
+    <div class="row end"><button class="btn" onclick="copyMailTo('${id}')">คัดลอกผู้รับ</button><button class="btn primary" onclick="shareMailNow('${id}')">${ic('send', 16, 2)}ส่งทาง Outlook</button></div>
+    <p class="hint" style="text-align:center"><a class="lnk" onclick="mailDownloadPdf('${id}')">ดาวน์โหลด PDF</a> · <a class="lnk" onclick="sendPlain('${id}')">ส่งโดยไม่แนบไฟล์</a></p>`);
+}
+function copyMailTo(id: string) { const d = mailDraft(id); if (d) navigator.clipboard?.writeText(d.to).then(() => toast('คัดลอกอีเมลผู้รับแล้ว'), () => toast('คัดลอกไม่ได้ — จดผู้รับจากหน้าจอ')); }
+function mailDownloadPdf(id: string) { const tk = tickets.find(x => x.id === id), buf = tk?.report && mailPdfCache[mailKey(tk)]; if (buf) { saveBlob(pdfBlob(buf), `${tk.report.no}-EN.pdf`); toast('ดาวน์โหลด PDF แล้ว'); } }
 async function sendConfirmMail(id, web = false) {
   const tk = tickets.find(x => x.id === id), d = mailDraft(id);
   if (!d) return;
+  if (isPhone() && !web) return mailPdfCache[mailKey(tk)] ? shareMailNow(id) : mailPhoneReady(id);   // มือถือ: แชร์ต้องเรียกทันทีที่แตะ
   toast('กำลังเตรียมอีเมลและ PDF…');
   try {
     const no = tk.report.no, stamp = Date.now().toString(36);
     // แนบไฟล์เดียวเป็นภาษาอังกฤษ
     const files = [{ name: `${no}-EN.pdf`, buf: await reportPdf(tk, 'en') }];
-    if (isPhone() && !web) {
-      const list = files.map(f => new File([f.buf], f.name, { type: 'application/pdf' }));
-      if (navigator.canShare?.({ files: list })) {
-        try { await navigator.share({ files: list, title: d.subject, text: `${d.body}\n\nถึง: ${d.to}` }); } catch (e) { if (e.name === 'AbortError') return; throw e; }
-        return markMailed(id);
-      }
-      files.forEach(f => saveBlob(pdfBlob(f.buf), f.name)); mailtoReport(id); toast('แนบไฟล์ PDF ที่ดาวน์โหลดในอีเมล'); return markMailed(id);
-    }
     if (web) { files.forEach(f => saveBlob(pdfBlob(f.buf), f.name)); outlookWebReport(id); toast('ลากไฟล์ PDF ที่ดาวน์โหลดแนบในอีเมล'); return markMailed(id); }
     if (/Windows/.test(navigator.userAgent)) {
       const names = [`${no}-EN-${stamp}.pdf`];
@@ -2176,6 +2204,7 @@ function mailGate(listAll = false) {
   }
   const t = mine[0], hasTo = !!(isMAJob(t) || users[t.history[0]?.by]?.email || Object.values(users).some(x => x.role === 'customer' && x.customer === t.customer && x.approver && x.email) || customers[t.customer]?.email);
   modalLock = true;
+  if (isPhone()) prefetchMailPdf(t.id).catch(() => {});   // เตรียม PDF ไว้ก่อน ให้ปุ่มส่งเรียกหน้าต่างแชร์ได้ทันที (ดู mailPdfCache)
   openModal(`<div class="mh"><h3 class="redt">ต้องส่งอีเมลยืนยันก่อน</h3></div>
     <p class="hint">งาน ${t.id} · ${esc(t.subject)} เสร็จแล้ว — ต้องส่งใบรายงานถึงลูกค้าทุกครั้ง ระบบแนบ PDF ภาษาอังกฤษให้อัตโนมัติ${mine.length > 1 ? `<br><b>ยังค้างอีก ${mine.length - 1} งาน</b>` : ''}</p>
     ${hasTo ? `<button class="btn big alert block" onclick="sendConfirmMail('${t.id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>
