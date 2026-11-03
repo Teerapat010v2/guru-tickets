@@ -498,9 +498,11 @@ Object.assign(EN, {
   'เพิ่มหัวหน้าทีม': 'Add team leader', 'เพิ่มผู้ดูแลระบบ': 'Add administrator', 'เพิ่มช่างเทคนิค': 'Add technician', 'ถึง:': 'To:', 'โทรผ่าน Teams': 'Call on Teams', 'ส่งข้อความ': 'Send message',
   'งาน MA ปิดแล้ว': 'MA jobs closed', 'มากกว่า': 'More than', 'เวลาเริ่มงาน': 'Start time',
 });
+Object.assign(EN, { 'เปิดใช้บัญชีนี้อีกครั้ง': 'Reactivate this account', 'ไปแก้ไขบัญชีนั้น': 'Edit that account', 'บทบาท': 'Role' });
 /* คำสั้นแปลเฉพาะทั้งก้อน · ส่วนที่ประกอบจากตัวเลข ("5 งาน" "2 วัน") ใช้กฎด้านล่างแทน */
 for (const k of Object.keys(EN)) if (k.replace(/[^฀-๿]/g, '').length <= 5) WHOLE_ONLY.add(k);
 const RULES = [
+  [/อีเมลนี้เป็นของ (.+?) \((.+?) · ปิดบัญชีไว้\)/g, 'This email belongs to $1 ($2 · account closed)'], [/อีเมลนี้เป็นของ (.+?) \((.+?) · ใช้งานอยู่\)/g, 'This email belongs to $1 ($2 · active)'],
   [/แจ้ง (?=เมื่อ|\d+ (?:นาที|ชั่วโมง|วัน))/g, 'reported '],
   [/ตารางงาน MA ยังไม่มีช่างประจำ — ถึงกำหนดอีก (\d+) วัน/g, 'MA schedule has no regular technician — due in $1 day(s)'],
   [/ผู้ใช้: /g, 'User: '], [/— รวม /g, '— total '], [/(\d+) รายการ/g, '$1 items'],

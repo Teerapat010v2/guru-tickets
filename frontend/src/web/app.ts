@@ -1035,6 +1035,8 @@ async function saveTech(id) {
   const u = currentUser; if (!canManageTeam(u)) return;
   const name = $('tName').value.trim(), email = normEmail($('tEmail').value), phone = $('tPhone').value.replace(/[\s-]/g, ''), pw = $('tPw').value;
   const skills = [...document.querySelectorAll<HTMLInputElement>('input[name=skill]:checked')].map(i => i.value);
+  const dup = validEmail(email) && Object.values<any>(users).find(x => x.email === email && x.id !== id);   // รวมบัญชีที่ปิดไว้ (ยังถือครองอีเมลอยู่)
+  if (dup) { $('tErr').innerHTML = emailTakenHtml(dup); return; }
   const err = !name ? 'กรุณากรอกชื่อ' : emailErr(email, id) || (!validPhone(phone) ? 'เบอร์โทรไม่ถูกต้อง' : phoneTaken(phone, id) ? 'เบอร์นี้มีในระบบแล้ว' : pwErr(pw, !id));
   if (err) { $('tErr').textContent = err; return; }
   const x = id ? users[id] : { role: 'technician', team: u.team || 'T1' };
@@ -2955,6 +2957,7 @@ function openUserForm(role, id) {
     ${emailField('usEmail', x?.email)}
     <label class="fl">เบอร์โทร <em>*</em><input id="usPhone" type="tel" inputmode="tel" maxlength="15" value="${esc(x?.phone || '')}"></label>
     ${pwField('usPw', !x)}
+    ${x && currentUser.role === 'admin' && (role === 'admin' || role === 'team_leader') ? `<label class="fl">บทบาท<select id="usRole">${['team_leader', 'admin'].map(r => `<option value="${r}" ${role === r ? 'selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select></label>` : ''}
     ${role === 'customer' ? `<label class="fl">บริษัท <em>*</em><select id="usCust">${cs.map(c => `<option value="${c.id}" ${x?.customer === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
     <label style="display:flex;flex-direction:row;align-items:center;gap:10px;margin-top:12px"><input type="checkbox" id="usRep" style="width:20px;height:20px;padding:0" ${x?.approver ? 'checked' : ''}><span>Contact Person<small>ชวนและอนุมัติพนักงานของบริษัทได้</small></span></label>` : ''}
     <div class="err" id="usErr" role="alert"></div>
@@ -2963,8 +2966,11 @@ function openUserForm(role, id) {
 }
 async function saveUser(role, id) {
   const u = currentUser; if (!canManageUsers(u) || role === 'technician') return;
+  const picked = ($('usRole') as HTMLSelectElement | null)?.value; if (picked === 'admin' || picked === 'team_leader') role = picked;   // เปลี่ยนบทบาทหัวหน้าทีม ↔ ผู้ดูแล (เฉพาะผู้ดูแลระบบ)
   const name = $('usName').value.trim(), email = normEmail($('usEmail').value), phone = $('usPhone').value.replace(/[\s-]/g, ''), pw = $('usPw').value;
   const cid = $('usCust')?.value;
+  const dup = validEmail(email) && Object.values<any>(users).find(x => x.email === email && x.id !== id);   // รวมบัญชีที่ปิดไว้ (ยังถือครองอีเมลอยู่)
+  if (dup && !(currentUser.role === 'customer')) { $('usErr').innerHTML = emailTakenHtml(dup); return; }
   const err = !name ? 'กรุณากรอกชื่อ' : emailErr(email, id) || (!validPhone(phone) ? 'เบอร์โทรไม่ถูกต้อง' : phoneTaken(phone, id) ? 'เบอร์นี้มีในระบบแล้ว'
     : role === 'customer' && !customers[cid] ? 'กรุณาเลือกบริษัท' : pwErr(pw, !id));
   if (err) { $('usErr').textContent = err; return; }
@@ -2972,6 +2978,17 @@ async function saveUser(role, id) {
     ...(role === 'team_leader' ? { team: users[id]?.team || 'T1' } : {}) };
   if (!await call(id ? `/users/${id}` : '/users', { ...userBody({ ...users[id], ...data }), password: pw }, 'usErr')) return;
   closeModal(); toast(`บันทึก ${name} แล้ว — เข้าสู่ระบบด้วย ${email}`); renderAll();
+}
+/* อีเมลซ้ำ: บอกว่าเป็นของใคร แล้วให้ไปแก้ไขบัญชีนั้น หรือเปิดใช้อีกครั้งถ้าถูกปิดไว้ (บัญชีที่ปิดแล้วยังถือครองอีเมลอยู่ แต่ไม่แสดงในรายชื่อ) */
+const emailTakenHtml = o => `อีเมลนี้เป็นของ ${esc(o.name)} (${esc(ROLE_LABEL[o.role] || o.role)}${o.removed ? ' · ปิดบัญชีไว้' : ' · ใช้งานอยู่'})
+  <div class="row" style="margin-top:8px;justify-content:flex-start">${o.removed
+    ? `<button class="btn sm" onclick="restoreUser('${esc(o.id)}')">เปิดใช้บัญชีนี้อีกครั้ง</button>`
+    : `<button class="btn sm" onclick="editExistingUser('${esc(o.id)}','${esc(o.role)}')">ไปแก้ไขบัญชีนั้น</button>`}</div>`;
+function editExistingUser(id, role) { closeModal(); if (role === 'technician') openTechForm(id); else openUserForm(role, id); }
+async function restoreUser(id) {
+  const x = users[id]; if (!x || !canManageUsers(currentUser)) return;
+  if (!await call(`/users/${id}`, userBody({ ...x, removed: false }), 'usErr')) return;
+  closeModal(); toast(`เปิดใช้บัญชี ${x.name} อีกครั้งแล้ว — เข้าสู่ระบบด้วย ${x.email}`); renderAll();
 }
 /* ลบ = ปิดบัญชี (ประวัติงานยังอยู่) · ห้ามลบตัวเอง และต้องเหลือผู้ดูแลอย่างน้อย 1 คน */
 const activeAdmins = () => Object.values(users).filter(x => x.role === 'admin' && !x.removed).length;

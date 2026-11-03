@@ -63,7 +63,9 @@ async function api(path: string, body?: any): Promise<any> {
   if (r.ok) return d;
   // session หมดอายุระหว่างใช้งาน: กลับไปหน้าเข้าสู่ระบบ
   if (r.status === 401 && currentUser) { clearData(); currentUser = null; closeModal(); closeSheet(); renderAll(); toast(API_ERR.not_signed_in); }
-  throw new Error(API_ERR[d.error] || 'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง');
+  const err: any = new Error(API_ERR[d.error] || 'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง');
+  err.code = d.error; err.existing = d.existing;   // email_taken: เจ้าของอีเมลเดิม (ผู้ดูแล/หัวหน้าทีมเห็น)
+  throw err;
 }
 
 function clearData() {
@@ -108,7 +110,8 @@ async function call(path: string, body?: any, errId?: string) {
     await loadState();
     return d;
   } catch (e) {
-    if (errId && $(errId)) $(errId).textContent = e.message; else toast(e.message);
+    if (errId && $(errId) && e.existing) $(errId).innerHTML = emailTakenHtml(e.existing);
+    else if (errId && $(errId)) $(errId).textContent = e.message; else toast(e.message);
     // ข้อมูลบนจอเก่าไปแล้ว (เช่น คนอื่นเปลี่ยนสถานะก่อน) — โหลดใหม่ให้ตรงกับ server
     if (currentUser) await loadState().then(renderAll, () => {});
     return null;

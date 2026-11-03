@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { hashPassword, hashToken } from '../../common/auth.ts';
 import { canManageTeam } from '../../common/rules.ts';
 import { EMAIL, ROLES, CATEGORIES } from '../../config.ts';
-import { audit, inTx } from '../../database/pool.ts';
+import { audit, inTx, pool } from '../../database/pool.ts';
 import { send, PHOTO_BODY, readJson, sessionToken } from '../../common/http.ts';
 import { currentUser } from '../../common/session.ts';
 import { parsePhotos, savePhotos } from '../photo/photo.service.ts';
@@ -87,7 +87,11 @@ export async function userRoutes(req: http.IncomingMessage, res: http.ServerResp
       const code = { ok: 200, not_found: 404, forbidden: 403 }[saved] ?? 400;
       return send(res, code, saved === 'ok' ? { ok: true } : { error: saved });
     } catch (err) {
-      if (err.code === '23505') return send(res, 409, { error: 'email_taken' });       // อีเมลซ้ำ
+      if (err.code === '23505') {                                                       // อีเมลซ้ำ
+        // ผู้ดูแล/หัวหน้าทีมเห็นว่าอีเมลเป็นของใคร (รวมบัญชีที่ปิดไว้ ซึ่งยังถือครองอีเมลนี้) เพื่อไปแก้ไข/เปิดใช้ต่อได้ · Contact Person ไม่เห็น (กันเดาอีเมลข้ามบริษัท)
+        const { rows: [o] } = me.role === 'admin' || canManageTeam(me) ? await pool.query('select id, name, role, removed from users where email = $1', [email]) : { rows: [] };
+        return send(res, 409, o ? { error: 'email_taken', existing: o } : { error: 'email_taken' });
+      }
       if (err.code === '23503') return send(res, 400, { error: 'invalid_company' });   // บริษัทไม่มีอยู่จริง
       throw err;
     }
