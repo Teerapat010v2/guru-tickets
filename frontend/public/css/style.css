@@ -1419,3 +1419,12 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 @keyframes netbar{0%{transform:scaleX(.04)}60%{transform:scaleX(.8)}100%{transform:scaleX(.98);opacity:.35}}
 @media (prefers-reduced-motion:reduce){html.net-busy::before{animation:none;transform:none;opacity:.6}}
 .btn:active:not(:disabled),.trow:active,.mcard:active,.tile:active,.srow:active{opacity:.75}
+
+/* ไอคอนนำเข้านัดจาก Outlook มุมขวาบนของปฏิทิน */
+.cal-r{display:flex;align-items:center;gap:2px}
+.cal-h .cal-imp{color:var(--text-2)}
+.cal-h .cal-imp:hover{color:var(--primary)}
+/* หัวปฏิทิน 3 ช่อง: ลูกศรซ้าย | ชื่อเดือนอยู่กึ่งกลางเสมอ | ลูกศรขวา + ไอคอนนำเข้า */
+.cal-h{display:grid;grid-template-columns:1fr auto 1fr}
+.cal-h>.ibtn:first-child{justify-self:start}
+.cal-r{justify-self:end}
