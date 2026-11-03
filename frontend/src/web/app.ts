@@ -684,6 +684,10 @@ const normEmail = s => String(s || '').trim().toLowerCase();
 const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 console.assert(validEmail('a.b@guru-itsolution.com') && !validEmail('a@b') && !validEmail('a b@c.com') && normEmail(' A@B.Co ') === 'a@b.co', 'validEmail');
 const emailField = (id, v = '', extra = '') => `<label class="fl">อีเมล (ใช้เข้าสู่ระบบ) <em>*</em><input id="${id}" type="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="name@company.com" value="${esc(v)}" ${extra}></label>`;
+/* หลายอีเมลในช่องเดียว (อีเมลบริษัท): คั่นด้วย , ; หรือช่องว่าง */
+const splitEmails = s => [...new Set(String(s || '').split(/[,;\s]+/).map(x => x.trim().toLowerCase()).filter(validEmail))];
+const emailLinks = s => splitEmails(s).map(e => `<a href="mailto:${esc(e)}">${esc(e)}</a>`).join(', ') || (s ? esc(s) : '-');
+const webLink = w => { const u = /^https?:\/\//i.test(w) ? w : `https://${w}`; return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(w)}</a>` : esc(w); };
 const emailErr = (e, exceptId?) => !validEmail(e) ? 'อีเมลไม่ถูกต้อง (เช่น name@company.com)'
   : Object.values(users).some(x => x.email === e && x.id !== exceptId && !x.removed) ? 'อีเมลนี้มีในระบบแล้ว' : '';
 const approverOf = cid => Object.values(users).find(u => u.customer === cid && u.approver);
@@ -2364,7 +2368,7 @@ const SUPPORT_CC = 'Support@guru-itsolution.com';   // ทุกเมลใบ�
 function customerRecipients(tk) {
   const reporter = users[tk.history[0]?.by]?.email;
   const apprs = Object.values(users).filter(u => u.role === 'customer' && u.customer === tk.customer && u.approver && !u.removed && u.email).map(u => u.email);
-  return [...new Set(isMAJob(tk) || !reporter ? (apprs.length ? apprs : [customers[tk.customer]?.email].filter(Boolean)) : [reporter])];
+  return [...new Set(isMAJob(tk) || !reporter ? (apprs.length ? apprs : splitEmails(customers[tk.customer]?.email)) : [reporter])];
 }
 function mailDraft(id) {
   const tk = tickets.find(x => x.id === id), r = tk?.report;
@@ -2990,7 +2994,8 @@ function partnerSheet(id) {
       <dl class="facts"><dt>รหัสบริษัท</dt><dd><b class="mono">${esc(id)}</b> <button class="btn link sm" onclick="copyCode('${esc(id)}')">คัดลอก</button></dd>
         <dt>ผู้ติดต่อหลัก</dt><dd>${esc(c.contact || '-')}</dd>
         <dt>โทร</dt><dd>${c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : '-'}</dd>
-        <dt>อีเมล</dt><dd>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '-'}</dd></dl>
+        <dt>อีเมล</dt><dd>${emailLinks(c.email)}</dd>
+        ${c.engName ? `<dt>ชื่อภาษาอังกฤษ</dt><dd>${esc(c.engName)}</dd>` : ''}${c.website ? `<dt>เว็บไซต์</dt><dd>${webLink(c.website)}</dd>` : ''}${c.onsiteFee != null ? `<dt>ค่าเบี้ยเลี้ยง On-site</dt><dd>${num(c.onsiteFee)} บาท/ครั้ง</dd>` : ''}</dl>
     </div>`;
   return [c.name, `${maBadge}
     ${isManager(u) ? `<button class="mcard" onclick="rpt.partner='${id}';rpt.view='summary';goTab('reports')"><i>${ic('chart', 22)}</i><div><b>รายงานผลงานของบริษัทลูกค้านี้</b><small>สรุปงานที่ทำ พร้อมพิมพ์ส่งลูกค้า</small></div>${ic('right', 18, 2)}</button>` : ''}
@@ -3008,7 +3013,10 @@ function openPartnerForm(id) {
       <div class="two"><label class="fl">ทำทุกวันที่<select id="pMaDay">${maDayOpts()}</select></label><label class="fl">ช่างประจำ<select id="pMaWho">${maTechOpts()}</select></label></div></div>`}
     <div class="two"><label class="fl">ผู้ติดต่อหลัก<input id="pContact" value="${esc(c?.contact || '')}"></label>
     <label class="fl">โทร<input id="pPhone" type="tel" value="${esc(c?.phone || '')}"></label></div>
-    <label class="fl">อีเมล<input id="pEmail" type="email" value="${esc(c?.email || '')}"></label>
+    <label class="fl">อีเมล <small class="muted">หลายอีเมลคั่นด้วย ,</small><input id="pEmail" type="text" inputmode="email" maxlength="300" autocomplete="off" placeholder="a@company.com, b@company.com" value="${esc(c?.email || '')}"></label>
+    <label class="fl">ชื่อภาษาอังกฤษ <small class="muted">ไม่บังคับ</small><input id="pEng" maxlength="150" value="${esc(c?.engName || '')}" placeholder="เช่น Example Co., Ltd."></label>
+    <div class="two"><label class="fl">เว็บไซต์<input id="pWeb" maxlength="200" inputmode="url" autocomplete="off" value="${esc(c?.website || '')}" placeholder="www.example.com"></label>
+    <label class="fl">เบี้ยเลี้ยง On-site (บาท/ครั้ง)<input id="pFee" type="number" inputmode="numeric" min="0" step="1" value="${c?.onsiteFee ?? ''}"></label></div>
     ${c && approverOf(id) ? '' : `<label class="fl">อีเมลContact Person<input id="pRepEmail" type="email" inputmode="email" maxlength="100" placeholder="ผู้ติดต่อหลักใช้อีเมลนี้เข้าระบบ และอนุมัติพนักงาน"></label>
     <label class="fl">รหัสผ่านเริ่มต้นของตัวแทน<input id="pRepPw" type="password" autocomplete="new-password" maxlength="200" placeholder="อย่างน้อย 8 ตัว — ใส่เมื่อกรอกอีเมลตัวแทน"></label>`}
     ${c ? '' : `<div class="divider">สถานที่แรก</div>
@@ -3023,7 +3031,10 @@ async function savePartner(id) {
   const u = currentUser; if (!canManagePartners(u)) return;
   const name = $('pName').value.trim();
   if (!name) { $('pErr').textContent = 'กรุณากรอกชื่อบริษัทลูกค้า'; return; }
-  const data = { name, contract: $('pContract').value, contact: $('pContact').value.trim(), phone: $('pPhone').value.trim(), email: $('pEmail').value.trim() };
+  const emailTokens = $('pEmail').value.split(/[,;\s]+/).filter(Boolean), badEmail = emailTokens.find(t => !validEmail(t.toLowerCase()));
+  if (badEmail) { $('pErr').textContent = `อีเมลบริษัทไม่ถูกต้อง: ${badEmail}`; return; }
+  const data = { name, contract: $('pContract').value, contact: $('pContact').value.trim(), phone: $('pPhone').value.trim(), email: emailTokens.join(', '),
+    engName: $('pEng').value.trim(), website: $('pWeb').value.trim(), onsiteFee: $('pFee').value.trim() };
   /* Contact Person = บัญชีลูกค้าคนแรกของบริษัท (approver) — server สร้างบัญชีพร้อมรหัสผ่านเริ่มต้น */
   const rep = normEmail($('pRepEmail')?.value), repPassword = $('pRepPw')?.value || '';
   const repErr = !rep ? '' : !data.contact ? 'กรุณากรอกชื่อผู้ติดต่อหลัก (Contact Person)' : emailErr(rep) || pwErr(repPassword, true);

@@ -24,6 +24,7 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
     const siteOf = x => ({ name: txt(x?.name), address: txt(x?.address, 300), contact: txt(x?.contact), phone: txt(x?.phone, 20), mapUrl: cleanMapUrl(x?.mapUrl) });
     // ลิงก์แผนที่เก็บคอลัมน์ map_url (migration 015): ยังไม่รัน migration = บันทึกส่วนอื่นได้ตามเดิม แต่ถ้าใส่ลิงก์จะแจ้งให้รัน migration
     const hasMap = await schemaHas('sites', 'map_url');
+    const hasExtra = await schemaHas('customers', 'onsite_fee');
     try {
       const out = await inTx(async c => {
         if (path.includes('/sites')) {
@@ -46,12 +47,19 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
           return 'ok';
         }
         const d = { name: txt(b.name), contract: ['ma', 'oncall', 'project'].includes(b.contract) ? b.contract : null,
-          contact: txt(b.contact), phone: txt(b.phone, 20), email: txt(b.email) };
+          contact: txt(b.contact), phone: txt(b.phone, 20), email: txt(b.email, 300),   // หลายอีเมลคั่นด้วยจุลภาคได้
+          engName: txt(b.engName, 150), website: txt(b.website, 200),
+          fee: b.onsiteFee === '' || b.onsiteFee == null ? null : Number(b.onsiteFee) };
         if (!d.name) return 'invalid_name';
+        if (d.fee !== null && !(Number.isInteger(d.fee) && d.fee >= 0 && d.fee <= 1_000_000)) return 'invalid_fee';
+        if ((d.engName || d.website || d.fee !== null) && !hasExtra) return 'migration_needed';   // ช่องเพิ่มต้องรัน migration 017 ก่อน
         let id = cid;
         if (cid) {
-          const r = await c.query('update customers set name = $2, contract = $3, contact = $4, phone = $5, email = $6 where id = $1',
-            [cid, d.name, d.contract, d.contact || null, d.phone || null, d.email || null]);
+          const r = hasExtra
+            ? await c.query('update customers set name = $2, contract = $3, contact = $4, phone = $5, email = $6, eng_name = $7, website = $8, onsite_fee = $9 where id = $1',
+              [cid, d.name, d.contract, d.contact || null, d.phone || null, d.email || null, d.engName || null, d.website || null, d.fee])
+            : await c.query('update customers set name = $2, contract = $3, contact = $4, phone = $5, email = $6 where id = $1',
+              [cid, d.name, d.contract, d.contact || null, d.phone || null, d.email || null]);
           if (!r.rowCount) return 'not_found';
         } else {
           const s = siteOf(b.site);
@@ -59,7 +67,9 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
           if (s.mapUrl === null) return 'invalid_map_url';
           if (s.mapUrl && !hasMap) return 'migration_needed';
           id = `C${randomBytes(4).toString('hex')}`;
-          await c.query('insert into customers (id, name, contract, contact, phone, email) values ($1, $2, $3, $4, $5, $6)',
+          if (hasExtra) await c.query('insert into customers (id, name, contract, contact, phone, email, eng_name, website, onsite_fee) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+            [id, d.name, d.contract, d.contact || null, d.phone || null, d.email || null, d.engName || null, d.website || null, d.fee]);
+          else await c.query('insert into customers (id, name, contract, contact, phone, email) values ($1, $2, $3, $4, $5, $6)',
             [id, d.name, d.contract, d.contact || null, d.phone || null, d.email || null]);
           if (hasMap) await c.query('insert into sites (id, customer_id, name, address, contact, phone, map_url) values ($1, $2, $3, $4, $5, $6, $7)',
             [`S${randomBytes(4).toString('hex')}`, id, s.name, s.address, d.contact || null, d.phone || null, s.mapUrl || null]);

@@ -157,3 +157,9 @@ CREATE TABLE IF NOT EXISTS push_config (
   private_key text NOT NULL
 );
 GRANT SELECT, INSERT, UPDATE, DELETE ON push_subscriptions, push_config TO guru_app;
+
+-- ===== 017_customer_extra.sql =====
+-- 017: ข้อมูลเพิ่มของบริษัทลูกค้า: ชื่อภาษาอังกฤษ เว็บไซต์ ค่าเบี้ยเลี้ยง On-site (บาทต่อครั้ง) — รันด้วยบัญชี postgres รันซ้ำได้
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS eng_name text;
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS website text;
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS onsite_fee integer;

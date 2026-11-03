@@ -1,5 +1,6 @@
 import type http from 'node:http';
 import { sendReportMail, sendInvite, mailStatus, SUPPORT_CC } from '../mail/mail.ts';
+import { splitEmails } from '../../common/emails.ts';
 import { isStaff, isManager, canTransition, canCreateTicket, canAssign, canAssignTech, canWorklog, canResolve, canSignOff, canRate, canReject } from '../../common/rules.ts';
 import { CATEGORIES, PRIORITIES, ROUTES, STATUS_TH } from '../../config.ts';
 import { pool, audit, inTx } from '../../database/pool.ts';
@@ -283,7 +284,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       if (!x.planned_on) return send(res, 400, { error: 'no_plan' });
       const { rows: apprs } = await pool.query("select email from users where customer_id = $1 and role = 'customer' and approver and removed = false and email is not null", [x.customer_id]);
       const ma = x.subject.startsWith('ตรวจเช็ก MA');
-      const side = ma || !x.reporter ? (apprs.length ? apprs.map(r => r.email) : [x.cemail]) : [x.reporter];
+      const side = ma || !x.reporter ? (apprs.length ? apprs.map(r => r.email) : splitEmails(x.cemail)) : [x.reporter];
       const required = [...new Set([...side, x.eng_email].filter(Boolean))];
       if (!required.length) return send(res, 400, { error: 'no_recipient' });
       const st = await mailStatus();

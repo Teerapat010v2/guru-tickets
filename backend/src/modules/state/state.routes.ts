@@ -34,7 +34,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       where ($1 = 'all') or ($1 = 'technician' and t.assignee_id = $2) or ($1 = 'customer' and t.customer_id = $3)
       order by t.created_at desc`, [scopeOf(me), me.id, me.customer_id]));
     const usP = early(pool.query('select id, name, role, team, phone, email, customer_id, site_id, approver, skills, removed, to_jsonb(users)->>\'nickname\' as nickname, (to_jsonb(users)->>\'line_user_id\') is not null as line_linked from users order by name'));
-    const csP = early(pool.query('select id, name, contract, contact, phone, email from customers order by name'));
+    const csP = early(pool.query("select id, name, contract, contact, phone, email, to_jsonb(customers)->>'eng_name' as eng_name, to_jsonb(customers)->>'website' as website, to_jsonb(customers)->>'onsite_fee' as onsite_fee from customers order by name"));
     const ssP = early(pool.query("select id, customer_id, name, address, contact, phone, lat, lng, to_jsonb(sites)->>'map_url' as map_url from sites order by id"));
     const notesP = early(pool.query('select id, title, body, ticket_id, go, read, at from notifications where to_user = $1 order by at desc limit 100', [me.id]));
     // บันทึกตรวจสอบ: หัวหน้าทีม/ผู้ดูแลเท่านั้น (ล่าสุด 300 รายการ)
@@ -112,7 +112,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const seeCust = new Set(isManager(me) ? cs.rows.map(c => c.id) : me.role === 'customer' ? [me.customer_id] : [...tks.map(t => t.customer_id), ...maCust]);
     const sites = by(ss.rows.filter(s => seeCust.has(s.customer_id)), 'customer_id');
     const customers = Object.fromEntries(cs.rows.filter(c => seeCust.has(c.id)).map(c => [c.id, {
-      id: c.id, name: c.name, contract: c.contract, contact: c.contact ?? '', phone: c.phone ?? '', email: c.email ?? '',
+      id: c.id, name: c.name, contract: c.contract, contact: c.contact ?? '', phone: c.phone ?? '', email: c.email ?? '', engName: c.eng_name ?? '', website: c.website ?? '', onsiteFee: staff && c.onsite_fee != null ? Number(c.onsite_fee) : null,   // ข้อมูลภายใน: ทีมงานเท่านั้น
       sites: (sites[c.id] ?? []).map(s => ({ id: s.id, name: s.name, address: s.address, contact: s.contact ?? '', phone: s.phone ?? '', lat: s.lat, lng: s.lng, mapUrl: s.map_url ?? '' })),
     }]));
     // ข้อมูลติดต่อเต็ม: หัวหน้าทีม/ผู้ดูแลเห็นทุกคน · ช่างเห็นทีมงาน · ลูกค้าเห็นคนในบริษัทตัวเอง · คนอื่นเห็นแค่ชื่อ (ลูกค้าบริษัทอื่นไม่เห็นเลย)
