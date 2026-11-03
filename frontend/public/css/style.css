@@ -1428,3 +1428,5 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .cal-h{display:grid;grid-template-columns:1fr auto 1fr}
 .cal-h>.ibtn:first-child{justify-self:start}
 .cal-r{justify-self:end}
+/* ไอคอนไม่มีพื้นหลังซ้อน: ทางลัดหน้าหลัก, การ์ดที่มีไอคอน, ป้ายไอคอนอุปกรณ์ (ปุ่ม/การ์ดมีพื้นของตัวเองอยู่แล้ว) */
+.tile i,.mcard>i,.dev-ic,.trow:hover .dev-ic{background:transparent}
