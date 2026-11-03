@@ -193,37 +193,57 @@ function closeTop() {
   if (sheetStack.length) return backSheet();
 }
 
-/* ---------- พิมพ์ด้วยเสียง (Web Speech API, ภาษาไทย) ---------- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null;
+/* ---------- พิมพ์ด้วยเสียง (Web Speech API, ภาษาไทย) ----------
+   รู้จำทีละประโยค (continuous=false) แล้วเริ่มใหม่เองจนกว่าผู้ใช้จะแตะไมค์หยุด — Chrome บน Android ทำข้อความซ้ำเมื่อใช้ continuous=true และมักหยุดเองหลังเงียบ
+   ปุ่มแสดงเสมอ: เบราว์เซอร์ที่ไม่รองรับ (เช่น แอปที่ติดตั้งบน iPhone, เบราว์เซอร์ในแอป LINE) แตะแล้วบอกทางเลือก แทนที่จะไม่มีปุ่มให้เห็น */
+const speechCtor = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, recWant = false;
 function voiceBtn(target, label?) {
-  if (!SR) return '';
   return `<button type="button" class="tool-btn mic" id="mic-${target}" onclick="toggleVoice('${target}')" aria-pressed="false" aria-label="พิมพ์ด้วยเสียง">${ic('mic', 20, 2)}${label ? `<span>${label}</span>` : ''}</button>`;
 }
+const voiceErr = code => code === 'not-allowed' || code === 'service-not-allowed' ? 'ไมโครโฟนถูกบล็อก — อนุญาตไมโครโฟนให้เว็บนี้ในการตั้งค่าเบราว์เซอร์ แล้วลองใหม่'
+  : code === 'audio-capture' ? 'ไม่พบไมโครโฟนในเครื่องนี้'
+  : code === 'network' ? 'เชื่อมต่อบริการรู้จำเสียงไม่ได้ — ต้องต่ออินเทอร์เน็ต (เบราว์เซอร์ส่งเสียงไปประมวลผลที่เซิร์ฟเวอร์)'
+  : code === 'language-not-supported' ? 'เบราว์เซอร์นี้ยังไม่รองรับภาษาไทยในการพิมพ์ด้วยเสียง'
+  : `ใช้เสียงไม่ได้ในตอนนี้ (${code || 'error'}) — พิมพ์แทน หรือกดไมค์บนคีย์บอร์ดมือถือ`;
 function toggleVoice(target) {
-  if (rec) { rec.stop(); return; }
+  const SR = speechCtor();
+  if (!SR) return toast('เบราว์เซอร์นี้ไม่รองรับพิมพ์ด้วยเสียง — ใช้ปุ่มไมค์บนคีย์บอร์ดมือถือ หรือเปิดเว็บใน Chrome / Safari');
+  if (rec || recWant) { recWant = false; rec?.stop(); return; }
   if (!$(target)) return;
-  const base = $(target).value.trim() ? $(target).value.replace(/\s*$/, ' ') : '';
-  let finalText = '';
-  rec = new SR(); rec.lang = lang === 'en' ? 'en-US' : 'th-TH'; rec.interimResults = true; rec.continuous = true;
-  rec.onresult = e => {
-    let interim = '';
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      if (e.results[i].isFinal) finalText += e.results[i][0].transcript; else interim += e.results[i][0].transcript;
-    }
-    const ta = $(target); if (!ta) return;
-    ta.value = base + finalText + interim; ta.dispatchEvent(new Event('input'));
+  const baseOf = () => { const v = ($(target) as HTMLTextAreaElement | null)?.value || ''; return v.trim() ? v.replace(/\s*$/, ' ') : ''; };
+  let base = baseOf(), idle = 0, failed = false;
+  recWant = true;
+  const run = () => {
+    let finalText = '';
+    const r = new SR(); rec = r; r.lang = lang === 'en' ? 'en-US' : 'th-TH'; r.interimResults = true; r.continuous = false;
+    r.onresult = e => {
+      let interim = ''; idle = 0;
+      for (let i = 0; i < e.results.length; i++) { if (e.results[i].isFinal) finalText += e.results[i][0].transcript; else interim += e.results[i][0].transcript; }
+      const ta = $(target) as HTMLTextAreaElement | null; if (!ta) return;
+      ta.value = base + finalText + interim; ta.dispatchEvent(new Event('input'));
+    };
+    r.onerror = e => {
+      if (e.error === 'aborted') return;
+      if (e.error === 'no-speech') { idle++; return; }   // เงียบ: เริ่มฟังใหม่เอง (เงียบ 2 รอบติดกันถึงหยุด)
+      failed = true; recWant = false; toast(voiceErr(e.error));
+    };
+    r.onend = () => {
+      rec = null; base = baseOf();
+      if (recWant && !failed && idle < 2) { try { run(); return; } catch (err) { failed = true; toast(voiceErr(err?.name)); } }
+      else if (recWant && idle >= 2) toast('ไม่ได้ยินเสียง — แตะไมค์เพื่อลองใหม่');
+      recWant = false; setMic(target, false);
+    };
+    r.start();
   };
-  rec.onerror = e => toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'กรุณาอนุญาตให้ใช้ไมโครโฟน' : e.error === 'no-speech' ? 'ไม่ได้ยินเสียง ลองใหม่อีกครั้ง' : 'ใช้เสียงไม่ได้ในตอนนี้ — พิมพ์แทนได้');
-  rec.onend = () => { setMic(target, false); rec = null; };
-  try { rec.start(); setMic(target, true); } catch { rec = null; }
+  try { run(); setMic(target, true); } catch (err) { rec = null; recWant = false; toast(voiceErr(err?.name)); }
 }
 function setMic(target, on) {
   const b = $(`mic-${target}`);
   if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   $(`vb-${target}`)?.classList.toggle('listening', on);
 }
-function stopVoice() { if (rec) { rec.abort(); rec = null; } }
+function stopVoice() { recWant = false; if (rec) { rec.abort(); rec = null; } }
 const voiceBox = (id, attrs, value = '') => `<div class="voicebox" id="vb-${id}"><textarea id="${id}" ${attrs}>${esc(value)}</textarea><div class="listening-tag" aria-live="polite"><i></i>กำลังฟัง… พูดได้เลย แตะไมค์อีกครั้งเมื่อพูดจบ</div></div>`;
 
 /* ---------- รูปภาพ: ย่อขนาดในเครื่องก่อนแนบ ---------- */
@@ -1955,7 +1975,7 @@ function openCreateCustomer(mode, cat = '') {
     <div class="err" id="fErr" role="alert"></div>
     <button class="btn primary block" onclick="submitCreateCustomer()">${ic('send', 18, 2.2)}ส่งเรื่อง</button>`);
   /* ทางลัดจากหน้าแรก: เริ่มฟังเสียง หรือเปิดกล้องทันที (ยังอยู่ในจังหวะที่ผู้ใช้แตะ) */
-  if (mode === 'voice' && SR) toggleVoice('fDesc');
+  if (mode === 'voice') toggleVoice('fDesc');
   if (mode === 'photo') $('file-create')?.click();
 }
 async function submitCreateCustomer() {
@@ -2420,7 +2440,7 @@ function csrDoc(tk, l = 'en') {
     </table>
     <p class="csr-note"><b>${L.notes} :</b> ${esc(c.notes || '')}</p>
     <p class="csr-note"><b>${L.done} :</b> ${esc(r.summary)} · ${num(r.hours)} hrs · ${esc(r.no)} / ${tk.id}</p>
-    <div class="csr-sign"><div><div class="csr-sh">${L.eng}</div><div class="csr-sg typed">${esc(nameOf(r.by))}</div></div>
+    <div class="csr-sign"><div><div class="csr-sh">${L.eng}</div><div class="csr-sg typed">${esc(nameOf(r.by))}</div><div class="csr-sn" aria-hidden="true">&nbsp;</div><div class="csr-sd">${fmtD(r.at)}</div></div>
       <div><div class="csr-sh">${L.contact}</div><div class="csr-sg">${so ? `<img src="${so.sig}" alt="">` : ''}</div><div class="csr-sn">( ${so ? esc(so.name) : L.sig} )</div>${so ? `<div class="csr-sd">${fmtD(so.at)}</div>` : ''}</div></div>
     <footer class="csr-foot">${L.foot} · ${fmtS(new Date())}</footer>
     ${r.photos?.length ? `<div class="p-newpage"><h2>${L.photos}</h2><div class="p-photos">${r.photos.filter(p => PHOTOS[p]).map(p => `<img src="${PHOTOS[p]}" alt="">`).join('')}</div></div>` : ''}

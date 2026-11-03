@@ -1244,7 +1244,7 @@ textarea,input,select{border-radius:14px}
 .csr-sh{background:#F2F2F2;font-weight:700;padding:3px 8px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .csr-sg{height:50px;border-bottom:1px dashed #666;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px}
 .csr-sg img{max-height:46px;max-width:100%}
-.csr-sg.typed{font-style:italic;justify-content:flex-start}
+.csr-sg.typed{font-style:italic;justify-content:center}
 .csr-sn{text-align:center;font-size:0.75rem;font-style:italic;margin-top:2px}
 @media print{.csr{font-size:9.5pt}.csr-t td,.csr-t th{height:6mm;padding:1px 5px}.csr-sign{margin-top:8mm}}
 @media (max-width:599px){.csr{font-size:0.6875rem}.csr-t td,.csr-t th{padding:2px 3px}.csr-top img{width:110px}.csr-sign{gap:16px}}
@@ -1408,3 +1408,7 @@ textarea,input,select{border-radius:14px}
 /* อุปกรณ์ลูกค้า: ป้ายไอคอนมุมมนหน้าแถวบริษัท/อุปกรณ์ (สีตามธีม) */
 .dev-ic{width:40px;height:40px;border-radius:12px;background:var(--primary-s);color:var(--primary);display:flex;align-items:center;justify-content:center;flex:none}
 .trow:hover .dev-ic{background:var(--card-2)}
+
+/* ใบรายงาน: กล่อง Customer Address สูงเท่าฝั่งซ้าย (2 แถว) เส้นล่างตรงกัน */
+.csr-info>div{display:flex;flex-direction:column}
+.csr-info>div>div{flex:1}
