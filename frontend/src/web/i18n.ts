@@ -498,7 +498,7 @@ Object.assign(EN, {
   'เพิ่มหัวหน้าทีม': 'Add team leader', 'เพิ่มผู้ดูแลระบบ': 'Add administrator', 'เพิ่มช่างเทคนิค': 'Add technician', 'ถึง:': 'To:', 'โทรผ่าน Teams': 'Call on Teams', 'ส่งข้อความ': 'Send message',
   'งาน MA ปิดแล้ว': 'MA jobs closed', 'มากกว่า': 'More than', 'เวลาเริ่มงาน': 'Start time',
 });
-Object.assign(EN, { 'เปิดใช้บัญชีนี้อีกครั้ง': 'Reactivate this account', 'ไปแก้ไขบัญชีนั้น': 'Edit that account', 'บทบาท': 'Role' });
+Object.assign(EN, { 'เปิดใช้บัญชีนี้อีกครั้ง': 'Reactivate this account', 'ไปแก้ไขบัญชีนั้น': 'Edit that account', 'บทบาท': 'Role', 'นำเข้านัดจาก Outlook': 'Import appointments from Outlook', 'ไฟล์ปฏิทิน': 'Calendar file', 'นำเข้าจาก Outlook': 'Imported from Outlook', 'ลบนัดที่นำเข้าแล้ว': 'Imported appointments deleted' });
 /* คำสั้นแปลเฉพาะทั้งก้อน · ส่วนที่ประกอบจากตัวเลข ("5 งาน" "2 วัน") ใช้กฎด้านล่างแทน */
 for (const k of Object.keys(EN)) if (k.replace(/[^฀-๿]/g, '').length <= 5) WHOLE_ONLY.add(k);
 const RULES = [

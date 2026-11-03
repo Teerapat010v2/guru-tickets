@@ -1195,7 +1195,7 @@ const evKey = () => `gitsd-events-${currentUser.id}`, firedKey = () => `gitsd-ev
 const myEvents = () => (currentUser && isStaff(currentUser) ? store.get(evKey(), []) : []);
 const REMIND = [[-1, 'ไม่เตือน'], [0, 'ตรงเวลา'], [15, 'ก่อน 15 นาที'], [60, 'ก่อน 1 ชั่วโมง'], [1440, 'ก่อน 1 วัน']];
 const calKey = x => (x.ev ? x.ev.from : x.plan.from);
-const evRow = e => `<button class="trow" onclick="openEvForm('${e.date}', '${e.id}')"><div class="tr-m"><b>${e.from}${e.to ? '–' + e.to : ''} · ${esc(e.title)}</b><small>นัดของฉัน${e.remind >= 0 ? ' · เตือน' + String(REMIND.find(r => r[0] === e.remind)[1]).replace('ก่อน', 'ก่อน ') : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div>${ic('pen', 16, 2)}</button>`;
+const evRow = e => `<button class="trow" onclick="openEvForm('${e.date}', '${e.id}')"><div class="tr-m"><b>${e.from}${e.to ? '–' + e.to : ''} · ${esc(e.title)}</b><small>${e.src === 'outlook' ? 'นำเข้าจาก Outlook' : 'นัดของฉัน'}${e.remind >= 0 ? ' · เตือน' + String(REMIND.find(r => r[0] === e.remind)[1]).replace('ก่อน', 'ก่อน ') : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div>${ic('pen', 16, 2)}</button>`;
 function calInner(pl) {
   const now = new Date(), today = ymd(now.getFullYear(), now.getMonth(), now.getDate()), evs = myEvents(), canAdd = isStaff(currentUser);
   const base = calMonth || new Date((pl[0]?.plan.date || evs[0]?.date || today).slice(0, 7) + '-01T00:00');
@@ -1208,7 +1208,7 @@ function calInner(pl) {
   const rows = sel ? (by[sel] || []).sort((p, q) => (calKey(p) < calKey(q) ? -1 : 1)).map(x => (x.ev ? evRow(x.ev) : calRow(x))).join('') : '';
   return `<div class="cal-h"><button class="ibtn" onclick="calGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${base.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><button class="ibtn" onclick="calGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button></div>
     <div class="cal-g">${(lang === 'en' ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']).map(w => `<span>${w}</span>`).join('')}${cells.join('')}</div>
-    ${sel ? `<div class="cal-day"><b>${new Date(sel + 'T00:00').toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' })}</b>${rows || '<p class="hint cal-none">ไม่มีนัดในวันนี้</p>'}${canAdd ? `<button class="btn sm" onclick="openEvForm('${sel}')">${ic('plus', 15, 2)}เพิ่มนัดของฉัน</button>` : ''}${isManager(currentUser) ? `<button class="btn sm" onclick="openJobForm('${sel}')">${ic('plus', 15, 2)}สร้างงาน</button>` : ''}</div>` : `<div class="hint cal-none">เดือนนี้ไม่มีนัดหมาย${canAdd ? ' — แตะวันที่เพื่อเพิ่มนัด' : ''}</div>`}`;
+    ${sel ? `<div class="cal-day"><b>${new Date(sel + 'T00:00').toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' })}</b>${rows || '<p class="hint cal-none">ไม่มีนัดในวันนี้</p>'}${canAdd ? `<button class="btn sm" onclick="openEvForm('${sel}')">${ic('plus', 15, 2)}เพิ่มนัดของฉัน</button><button class="btn sm" onclick="openCalImport()">${ic('download', 15, 2)}นำเข้านัดจาก Outlook</button>` : ''}${isManager(currentUser) ? `<button class="btn sm" onclick="openJobForm('${sel}')">${ic('plus', 15, 2)}สร้างงาน</button>` : ''}</div>` : `<div class="hint cal-none">เดือนนี้ไม่มีนัดหมาย${canAdd ? ' — แตะวันที่เพื่อเพิ่มนัด' : ''}</div>`}`;
 }
 const calHtml = pl => (pl.length || (currentUser && isStaff(currentUser)) ? `<div class="calwrap">${calInner(pl)}</div>` : empty('ยังไม่มีนัดหมาย — หัวหน้าทีมวางวันและเวลาได้ในหน้ารายละเอียดงาน', 'clock'));
 const calRefresh = () => document.querySelectorAll('.calwrap').forEach(e => { e.innerHTML = calInner(plannedTickets(currentUser)); });
@@ -1245,6 +1245,55 @@ function evIcs(id) {
     `DTSTART:${t(e.date, e.from)}`, `DTEND:${t(e.date, e.to || e.from)}`, `SUMMARY:${esc2(e.title)}`, e.note ? `DESCRIPTION:${esc2(e.note)}` : '', 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc2(e.title)}`, `TRIGGER:-PT${Math.max(0, e.remind)}M`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n') + '\r\n';
   saveBlob(new Blob([ics], { type: 'text/calendar' }), `event-${e.date}.ics`);
   toast('ดาวน์โหลดไฟล์นัดแล้ว — เปิดไฟล์เพื่อเพิ่มลงปฏิทินในเครื่อง');
+}
+/* นำเข้านัดจากไฟล์ปฏิทิน Outlook (.ics/.csv): แต่ละคนนำเข้าของตัวเอง เก็บเป็น "นัดของฉัน" ในเบราว์เซอร์เครื่องนี้ (ไม่ส่งขึ้นเซิร์ฟเวอร์) · ตัวอ่านไฟล์อยู่ calimport.ts */
+let calImp: { all: any[]; fresh: any[]; skipped: number; name: string } | null = null;
+const calImpRange = () => { const t = new Date(), a = new Date(t.getTime() - 30 * 86400000), b = new Date(t.getFullYear(), t.getMonth() + 12, t.getDate()); return [ymd(a.getFullYear(), a.getMonth(), a.getDate()), ymd(b.getFullYear(), b.getMonth(), b.getDate())]; };
+/* Outlook ส่งออก CSV ตามรหัสอักขระของ Windows (ไทย = windows-874) ไฟล์ที่เป็น UTF-8/UTF-16 ก็อ่านได้ */
+function decodeCalFile(buf: ArrayBuffer): string {
+  const u = new Uint8Array(buf);
+  if (u[0] === 0xFF && u[1] === 0xFE) return new TextDecoder('utf-16le').decode(buf);
+  if (u[0] === 0xFE && u[1] === 0xFF) return new TextDecoder('utf-16be').decode(buf);
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('windows-874').decode(buf); }
+}
+let calImpReopen = false;   // เปิดมาจากหน้าต่างปฏิทิน: นำเข้าเสร็จแล้วกลับไปเปิดปฏิทินให้เห็นผล
+function openCalImport() {
+  if (!currentUser || !isStaff(currentUser)) return;
+  calImp = null; calImpReopen = !!$('modalCard').querySelector('.calwrap');
+  const have = myEvents().filter(e => e.src === 'outlook').length;
+  openModal(`<div class="mh"><h3>นำเข้านัดจาก Outlook</h3>${xbtn()}</div>
+    <p class="hint">เลือกไฟล์ปฏิทินที่ส่งออกจาก Outlook ของคุณเอง (.ics หรือ .csv) ระบบเพิ่มเป็น "นัดของฉัน" นำเข้าไฟล์เดิมซ้ำได้ ไม่เกิดนัดซ้ำ</p>
+    <p class="hint">ส่งออกจาก Outlook: ปฏิทิน → ไฟล์ → บันทึกปฏิทิน (.ics) · หรือ ไฟล์ → เปิดและส่งออก → นำเข้า/ส่งออก → ส่งออกเป็นไฟล์ → CSV (ชื่อเมนูอาจต่างกันตามเวอร์ชัน)</p>
+    <label class="fl">ไฟล์ปฏิทิน<input id="calImpFile" type="file" accept=".ics,.csv,text/calendar,text/csv" onchange="calImpPick(this)"></label>
+    <div id="calImpInfo" class="hint" role="status"></div>
+    <p class="hint">นัดที่นำเข้าเก็บในเบราว์เซอร์เครื่องนี้ของคุณเท่านั้น ไม่ส่งขึ้นเซิร์ฟเวอร์ และหัวหน้าทีมมองไม่เห็น · ช่วงที่นำเข้า: 30 วันก่อนถึง 12 เดือนข้างหน้า · ไม่ตั้งเตือนความจำ</p>
+    <div class="err" id="calImpErr" role="alert"></div>
+    <div class="row end">${have ? `<button class="btn ghost-red" onclick="calImpClear()">ลบนัดที่นำเข้า (${have})</button>` : ''}<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="calImpGo" onclick="calImpApply()" disabled>นำเข้า</button></div>`);
+}
+async function calImpPick(input: HTMLInputElement) {
+  const f = input.files?.[0]; calImp = null; $('calImpErr').textContent = ''; $('calImpInfo').textContent = ''; ($('calImpGo') as HTMLButtonElement).disabled = true;
+  if (!f) return;
+  if (f.size > 5_000_000) { $('calImpErr').textContent = 'ไฟล์ใหญ่เกิน 5 MB — ส่งออกเฉพาะช่วงวันที่ที่ต้องการ'; return; }
+  try {
+    const [from, to] = calImpRange(), all = importCalendarText(f.name, decodeCalFile(await f.arrayBuffer()), from, to);
+    const have = new Set(myEvents().map(e => e.id)), fresh = all.filter(e => !have.has(e.id));
+    calImp = { all, fresh, skipped: all.length - fresh.length, name: f.name };
+    if (!all.length) { $('calImpErr').textContent = 'ไม่มีนัดในช่วง 30 วันก่อนถึง 12 เดือนข้างหน้า'; return; }
+    const dates = all.map(e => e.date).sort(), sample = all.slice(0, 3).map(e => `${thDate(e.date)} ${e.from}${e.to ? '–' + e.to : ''} ${esc(e.title)}`).join('<br>');
+    $('calImpInfo').innerHTML = `พบ <b>${all.length}</b> นัด (${thDate(dates[0])} – ${thDate(dates[dates.length - 1])}) · เพิ่มใหม่ <b>${fresh.length}</b>${calImp.skipped ? ` · ข้าม ${calImp.skipped} (มีอยู่แล้ว)` : ''}<br><small>ตัวอย่าง:<br>${sample}</small><br><small>ตรวจวันที่/เวลาของตัวอย่างว่าตรงกับ Outlook ก่อนกดนำเข้า</small>`;
+    ($('calImpGo') as HTMLButtonElement).disabled = !fresh.length;
+  } catch (e) { $('calImpErr').textContent = e.message || 'อ่านไฟล์ไม่ได้'; }
+}
+function calImpApply() {
+  if (!calImp?.fresh.length) return;
+  const evs = myEvents(), n = calImp.fresh.length, first = calImp.fresh[0];
+  store.set(evKey(), [...evs, ...calImp.fresh.map(({ uid, ...e }) => e)]);
+  calSel = first.date; calMonth = new Date(first.date.slice(0, 7) + '-01T00:00'); calImp = null; closeModal(); if (calImpReopen) openCalendar(); else calRefresh(); toast(`นำเข้า ${n} นัดแล้ว`);
+}
+function calImpClear() {
+  const n = myEvents().filter(e => e.src === 'outlook').length;
+  if (!n) return;   // ลบเฉพาะนัดที่นำเข้า (นัดที่เพิ่มเองไม่ถูกลบ) นำเข้าไฟล์เดิมใหม่ได้
+  store.set(evKey(), myEvents().filter(e => e.src !== 'outlook')); closeModal(); if (calImpReopen) openCalendar(); else calRefresh(); toast('ลบนัดที่นำเข้าแล้ว');
 }
 /* เตือนความจำ: ตรวจทุก 30 วินาที — เตือนครั้งเดียวต่อนัด เมื่อถึงเวลาเตือนและนัดยังไม่จบ (เปิดเว็บทีหลังเวลาเตือนแต่นัดยังไม่จบ ก็เตือน) */
 function checkReminders() {
