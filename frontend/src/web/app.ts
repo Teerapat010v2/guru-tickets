@@ -838,12 +838,68 @@ function deliverNotifs() {
   if (chat) navigator.vibrate?.([120, 80, 120]);   // มือถือ: สั่นสองครั้งให้รู้ว่าเป็นแชท
   // เปิดหน้าอยู่และอยู่หน้าต่างนี้: แสดงแบบบับเบิลในจอ · ไม่ได้อยู่หน้าต่างนี้: แจ้งเตือนของเครื่อง (ถ้าอนุญาต) — แชทค้างจนกว่าจะกด
   let shown = false;
-  if ((document.hidden || !document.hasFocus()) && 'Notification' in window && Notification.permission === 'granted') {
+  if (!pushActive && (document.hidden || !document.hasFocus()) && 'Notification' in window && Notification.permission === 'granted') {
     try { fresh.slice(0, 3).forEach(n => { const x = new Notification(n.title, { body: n.body, icon: 'img/icon-192.png', tag: n.id, requireInteraction: true }); x.onclick = () => { window.focus(); openNotif(n.id); }; }); shown = true; }
     catch { /* มือถือบางรุ่นเด้งได้เฉพาะผ่าน service worker */ }
   }
   if (!shown) { toast(chat ? `🔔 ${fresh[0].body}` : `📋 ${fresh[0].title} · ${fresh[0].body}`, chat ? 10000 : 4000, () => openNotif(fresh[0].id)); $('toast').classList.toggle('chat', chat); }   // แชท: แถบแดงด้านบนจอ   // แตะบับเบิลแล้วเปิดงานแชททันที
 }
+/* ---------- แจ้งเตือนเข้าเครื่อง (Web Push): มือถือ/คอมได้รับแจ้งเตือนแม้ไม่ได้เปิดเว็บ ----------
+   ผู้ใช้อนุญาตเป็นรายเครื่อง: ขอสิทธิ์ → สมัครรับผ่าน service worker (sw.js) → ส่งข้อมูลสมัครให้ server เก็บ (ตาราง push_subscriptions)
+   server ส่งแจ้งเตือนทุกครั้งที่สร้างแจ้งเตือนในระบบ (งานใหม่ มอบหมาย แชท ฯลฯ) · iPhone/iPad: ใช้ได้เฉพาะเมื่อเพิ่มเว็บลงหน้าจอโฮมแล้วเปิดจากไอคอนนั้น (iOS 16.4 ขึ้นไป) */
+const pushCapable = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+let pushActive = false;   // เครื่องนี้สมัครรับแจ้งเตือนอยู่ (ถ้าใช่ ไม่ต้องเด้งซ้ำจากหน้าเว็บ — ดู deliverNotifs)
+const b64ToU8 = (s: string) => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+const pushReg = () => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready);
+const subJson = (s: PushSubscription) => { const j: any = s.toJSON(); return { endpoint: j.endpoint, keys: j.keys }; };
+/* 'unsupported' (เบราว์เซอร์/iOS ที่ยังไม่ได้เพิ่มลงหน้าจอโฮม) · 'denied' · 'off' (ยังไม่เปิด) · 'on' */
+async function pushStatus(): Promise<'unsupported' | 'denied' | 'off' | 'on'> {
+  if (!pushCapable()) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  try { const s = await (await pushReg()).pushManager.getSubscription(); return s && Notification.permission === 'granted' ? 'on' : 'off'; } catch { return 'off'; }
+}
+async function enablePush() {
+  if (!pushCapable()) return toast('เบราว์เซอร์นี้ยังไม่รองรับแจ้งเตือนเข้าเครื่อง');
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { toast('ยังไม่ได้อนุญาตการแจ้งเตือน — เปิดได้ในการตั้งค่าของเบราว์เซอร์'); return renderPushBox(); }
+    const reg = await pushReg(), { publicKey } = await api('/push/key');
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(publicKey) });
+    await api('/push/subscribe', subJson(sub));
+    pushActive = true; toast('เปิดแจ้งเตือนเข้าเครื่องนี้แล้ว');
+  } catch (e) { toast(e.message?.includes('migration') ? e.message : `เปิดแจ้งเตือนไม่ได้: ${e.message || e.name}`); }
+  renderPushBox(); if (!$('modal').classList.contains('open')) renderAll();
+}
+async function disablePush() {
+  try { const s = await (await pushReg()).pushManager.getSubscription(); if (s) { await api('/push/unsubscribe', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe(); } pushActive = false; toast('ปิดแจ้งเตือนเข้าเครื่องนี้แล้ว'); } catch (e) { toast(e.message); }
+  renderPushBox();
+}
+async function testPush() {
+  try { const r = await api('/push/test', {}); toast(r.sent ? 'ส่งแล้ว — รอสักครู่ จะมีแจ้งเตือนเด้งที่เครื่องนี้' : 'ส่งไม่ได้ — ยังไม่มีเครื่องที่สมัครไว้ หรือบริการแจ้งเตือนไม่ตอบ ลองปิดแล้วเปิดใหม่'); } catch (e) { toast(e.message); }
+}
+async function renderPushBox() {
+  const box = $('pushBox'); if (!box) return;
+  const st = await pushStatus();
+  box.innerHTML = st === 'on'
+    ? `<div class="card"><b>${ic('bell', 16, 2)} แจ้งเตือนเข้าเครื่องนี้: เปิดอยู่</b><p class="hint" style="margin:4px 0 8px">ได้รับแจ้งเตือนงาน/แชทแม้ไม่ได้เปิดเว็บไว้</p><div class="row"><button class="btn sm" onclick="testPush()">ส่งทดสอบ</button><button class="btn sm" onclick="disablePush()">ปิดบนเครื่องนี้</button></div></div>`
+    : st === 'off' ? `<button class="mcard" onclick="enablePush()"><i>${ic('bell', 22)}</i><div><b>เปิดแจ้งเตือนเข้าเครื่องนี้</b><small>ได้รับแจ้งเตือนงานและแชทแม้ไม่ได้เปิดเว็บไว้ (มือถือ/คอม)</small></div></button>`
+    : st === 'denied' ? `<p class="hint">เครื่องนี้บล็อกการแจ้งเตือนของเว็บนี้ไว้ — เปิดได้ที่การตั้งค่าเบราว์เซอร์ (ไอคอนกุญแจ/ตั้งค่าไซต์ข้างช่องที่อยู่) แล้วเลือก "อนุญาต" จากนั้นกลับมากดเปิดใหม่</p>`
+    : isIOS() && !isStandalone() ? `<p class="hint">iPhone/iPad: ต้องเพิ่มเว็บนี้ลงหน้าจอโฮมก่อน (ปุ่มแชร์ → เพิ่มลงหน้าจอโฮม) แล้วเปิดจากไอคอนนั้น จึงจะเปิดแจ้งเตือนเข้าเครื่องได้ (iOS 16.4 ขึ้นไป)</p>`
+    : `<p class="hint">เบราว์เซอร์นี้ยังไม่รองรับแจ้งเตือนเข้าเครื่อง — ใช้ Chrome / Edge / Firefox / Safari เวอร์ชันล่าสุด</p>`;
+}
+/* ซิงก์สถานะตอนเข้าใช้งาน: เครื่องที่เคยอนุญาตแล้ว ผูกกับผู้ใช้ที่ล็อกอินอยู่ตอนนี้ (เครื่องเดียวใช้หลายบัญชีได้ เจ้าของล่าสุดได้รับแจ้งเตือน) */
+async function syncPush() {
+  if (!currentUser || !pushCapable() || Notification.permission !== 'granted') { pushActive = false; return; }
+  try { const s = await (await pushReg()).pushManager.getSubscription(); if (s) { await api('/push/subscribe', subJson(s)); pushActive = true; } else pushActive = false; } catch { pushActive = false; }
+}
+/* แตะแจ้งเตือน → เปิดงานนั้น: เปิดหน้าใหม่ด้วย ?open=รหัสงาน หรือหน้าที่เปิดอยู่ได้รับข้อความจาก service worker */
+function openFromUrl(url: string) {
+  const id = new URL(url, location.href).searchParams.get('open');
+  if (id && currentUser && tickets.some(t => t.id === id)) { closeModal(); openTicket(id); }
+}
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'open') loadState().then(() => { renderAll(); openFromUrl(e.data.url); }, () => openFromUrl(e.data.url)); });
 async function enableSystemNotifs() {
   if (!('Notification' in window)) return toast('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน');
   const p = await Notification.requestPermission();
@@ -859,10 +915,11 @@ function openNotifs() {
   const chat = list.filter(isChat), jobs = list.filter(n => !isChat(n)), cur = (notifTab === 'job' ? jobs : chat).sort((a, b) => a.read - b.read);   // ยังไม่อ่านขึ้นก่อน (เรียงตามเวลาในแต่ละกลุ่ม)
   const unread = arr => arr.filter(n => !n.read).length || null;
   openModal(`<div class="mh"><h3>การแจ้งเตือน</h3>${xbtn()}</div>
-    ${perm === 'default' ? `<button class="mcard" onclick="enableSystemNotifs()"><i>${ic('bell', 22)}</i><div><b>เปิดการแจ้งเตือนบนเครื่องนี้</b><small>เด้งเตือนพร้อมเสียงเมื่อมีงานใหม่</small></div>${ic('right', 18, 2)}</button>` : ''}
+    <div id="pushBox"></div>
     <div class="tbar">${textTabs([['chat', 'แชท', unread(chat)], ['job', 'งาน', unread(jobs)]], notifTab === 'job' ? 'job' : 'chat', 'setNotifTab')}</div>
     ${cur.length ? `<div class="list dense">${cur.map(row).join('')}</div>` : empty(notifTab === 'job' ? 'ยังไม่มีแจ้งเตือนงาน' : 'ยังไม่มีแจ้งเตือนแชท', 'bell')}
     ${cur.some(n => !n.read) ? `<div class="row end"><button class="btn link" onclick="markTabRead()">อ่านแล้วในแท็บนี้</button></div>` : ''}`);
+  renderPushBox();
 }
 let notifTab = 'chat';   // แท็บในหน้าการแจ้งเตือน: แชท · งาน
 function setNotifTab(k) { notifTab = k; openNotifs(); }
@@ -978,7 +1035,7 @@ async function doLogin() {
   $('lgBtn').disabled = true; $('lgErr').textContent = '';
   try { await api('/login', { email, password }); await loadState(); }
   catch (e) { $('lgErr').textContent = e.message; $('lgBtn').disabled = false; return; }
-  login = { id: '', staff: login.staff }; switchUser(currentUser.id);
+  login = { id: '', staff: login.staff }; switchUser(currentUser.id); syncPush();
 }
 
 /* ---------- ทีมช่าง: โปรไฟล์ · ความถนัด · เพิ่ม/ลบ (หัวหน้า/แอดมิน) ---------- */
@@ -3206,5 +3263,10 @@ loadState().catch(() => {}).finally(() => {
   if (resetToken && !currentUser) return renderAll();   // ลิงก์รีเซ็ตรหัสผ่านจากอีเมล
   if (jc && !currentUser) return pickJoin(jc);   // ลิงก์ชวนพนักงาน
   if (currentUser) { const saved = readTab(); if (saved && screensFor(currentUser).has(saved)) tab = saved; }
-  renderAll(); if (currentUser) setTimeout(deliverNotifs, 600);
+  renderAll();
+  if (currentUser) {
+    setTimeout(deliverNotifs, 600); syncPush();
+    const op = new URLSearchParams(location.search).get('open');
+    if (op) { history.replaceState(null, '', location.pathname); openFromUrl(`/?open=${op}`); }
+  }
 });
