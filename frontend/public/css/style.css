@@ -1630,3 +1630,16 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .st-pending{color:#C77700}.st-approved{color:var(--primary)}.st-paid{color:#1E9E5A}.st-rejected{color:var(--danger)}
 .cl-kinds{grid-template-columns:repeat(4,1fr)}.cl-kinds span{justify-content:center;padding:9px 4px;font-size:.8125rem}
 .paynum small.cl-st{margin-top:2px}
+
+/* คอม: หน้าต่างป๊อปอัปกระชับ ไม่กินพื้นที่ · การแจ้งเตือนเป็นแผงมุมขวาบนใต้กระดิ่ง */
+@media (min-width:900px){
+  .modal-card{padding:16px 20px 18px;border-radius:14px}
+  .modal-card .mh{margin-bottom:8px}
+  .modal-card .mh h3{font-size:1.0625rem}
+  .modal-card .fl{margin-top:8px}
+  .modal:has(.notif-pop){align-items:flex-start;justify-content:flex-end}
+  .modal:has(.notif-pop) .modal-bg{background:transparent}
+  .modal-card:has(.notif-pop){width:380px;max-height:min(560px,calc(100vh - 90px));margin:64px 28px 0 0;padding:12px 14px 14px;border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.22);border:1px solid var(--line,rgba(0,0,0,.08))}
+  .modal-card:has(.notif-pop) .tbar{margin:0 0 6px}
+  .modal-card:has(.notif-pop) .notif-r{padding:8px 6px}
+}

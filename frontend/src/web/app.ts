@@ -1020,7 +1020,7 @@ function openNotifs() {
       <div class="tr-m"><b>${esc(n.title)}</b><small>${esc(n.body)} · ${ago(n.at)}</small></div>${ic('right', 16, 2)}</button>`;
   const chat = list.filter(isChat), jobs = list.filter(n => !isChat(n)), cur = (notifTab === 'job' ? jobs : chat).sort((a, b) => a.read - b.read);   // ยังไม่อ่านขึ้นก่อน (เรียงตามเวลาในแต่ละกลุ่ม)
   const unread = arr => arr.filter(n => !n.read).length || null;
-  openModal(`<div class="mh"><h3>การแจ้งเตือน</h3>${xbtn()}</div>
+  openModal(`<div class="mh notif-pop"><h3>การแจ้งเตือน</h3>${xbtn()}</div>
     <div id="pushBox"></div>
     <div class="tbar">${textTabs([['chat', 'แชท', unread(chat)], ['job', 'งาน', unread(jobs)]], notifTab === 'job' ? 'job' : 'chat', 'setNotifTab')}</div>
     ${cur.length ? `<div class="list dense">${cur.map(row).join('')}</div>` : empty(notifTab === 'job' ? 'ยังไม่มีแจ้งเตือนงาน' : 'ยังไม่มีแจ้งเตือนแชท', 'bell')}
