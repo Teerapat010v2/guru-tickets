@@ -5,10 +5,13 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
+  const chat = /^ข้อความ/.test(d.title || '');   // ข้อความจากลูกค้า/แชทส่วนตัว: แต่ละข้อความเป็นแจ้งเตือนแยก ค้างบนหน้าจอล็อกจนกว่าจะอ่าน
   e.waitUntil(self.registration.showNotification(d.title || 'Guru IT Service Desk', {
     body: d.body || '', icon: 'img/icon-192.png', badge: 'img/icon-192.png',
-    vibrate: [200, 100, 200, 100, 200],   // มือถือสั่นให้รู้แม้ปิดเสียง
-    tag: d.tag || undefined, renotify: !!d.tag,          // งานเดียวกัน: แทนที่การแจ้งเตือนเดิม แต่ยังเด้ง/สั่นใหม่
+    vibrate: chat ? [250, 120, 250, 120, 250] : [200, 100, 200, 100, 200],   // มือถือสั่นให้รู้แม้ปิดเสียง
+    requireInteraction: chat,                   // คอม: ค้างบนจอจนกว่าจะกด ไม่หายเองใน 5 วินาที
+    timestamp: Date.now(),
+    tag: chat ? undefined : d.tag || undefined, renotify: !chat && !!d.tag,          // งานเดียวกัน: แทนที่การแจ้งเตือนเดิม แต่ยังเด้ง/สั่นใหม่
     data: { url: d.url || '/' },
   }));
 });

@@ -21,7 +21,7 @@ export async function dmRoutes(req: http.IncomingMessage, res: http.ServerRespon
     const { rows: [to] } = await pool.query("select id from users where id = $1 and role <> 'customer' and removed = false and id <> $2", [String(b.to ?? ''), me.id]);
     if (!to) return send(res, 400, { error: 'invalid_recipient' });
     await pool.query('insert into dm_messages (from_user, to_user, text) values ($1, $2, $3)', [me.id, to.id, text]);
-    await notify(pool, [to.id], `ข้อความจาก ${me.name}`, text, null, `dm:${me.id}`, `/?dm=${encodeURIComponent(me.id)}`);
+    await notify(pool, [to.id], `ข้อความใหม่ · ${me.name}`, text, null, `dm:${me.id}`, `/?dm=${encodeURIComponent(me.id)}`);
     return send(res, 200, { ok: true });
   }
   if (m[1]) {

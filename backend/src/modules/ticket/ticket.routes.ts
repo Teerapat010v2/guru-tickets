@@ -356,9 +356,11 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         await savePhotos(c, id, `c${cm.id}`, photos);
         const { rows: [x] } = await c.query('select subject, customer_id, assignee_id from tickets where id = $1', [id]);
         // แชทแจ้งฝั่งตรงข้าม: ลูกค้า → ช่าง (หรือหัวหน้าถ้ายังไม่มอบหมาย) · ทีมงาน → บริษัทลูกค้า (internal → ทีมงานด้วยกัน)
-        const staffSide = x.assignee_id ? [x.assignee_id] : await dispatchers(c);
+        // ช่างทุกคนในงาน (งาน MA หลายช่าง) ได้รับข้อความด้วย · ยังไม่มอบหมาย = หัวหน้าทีม/ผู้ดูแล
+        const coTechs = x.assignee_id && (await schemaHas('ticket_techs', 'user_id')) ? (await c.query('select user_id from ticket_techs where ticket_id = $1', [id])).rows.map(r => r.user_id) : [];
+        const staffSide = x.assignee_id ? [...new Set([x.assignee_id, ...coTechs])] : await dispatchers(c);
         const who = me.role === 'customer' ? staffSide : vis === 'public' ? await companyUsers(c, x.customer_id) : staffSide;
-        await notify(c, who.filter(u => u !== me.id), `ข้อความใหม่ · ${id}`, text ? text.slice(0, 120) : 'ส่งรูปภาพ', id);
+        await notify(c, who.filter(u => u !== me.id), `ข้อความใหม่ · ${me.name}`, `${id} · ${text ? text.slice(0, 120) : 'ส่งรูปภาพ'}`, id);
         // ลูกค้าส่งคำขอถึงบทบาทที่ระบุ (เช่น ขอเลื่อนนัด → หัวหน้าทีม)
         if (me.role === 'customer' && ROUTES.includes(body.route)) await notify(c, await byRole(c, body.route), 'ลูกค้าขอเลื่อนนัด', `${x.subject} · ${text}`, id);
       });
