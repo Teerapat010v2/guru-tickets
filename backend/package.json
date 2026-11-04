@@ -14,19 +14,20 @@
     "set-password": "node --env-file=.env scripts/set-password.ts",
     "create-user": "node --env-file=.env scripts/create-user.ts",
     "seed-demo": "node --env-file=.env scripts/seed-demo.ts",
+    "backup": "node --env-file=.env scripts/backup.ts",
     "test": "node --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "setup-supabase": "node scripts/setup-supabase.ts"
   },
   "dependencies": {
-    "nodemailer": "^6.10.1",
+    "nodemailer": "^10.3.1",
     "pg": "^8.23.1",
     "web-push": "^3.6.7"
   },
   "license": "UNLICENSED",
   "devDependencies": {
     "@types/node": "^26.6.5",
-    "@types/nodemailer": "^6.4.24",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/web-push": "^3.6.4",
     "typescript": "^7.0.2"

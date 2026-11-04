@@ -266,9 +266,11 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       if (!m) return send(res, 404, { error: 'not_found' });
       const to = await reportRecipients(pool, id), sender = await senderOf(pool, id);
       if (!to.length) return send(res, 400, { error: 'no_recipient' });
+      // ส่งเป็นจดหมายฉบับเดียวถึงผู้รับทุกคน (เดิมส่งแยกทีละที่อยู่ — Support ได้สำเนาซ้ำทุกฉบับ และถ้าล้มกลางทางจะส่งไปแล้วบางคนโดยไม่รู้)
       let sent = 0;
-      try { for (const addr of to) if (await sendReportMail(addr, { no: m.no, subject: m.subject, summary: m.summary, parts: m.parts, hours: m.hours, signName: m.sname || '-', checklist: m.checklist }, sender)) sent++; }
-      catch (err) { console.error('mail:', err.message); return send(res, 502, { error: 'mail_failed' }); }
+      try { if (await sendReportMail(to.join(', '), { no: m.no, subject: m.subject, summary: m.summary, parts: m.parts, hours: m.hours, signName: m.sname || '-', checklist: m.checklist }, sender)) sent = to.length; }
+      catch (err) { console.error('mail:', err.code || '', err.message); return send(res, 502, { error: 'mail_failed' }); }
+      if (!sent) return send(res, 503, { error: 'mail_off' });   // ยังไม่ตั้ง SMTP — เดิมตอบ 200 ว่าส่ง 0 ที่อยู่
       await audit(pool, me, `ส่งใบรายงานทางอีเมล ${id}`, `${sent}/${to.length} ที่อยู่`);
       return send(res, 200, { sent, total: to.length });
     }

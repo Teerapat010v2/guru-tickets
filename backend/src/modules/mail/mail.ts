@@ -5,6 +5,8 @@ import nodemailer from 'nodemailer';
 const transport = process.env.SMTP_HOST ? nodemailer.createTransport({
   host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), requireTLS: true,
   auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+  // กันค้าง: Render แพ็กเกจฟรีบล็อกพอร์ต SMTP 25/465/587 (ใช้ 2525 กับ Brevo/Mailgun/SendGrid แทน) ถ้าไม่ตั้งเวลา คำขอจะแขวนนานเป็นนาที
+  connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000,
 }) : null;
 const from = () => process.env.MAIL_FROM || process.env.SMTP_USER;
 export const SUPPORT_CC = 'Support@guru-itsolution.com';   // ทุกเมลใบรายงานส่งสำเนาให้ฝ่ายสนับสนุน

@@ -2829,12 +2829,35 @@ function execHtml() {
     <div class="xcard"><h3>งานเสร็จต่อบริษัท</h3>${byCo.map(c => `<div class="xco"><span>${esc(custName(c.id))}</span><div class="xbar"><i style="width:${c.n / cmax * 100}%"></i></div><b>${c.n}</b></div>`).join('') || '<p class="hint">ยังไม่มีงานเสร็จในช่วงนี้</p>'}</div>
   </div>`;
 }
+/* สรุปเบี้ยเลี้ยงช่างรายเดือน (หัวหน้าทีม/ผู้ดูแล): ช่างทุกคนที่มีงานออกใบรายงานในเดือนนั้น · ส่งออก CSV (UTF-8 มี BOM เปิดใน Excel ภาษาไทยได้) ใช้ทำเงินเดือน */
+const payIds = ym => { const ids = new Set<string>(); tickets.filter(t => t.report && ymOf(t.report.at) === ym).forEach(t => (techsOf(t).length ? techsOf(t) : [t.report.by]).forEach(x => x && ids.add(x))); return [...ids]; };
+const payRows = ym => payIds(ym).map(id => ({ id, name: nameOf(id), ...techMonth(id, ym) })).sort((a, b) => b.fee - a.fee || a.name.localeCompare(b.name, 'th'));
+const csvCell = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+function downloadPayCsv(detail) {
+  const ym = payYm || curYm(), head = detail ? ['วันที่', 'เลขงาน', 'บริษัท', 'ช่าง', 'ประเภท', 'ไปหน้างาน', 'เบี้ยเลี้ยง(บาท)', 'ระยะทาง(กม.)'] : ['ช่าง', 'จำนวนงาน', 'ไปหน้างาน(ครั้ง)', 'เบี้ยเลี้ยง(บาท)', 'ระยะทาง(กม.)'];
+  const rows = detail
+    ? payRows(ym).flatMap(x => x.jobs.map(t => [new Date(t.report.at).toLocaleDateString('sv'), t.id, custName(t.customer), x.name, isMAJob(t) ? 'MA' : 'แจ้งเหตุ', t.mode === 'remote' ? 'ไม่ใช่ (รีโมท)' : 'ใช่', t.mode !== 'remote' ? (customers[t.customer]?.onsiteFee || 0) : 0, t.report.km || 0]))
+    : payRows(ym).map(x => [x.name, x.jobs.length, x.visits, x.fee, Math.round(x.km * 10) / 10]);
+  const csv = '\uFEFF' + [head, ...rows].map(rw => rw.map(csvCell).join(',')).join('\r\n');
+  saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `allowance-${ym}${detail ? '-detail' : ''}.csv`);
+}
+function payView() {
+  const ym = payYm || curYm(), [y, mo] = ym.split('-'), label = new Date(+y, +mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' }), rows = payRows(ym);
+  const tot = rows.reduce((a, x) => ({ jobs: a.jobs + x.jobs.length, fee: a.fee + x.fee, km: a.km + x.km }), { jobs: 0, fee: 0, km: 0 });
+  return `<div class="card paycard"><div class="paynav"><button class="ibtn" onclick="setPayMonth(-1)" aria-label="เดือนก่อน">${ic('back', 20, 2)}</button><b>${label}</b><button class="ibtn" onclick="setPayMonth(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 20, 2)}</button></div>
+    <div class="paysum"><div><b>${tot.jobs}</b><span>งานที่ออกใบรายงาน</span></div><div><b>${num(tot.fee)}</b><span>บาท (รวมทีม)</span></div><div><b>${num(tot.km)}</b><span>กม. (รวมทีม)</span></div></div>
+    <div class="tblwrap" style="margin-top:12px"><table class="matrix"><thead><tr><th>ช่าง</th><th>งาน</th><th>ไปหน้างาน</th><th>เบี้ยเลี้ยง (บาท)</th><th>กม.</th></tr></thead><tbody>
+    ${rows.map(x => `<tr><td><button class="btn link sm" onclick="openTech('${x.id}')">${esc(x.name)}</button></td><td>${x.jobs.length}</td><td>${x.visits}</td><td><b>${num(x.fee)}</b></td><td>${num(x.km)}</td></tr>`).join('') || '<tr><td colspan="5" class="hint">ไม่มีงานที่ออกใบรายงานในเดือนนี้</td></tr>'}</tbody></table></div>
+    <div class="row" style="margin-top:12px"><button class="btn sm" onclick="downloadPayCsv(false)">${ic('download', 15, 2)}ส่งออกสรุป (CSV)</button><button class="btn sm" onclick="downloadPayCsv(true)">${ic('download', 15, 2)}ส่งออกรายละเอียดรายงาน (CSV)</button></div>
+    <p class="hint" style="margin:8px 0 0">นับตามวันที่ออกใบรายงาน · เบี้ยเลี้ยงเฉพาะงานที่ไปหน้างาน ตามค่า On-site ของแต่ละบริษัท งานที่ไปหลายคนได้เต็มจำนวนทุกคน · กม. ตามที่ช่างกรอกในใบรายงาน</p></div>`;
+}
 function renderReports() {
   const u = currentUser;
-  const head = pageHead('สรุปผล',rpt.view === 'audit' ? 'ทุกการกระทำถูกบันทึกและแก้ไขไม่ได้' : PERIODS[rpt.period],
+  const head = pageHead('สรุปผล',rpt.view === 'audit' ? 'ทุกการกระทำถูกบันทึกและแก้ไขไม่ได้' : rpt.view === 'pay' ? 'ยอดเบี้ยเลี้ยงและระยะทางของช่างรายเดือน' : PERIODS[rpt.period],
     rpt.view === 'summary' ? ibtn('print', 'พิมพ์รายงานสรุป', 'openSummaryDoc()') + ibtn('download', 'ดาวน์โหลด CSV', 'downloadCsv()') : '');
-  const tabs = canSeeAudit(u) ? `<div class="tbar">${textTabs([['summary', 'แดชบอร์ด'], ['audit', 'บันทึกตรวจสอบ']], rpt.view, 'setRptView')}</div>` : '';
+  const tabs = canSeeAudit(u) ? `<div class="tbar">${textTabs([['summary', 'แดชบอร์ด'], ['pay', 'เบี้ยเลี้ยงช่าง'], ['audit', 'บันทึกตรวจสอบ']], rpt.view, 'setRptView')}</div>` : '';
   if (rpt.view === 'audit') return head + tabs + `<div class="card">${auditRows(auditLog.slice(0, 40))}</div>`;
+  if (rpt.view === 'pay' && canSeeAudit(u)) return head + tabs + payView();
   const rows = reportRows();
   return head + tabs + `
   <div class="rfilter">
