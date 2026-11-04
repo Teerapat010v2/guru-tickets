@@ -1522,3 +1522,8 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .dm-bar textarea{flex:1;resize:none;max-height:110px;border-radius:22px;padding:10px 16px;min-height:44px;line-height:1.4}
 .dm-send{width:44px;height:44px;border-radius:50%;border:0;background:#06C755;color:#fff;display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer;box-shadow:0 4px 12px -4px #06C755}
 .dm-send:active{transform:scale(.94)}
+/* หน้าหลักช่าง: สรุป ต้องทำ / นัดวันนี้ / เสร็จเดือนนี้ — แถบเล็กกะทัดรัด ตัวเลขข้างป้าย */
+.tech-kpis{gap:6px;margin-bottom:8px}
+.tech-kpis .kpi{display:flex;align-items:baseline;justify-content:center;gap:6px;padding:7px 4px;border-radius:12px}
+.tech-kpis .kpi b{font-size:1.0625rem;font-weight:700;line-height:1}
+.tech-kpis .kpi span{font-size:.75rem;line-height:1}
