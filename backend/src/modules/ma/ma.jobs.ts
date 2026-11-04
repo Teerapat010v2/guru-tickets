@@ -61,7 +61,7 @@ export async function runReminders() {
   const { rows } = await pool.query(`select t.id, t.subject, t.status, t.assignee_id,
       (select min(h.at) from ticket_history h where h.ticket_id = t.id) as created,
       (select max(h.at) from ticket_history h where h.ticket_id = t.id and h.to_status = 'assigned') as assigned_at
-    from tickets t where t.status in ('new', 'assigned')`);
+    from tickets t where t.status in ('new', 'assigned') and to_jsonb(t)->>'deleted_at' is null`);
   const sent = (id, title) => pool.query("select 1 from notifications where ticket_id = $1 and title = $2 and at > now() - interval '24 hours' limit 1", [id, title]).then(r => r.rowCount > 0);
   for (const t of rows) {
     if (t.status === 'new' && !t.assignee_id && t.created && now - t.created > H4 && !(await sent(t.id, 'ยังไม่มีช่างรับงาน')))

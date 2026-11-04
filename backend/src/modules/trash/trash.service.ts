@@ -1,4 +1,5 @@
-import { pool } from '../../database/pool.ts';
+import { pool, inTx } from '../../database/pool.ts';
+import { schemaHas } from '../../common/schema.ts';
 
 export const TRASH_DAYS = 30;
 const TICKET_CHILDREN = ['ratings', 'signoffs', 'comments', 'worklogs', 'ticket_history', 'notifications', 'reports'];
@@ -20,16 +21,15 @@ export async function purgeCustomer(q, id: string) {
   await q.query('delete from ma_schedules where customer_id = $1', [id]);   // ma_runs ลบตามอัตโนมัติ
   await q.query('delete from join_requests where customer_id = $1', [id]);
   await q.query('delete from sessions where user_id in (select id from users where customer_id = $1)', [id]);
-  await q.query('update users set removed = true, customer_id = null, site_id = null where customer_id = $1', [id]);
+  // อีเมลเดิมต้องว่างให้ใช้ใหม่ได้ (ตารางผู้ใช้เก็บแถวไว้เพราะมีประวัติอ้างถึง)
+  await q.query("update users set removed = true, customer_id = null, site_id = null, email = 'removed-' || id || '@removed.invalid' where customer_id = $1", [id]);
   await q.query('delete from sites where customer_id = $1', [id]);
   await q.query('delete from customers where id = $1', [id]);
 }
 
 // ลบถาวรของที่อยู่ในถังขยะเกิน 30 วัน (เรียกทุกชั่วโมง) · คืนจำนวนที่ลบ
 export async function purgeExpired() {
-  const { schemaHas } = await import('../../common/schema.ts');
   if (!(await schemaHas('tickets', 'deleted_at'))) return { tickets: 0, customers: 0 };
-  const { inTx } = await import('../../database/pool.ts');
   const lim = `now() - interval '${TRASH_DAYS} days'`;
   let tickets = 0, customers = 0;
   for (const { id } of (await pool.query(`select id from tickets where deleted_at < ${lim}`)).rows) { await inTx(c => purgeTicket(c, id)); tickets++; }

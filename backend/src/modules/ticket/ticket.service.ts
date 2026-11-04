@@ -10,6 +10,7 @@ import { notify, dispatchers, byRole } from '../notification/notification.servic
 export const openTicketTx = (me, t, desc, photos, route) => inTx(async c => {
   // สถานที่ต้องเป็นของบริษัทเดียวกับงาน
   if (t.siteId && !(await c.query('select 1 from sites where id = $1 and customer_id = $2', [t.siteId, t.customerId])).rowCount) return null;
+  if ((await c.query("select 1 from customers where id = $1 and to_jsonb(customers)->>'deleted_at' is not null", [t.customerId])).rowCount) return null;   // บริษัทอยู่ในถังขยะ
   // ล็อกสั้น ๆ กันสองคนได้เลขงานเดียวกัน (ผู้ใช้ของแอปสร้าง sequence เองไม่ได้)
   await c.query("select pg_advisory_xact_lock(hashtext('ticket_id'))");
   const { rows: [{ n }] } = await c.query("select coalesce(max(substr(id, 3)::bigint), 1000) + 1 as n from tickets");

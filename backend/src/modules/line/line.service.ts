@@ -24,7 +24,7 @@ export async function handleLineEvent(ev) {
   const { rows: [u] } = await pool.query("select * from users where to_jsonb(users)->>'line_user_id' = $1 and removed = false", [lineId]);
   if (!u) return say('ยังไม่ได้เชื่อมต่อบัญชี — เข้าเว็บ Guru IT Service Desk › ฉัน › แก้ไขข้อมูลของฉัน › เชื่อมต่อ LINE แล้วพิมพ์รหัส 6 หลักที่นี่');
   if (text === 'สถานะ') {
-    const { rows } = await pool.query("select id, subject, status from tickets where status <> 'closed' and (customer_id = $1 or assignee_id = $2) order by created_at desc limit 5", [u.customer_id, u.id]);
+    const { rows } = await pool.query("select id, subject, status from tickets where to_jsonb(tickets)->>'deleted_at' is null and status <> 'closed' and (customer_id = $1 or assignee_id = $2) order by created_at desc limit 5", [u.customer_id, u.id]);
     return say(rows.length ? rows.map(r => `${r.id} ${r.subject} — ${STATUS_TH[r.status] ?? r.status}`).join('\n') : 'ไม่มีงานที่ยังไม่จบ');
   }
   const m = /^แจ้ง(?:เหตุ|ปัญหา)?\s+([\s\S]+)$/.exec(text);

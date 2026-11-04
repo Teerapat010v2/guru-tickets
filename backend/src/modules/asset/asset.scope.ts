@@ -5,7 +5,7 @@ export async function techMaCustomers(q, userId: string): Promise<string[]> {
   const [sch, tks] = await Promise.all([
     q.query('select customer_id from ma_schedules where assignee_id = $1 and active', [userId])
       .catch(err => { if (err.code === '42P01') return { rows: [] }; throw err; }),   // ยังไม่รัน migration 005 = ไม่มีตาราง
-    q.query("select distinct customer_id from tickets where assignee_id = $1 and status <> 'closed' and subject like 'ตรวจเช็ก MA%'", [userId]),
+    q.query("select distinct customer_id from tickets where to_jsonb(tickets)->>'deleted_at' is null and assignee_id = $1 and status <> 'closed' and subject like 'ตรวจเช็ก MA%'", [userId]),
   ]);
   return [...new Set([...sch.rows, ...tks.rows].map(r => r.customer_id))];
 }

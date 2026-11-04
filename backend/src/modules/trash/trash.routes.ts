@@ -40,6 +40,7 @@ export async function trashRoutes(req: http.IncomingMessage, res: http.ServerRes
   }
   if (!x.deleted_at) return send(res, 409, { error: 'not_trashed' });
   if (act === 'restore') {
+    if (kind === 'tickets' && (await pool.query('select 1 from tickets t join customers c on c.id = t.customer_id where t.id = $1 and c.deleted_at is not null', [id])).rowCount) return send(res, 409, { error: 'company_trashed' });   // กู้บริษัทก่อน
     await inTx(async c => { await c.query(`update ${tbl} set deleted_at = null where id = $1`, [id]); await audit(c, me, `กู้คืน${label}`, null); });
     return send(res, 200, { ok: true });
   }

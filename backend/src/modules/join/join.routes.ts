@@ -15,7 +15,7 @@ export async function joinRoutes(req: http.IncomingMessage, res: http.ServerResp
   const joinUrl = req.url.match(/^\/api\/join\/([\w-]{1,40})$/);
   if (joinUrl) {
     const cid = joinUrl[1];
-    const { rows: [co] } = await pool.query('select id, name from customers where id = $1', [cid]);
+    const { rows: [co] } = await pool.query("select id, name from customers where id = $1 and to_jsonb(customers)->>'deleted_at' is null", [cid]);
     if (!co) return send(res, 404, { error: 'not_found' });
     if (req.method === 'GET') {
       const { rows: sites } = await pool.query('select id, name from sites where customer_id = $1 order by id', [cid]);

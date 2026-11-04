@@ -39,6 +39,8 @@ export async function authRoutes(req: http.IncomingMessage, res: http.ServerResp
       return send(res, rowCount ? 403 : 401, { error: rowCount ? 'pending_approval' : 'bad_credentials' });
     }
 
+    // บริษัทอยู่ในถังขยะ: บัญชีลูกค้าของบริษัทนั้นเข้าไม่ได้จนกว่าจะกู้คืน
+    if (u.customer_id && (await pool.query("select 1 from customers where id = $1 and to_jsonb(customers)->>'deleted_at' is not null", [u.customer_id])).rowCount) return send(res, 403, { error: 'company_removed' });
     await pool.query('delete from sessions where expires_at < now()');
     const token = newToken();
     await pool.query(
