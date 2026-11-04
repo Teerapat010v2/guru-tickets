@@ -440,7 +440,7 @@ function pageHead(title, sub = '', actions = '', opt: any = {}) {
   const back = opt.back !== false && tabStack.length > 0 && !tabsFor(currentUser).some(t => t.id === tab);   // หน้าในเมนูล่างไม่ต้องมีปุ่มย้อนกลับ
   const unread = myNotifs().filter(n => !n.read).length;
   const pm = pendingMail(currentUser).length, banner = (pm ? `<button class="mailban" onclick="mailGate(true)">${ic('alert', 16, 2)}ค้างส่งอีเมลยืนยัน ${pm} งาน — กดเพื่อส่ง</button>` : '')
-    + (pushDenied ? `<button class="mailban pushban" onclick="openNotifs()">${ic('bell', 16, 2)}เบราว์เซอร์บล็อกแจ้งเตือนของเว็บนี้ไว้ — กดดูวิธีเปิด</button>` : '')
+    + (pushDenied ? `<button class="mailban pushban" onclick="openPushSettings()">${ic('bell', 16, 2)}เบราว์เซอร์บล็อกแจ้งเตือนของเว็บนี้ไว้ — กดดูวิธีเปิด</button>` : '')
     + (pushOff ? `<button class="mailban pushban" onclick="pushBanTap()">${ic('bell', 16, 2)}${isIOS() && !isStandalone() ? 'iPhone: เพิ่มเว็บลงหน้าจอโฮมเพื่อรับแจ้งเตือน — กดดูวิธี' : 'ยังไม่ได้เปิดแจ้งเตือนเข้าเครื่องนี้ — กดเพื่อเปิด จะได้ไม่พลาดงาน/ข้อความ'}</button>` : '');
   return `<header class="phead">
     ${back ? `<button class="ibtn back" onclick="goBack()" aria-label="กลับไปหน้าก่อนหน้า" title="กลับไปหน้าก่อนหน้า">${ic('back', 22, 2)}</button>` : ''}
@@ -1021,10 +1021,15 @@ function openNotifs() {
   const chat = list.filter(isChat), jobs = list.filter(n => !isChat(n)), cur = (notifTab === 'job' ? jobs : chat).sort((a, b) => a.read - b.read);   // ยังไม่อ่านขึ้นก่อน (เรียงตามเวลาในแต่ละกลุ่ม)
   const unread = arr => arr.filter(n => !n.read).length || null;
   openModal(`<div class="mh notif-pop"><h3>การแจ้งเตือน</h3>${xbtn()}</div>
-    <div id="pushBox"></div>
     <div class="tbar">${textTabs([['chat', 'แชท', unread(chat)], ['job', 'งาน', unread(jobs)]], notifTab === 'job' ? 'job' : 'chat', 'setNotifTab')}</div>
     ${cur.length ? `<div class="list dense">${cur.map(row).join('')}</div>` : empty(notifTab === 'job' ? 'ยังไม่มีแจ้งเตือนงาน' : 'ยังไม่มีแจ้งเตือนแชท', 'bell')}
     ${cur.some(n => !n.read) ? `<div class="row end"><button class="btn link" onclick="markTabRead()">อ่านแล้วในแท็บนี้</button></div>` : ''}`);
+}
+/* ตั้งค่าแจ้งเตือนเข้าเครื่อง (เปิด/ปิด/ทดสอบ/วิธีแก้ไม่ขึ้น) — อยู่ในหน้า "ฉัน" ไม่ปนกับรายการแจ้งเตือน */
+function openPushSettings() {
+  openModal(`<div class="mh"><h3>${ic('bell', 20, 2)} ตั้งค่าการแจ้งเตือน</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 8px">เด้งเตือนงานและข้อความบนเครื่องนี้ แม้ปิดหน้าเว็บอยู่ (ต้องเปิดแยกในแต่ละเครื่อง)</p>
+    <div id="pushBox"></div>`);
   renderPushBox();
 }
 let notifTab = 'chat';   // แท็บในหน้าการแจ้งเตือน: แชท · งาน
@@ -1561,7 +1566,7 @@ function renderMe() {
     ${row('note', 'โน้ตส่วนตัว', 'openNotes()', `${store.get(notesKey(), []).length} โน้ต · เห็นเฉพาะคุณ`)}
     ${isManager(u) ? row('send', 'อีเมลของระบบ', 'mailStatusCheck()', 'แตะเพื่อตรวจ — ถ้าพร้อม ระบบส่งคำเชิญนัดหมายเองอัตโนมัติ') : ''}
     ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('send', 'ตัวช่วย Outlook', 'helperSetup()', helperCached() ? 'ติดตั้งแล้ว — แตะเพื่อตรวจ/อัปเดต (รุ่น ' + HELPER_VERSION + ')' : 'แตะเพื่อตรวจ และติดตั้งให้อัตโนมัติถ้ายังไม่มี') : ''}
-    ${row('bell', 'การแจ้งเตือน', 'openNotifs()', !('Notification' in window) ? 'เบราว์เซอร์นี้แจ้งเตือนได้เฉพาะในแอป' : Notification.permission === 'granted' ? 'เด้งเตือนบนเครื่องนี้: เปิดอยู่' : 'แตะเพื่อเปิดเด้งเตือนบนเครื่องนี้')}
+    ${row('bell', 'ตั้งค่าการแจ้งเตือน', 'openPushSettings()', !('Notification' in window) ? 'เบราว์เซอร์นี้แจ้งเตือนได้เฉพาะในแอป' : Notification.permission === 'granted' ? 'เด้งเตือนบนเครื่องนี้: เปิดอยู่' : 'แตะเพื่อเปิดเด้งเตือนบนเครื่องนี้')}
   </div>
   ${fold('me-disp', 'การแสดงผล', `<div class="sgroup">
     <div class="srow static"><i>${ic('palette', 20, 1.8)}</i><span>โหมดสี</span></div>
