@@ -7,6 +7,7 @@ self.addEventListener('push', e => {
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Guru IT Service Desk', {
     body: d.body || '', icon: 'img/icon-192.png', badge: 'img/icon-192.png',
+    vibrate: [200, 100, 200, 100, 200],   // มือถือสั่นให้รู้แม้ปิดเสียง
     tag: d.tag || undefined, renotify: !!d.tag,          // งานเดียวกัน: แทนที่การแจ้งเตือนเดิม แต่ยังเด้ง/สั่นใหม่
     data: { url: d.url || '/' },
   }));

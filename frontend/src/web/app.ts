@@ -437,7 +437,9 @@ function pageHead(title, sub = '', actions = '', opt: any = {}) {
   /* ย้อนกลับได้ทุกหน้าที่เปิดต่อจากหน้าอื่น (opt.back = false เพื่อซ่อน) */
   const back = opt.back !== false && tabStack.length > 0 && !tabsFor(currentUser).some(t => t.id === tab);   // หน้าในเมนูล่างไม่ต้องมีปุ่มย้อนกลับ
   const unread = myNotifs().filter(n => !n.read).length;
-  const pm = pendingMail(currentUser).length, banner = pm ? `<button class="mailban" onclick="mailGate(true)">${ic('alert', 16, 2)}ค้างส่งอีเมลยืนยัน ${pm} งาน — กดเพื่อส่ง</button>` : '';
+  const pm = pendingMail(currentUser).length, banner = (pm ? `<button class="mailban" onclick="mailGate(true)">${ic('alert', 16, 2)}ค้างส่งอีเมลยืนยัน ${pm} งาน — กดเพื่อส่ง</button>` : '')
+    + (pushDenied ? `<button class="mailban pushban" onclick="openNotifs()">${ic('bell', 16, 2)}เบราว์เซอร์บล็อกแจ้งเตือนของเว็บนี้ไว้ — กดดูวิธีเปิด</button>` : '')
+    + (pushOff ? `<button class="mailban pushban" onclick="pushBanTap()">${ic('bell', 16, 2)}${isIOS() && !isStandalone() ? 'iPhone: เพิ่มเว็บลงหน้าจอโฮมเพื่อรับแจ้งเตือน — กดดูวิธี' : 'ยังไม่ได้เปิดแจ้งเตือนเข้าเครื่องนี้ — กดเพื่อเปิด จะได้ไม่พลาดงาน/ข้อความ'}</button>` : '');
   return `<header class="phead">
     ${back ? `<button class="ibtn back" onclick="goBack()" aria-label="กลับไปหน้าก่อนหน้า" title="กลับไปหน้าก่อนหน้า">${ic('back', 22, 2)}</button>` : ''}
     <div class="ph-t">${opt.logo ? '<button class="logo-btn" onclick="goHome()" aria-label="กลับหน้าหลัก">' + wordmark() + '</button>' : ''}<h1>${title}</h1>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
@@ -854,7 +856,7 @@ function deliverNotifs() {
 const pushCapable = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
-let pushActive = false;   // เครื่องนี้สมัครรับแจ้งเตือนอยู่ (ถ้าใช่ ไม่ต้องเด้งซ้ำจากหน้าเว็บ — ดู deliverNotifs)
+let pushActive = false, pushOff = false, pushDenied = false;   // pushOff: เครื่องนี้รองรับแต่ยังไม่ได้เปิด — แสดงแถบชวนเปิดที่หัวหน้าจอจนกว่าจะเปิด   // เครื่องนี้สมัครรับแจ้งเตือนอยู่ (ถ้าใช่ ไม่ต้องเด้งซ้ำจากหน้าเว็บ — ดู deliverNotifs)
 const b64ToU8 = (s: string) => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 const pushReg = () => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready);
 const subJson = (s: PushSubscription) => { const j: any = s.toJSON(); return { endpoint: j.endpoint, keys: j.keys }; };
@@ -872,12 +874,12 @@ async function enablePush() {
     const reg = await pushReg(), { publicKey } = await api('/push/key');
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(publicKey) });
     await api('/push/subscribe', subJson(sub));
-    pushActive = true; toast('เปิดแจ้งเตือนเข้าเครื่องนี้แล้ว');
+    pushActive = true; pushOff = false; toast('เปิดแจ้งเตือนเข้าเครื่องนี้แล้ว');
   } catch (e) { toast(e.message?.includes('migration') ? e.message : `เปิดแจ้งเตือนไม่ได้: ${e.message || e.name}`); }
   renderPushBox(); if (!$('modal').classList.contains('open')) renderAll();
 }
 async function disablePush() {
-  try { const s = await (await pushReg()).pushManager.getSubscription(); if (s) { await api('/push/unsubscribe', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe(); } pushActive = false; toast('ปิดแจ้งเตือนเข้าเครื่องนี้แล้ว'); } catch (e) { toast(e.message); }
+  try { const s = await (await pushReg()).pushManager.getSubscription(); if (s) { await api('/push/unsubscribe', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe(); } pushActive = false; pushOff = true; toast('ปิดแจ้งเตือนเข้าเครื่องนี้แล้ว'); } catch (e) { toast(e.message); }
   renderPushBox();
 }
 async function testPush() {
@@ -895,8 +897,11 @@ async function renderPushBox() {
 }
 /* ซิงก์สถานะตอนเข้าใช้งาน: เครื่องที่เคยอนุญาตแล้ว ผูกกับผู้ใช้ที่ล็อกอินอยู่ตอนนี้ (เครื่องเดียวใช้หลายบัญชีได้ เจ้าของล่าสุดได้รับแจ้งเตือน) */
 async function syncPush() {
-  if (!currentUser || !pushCapable() || Notification.permission !== 'granted') { pushActive = false; return; }
+  const needInstall = isIOS() && !isStandalone();
+  pushDenied = !!currentUser && pushCapable() && Notification.permission === 'denied';   // ถูกบล็อกไว้ (เผลอกดไม่อนุญาต): ชวนไปดูวิธีเปิด
+  if (!currentUser || !pushCapable() || Notification.permission !== 'granted') { pushActive = false; pushOff = !!currentUser && (needInstall || (pushCapable() && Notification.permission !== 'denied')); if (pushOff || pushDenied) renderAll(); return; }
   try { const s = await (await pushReg()).pushManager.getSubscription(); if (s) { await api('/push/subscribe', subJson(s)); pushActive = true; } else pushActive = false; } catch { pushActive = false; }
+  pushOff = !pushActive;
 }
 /* แชทส่วนตัวระหว่างทีมงาน (หัวหน้าทีม/ผู้ดูแล/ช่าง): ปุ่มแชทที่หัวหน้าจอ → รายชื่อ → ห้องคุย · ข้อความใหม่เด้งแจ้งเตือนเข้าเครื่องเหมือนแจ้งเตือนอื่น */
 let dmPeer = '';
@@ -939,10 +944,11 @@ function dmRefresh() {
   if (dmOpen()) { dmDraft = $('dmText')?.value || ''; renderDmThread(true); }
 }
 /* เข้าใช้ครั้งแรกบนเครื่องนี้: ชวนเปิดแจ้งเตือนเข้าเครื่อง (เด้งแม้ปิดหน้าจอ/ปิดเว็บ) — ถามครั้งเดียวต่อเครื่อง กด "ไว้ทีหลัง" แล้วไม่ถามซ้ำ (เปิดเองได้ที่ตั้งค่า) */
-async function offerPush() {
+const pushBanTap = () => (isIOS() && !isStandalone() ? offerPush(true) : enablePush());
+async function offerPush(force = false) {
   try {
     const asked = +(localStorage.getItem('pushAsked') || 0);   // เวลาที่กด "ไว้ทีหลัง" — ถามใหม่ได้หลังผ่านไป 1 วัน (ช่างมักเผลอกดข้าม)
-    if (!currentUser || (asked && Date.now() - asked < 86400000) || $('modal').classList.contains('open')) return;
+    if (!currentUser || (!force && asked && Date.now() - asked < 86400000) || $('modal').classList.contains('open')) return;
     const needInstall = isIOS() && !isStandalone();   // iPhone/iPad เปิดแจ้งเตือนได้เฉพาะเว็บที่เพิ่มลงหน้าจอโฮม
     if (!needInstall && (!pushCapable() || (await pushStatus()) !== 'off')) return;
     openModal(`<div class="mh"><h3>${ic('bell', 20, 2)} เปิดแจ้งเตือนเข้าเครื่อง</h3>${xbtn()}</div>
@@ -3373,7 +3379,7 @@ loadState().catch(() => {}).finally(() => {
   if (currentUser) { const saved = readTab(); if (saved && screensFor(currentUser).has(saved)) tab = saved; }
   renderAll();
   if (currentUser) {
-    setTimeout(deliverNotifs, 600); syncPush().then(offerPush);
+    setTimeout(deliverNotifs, 600); syncPush().then(() => offerPush());
     const op = new URLSearchParams(location.search).get('open');
     if (op) { history.replaceState(null, '', location.pathname); openFromUrl(`/?open=${op}`); }
   }

@@ -1452,3 +1452,4 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 
 .sheet-inner:has(textarea:focus) .stick-act{display:none}
 .pushline{display:flex;align-items:center;gap:4px;font-size:.8125rem;color:var(--muted,#6b7785);padding:2px 0 8px}.pushline span:first-child{display:inline-flex;align-items:center;gap:6px}.pushline .btn.link{min-height:0;padding:2px 6px;font-size:.8125rem}
+.pushban{background:#FFF4E5;color:#9A5B00}
