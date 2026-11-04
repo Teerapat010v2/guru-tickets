@@ -1688,7 +1688,9 @@ function ticketSheet(id) {
     ${canAddWorklog(u, tk) ? `<div class="cbox" style="margin-top:10px"><textarea id="newWl" rows="2" placeholder="ทำอะไรไป ใช้เวลาเท่าไร… (แนบรูปหลักฐานได้)" aria-label="บันทึกการทำงาน"></textarea><button class="btn primary send" onclick="addWorklog('${tk.id}')" aria-label="บันทึก">${ic('plus', 18, 2.4)}</button></div>
     <div class="tools">${photoBtn('wl', 'แนบรูปหลักฐาน')}</div>${thumbsBox('wl')}` : ''}</div>`) : '';
   const mission = m && canSeeMissions(u) ? `<button class="mcard" onclick="closeSheet();goTab('mission')"><i>${ic('pin', 22)}</i><div><b>ภารกิจภาคสนาม ${m.id}</b><small>${MISSION_LABEL[m.status]} — แตะเพื่อดูแผนที่</small></div>${ic('right', 18, 2)}</button>` : '';
-  return [tk.id, summary + reportCard(tk) + ratingCard(tk) + mission + tabsHtml([{ k: 'chat', l: 'แชท', n: seen.length, body: convo }, { k: 'info', l: 'รายละเอียด', n: null, body: where }, canSeeWorklog(u) && { k: 'wl', l: 'Work log', n: tk.worklogs.length, body: worklog }, { k: 'hist', l: 'ประวัติ', n: tk.history.length, body: history }])];
+  /* ช่างบนมือถือ: ปุ่มขั้นตอนถัดไป (ลงพื้นที่ / ทำเสร็จ / ให้ลูกค้าเซ็น) ค้างติดล่างจอ แตะง่ายด้วยนิ้วโป้ง ไม่ต้องเลื่อนกลับขึ้นไปหา */
+  const qb = u.role === 'technician' ? quickFor(u, tk) : null, stick = qb ? `<div class="stick-act"><button class="btn primary block" onclick="${qb.fn}">${ic(qb.icon, 20, 2)}${esc(qb.label)}</button></div>` : '';
+  return [tk.id, summary + reportCard(tk) + ratingCard(tk) + mission + tabsHtml([{ k: 'chat', l: 'แชท', n: seen.length, body: convo }, { k: 'info', l: 'รายละเอียด', n: null, body: where }, canSeeWorklog(u) && { k: 'wl', l: 'Work log', n: tk.worklogs.length, body: worklog }, { k: 'hist', l: 'ประวัติ', n: tk.history.length, body: history }]) + stick];
 }
 function setTkTab(k) { tkTab = k; renderSheet(); }
 function setCmtVis(v) { cmtVis = v; renderSheet(); $('newCmt')?.focus(); }

@@ -1439,3 +1439,8 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .trash-row{gap:8px;flex-wrap:wrap}.trash-row>span{flex:1;min-width:0}.trash-row small{display:block}
 .kpi.wide{grid-column:1/-1;text-align:left}.kpi.wide span{font-weight:600}
 .opts.compact{max-height:200px;overflow:auto}.kindpick{grid-template-columns:repeat(2,1fr)}
+/* ช่างบนมือถือ: ปุ่มขั้นตอนถัดไปค้างล่างจอ + ขยายพื้นที่แตะของปุ่มเม็ดยา/แท็บให้ถึง 44px โดยไม่เปลี่ยนขนาดที่เห็น */
+.stick-act{position:sticky;bottom:0;z-index:5;margin:8px -4px 0;padding:14px 4px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to bottom,transparent,var(--bg) 35%)}
+.stick-act .btn{min-height:52px;font-size:1rem;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+@media (min-width:900px){.stick-act{display:none}}
+@media (pointer:coarse){.card>.row.sq .sqb,.tk-tabs button,.tbar button{position:relative}.card>.row.sq .sqb::after,.tk-tabs button::after,.tbar button::after{content:"";position:absolute;inset:-6px -4px}}
