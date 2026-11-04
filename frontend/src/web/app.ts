@@ -887,8 +887,8 @@ async function renderPushBox() {
   const box = $('pushBox'); if (!box) return;
   const st = await pushStatus();
   box.innerHTML = st === 'on'
-    ? `<div class="card"><b>${ic('bell', 16, 2)} แจ้งเตือนเข้าเครื่องนี้: เปิดอยู่</b><p class="hint" style="margin:4px 0 8px">ได้รับแจ้งเตือนงาน/แชทแม้ไม่ได้เปิดเว็บไว้</p><div class="row"><button class="btn sm" onclick="testPush()">ส่งทดสอบ</button><button class="btn sm" onclick="disablePush()">ปิดบนเครื่องนี้</button></div></div>`
-    : st === 'off' ? `<button class="mcard" onclick="enablePush()"><i>${ic('bell', 22)}</i><div><b>เปิดแจ้งเตือนเข้าเครื่องนี้</b><small>ได้รับแจ้งเตือนงานและแชทแม้ไม่ได้เปิดเว็บไว้ (มือถือ/คอม)</small></div></button>`
+    ? `<div class="pushline"><span>${ic('bell', 15, 2)} แจ้งเตือนเข้าเครื่องนี้: เปิดอยู่</span><span class="sp"></span><button class="btn link sm" onclick="testPush()">ทดสอบ</button><button class="btn link sm" onclick="disablePush()">ปิด</button></div>`
+    : st === 'off' ? `<div class="pushline"><span>${ic('bell', 15, 2)} แจ้งเตือนเข้าเครื่องนี้: ปิดอยู่</span><span class="sp"></span><button class="btn link sm" onclick="enablePush()">เปิด</button></div>`
     : st === 'denied' ? `<p class="hint">เครื่องนี้บล็อกการแจ้งเตือนของเว็บนี้ไว้ — เปิดได้ที่การตั้งค่าเบราว์เซอร์ (ไอคอนกุญแจ/ตั้งค่าไซต์ข้างช่องที่อยู่) แล้วเลือก "อนุญาต" จากนั้นกลับมากดเปิดใหม่</p>`
     : isIOS() && !isStandalone() ? `<p class="hint">iPhone/iPad: ต้องเพิ่มเว็บนี้ลงหน้าจอโฮมก่อน (ปุ่มแชร์ → เพิ่มลงหน้าจอโฮม) แล้วเปิดจากไอคอนนั้น จึงจะเปิดแจ้งเตือนเข้าเครื่องได้ (iOS 16.4 ขึ้นไป)</p>`
     : `<p class="hint">เบราว์เซอร์นี้ยังไม่รองรับแจ้งเตือนเข้าเครื่อง — ใช้ Chrome / Edge / Firefox / Safari เวอร์ชันล่าสุด</p>`;
