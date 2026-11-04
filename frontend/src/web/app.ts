@@ -385,7 +385,7 @@ function actionsFor(u, tk) {
     const icon = to === 'pending' ? 'pause' : to === 'resolved' ? 'doc' : forward ? 'check' : 'undo';
     acts.push({ label: actionLabel(tk, to), short: to === 'resolved' ? 'ทำเสร็จ' : actionLabel(tk, to), fn: `requestTransition('${tk.id}','${to}')`, primary: forward, icon });
   });
-  if (isManager(u)) acts.push({ label: 'ลบงาน', short: 'ลบ', fn: `openTicketDelete('${tk.id}')`, primary: false, icon: 'trash', manage: true });
+  if (isManager(u)) acts.push({ label: 'ลบงาน', short: 'ลบ', fn: `openTicketDelete('${tk.id}')`, primary: false, icon: 'trash', danger: true });   // ปุ่มลบแสดงตรงๆ ไม่ซ่อนในเมนู (ย้ายเข้าถังขยะ กู้คืนได้ 30 วัน)
   return acts;
 }
 function quickFor(u, tk) {
@@ -1684,7 +1684,7 @@ function ticketSheet(id) {
       <dt>ผู้รับผิดชอบ</dt><dd>${techsOf(tk).length > 1 ? techsOf(tk).map(x => esc(nameOf(x))).join(', ') : tk.assignee ? (isManager(u) && users[tk.assignee]?.role === 'technician' ? `<a class="lnk" onclick="openTech('${tk.assignee}')">${esc(nameOf(tk.assignee))}</a>` : esc(nameOf(tk.assignee))) : '<span class="prio-urgent">ยังไม่มอบหมาย</span>'}</dd>
       <dt>วันและเวลา</dt><dd>${tk.plan ? `${thDate(tk.plan.date)} · ${tk.plan.from}–${tk.plan.to}${lang === 'en' ? '' : ' น.'}` : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>
     </dl>
-    ${acts.length ? `<div class="row sq">${acts.map(a => `<button class="btn sqb ${a.primary ? 'primary' : ''}" onclick="${a.fn}" title="${esc(a.label)}" aria-label="${esc(a.label)}">${ic(a.icon, 22, 1.8)}<span>${esc(a.short || a.label)}</span></button>`).join('')}</div>`
+    ${acts.length ? `<div class="row sq">${acts.map(a => `<button class="btn sqb ${a.primary ? 'primary' : ''} ${a.danger ? 'ghost-red' : ''}" onclick="${a.fn}" title="${esc(a.label)}" aria-label="${esc(a.label)}">${ic(a.icon, 22, 1.8)}<span>${esc(a.short || a.label)}</span></button>`).join('')}</div>`
       : `<div class="locked" style="margin-top:12px">${ic('info', 18)}<div>${whyNoAction(u, tk)}</div></div>`}
   </div>`;
   const where = (`<div class="card">${siteBox(tk, true)}
