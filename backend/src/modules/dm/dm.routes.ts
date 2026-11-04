@@ -28,7 +28,7 @@ export async function dmRoutes(req: http.IncomingMessage, res: http.ServerRespon
     const { rows } = await pool.query(`select id, from_user, text, at, read_at from dm_messages
       where (from_user = $1 and to_user = $2) or (from_user = $2 and to_user = $1) order by at desc, id desc limit 200`, [me.id, m[1]]);
     await pool.query('update dm_messages set read_at = now() where to_user = $1 and from_user = $2 and read_at is null', [me.id, m[1]]);
-    return send(res, 200, { messages: rows.reverse().map(r => ({ id: r.id, mine: r.from_user === me.id, text: r.text, at: r.at })) });
+    return send(res, 200, { messages: rows.reverse().map(r => ({ id: r.id, mine: r.from_user === me.id, text: r.text, at: r.at, read: r.read_at != null })) });
   }
   const { rows } = await pool.query(`select distinct on (peer) peer, text, at, mine,
       (select count(*)::int from dm_messages x where x.to_user = $1 and x.from_user = peer and x.read_at is null) as unread

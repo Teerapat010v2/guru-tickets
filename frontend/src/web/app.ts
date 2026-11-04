@@ -906,6 +906,9 @@ async function syncPush() {
 /* แชทส่วนตัวระหว่างทีมงาน (หัวหน้าทีม/ผู้ดูแล/ช่าง): ปุ่มแชทที่หัวหน้าจอ → รายชื่อ → ห้องคุย · ข้อความใหม่เด้งแจ้งเตือนเข้าเครื่องเหมือนแจ้งเตือนอื่น */
 let dmPeer = '';
 const dmOpen = () => !!dmPeer && $('modal').classList.contains('open') && !!$('dmThread');
+const dmTime = (d: Date) => d.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit', hour12: false });
+const dmDay = (d: Date) => { const t = new Date(), y = new Date(t.getTime() - 86400000), k = x => x.toLocaleDateString('sv');
+  return k(d) === k(t) ? 'วันนี้' : k(d) === k(y) ? 'เมื่อวาน' : d.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); };
 async function openDm(peer = '') {
   if (!isStaff(currentUser)) return;
   dmPeer = peer;
@@ -915,30 +918,43 @@ async function openDm(peer = '') {
   const last = Object.fromEntries(d.peers.map(p => [p.id, p]));
   const people = Object.values(users).filter(x => x.role !== 'customer' && !x.removed && x.id !== currentUser.id)
     .sort((a, b) => (last[b.id] ? new Date(last[b.id].at).getTime() : 0) - (last[a.id] ? new Date(last[a.id].at).getTime() : 0) || a.name.localeCompare(b.name));
-  openModal(`<div class="mh"><h3>${ic('chat', 20, 2)} แชทส่วนตัว</h3>${xbtn()}</div>
-    <div class="list dense">${people.map(x => { const p = last[x.id]; return `<button class="trow" onclick="openDm('${x.id}')"><div class="tr-m"><b>${esc(x.name)}</b><small>${ROLE_LABEL[x.role] || ''}${p ? ` · ${p.mine ? 'คุณ: ' : ''}${esc(p.text.slice(0, 40))}` : ''}</small></div>${p?.unread ? `<b class="tbdg" style="position:static">${p.unread}</b>` : ''}</button>`; }).join('') || empty('ยังไม่มีทีมงานคนอื่น', 'team')}</div>`);
+  // รายชื่อแบบไลน์: รูปกลม · ชื่อ · ข้อความล่าสุด · เวลา · ตัวเลขสีเขียวถ้ายังไม่อ่าน
+  const item = x => { const p = last[x.id];
+    return `<button class="dm-li" onclick="openDm('${x.id}')">${avatarHtml(x, 46)}<div class="dm-li-m"><b>${esc(x.name)}</b><small>${p ? `${p.mine ? 'คุณ: ' : ''}${esc(p.text.replace(/\s+/g, ' ').slice(0, 44))}` : (ROLE_LABEL[x.role] || '')}</small></div>
+      <div class="dm-li-r">${p ? `<time>${new Date(p.at).toLocaleDateString('sv') === new Date().toLocaleDateString('sv') ? dmTime(new Date(p.at)) : dmDay(new Date(p.at))}</time>` : ''}${p?.unread ? `<i class="dm-badge">${p.unread}</i>` : ''}</div></button>`; };
+  openModal(`<div class="mh"><h3>${ic('chat', 20, 2)} แชท</h3>${xbtn()}</div>
+    <div class="dm-list">${people.map(item).join('') || empty('ยังไม่มีทีมงานคนอื่น', 'team')}</div>`);
 }
 let dmDraft = '';
 async function renderDmThread(keepDraft = false) {
   let d;
   try { d = await api(`/dm/${encodeURIComponent(dmPeer)}`); } catch (e) { toast(e.message); return; }
   const x = users[dmPeer];
-  const box = $('dmMsgs'), atEnd = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-  const msgs = d.messages.map(m => `<div class="dm-m ${m.mine ? 'me' : ''}"><div>${esc(m.text).replace(/\n/g, '<br>')}</div><small>${fmt(new Date(m.at))}</small></div>`).join('') || '<div class="hint">ยังไม่มีข้อความ — พิมพ์ข้อความแรกได้เลย</div>';
+  const box = $('dmMsgs'), atEnd = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  // บับเบิลแบบไลน์: ของเรา = เขียว ชิดขวา · ของอีกฝ่าย = ขาว ชิดซ้าย + รูปกลม · เวลาอยู่ข้างบับเบิล · คั่นวันด้วยป้ายกลาง · "อ่านแล้ว" ใต้ข้อความของเราที่อีกฝ่ายเปิดอ่านแล้ว
+  let day = '', prev = null;
+  const msgs = d.messages.map((m, i) => {
+    const at = new Date(m.at), dk = at.toLocaleDateString('sv'), sep = dk !== day ? `<div class="dm-day"><span>${dmDay(at)}</span></div>` : ''; day = dk;
+    const first = !prev || prev.mine !== m.mine || dk !== new Date(prev.at).toLocaleDateString('sv'); prev = m;
+    const lastMine = m.mine && m.read && !d.messages.slice(i + 1).some(n => n.mine && n.read);
+    return sep + `<div class="dm-row ${m.mine ? 'me' : ''}">${!m.mine ? (first ? avatarHtml(x, 34) : '<span class="dm-sp"></span>') : ''}<div class="dm-b">${esc(m.text).replace(/\n/g, '<br>')}</div><div class="dm-t">${lastMine ? 'อ่านแล้ว<br>' : ''}${dmTime(at)}</div></div>`; }).join('')
+    || `<div class="dm-empty">${avatarHtml(x, 64)}<b>${esc(x?.name || '')}</b><small>ยังไม่มีข้อความ — พิมพ์ข้อความแรกได้เลย</small></div>`;
   if (keepDraft && $('dmThread')) { $('dmMsgs').innerHTML = msgs; if (atEnd) $('dmMsgs').scrollTop = $('dmMsgs').scrollHeight; return; }
-  openModal(`<div class="mh"><button class="ibtn" onclick="openDm()" aria-label="กลับ">${ic('back', 22, 2)}</button><h3>${esc(x?.name || '')}</h3>${xbtn()}</div>
-    <div id="dmThread"><div class="dm-msgs" id="dmMsgs">${msgs}</div>
-    <div class="cbox"><textarea id="dmText" rows="2" placeholder="พิมพ์ข้อความ…" aria-label="ข้อความ" onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){sendDm()}">${esc(dmDraft)}</textarea>
-    <div class="err" id="dmErr" role="alert"></div><button class="btn primary" onclick="sendDm()">${ic('send', 16, 2)}ส่ง</button></div></div>`);
+  openModal(`<div class="dm-wrap" id="dmThread"><div class="dm-head"><button class="ibtn" onclick="openDm()" aria-label="กลับ">${ic('back', 22, 2)}</button>${avatarHtml(x, 38)}<div class="dm-hm"><b>${esc(x?.name || '')}</b><small>${ROLE_LABEL[x?.role] || ''}${x?.team && teams[x.team] ? ' · ' + teams[x.team] : ''}</small></div>${xbtn()}</div>
+    <div class="dm-msgs" id="dmMsgs">${msgs}</div>
+    <div class="dm-err" id="dmErr" role="alert"></div>
+    <div class="dm-bar"><textarea id="dmText" rows="1" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,110)+'px'" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&matchMedia('(pointer:fine)').matches){event.preventDefault();sendDm()}">${esc(dmDraft)}</textarea>
+    <button class="dm-send" onclick="sendDm()" aria-label="ส่ง">${ic('send', 20, 2)}</button></div></div>`);
   $('dmMsgs').scrollTop = $('dmMsgs').scrollHeight;
   loadState().then(() => { if (!dmOpen()) renderAll(); }, () => {});
 }
 async function sendDm() {
   const el = $('dmText'), text = el.value.trim();
   if (!text) return;
-  try { await api('/dm', { to: dmPeer, text }); } catch (e) { $('dmErr').textContent = e.message; return; }
-  el.value = ''; dmDraft = '';
-  await renderDmThread(true);
+  el.disabled = true;
+  try { await api('/dm', { to: dmPeer, text }); } catch (e) { el.disabled = false; $('dmErr').textContent = e.message; return; }
+  el.disabled = false; el.value = ''; el.style.height = 'auto'; dmDraft = ''; $('dmErr').textContent = '';
+  await renderDmThread(true); el.focus();
 }
 function dmRefresh() {
   if (dmOpen()) { dmDraft = $('dmText')?.value || ''; renderDmThread(true); }

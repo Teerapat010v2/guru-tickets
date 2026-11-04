@@ -1444,11 +1444,6 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .stick-act .btn{min-height:52px;font-size:1rem;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 @media (min-width:900px){.stick-act{display:none}}
 @media (pointer:coarse){.card>.row.sq .sqb,.tk-tabs button,.tbar button{position:relative}.card>.row.sq .sqb::after,.tk-tabs button::after,.tbar button::after{content:"";position:absolute;inset:-6px 0}}
-/* แชทส่วนตัวระหว่างทีมงาน */
-.dm-msgs{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding:4px 2px 10px}
-.dm-m{align-self:flex-start;max-width:85%;background:var(--card-2);border-radius:14px;padding:8px 12px;overflow-wrap:anywhere}
-.dm-m.me{align-self:flex-end;background:var(--brand,#0B63CE);color:#fff}
-.dm-m small{display:block;opacity:.7;font-size:.7rem;margin-top:2px}
 
 .sheet-inner:has(textarea:focus) .stick-act{display:none}
 .pushline{display:flex;align-items:center;gap:4px;font-size:.8125rem;color:var(--muted,#6b7785);padding:2px 0 8px}.pushline span:first-child{display:inline-flex;align-items:center;gap:6px}.pushline .btn.link{min-height:0;padding:2px 6px;font-size:.8125rem}
@@ -1498,3 +1493,32 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .ck-open{color:var(--k-open);background:rgba(11,99,206,.1)}.ck-late{color:var(--k-late);background:rgba(224,138,0,.12)}.ck-done{color:var(--k-done);background:rgba(30,158,90,.12)}
 .cal-leg{display:flex;justify-content:center;gap:8px;margin:10px 0 0;flex-wrap:wrap}
 .tag.fee{color:#1E9E5A;font-weight:700}
+
+/* แชทส่วนตัว — หน้าตาแบบไลน์ */
+.dm-list{display:flex;flex-direction:column}
+.dm-li{display:flex;align-items:center;gap:12px;width:100%;padding:10px 4px;border:0;background:none;font:inherit;text-align:left;cursor:pointer;border-radius:12px}
+.dm-li:hover{background:var(--card-2)}
+.dm-li-m{flex:1;min-width:0}.dm-li-m b{display:block;font-size:.9375rem;font-weight:600}
+.dm-li-m small{display:block;color:var(--text-2);font-size:.8125rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dm-li-r{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.dm-li-r time{font-size:.6875rem;color:var(--text-2)}
+.dm-badge{font-style:normal;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#06C755;color:#fff;font-size:.6875rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.dm-wrap{display:flex;flex-direction:column;height:min(78dvh,640px);margin:-4px -4px -8px}
+.dm-head{display:flex;align-items:center;gap:10px;padding:0 0 10px;border-bottom:1px solid var(--line)}
+.dm-hm{flex:1;min-width:0}.dm-hm b{display:block;font-size:1rem;font-weight:600}.dm-hm small{display:block;font-size:.75rem;color:var(--text-2)}
+.dm-msgs{flex:1;overflow:auto;padding:12px 8px;background:var(--card-2);border-radius:14px;margin:10px 0;display:flex;flex-direction:column;gap:4px}
+.dm-day{align-self:center;margin:10px 0 6px}.dm-day span{font-size:.6875rem;color:var(--text-2);background:rgba(0,0,0,.07);padding:2px 12px;border-radius:99px}
+.dm-row{display:flex;align-items:flex-end;gap:6px;max-width:88%}
+.dm-row.me{align-self:flex-end;flex-direction:row-reverse}
+.dm-sp{width:34px;flex:none}
+.dm-b{padding:8px 12px;border-radius:18px;background:var(--card,#fff);color:var(--text);overflow-wrap:anywhere;line-height:1.45;box-shadow:0 1px 1px rgba(0,0,0,.06);font-size:.9375rem}
+.dm-row:not(.me) .dm-b{border-top-left-radius:6px}
+.dm-row.me .dm-b{background:#06C755;color:#fff;border-top-right-radius:6px}
+.dm-t{font-size:.625rem;color:var(--text-2);text-align:right;line-height:1.3;flex:none;padding-bottom:2px}
+.dm-row:not(.me) .dm-t{text-align:left}
+.dm-empty{margin:auto;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}.dm-empty small{color:var(--text-2)}
+.dm-err{color:var(--danger);font-size:.8125rem;min-height:0}.dm-err:empty{display:none}
+.dm-bar{display:flex;align-items:flex-end;gap:8px}
+.dm-bar textarea{flex:1;resize:none;max-height:110px;border-radius:22px;padding:10px 16px;min-height:44px;line-height:1.4}
+.dm-send{width:44px;height:44px;border-radius:50%;border:0;background:#06C755;color:#fff;display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer;box-shadow:0 4px 12px -4px #06C755}
+.dm-send:active{transform:scale(.94)}
