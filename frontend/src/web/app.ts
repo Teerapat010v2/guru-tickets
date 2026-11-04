@@ -835,6 +835,19 @@ function chime(notes = [880, 1320]) {   // ค่าเริ่มต้นค�
 /* แสดงแจ้งเตือนที่ยังไม่เคยเด้งของผู้ใช้ปัจจุบัน: เสียง + แจ้งเตือนของเครื่อง (ถ้าอนุญาต) ไม่งั้นแถบข้อความ */
 // เก็บ id ไว้ที่นี่ ไม่ใช่ที่ตัวข้อมูล: loadState สร้างรายการใหม่ทุกครั้ง ถ้าเก็บที่ตัวข้อมูลจะเด้งซ้ำทุกรอบ
 const shownIds = new Set();
+/* ป้ายแจ้งเตือนเด้งบนหัวจอ (คอมและมือถือ ทุกบทบาท): แตะเพื่อเปิด · ปิดเองใน 8 วินาที (แชท 12) · ซ้อนได้สูงสุด 3 ป้าย */
+function showBanner(n) {
+  let box = $('banners');
+  if (!box) { box = document.createElement('div'); box.id = 'banners'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
+  const chat = isChat(n), el = document.createElement('div');
+  el.className = 'banner' + (chat ? ' chat' : '');
+  el.innerHTML = `<i class="bn-ic">${ic(chat ? 'chat' : 'bell', 20, 2)}</i><div class="bn-m"><b>${esc(n.title)}</b><span>${esc(n.body)}</span></div><button class="bn-x" aria-label="ปิด">${ic('x', 16, 2.4)}</button>`;
+  const kill = () => { el.classList.add('out'); setTimeout(() => el.remove(), 250); };
+  el.addEventListener('click', e => { if ((e.target as HTMLElement).closest('.bn-x')) return kill(); kill(); openNotif(n.id); });
+  box.prepend(el);
+  while (box.children.length > 3) box.lastElementChild.remove();
+  setTimeout(kill, chat ? 12000 : 8000);
+}
 function deliverNotifs() {
   const fresh = myNotifs().filter(n => !n.read && !shownIds.has(n.id));
   if (!fresh.length) return;
@@ -848,7 +861,7 @@ function deliverNotifs() {
     try { fresh.slice(0, 3).forEach(n => { const x = new Notification(n.title, { body: n.body, icon: 'img/icon-192.png', tag: n.id, requireInteraction: true }); x.onclick = () => { window.focus(); openNotif(n.id); }; }); shown = true; }
     catch { /* มือถือบางรุ่นเด้งได้เฉพาะผ่าน service worker */ }
   }
-  if (!shown) { toast(chat ? `🔔 ${fresh[0].body}` : `📋 ${fresh[0].title} · ${fresh[0].body}`, chat ? 10000 : 4000, () => openNotif(fresh[0].id)); $('toast').classList.toggle('chat', chat); }   // แชท: แถบแดงด้านบนจอ   // แตะบับเบิลแล้วเปิดงานแชททันที
+  if (!shown) fresh.slice(0, 3).forEach(showBanner);   // ป้ายเด้งบนหัวจอ แตะแล้วเปิดงาน/แชทนั้นทันที   // แชท: แถบแดงด้านบนจอ   // แตะบับเบิลแล้วเปิดงานแชททันที
 }
 /* ---------- แจ้งเตือนเข้าเครื่อง (Web Push): มือถือ/คอมได้รับแจ้งเตือนแม้ไม่ได้เปิดเว็บ ----------
    ผู้ใช้อนุญาตเป็นรายเครื่อง: ขอสิทธิ์ → สมัครรับผ่าน service worker (sw.js) → ส่งข้อมูลสมัครให้ server เก็บ (ตาราง push_subscriptions)
@@ -954,7 +967,7 @@ async function renderDmThread(keepDraft = false) {
   openModal(`<div class="dm-wrap dm-full" id="dmThread"><div class="dm-head"><button class="dm-x" onclick="openDm()" aria-label="กลับไปรายชื่อแชท">${ic('back', 22, 2.2)}</button>${avatarHtml(x, 38)}<div class="dm-hm"><b>${esc(x?.name || '')}</b><small>${ROLE_LABEL[x?.role] || ''}${x?.team && teams[x.team] ? ' · ' + teams[x.team] : ''}</small></div><button class="dm-x" onclick="closeModal()" aria-label="ปิดแชท">${ic('x', 22, 2.2)}</button></div>
     <div class="dm-msgs" id="dmMsgs">${msgs}</div>
     <div class="dm-err" id="dmErr" role="alert"></div>
-    <div class="dm-bar"><textarea id="dmText" rows="1" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,110)+'px'" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&matchMedia('(pointer:fine)').matches){event.preventDefault();sendDm()}">${esc(dmDraft)}</textarea>
+    <div class="dm-bar"><textarea id="dmText" rows="1" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,110)+'px'" enterkeyhint="send" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendDm()}">${esc(dmDraft)}</textarea>
     <button class="dm-send" onclick="sendDm()" aria-label="ส่ง">${ic('send', 20, 2)}</button></div></div>`);
   $('dmMsgs').scrollTop = $('dmMsgs').scrollHeight;
   loadState().then(() => { if (!dmOpen()) renderAll(); }, () => {});
@@ -1693,7 +1706,7 @@ function composerHtml(tk) {
   return `<div class="composer ${cust ? 'public' : cmtVis}">
     ${isStaff(u) ? `<div class="seg" role="tablist"><button class="${cmtVis === 'public' ? 'on' : ''}" onclick="setCmtVis('public')">${ic('chat', 14, 2)}ตอบลูกค้า</button><button class="${cmtVis === 'internal' ? 'on' : ''}" onclick="setCmtVis('internal')">${ic('lock', 14, 2)}บันทึกภายใน</button></div>
     <div class="vis-hint">${cmtVis === 'public' ? 'ลูกค้าจะเห็นข้อความนี้' : 'เห็นเฉพาะทีมงาน — ลูกค้าไม่เห็น'}</div>` : ''}
-    ${voiceBox('newCmt', `rows="2" oninput="cmtDraft=this.value" placeholder="${cust ? 'พิมพ์ข้อความถึงทีมงาน…' : cmtVis === 'public' ? 'พิมพ์ข้อความถึงลูกค้า…' : 'บันทึกสำหรับทีมงาน…'}" aria-label="ข้อความ"`, cmtDraft)}
+    ${voiceBox('newCmt', `rows="2" oninput="cmtDraft=this.value" placeholder="${cust ? 'พิมพ์ข้อความถึงทีมงาน…' : cmtVis === 'public' ? 'พิมพ์ข้อความถึงลูกค้า…' : 'บันทึกสำหรับทีมงาน…'}" aria-label="ข้อความ" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();addComment('${tk.id}')}"`, cmtDraft)}
     ${thumbsBox('cmt')}
     <div class="crow">${voiceBtn('newCmt')}${photoBtn('cmt')}<span class="sp"></span><button class="btn primary sm" onclick="addComment('${tk.id}')">${ic('send', 16, 2)}ส่ง</button></div></div>`;
 }

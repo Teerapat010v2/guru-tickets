@@ -1575,3 +1575,17 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .btn.sm{font-size:max(.75rem,11.5px)}
 .xcol small{font-size:max(.7188rem,11px)}
 .tc-f .btn.sm,.tcard .btn.sm{min-height:34px;padding:4px 14px;font-size:max(.75rem,11.5px)}
+
+/* ป้ายแจ้งเตือนเด้งบนหัวจอ */
+#banners{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 20px));z-index:1000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.banner{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:16px;background:var(--surface,#fff);color:var(--text);box-shadow:0 10px 30px -8px rgba(0,0,0,.35),0 0 0 1px var(--line);border-left:5px solid var(--primary,#0B63CE);cursor:pointer;animation:bnin .28s ease-out}
+.banner.chat{border-left-color:#06C755}
+.banner.out{opacity:0;transform:translateY(-12px);transition:opacity .25s,transform .25s}
+.bn-ic{width:38px;height:38px;border-radius:50%;background:var(--primary-s,#E8F0FB);color:var(--primary,#0B63CE);display:flex;align-items:center;justify-content:center;flex:none}
+.banner.chat .bn-ic{background:rgba(6,199,85,.14);color:#06A845}
+.bn-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.bn-m b{font-size:.9375rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bn-m span{font-size:.8125rem;color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bn-x{width:32px;height:32px;border-radius:50%;border:0;background:var(--card-2);color:var(--text-2);display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+@keyframes bnin{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.banner{animation:none}}
