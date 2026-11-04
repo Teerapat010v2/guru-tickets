@@ -149,4 +149,19 @@ async function syncTick() {
   } catch { /* ออฟไลน์/หมดอายุ: รอบหน้าลองใหม่ */ }
 }
 setInterval(syncTick, 3000);
+
+/* หน้าเว็บที่เปิดค้างไว้ใช้โค้ดเก่า: ตรวจเวอร์ชันใหม่เป็นระยะและตอนกลับมาที่แท็บ แล้วโหลดใหม่ให้เอง (ตอนไม่ได้พิมพ์อะไรอยู่) หรือขึ้นแถบให้กดอัปเดต */
+const curVer = () => document.querySelector<HTMLScriptElement>('script[src*="app.js"]')?.src.split('?v=')[1] || '';
+let updAsked = false;
+async function checkUpdate() {
+  try {
+    const t = await (await fetch('/', { cache: 'no-store' })).text(), nv = /js\/app\.js\?v=(\d+)/.exec(t)?.[1];
+    if (!nv || nv === curVer() || updAsked) return;
+    const a = document.activeElement as HTMLInputElement, typing = a?.matches?.('input,textarea,select') && a.value;
+    if (!typing && !$('modal').classList.contains('open')) { location.reload(); return; }
+    updAsked = true; toast('มีเวอร์ชันใหม่ — แตะที่นี่เพื่ออัปเดต', 60000, () => location.reload());
+  } catch { /* ออฟไลน์: รอบหน้า */ }
+}
+setInterval(checkUpdate, 300000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 document.addEventListener('focusout', () => { if (syncPending) { syncPending = false; setTimeout(renderAll, 0); } });

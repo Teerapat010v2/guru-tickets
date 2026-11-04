@@ -882,6 +882,17 @@ async function disablePush() {
   try { const s = await (await pushReg()).pushManager.getSubscription(); if (s) { await api('/push/unsubscribe', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe(); } pushActive = false; pushOff = true; toast('ปิดแจ้งเตือนเข้าเครื่องนี้แล้ว'); } catch (e) { toast(e.message); }
   renderPushBox();
 }
+/* แจ้งเตือนส่งถึงเครื่องแล้ว แต่ไม่ขึ้นบนหน้าจอล็อก/ไม่มีเสียง = ตั้งค่าของเครื่อง (เว็บบังคับไม่ได้) — บอกวิธีตั้งทีละระบบ */
+function pushHelp() {
+  const ios = isIOS(), android = /Android/.test(navigator.userAgent);
+  const steps = ios ? ['ต้องเพิ่มเว็บลงหน้าจอโฮมก่อน (ปุ่มแชร์ → เพิ่มลงหน้าจอโฮม) แล้วเปิดจากไอคอนนั้น กดเปิดแจ้งเตือนอีกครั้ง', 'ตั้งค่า → การแจ้งเตือน → Guru IT Service Desk → เปิด "อนุญาตการแจ้งเตือน", "หน้าจอล็อก", "แบนเนอร์" และ "เสียง"', 'ปิดโหมดห้ามรบกวน/โฟกัสที่ซ่อนแจ้งเตือน']
+    : android ? ['ตั้งค่า → แอป → Chrome (หรือ Guru IT ถ้าติดตั้งเป็นแอป) → การแจ้งเตือน → เปิดทั้งหมด และเลือกหมวด "เว็บไซต์/Sites" ให้เป็น "เสียงและแสดงเป็นป๊อปอัป" (ความสำคัญสูง)', 'การแจ้งเตือนบนหน้าจอล็อก → เลือก "แสดงเนื้อหาทั้งหมด"', 'แบตเตอรี่ → Chrome → เลือก "ไม่จำกัด" (ไม่งั้นมือถือหลับแล้วแจ้งเตือนช้าหรือไม่มา)', 'ปิดโหมดห้ามรบกวน และเปิดเสียงแจ้งเตือนของมือถือ']
+    : ['Windows ไม่แสดงแจ้งเตือนของเบราว์เซอร์บนหน้าจอล็อก — จะขึ้นที่มุมจอและศูนย์แจ้งเตือนเมื่อปลดล็อกแล้ว', 'ตั้งค่า Windows → ระบบ → การแจ้งเตือน → เปิดการแจ้งเตือน และปิด "ช่วยโฟกัส/ห้ามรบกวน" · เปิดเสียงแจ้งเตือนของ Edge/Chrome', 'เบราว์เซอร์ต้องเปิดอยู่ (ปิดแค่แท็บได้) ถ้าปิดทั้งโปรแกรมจะไม่เด้ง'];
+  openModal(`<div class="mh"><h3>${ic('bell', 20, 2)} แจ้งเตือนไม่ขึ้นหน้าจอล็อก/ไม่มีเสียง</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 8px">ระบบส่งแจ้งเตือนถึงเครื่องแล้ว แต่การแสดงบนหน้าจอล็อกและเสียงขึ้นกับการตั้งค่าของเครื่อง ลองตามนี้ แล้วกด "ทดสอบ" อีกครั้ง</p>
+    <ol class="helplist">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+    <div class="row end"><button class="btn primary" onclick="closeModal();testPush()">ส่งทดสอบเลย</button></div>`);
+}
 async function testPush() {
   try { const r = await api('/push/test', {}); toast(r.sent ? 'ส่งแล้ว — รอสักครู่ จะมีแจ้งเตือนเด้งที่เครื่องนี้' : 'ส่งไม่ได้ — ยังไม่มีเครื่องที่สมัครไว้ หรือบริการแจ้งเตือนไม่ตอบ ลองปิดแล้วเปิดใหม่'); } catch (e) { toast(e.message); }
 }
@@ -889,7 +900,7 @@ async function renderPushBox() {
   const box = $('pushBox'); if (!box) return;
   const st = await pushStatus();
   box.innerHTML = st === 'on'
-    ? `<div class="pushline"><span>${ic('bell', 15, 2)} แจ้งเตือนเข้าเครื่องนี้: เปิดอยู่</span><span class="sp"></span><button class="btn link sm" onclick="testPush()">ทดสอบ</button><button class="btn link sm" onclick="disablePush()">ปิด</button></div>`
+    ? `<div class="pushline"><span>${ic('bell', 15, 2)} แจ้งเตือนเข้าเครื่องนี้: เปิดอยู่</span><span class="sp"></span><button class="btn link sm" onclick="testPush()">ทดสอบ</button><button class="btn link sm" onclick="pushHelp()">ไม่ขึ้น/ไม่มีเสียง?</button><button class="btn link sm" onclick="disablePush()">ปิด</button></div>`
     : st === 'off' ? `<div class="pushline"><span>${ic('bell', 15, 2)} แจ้งเตือนเข้าเครื่องนี้: ปิดอยู่</span><span class="sp"></span><button class="btn link sm" onclick="enablePush()">เปิด</button></div>`
     : st === 'denied' ? `<p class="hint">เครื่องนี้บล็อกการแจ้งเตือนของเว็บนี้ไว้ — เปิดได้ที่การตั้งค่าเบราว์เซอร์ (ไอคอนกุญแจ/ตั้งค่าไซต์ข้างช่องที่อยู่) แล้วเลือก "อนุญาต" จากนั้นกลับมากดเปิดใหม่</p>`
     : isIOS() && !isStandalone() ? `<p class="hint">iPhone/iPad: ต้องเพิ่มเว็บนี้ลงหน้าจอโฮมก่อน (ปุ่มแชร์ → เพิ่มลงหน้าจอโฮม) แล้วเปิดจากไอคอนนั้น จึงจะเปิดแจ้งเตือนเข้าเครื่องได้ (iOS 16.4 ขึ้นไป)</p>`
@@ -922,8 +933,8 @@ async function openDm(peer = '') {
   const item = x => { const p = last[x.id];
     return `<button class="dm-li" onclick="openDm('${x.id}')">${avatarHtml(x, 46)}<div class="dm-li-m"><b>${esc(x.name)}</b><small>${p ? `${p.mine ? 'คุณ: ' : ''}${esc(p.text.replace(/\s+/g, ' ').slice(0, 44))}` : (ROLE_LABEL[x.role] || '')}</small></div>
       <div class="dm-li-r">${p ? `<time>${new Date(p.at).toLocaleDateString('sv') === new Date().toLocaleDateString('sv') ? dmTime(new Date(p.at)) : dmDay(new Date(p.at))}</time>` : ''}${p?.unread ? `<i class="dm-badge">${p.unread}</i>` : ''}</div></button>`; };
-  openModal(`<div class="mh"><h3>${ic('chat', 20, 2)} แชท</h3>${xbtn()}</div>
-    <div class="dm-list">${people.map(item).join('') || empty('ยังไม่มีทีมงานคนอื่น', 'team')}</div>`);
+  openModal(`<div class="dm-full"><div class="dm-head"><h3>${ic('chat', 22, 2)} แชท</h3><span class="sp"></span><button class="dm-x" onclick="closeModal()" aria-label="ปิด">${ic('x', 22, 2.2)}</button></div>
+    <div class="dm-list">${people.map(item).join('') || empty('ยังไม่มีทีมงานคนอื่น', 'team')}</div></div>`);
 }
 let dmDraft = '';
 async function renderDmThread(keepDraft = false) {
@@ -940,7 +951,7 @@ async function renderDmThread(keepDraft = false) {
     return sep + `<div class="dm-row ${m.mine ? 'me' : ''}">${!m.mine ? (first ? avatarHtml(x, 34) : '<span class="dm-sp"></span>') : ''}<div class="dm-b">${esc(m.text).replace(/\n/g, '<br>')}</div><div class="dm-t">${lastMine ? 'อ่านแล้ว<br>' : ''}${dmTime(at)}</div></div>`; }).join('')
     || `<div class="dm-empty">${avatarHtml(x, 64)}<b>${esc(x?.name || '')}</b><small>ยังไม่มีข้อความ — พิมพ์ข้อความแรกได้เลย</small></div>`;
   if (keepDraft && $('dmThread')) { $('dmMsgs').innerHTML = msgs; if (atEnd) $('dmMsgs').scrollTop = $('dmMsgs').scrollHeight; return; }
-  openModal(`<div class="dm-wrap" id="dmThread"><div class="dm-head"><button class="ibtn" onclick="openDm()" aria-label="กลับ">${ic('back', 22, 2)}</button>${avatarHtml(x, 38)}<div class="dm-hm"><b>${esc(x?.name || '')}</b><small>${ROLE_LABEL[x?.role] || ''}${x?.team && teams[x.team] ? ' · ' + teams[x.team] : ''}</small></div>${xbtn()}</div>
+  openModal(`<div class="dm-wrap dm-full" id="dmThread"><div class="dm-head"><button class="dm-x" onclick="openDm()" aria-label="กลับไปรายชื่อแชท">${ic('back', 22, 2.2)}</button>${avatarHtml(x, 38)}<div class="dm-hm"><b>${esc(x?.name || '')}</b><small>${ROLE_LABEL[x?.role] || ''}${x?.team && teams[x.team] ? ' · ' + teams[x.team] : ''}</small></div><button class="dm-x" onclick="closeModal()" aria-label="ปิดแชท">${ic('x', 22, 2.2)}</button></div>
     <div class="dm-msgs" id="dmMsgs">${msgs}</div>
     <div class="dm-err" id="dmErr" role="alert"></div>
     <div class="dm-bar"><textarea id="dmText" rows="1" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,110)+'px'" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&matchMedia('(pointer:fine)').matches){event.preventDefault();sendDm()}">${esc(dmDraft)}</textarea>

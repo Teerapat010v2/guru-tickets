@@ -1558,3 +1558,16 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
   .modal-card:has(.create-grid) .catpick span{padding:9px 10px}
   .modal-card:has(.create-grid) .fl{margin-top:10px}
 }
+
+/* แชทส่วนตัวเต็มจอ (มือถือและคอม) + ปุ่มกลับ/ปิดใหญ่ */
+.modal-card:has(.dm-full){position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;border-radius:0;padding:0;margin:0;transform:none;opacity:1;overflow:hidden;background:var(--surface)}
+.dm-full{display:flex;flex-direction:column;height:100dvh;max-width:960px;margin:0 auto;width:100%;padding:0 12px calc(env(safe-area-inset-bottom,0px) + 10px)}
+.dm-full .dm-wrap,.dm-wrap.dm-full{height:100dvh;margin:0 auto}
+.dm-full>.dm-list{flex:1;overflow:auto}
+.dm-full .dm-head{padding:calc(env(safe-area-inset-top,0px) + 10px) 0 10px}
+.dm-full .dm-head h3{font-size:1.125rem;margin:0;display:flex;align-items:center;gap:8px}
+.dm-full .dm-msgs{margin:0 0 10px}
+.dm-x{width:44px;height:44px;border-radius:50%;border:0;background:var(--card-2);color:var(--text);display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+.dm-x:active{transform:scale(.94)}
+@media (min-width:900px){.modal-card:has(.dm-full){border-radius:0}.dm-full{padding:0 24px 18px}.dm-row{max-width:70%}}
+.helplist{margin:0 0 12px;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:.875rem;line-height:1.5}
