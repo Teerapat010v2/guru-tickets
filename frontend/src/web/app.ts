@@ -898,6 +898,17 @@ async function syncPush() {
   if (!currentUser || !pushCapable() || Notification.permission !== 'granted') { pushActive = false; return; }
   try { const s = await (await pushReg()).pushManager.getSubscription(); if (s) { await api('/push/subscribe', subJson(s)); pushActive = true; } else pushActive = false; } catch { pushActive = false; }
 }
+/* เข้าใช้ครั้งแรกบนเครื่องนี้: ชวนเปิดแจ้งเตือนเข้าเครื่อง (เด้งแม้ปิดหน้าจอ/ปิดเว็บ) — ถามครั้งเดียวต่อเครื่อง กด "ไว้ทีหลัง" แล้วไม่ถามซ้ำ (เปิดเองได้ที่ตั้งค่า) */
+async function offerPush() {
+  try {
+    if (!currentUser || localStorage.getItem('pushAsked') === '1' || $('modal').classList.contains('open')) return;
+    const needInstall = isIOS() && !isStandalone();   // iPhone/iPad เปิดแจ้งเตือนได้เฉพาะเว็บที่เพิ่มลงหน้าจอโฮม
+    if (!needInstall && (!pushCapable() || (await pushStatus()) !== 'off')) return;
+    openModal(`<div class="mh"><h3>${ic('bell', 20, 2)} เปิดแจ้งเตือนเข้าเครื่อง</h3>${xbtn()}</div>
+      <p class="hint" style="margin:0 0 12px">งานใหม่ มอบหมาย และแชท จะเด้งที่เครื่องนี้ทันที <b>แม้ปิดหน้าจอหรือปิดเว็บอยู่</b> (ทั้งมือถือและคอมพิวเตอร์)${needInstall ? '<br><br>iPhone/iPad: กดปุ่มแชร์ → <b>เพิ่มลงหน้าจอโฮม</b> แล้วเปิดจากไอคอนนั้น จึงจะเปิดแจ้งเตือนได้' : ''}</p>
+      <div class="row end"><button class="btn" onclick="localStorage.setItem('pushAsked','1');closeModal()">ไว้ทีหลัง</button>${needInstall ? '' : `<button class="btn primary" onclick="localStorage.setItem('pushAsked','1');closeModal();enablePush()">${ic('bell', 16, 2)}เปิดแจ้งเตือน</button>`}</div>`);
+  } catch {}
+}
 /* แตะแจ้งเตือน → เปิดงานนั้น: เปิดหน้าใหม่ด้วย ?open=รหัสงาน หรือหน้าที่เปิดอยู่ได้รับข้อความจาก service worker */
 function openFromUrl(url: string) {
   const id = new URL(url, location.href).searchParams.get('open');
@@ -3354,7 +3365,7 @@ loadState().catch(() => {}).finally(() => {
   if (currentUser) { const saved = readTab(); if (saved && screensFor(currentUser).has(saved)) tab = saved; }
   renderAll();
   if (currentUser) {
-    setTimeout(deliverNotifs, 600); syncPush();
+    setTimeout(deliverNotifs, 600); syncPush().then(offerPush);
     const op = new URLSearchParams(location.search).get('open');
     if (op) { history.replaceState(null, '', location.pathname); openFromUrl(`/?open=${op}`); }
   }
