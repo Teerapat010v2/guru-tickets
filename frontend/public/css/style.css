@@ -1453,3 +1453,29 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .sheet-inner:has(textarea:focus) .stick-act{display:none}
 .pushline{display:flex;align-items:center;gap:4px;font-size:.8125rem;color:var(--muted,#6b7785);padding:2px 0 8px}.pushline span:first-child{display:inline-flex;align-items:center;gap:6px}.pushline .btn.link{min-height:0;padding:2px 6px;font-size:.8125rem}
 .pushban{background:#FFF4E5;color:#9A5B00}
+/* งานที่ยังไม่อ่าน/ใหม่: จุดแดง + แถบแดงด้านซ้าย + ชื่อหนา */
+.tcard.tkun{position:relative;box-shadow:inset 4px 0 0 var(--danger,#D93025)}
+.tkun .sdot{background:var(--danger,#D93025)!important;width:12px;height:12px;box-shadow:0 0 0 4px rgba(217,48,37,.22);animation:tkpulse 1.6s ease-in-out infinite}
+@keyframes tkpulse{50%{box-shadow:0 0 0 7px rgba(217,48,37,.08)}}
+@media (prefers-reduced-motion:reduce){.tkun .sdot{animation:none}}
+.tcard.tkun .tc-t b,.trow.tkun .tr-m b{font-weight:800}
+/* ยอดเงิน/ระยะทางรายเดือน (หน้าฉัน) */
+.paycard{padding:12px}
+.paynav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.paynav b{font-size:1rem}.paynav .ibtn[disabled]{opacity:.3}
+.paysum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.paysum div{background:var(--card-2);border-radius:12px;padding:8px 4px}
+.paysum b{display:block;font-size:1.25rem;line-height:1.2}.paysum span{font-size:.75rem;color:var(--muted,#6b7785)}
+.paylist-box{margin-top:10px;max-height:240px;overflow:auto}
+.paylist{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:8px 2px;border:0;border-top:1px solid var(--line);background:none;font:inherit;text-align:left;cursor:pointer}
+.paylist b{font-size:.875rem;font-weight:600;display:block}.paylist small{display:block;font-size:.75rem;color:var(--muted,#6b7785)}
+.paynum{text-align:right;font-weight:700;font-size:.875rem;white-space:nowrap}
+
+/* หน้าฉัน (มือถือ): โปรไฟล์แถวเดียวกะทัดรัด ให้ยอดเงินและเมนูขึ้นมาอยู่ในจอแรก */
+.me-card{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:12px;row-gap:0;text-align:left;padding:12px 14px}
+.me-card .avatar,.me-card>:first-child{grid-row:1/4;width:56px!important;height:56px!important;font-size:1.25rem}
+.me-card b{margin:0;font-size:1.0625rem;font-weight:600}
+.me-card small{grid-column:2}
+.me-card .btn{grid-column:3;grid-row:1/4;margin:0;padding:0 12px;min-height:36px;font-size:.8125rem}
+.sec-h{margin:14px 4px 6px;font-size:.875rem;color:var(--text-2);font-weight:600}
+.me-card .btn{font-size:0;gap:0;padding:0 10px;min-width:40px}.me-card .btn svg{width:18px;height:18px}
