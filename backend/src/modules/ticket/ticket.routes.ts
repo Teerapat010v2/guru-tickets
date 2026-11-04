@@ -48,7 +48,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
     }
     t.siteId = b.siteId ? String(b.siteId) : null;
     try {
-      const id = await openTicketTx(me, t, desc, photos, b.route);
+      const id = await openTicketTx(me, t, desc, photos, b.route, techs.length > 0);   // มอบช่างทันที = ไม่ต้องแจ้งหัวหน้าว่ามีงานใหม่ที่ยังไม่มีคนรับ
       if (!id) return send(res, 400, { error: 'invalid_site' });
       if (techs.length) await inTx(async c => {   // มอบหมายช่างทันทีที่สร้าง: คนแรก = ช่างหลัก
         await c.query("update tickets set assignee_id = $2, status = 'assigned', version = version + 1 where id = $1", [id, techs[0].id]);
@@ -107,8 +107,10 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         const list = await validTechs(me, body.techIds, canAssignTech);
         if (!list || list.length < 2) return send(res, 400, { error: 'invalid_assignee' });
         const ok = await inTx(async c => {
+          const { rows: before } = await c.query('select assignee_id as u from tickets where id = $1 union select user_id from ticket_techs where ticket_id = $1', [id]);
           const r = await c.query("update tickets set assignee_id = $2, status = case when status = 'new' then 'assigned' else status end, version = version + 1 where id = $1 and status = $3", [id, list[0].id, t.status]);
           if (!r.rowCount) return false;
+          await notify(c, before.map(x => x.u).filter(x => x && !list.some(l => l.id === x) && x !== me.id), 'คุณไม่ได้อยู่ในงานนี้แล้ว', subj, id);   // ช่างที่ถูกถอดออกต้องรู้
           await setTechs(c, id, list.map(x => x.id));
           const names = list.map(x => x.name).join(', ');
           await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, $2, $3, $4, $5)', [id, t.status, t.status === 'new' ? 'assigned' : t.status, me.id, `มอบหมายให้ ${names}`]);
