@@ -195,3 +195,7 @@ CREATE INDEX IF NOT EXISTS dm_messages_to_idx ON dm_messages(to_user, read_at);
 CREATE INDEX IF NOT EXISTS dm_messages_pair_idx ON dm_messages(from_user, to_user, at);
 GRANT SELECT, INSERT, UPDATE, DELETE ON dm_messages TO guru_app;
 GRANT USAGE, SELECT ON SEQUENCE dm_messages_id_seq TO guru_app;
+
+-- ===== แก้: ปิด RLS ของตารางใหม่ (Supabase เปิดให้อัตโนมัติ) =====
+ALTER TABLE ticket_techs DISABLE ROW LEVEL SECURITY;
+ALTER TABLE dm_messages DISABLE ROW LEVEL SECURITY;
