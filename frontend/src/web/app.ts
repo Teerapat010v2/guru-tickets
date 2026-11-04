@@ -1475,50 +1475,8 @@ setInterval(checkReminders, 30000);
 function openCalendar() { openModal(`<div class="mh"><h3>ปฏิทินงาน</h3>${xbtn()}</div>${calHtml(plannedTickets(currentUser))}`); }
 /* หัวหน้าทีม/ผู้ดูแลสร้างงานจากปฏิทิน: ประเภท MA หรืออื่นๆ · ผู้รับผิดชอบเป็นตัวเองหรือช่าง · วันเวลาเป็นนัดทันที
    shortcut: ทำเป็นลำดับ (สร้างงาน → มอบหมาย → วางวัน) ถ้าขั้นหลังล้ม งานที่สร้างแล้วยังอยู่ ให้แก้ในหน้างาน */
-function openJobForm(date) {
-  const u = currentUser, firstCust = Object.keys(customers)[0];
-  openModal(`<div class="mh"><h3>สร้างงานในปฏิทิน</h3>${xbtn()}</div>
-    <div class="fl">ประเภทงาน <em>*</em><div class="catpick">
-      <label><input type="radio" name="jbType" value="ma" checked onchange="$('jbSvc').hidden = true"><span>งาน MA</span></label>
-      <label><input type="radio" name="jbType" value="service" onchange="$('jbSvc').hidden = false"><span>งานบริการ</span></label></div></div>
-    <label class="fl">บริษัทลูกค้า <em>*</em><select id="jbCust" onchange="$('jbSite').innerHTML=siteOptions(this.value)">${Object.values(customers).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
-    <label class="fl">สถานที่ <em>*</em><select id="jbSite">${siteOptions(firstCust)}</select></label>
-    <div id="jbSvc" hidden>
-      <div class="fl">ประเภทปัญหา <em>*</em><div class="catpick">${Object.entries(CATEGORIES).map(([k, c]) => `<label><input type="radio" name="jbCat" value="${k}"><span>${ic(c.icon, 18)}${c.label}</span></label>`).join('')}</div></div>
-      <label class="fl">หัวข้อ <em>*</em><input id="jbSubj" maxlength="120" placeholder="เช่น คอมพิวเตอร์เปิดไม่ติด"></label>
-      <label class="fl">ชั้น / ห้อง / จุด<input id="jbLoc" maxlength="100"></label>
-      <label class="fl">ความสำคัญ<select id="jbPrio">${Object.entries(PRIORITY_LABEL).map(([k, l]) => `<option value="${k}" ${k === 'medium' ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <label class="fl">รายละเอียด<textarea id="jbDesc" rows="2" maxlength="2000"></textarea></label>
-    </div>
-    <label class="fl">ผู้รับผิดชอบ<select id="jbWho"><option value="${u.id}">ตัวเอง (${esc(u.name)})</option>${assignableTechs(u).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>
-    <label class="fl">วันที่ <em>*</em><input id="jbDate" type="date" value="${date}"></label>
-    <div class="two"><label class="fl">เริ่ม <em>*</em><input id="jbFrom" type="time" value="09:00"></label><label class="fl">ถึง <em>*</em><input id="jbTo" type="time" value="12:00"></label></div>
-    <div class="err" id="jbErr" role="alert"></div>
-    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveJob()">สร้างงาน</button></div>`);
-}
-async function saveJob() {
-  const u = currentUser, svc = document.querySelector<HTMLInputElement>('input[name=jbType]:checked')?.value === 'service';
-  const cid = $('jbCust').value, sid = $('jbSite').value, who = $('jbWho').value, date = $('jbDate').value, from = $('jbFrom').value, to = $('jbTo').value;
-  const cat = document.querySelector<HTMLInputElement>('input[name=jbCat]:checked')?.value, subj = $('jbSubj').value.trim();
-  const err = !date ? 'เลือกวันที่' : !from || !to ? 'เลือกเวลาเริ่มและถึง' : to <= from ? 'เวลาถึงต้องหลังเวลาเริ่ม' : !sitesFor(u, cid).some(s => s.id === sid) ? 'กรุณาเลือกสถานที่'
-    : svc && !cat ? 'กรุณาเลือกประเภทปัญหา' : svc && !subj ? 'กรุณากรอกหัวข้อ' : '';
-  if (err) { $('jbErr').textContent = err; return; }
-  // งาน MA: หัวข้อตั้งให้จากบริษัท/สถานที่ (ตรงกับที่ระบบใช้ระบุงาน MA) · งานบริการ: กรอกเองเหมือนแจ้งปัญหาใหม่
-  const body = svc
-    ? { type: 'service', customerId: cid, siteId: sid, location: $('jbLoc').value.trim(), subject: subj, category: cat, priority: $('jbPrio').value, desc: $('jbDesc').value.trim(), photos: [] }
-    : { type: 'service', customerId: cid, siteId: sid, location: '', subject: `ตรวจเช็ก MA · ${maAuto(cid, sid)}`.slice(0, 120), category: 'other', priority: 'medium', desc: '', photos: [] };
-  let d = null;
-  try {
-    d = await api('/tickets', body);
-    if (who) await api(`/tickets/${d.id}/assign`, { assigneeId: who });
-    await api(`/tickets/${d.id}/schedule`, { date, from, to });
-  } catch (e) {
-    $('jbErr').textContent = d ? `${e.message} — งาน ${d.id} ถูกสร้างไว้แล้ว แก้วันหรือผู้รับผิดชอบได้ในหน้างาน` : e.message;
-    await loadState(); renderAll(); return;
-  }
-  await loadState();
-  closeModal(); calSel = date; calMonth = new Date(date.slice(0, 7) + '-01T00:00'); toast(`สร้างงาน ${d.id} ในปฏิทินแล้ว`); renderAll(); offerInvite(d.id);
-}
+/* ปฏิทิน: ดับเบิลคลิกวัน = ฟอร์มสร้างงานเดียวกับปุ่มสร้างงาน (ใส่วันที่ให้แล้ว) */
+function openJobForm(date) { openCreate('', '', date); }
 /* ---------- หน้า "ฉัน": โปรไฟล์ · โหมดสี · ตั้งค่า ---------- */
 function renderMe() {
   const u = currentUser;
@@ -2180,7 +2138,7 @@ async function submitCreateCustomer() {
 /* ---------- สร้างงาน (ทีมงาน) ---------- */
 const URGENCY_HELP = { low: 'ไม่เร่งด่วน', medium: 'ใช้งานได้บางส่วน', high: 'กระทบงานหลายคน', urgent: 'ใช้งานไม่ได้ทั้งหมด' };
 const siteOptions = cid => sitesFor(currentUser, cid).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
-function openCreate(mode = '', cat = '') {
+function openCreate(mode = '', cat = '', date = '') {
   const u = currentUser;
   if (!canCreateTicket(u)) return;
   if (u.role === 'customer') return openCreateCustomer(mode, cat);
@@ -2196,7 +2154,9 @@ function openCreate(mode = '', cat = '') {
     <label class="fl">ชั้น / ห้อง / จุด<input id="fLoc" placeholder="เช่น ชั้น 2 ห้องบัญชี"></label></div>
     <div class="fl">ความสำคัญ<div class="urg">${['low', 'medium', 'high', 'urgent'].map(p =>
       `<label class="u-${p}"><input type="radio" name="prio" value="${p}" ${p === 'medium' ? 'checked' : ''}><span><b>${PRIORITY_LABEL[p]}</b><small>${URGENCY_HELP[p]}</small></span></label>`).join('')}</div></div>
-    <div class="fl"><span id="fTechL">ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)</span><div class="opts compact" id="fTechs">${assignableTechs(u).map(x => `<label class="opt"><input type="checkbox" name="ftech" value="${x.id}" onchange="pickCreateTech(this)">${avatarHtml(x, 28)}<div><b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิดอยู่` : 'ว่าง'}</small></div></label>`).join('') || '<small class="hint">ยังไม่มีช่างในทีม</small>'}</div></div>
+    <div class="fl"><span id="fTechL">ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)</span><div class="opts compact" id="fTechs">${[{ ...u, name: `ตัวเอง (${u.name})` }, ...assignableTechs(u)].map(x => `<label class="opt"><input type="checkbox" name="ftech" value="${x.id}" ${date && x.id === u.id ? 'checked' : ''} onchange="pickCreateTech(this)">${avatarHtml(x, 28)}<div><b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิดอยู่` : 'ว่าง'}</small></div></label>`).join('') || '<small class="hint">ยังไม่มีช่างในทีม</small>'}</div></div>
+    <label class="fl">วันนัด${date ? ' <em>*</em>' : ' (ไม่ใส่ก็ได้ — วางแผนทีหลังได้)'}<input id="fDate" type="date" value="${date}"></label>
+    <div class="two"><label class="fl">เริ่ม<input id="fFrom" type="time" value="09:00"></label><label class="fl">ถึง<input id="fTo" type="time" value="12:00"></label></div>
     <label class="fl" for="fDesc">รายละเอียด</label>
     ${voiceBox('fDesc', 'rows="3" placeholder="อาการที่พบ เกิดตั้งแต่เมื่อไร"')}
     <div class="tools">${voiceBtn('fDesc', 'พูด')}${photoBtn('create', 'แนบรูป')}</div>
@@ -2219,11 +2179,10 @@ function pickCreateTech(el) {
 }
 async function submitCreate() {
   const u = currentUser, kind = createKind(), cat = document.querySelector<HTMLInputElement>('input[name=cat]:checked')?.value;
-  const months = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-  const subj = $('fSubj').value.trim() || (kind === 'ma' ? `ตรวจเช็ก MA ${months[new Date().getMonth()]} ${new Date().getFullYear() + 543}` : '');
+  const subj = $('fSubj').value.trim() || (kind === 'ma' ? `ตรวจเช็ก MA · ${maAuto($('fCust').value, $('fSite').value)}`.slice(0, 120) : '');
   const techIds = [...document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked')].map(x => x.value);
-  const customer = $('fCust').value, siteId = $('fSite').value;
-  const err = kind === 'service' && !cat ? 'กรุณาเลือกประเภทปัญหา' : !subj ? 'กรุณากรอกหัวข้อ' : !sitesFor(u, customer).some(s => s.id === siteId) ? 'กรุณาเลือกสถานที่' : '';
+  const customer = $('fCust').value, siteId = $('fSite').value, pDate = $('fDate').value, pFrom = $('fFrom').value, pTo = $('fTo').value;
+  const err = pDate && (!pFrom || !pTo) ? 'เลือกเวลาเริ่มและถึง' : pDate && pTo <= pFrom ? 'เวลาถึงต้องหลังเวลาเริ่ม' : kind === 'service' && !cat ? 'กรุณาเลือกประเภทปัญหา' : !subj ? 'กรุณากรอกหัวข้อ' : !sitesFor(u, customer).some(s => s.id === siteId) ? 'กรุณาเลือกสถานที่' : '';
   if (err) { $('fErr').textContent = err; return; }
   stopVoice();
   const d = await call('/tickets', { kind, techIds, customerId: customer, siteId, location: $('fLoc').value.trim(), subject: subj, category: cat || 'other',
@@ -2231,8 +2190,12 @@ async function submitCreate() {
   if (!d) return;
   clearPending('create');
   notify(dispatchers().filter(x => x !== u.id), 'งานใหม่', `${subj} — ${custName(customer)}`, d.id);
+  if (pDate) {   // วางนัดหมายในปฏิทินต่อทันที (งานสร้างแล้ว ถ้าตั้งนัดไม่สำเร็จให้แก้ในหน้างาน)
+    if (!await call(`/tickets/${d.id}/schedule`, { date: pDate, from: pFrom, to: pTo }, 'fErr')) { $('fErr').textContent = `สร้างงาน ${d.id} แล้ว แต่ตั้งนัดไม่สำเร็จ — แก้วันและเวลาได้ในหน้างาน`; return; }
+    calSel = pDate; calMonth = new Date(pDate.slice(0, 7) + '-01T00:00');
+  }
   closeModal(); toast(`สร้างงาน ${d.id} แล้ว`);
-  renderAll(); openTicket(d.id);
+  renderAll(); if (pDate && techIds.length) offerInvite(d.id); else openTicket(d.id);
 }
 
 async function addComment(id) {

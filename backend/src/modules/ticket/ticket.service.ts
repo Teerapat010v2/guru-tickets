@@ -56,7 +56,8 @@ export async function setTechs(c, ticketId: string, ids: string[]) {
 export async function validTechs(me, ids: unknown, canAssignTech) {
   const list = [...new Set((Array.isArray(ids) ? ids : []).map(String))].slice(0, MAX_TECHS);
   if (!list.length) return [];
-  const { rows } = await pool.query("select id, name, team from users where id = any($1) and role = 'technician' and removed = false", [list]);
+  // หัวหน้าทีม/ผู้ดูแลเลือกตัวเองเป็นผู้ทำงานได้ (ฟอร์มสร้างงานจากปฏิทิน)
+  const { rows } = await pool.query("select id, name, team from users where id = any($1) and (role = 'technician' or (id = $2 and role in ('team_leader', 'admin'))) and removed = false", [list, me.id]);
   if (rows.length !== list.length || !rows.every(r => canAssignTech(me, r))) return null;
   return list.map(id => rows.find(r => r.id === id));
 }
