@@ -375,7 +375,7 @@ function actionsFor(u, tk) {
   if (canAssign(u, tk)) acts.push({ label: tk.assignee ? 'ย้ายผู้รับผิดชอบ' : 'มอบหมายช่าง', short: 'มอบหมาย', fn: `openAssign('${tk.id}')`, primary: !tk.assignee, icon: 'user', manage: true });
   if (isStaff(u) && tk.status !== 'closed' && (isManager(u) || tk.assignee === u.id)) {
     const to = tk.mode === 'remote' ? 'ลงพื้นที่' : 'รีโมท';
-    acts.push({ label: `เปลี่ยนเป็น${to}`, short: to, fn: `setMode('${tk.id}', '${tk.mode === 'remote' ? 'onsite' : 'remote'}')`, primary: false, icon: tk.mode === 'remote' ? 'car' : 'globe', manage: isManager(u) });
+    acts.push({ label: `เปลี่ยนเป็น${to}`, short: `เปลี่ยนเป็น${to}`, fn: `setMode('${tk.id}', '${tk.mode === 'remote' ? 'onsite' : 'remote'}')`, primary: false, icon: tk.mode === 'remote' ? 'car' : 'globe', manage: isManager(u) });
   }
   if (canSignOff(u, tk) && u.role === 'technician') acts.push({ label: 'ให้ลูกค้าเซ็นรับงานบนเครื่องนี้', short: 'ให้ลูกค้าเซ็น', fn: `openSignOff('${tk.id}')`, primary: true, icon: 'pen' });
   if (isManager(u) && tk.status !== 'closed') acts.push({ label: 'แก้ไขรายละเอียดงาน', short: 'แก้ไข', fn: `openTicketEdit('${tk.id}')`, primary: false, icon: 'pen', manage: true });
@@ -2160,14 +2160,21 @@ function openAssign(id) {
     ${isMAJob(tk) ? '<p class="hint" style="margin:0 0 8px">งาน MA เลือกช่างได้มากกว่า 1 คน — งานจะเข้าประวัติของทุกคน</p>' : ''}
     <div class="opts">${ranked.map((x, i) => `<label class="opt"><input type="${isMAJob(tk) ? 'checkbox' : 'radio'}" name="tech" value="${x.id}" ${(tk.assignee ? techsOf(tk).includes(x.id) : i === 0) ? 'checked' : ''}>
       ${avatarHtml(x, 36)}<div><b>${esc(x.name)}</b>${i === 0 ? ' <span class="tagok">แนะนำ</span>' : ''}<small>${x.fit ? `ถนัด${CATEGORIES[cat].label} · ` : ''}${x.load ? `${x.load} งานเปิดอยู่` : 'ว่าง'}</small></div></label>`).join('') || empty('ยังไม่มีช่างในทีม', 'team')}</div>
+    <div class="fl" style="margin-top:12px">นัดหมาย (ไม่ใส่ก็ได้ — วางแผนทีหลังได้) <div class="two" style="margin-top:6px"><input id="asDate" type="date" value="${tk.plan?.date || ''}" aria-label="วันนัด"><div class="two"><input id="asFrom" type="time" value="${tk.plan?.from || '09:00'}" aria-label="เริ่ม"><input id="asTo" type="time" value="${tk.plan?.to || '12:00'}" aria-label="ถึง"></div></div></div>
+    <div class="err" id="asErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="confirmAssign('${id}')">มอบหมาย</button></div>`);
 }
 async function confirmAssign(id) {
   const tk = tickets.find(x => x.id === id), picked = [...document.querySelectorAll<HTMLInputElement>('input[name=tech]:checked')].map(x => x.value), techId = picked[0];
   if (!techId || !canAssign(currentUser, tk)) return;
-  if (!await call(`/tickets/${id}/assign`, picked.length > 1 ? { techIds: picked } : { assigneeId: techId })) return;
+  const date = $('asDate').value, from = $('asFrom').value, to = $('asTo').value;
+  if (date && (!from || !to || to <= from)) { $('asErr').textContent = 'เวลาถึงต้องหลังเวลาเริ่ม'; return; }
+  if (!await call(`/tickets/${id}/assign`, picked.length > 1 ? { techIds: picked } : { assigneeId: techId }, 'asErr')) return;
+  if (date && !await call(`/tickets/${id}/schedule`, { date, from, to }, 'asErr')) return;   // มอบหมาย + นัดในขั้นตอนเดียว
   notify([techId], `ได้รับมอบหมายงาน${tk.priority === 'urgent' ? ' · ด่วนมาก' : ''}`, `${tk.subject} — ${siteLabel(tk)}`, id);
-  closeModal(); toast(`มอบหมาย ${id} ให้ ${nameOf(techId)} แล้ว`); renderAll(); offerInvite(id);
+  if (date) calSel = date;
+  closeModal(); toast(`มอบหมาย ${id} ให้ ${picked.map(nameOf).join(', ')} แล้ว${date ? ' · นัด ' + date : ''}`); renderAll();
+  if (date) offerInvite(id);   // มีวันนัด: ส่งคำเชิญ · ไม่มีวันนัดไม่ต้องขึ้นหน้าต่างเพิ่ม (ส่งเมลแจ้งซ้ำได้จากเมนูงาน)
 }
 
 /* ---------- แจ้งปัญหา (ลูกค้า): พิมพ์ / พูด / ถ่ายรูป — ช่องเดียวจบ ---------- */
