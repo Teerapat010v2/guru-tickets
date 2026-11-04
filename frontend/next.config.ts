@@ -16,7 +16,11 @@ const nextConfig: NextConfig = {
       { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(self)" },
     ];
     if (process.env.COOKIE_SECURE === "1") h.push({ key: "Strict-Transport-Security", value: "max-age=15552000" });
-    return [{ source: "/:path*", headers: h }];
+    // ไฟล์สคริปต์/สไตล์มีเลข ?v= เปลี่ยนทุกครั้งที่แก้ (index.html) จึงเก็บในเบราว์เซอร์ได้ยาวและไม่ต้องถามเซิร์ฟเวอร์ซ้ำ (เดิมถามทุกไฟล์ทุกครั้งที่เปิดหน้า) · รูป/ไลบรารีไม่มีเลขเวอร์ชัน เก็บ 1 วัน
+    const cache = (source: string, value: string) => ({ source, headers: [{ key: "Cache-Control", value }] });
+    return [{ source: "/:path*", headers: h },
+      cache("/js/:path*", "public, max-age=31536000, immutable"), cache("/css/:path*", "public, max-age=31536000, immutable"),
+      cache("/img/:path*", "public, max-age=86400"), cache("/vendor/:path*", "public, max-age=86400")];
   },
   async rewrites() {
     const backend = process.env.BACKEND_URL || "http://localhost:4000";
