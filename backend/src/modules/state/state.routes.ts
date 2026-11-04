@@ -31,11 +31,13 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const proofColP = early(schemaHas('project_tasks', 'proof')), mailGateP = early(schemaHas('reports', 'mailed_at'));
     const tksP = early(pool.query(`
       select t.* from tickets t
-      where ($1 = 'all') or ($1 = 'technician' and t.assignee_id = $2) or ($1 = 'customer' and t.customer_id = $3)
+      where to_jsonb(t)->>'deleted_at' is null   -- งาน/บริษัทที่อยู่ในถังขยะไม่แสดง
+        and not exists (select 1 from customers c where c.id = t.customer_id and to_jsonb(c)->>'deleted_at' is not null)
+        and (($1 = 'all') or ($1 = 'technician' and t.assignee_id = $2) or ($1 = 'customer' and t.customer_id = $3))
       order by t.created_at desc`, [scopeOf(me), me.id, me.customer_id]));
     const usP = early(pool.query('select id, name, role, team, phone, email, customer_id, site_id, approver, skills, removed, to_jsonb(users)->>\'nickname\' as nickname, (to_jsonb(users)->>\'line_user_id\') is not null as line_linked from users order by name'));
-    const csP = early(pool.query("select id, name, contract, contact, phone, email, to_jsonb(customers)->>'eng_name' as eng_name, to_jsonb(customers)->>'website' as website, to_jsonb(customers)->>'onsite_fee' as onsite_fee from customers order by name"));
-    const ssP = early(pool.query("select id, customer_id, name, address, contact, phone, lat, lng, to_jsonb(sites)->>'map_url' as map_url from sites order by id"));
+    const csP = early(pool.query("select id, name, contract, contact, phone, email, to_jsonb(customers)->>'eng_name' as eng_name, to_jsonb(customers)->>'website' as website, to_jsonb(customers)->>'onsite_fee' as onsite_fee from customers where to_jsonb(customers)->>'deleted_at' is null order by name"));
+    const ssP = early(pool.query("select id, customer_id, name, address, contact, phone, lat, lng, to_jsonb(s)->>'map_url' as map_url from sites s where not exists (select 1 from customers c where c.id = s.customer_id and to_jsonb(c)->>'deleted_at' is not null) order by id"));
     const notesP = early(pool.query('select id, title, body, ticket_id, go, read, at from notifications where to_user = $1 order by at desc limit 100', [me.id]));
     // บันทึกตรวจสอบ: หัวหน้าทีม/ผู้ดูแลเท่านั้น (ล่าสุด 300 รายการ)
     const auditP = early(isManager(me) ? pool.query('select at, actor_name as actor, role, action, detail from audit_log order by at desc, id desc limit 300') : Promise.resolve(none));
@@ -44,7 +46,8 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const pjsP = early(proofColP.then(proofCol => pool.query(`select p.id, p.name, p.category, p.customer_id, p.site_id, p.owner_id, to_char(p.due, 'YYYY-MM-DD') as due, p.created_at,
                          coalesce(json_agg(json_build_object('id', t.id, 'text', t.text, 'done', t.done, 'proof', ${proofCol ? 't.proof' : 'null'}) order by t.position, t.id) filter (where t.id is not null), '[]') as tasks
                   from projects p left join project_tasks t on t.project_id = p.id
-                  where $1 = 'all' or ($1 = 'technician' and p.owner_id = $2) or ($1 = 'customer' and p.customer_id = $3)
+                  where not exists (select 1 from customers c where c.id = p.customer_id and to_jsonb(c)->>'deleted_at' is not null)
+                    and ($1 = 'all' or ($1 = 'technician' and p.owner_id = $2) or ($1 = 'customer' and p.customer_id = $3))
                   group by p.id order by p.due, p.id`, [scopeOf(me), me.id, me.customer_id])));
     // พาร์ทเนอร์ (ผู้นำงานมาให้): ผู้ดูแล/หัวหน้าทีมเท่านั้น · ตารางมาจาก migration 009 (ยังไม่รัน = รายการว่าง)
     const partnersP = early(isManager(me) ? tolerant(pool.query('select id, name, contact, phone, email, note from partners where not removed order by name'), none) : Promise.resolve(none));

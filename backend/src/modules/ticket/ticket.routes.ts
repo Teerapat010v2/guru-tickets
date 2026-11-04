@@ -8,6 +8,8 @@ import { send, PHOTO_BODY, readJson } from '../../common/http.ts';
 import { currentUser, visibleTicket } from '../../common/session.ts';
 import { validPng, parsePhotos, savePhotos } from '../photo/photo.service.ts';
 import { notify, dispatchers, byRole, companyUsers } from '../notification/notification.service.ts';
+import { schemaHas } from '../../common/schema.ts';
+import { purgeTicket } from '../trash/trash.service.ts';
 import { openTicketTx, reMail, senderOf, reportRecipients } from './ticket.service.ts';
 
 export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
@@ -258,16 +260,17 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       return send(res, 200, { ok: true });
     }
     if (action === 'delete') {
-      // ลบงานถาวร: หัวหน้าทีม/ผู้ดูแล และเฉพาะงานที่ยังไม่มีใบรายงาน (ใบรายงาน/ลายเซ็นเป็นหลักฐานที่ส่งลูกค้าแล้ว) · เก็บร่องรอยไว้ใน audit
+      // ลบงาน: หัวหน้าทีม/ผู้ดูแล · ย้ายเข้าถังขยะ (กู้คืนได้ 30 วัน แล้วระบบลบถาวรเอง) · งานที่มีใบรายงานก็ลบได้ แต่ต้องกู้ได้
+      // ถ้ายังไม่ได้รัน migration 018 = ลบถาวรเหมือนเดิม และห้ามลบงานที่มีใบรายงาน
       if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
       const { rows: [x] } = await pool.query('select t.subject, c.name as customer, exists(select 1 from reports r where r.ticket_id = t.id) as has_report from tickets t join customers c on c.id = t.customer_id where t.id = $1', [id]);
-      if (x.has_report) return send(res, 409, { error: 'has_report' });
+      if (!x) return send(res, 404, { error: 'not_found' });
+      const bin = await schemaHas('tickets', 'deleted_at');
+      if (!bin && x.has_report) return send(res, 409, { error: 'has_report' });
       await inTx(async c => {
-        for (const tbl of ['ratings', 'signoffs', 'comments', 'worklogs', 'ticket_history', 'notifications']) await c.query(`delete from ${tbl} where ticket_id = $1`, [id]);
-        await c.query('delete from photos where id like $1', [`${id}:%`]);
-        await c.query('update ma_runs set ticket_id = null where ticket_id = $1', [id]);   // ยังจดว่าเดือนนี้สร้างงาน MA ไปแล้ว ระบบจะไม่สร้างซ้ำเอง
-        await c.query('delete from tickets where id = $1', [id]);
-        await audit(c, me, `ลบงาน ${id}`, `${x.subject} · ${x.customer}`);
+        if (bin) await c.query('update tickets set deleted_at = now() where id = $1', [id]);
+        else await purgeTicket(c, id);
+        await audit(c, me, `ลบงาน ${id}${bin ? ' (ย้ายเข้าถังขยะ)' : ''}`, `${x.subject} · ${x.customer}`);
         if (t.assignee_id && t.assignee_id !== me.id) await notify(c, [t.assignee_id], 'งานถูกลบ', x.subject);
       });
       return send(res, 200, { ok: true });

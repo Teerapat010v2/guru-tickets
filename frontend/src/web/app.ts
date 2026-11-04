@@ -385,7 +385,7 @@ function actionsFor(u, tk) {
     const icon = to === 'pending' ? 'pause' : to === 'resolved' ? 'doc' : forward ? 'check' : 'undo';
     acts.push({ label: actionLabel(tk, to), short: to === 'resolved' ? 'ทำเสร็จ' : actionLabel(tk, to), fn: `requestTransition('${tk.id}','${to}')`, primary: forward, icon });
   });
-  if (isManager(u) && !tk.report) acts.push({ label: 'ลบงาน', short: 'ลบ', fn: `openTicketDelete('${tk.id}')`, primary: false, icon: 'trash', manage: true });
+  if (isManager(u)) acts.push({ label: 'ลบงาน', short: 'ลบ', fn: `openTicketDelete('${tk.id}')`, primary: false, icon: 'trash', manage: true });
   return acts;
 }
 function quickFor(u, tk) {
@@ -1477,7 +1477,8 @@ function renderMe() {
     ${canSeeMissions(u) ? row('pin', 'ติดตามช่างภาคสนาม', "goTab('mission')") : ''}
     ${row('building', 'บริษัทลูกค้าและสถานที่', "goTab('partners')")}
     ${row('chart', 'สรุปผล', "rpt.view='summary';goTab('reports')")}
-    ${row('shield', 'บันทึกตรวจสอบ', "rpt.view='audit';goTab('reports')")}</div>` : ''}
+    ${row('shield', 'บันทึกตรวจสอบ', "rpt.view='audit';goTab('reports')")}
+    ${row('trash', 'ถังขยะ', 'openTrash()', 'กู้คืนบริษัทและงานที่ลบ · ลบถาวรเองใน 30 วัน')}</div>` : ''}
   <div class="sgroup"><h4>บัญชี</h4>${row('lock', 'เปลี่ยนรหัสผ่าน', 'openPassword()')}${row('logout', 'ออกจากระบบ', 'logout()')}</div>
   <p class="about">${footLogo}</p>`;
 }
@@ -1991,15 +1992,55 @@ async function saveTicketEdit(id) {
 }
 function openTicketDelete(id) {
   const tk = tickets.find(x => x.id === id);
-  if (!tk || !isManager(currentUser) || tk.report) return;
+  if (!tk || !isManager(currentUser)) return;
   openModal(`<div class="mh"><h3>ลบ ${tk.id}?</h3>${xbtn()}</div>
-    <p class="hint" style="margin:0">${esc(tk.subject)}<br>ลบถาวร: ข้อความแชท ประวัติ รูป และ Work log ของงานนี้จะหายไปทั้งหมด ย้อนกลับไม่ได้ (บันทึกการลบเก็บไว้ในบันทึกตรวจสอบ)${isMAJob(tk) ? '<br><b>งาน MA: เดือนนี้ระบบจะไม่สร้างงานนี้ใหม่เอง</b>' : ''}${tk.assignee ? `<br>ช่าง ${esc(nameOf(tk.assignee))} จะได้รับแจ้งว่างานถูกลบ` : ''}</p>
+    <p class="hint" style="margin:0">${esc(tk.subject)}<br>ย้ายเข้าถังขยะ: งานจะหายจากรายการ แต่กู้คืนได้ภายใน 30 วัน (ครบแล้วระบบลบถาวรเอง ทั้งแชท ประวัติ รูป ใบรายงาน)${tk.report ? '<br><b>งานนี้มีใบรายงานแล้ว</b>' : ''}${isMAJob(tk) ? '<br><b>งาน MA: เดือนนี้ระบบจะไม่สร้างงานนี้ใหม่เอง</b>' : ''}${tk.assignee ? `<br>ช่าง ${esc(nameOf(tk.assignee))} จะได้รับแจ้งว่างานถูกลบ` : ''}</p>
     <div class="err" id="tdErr" role="alert"></div>
-    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn ghost-red" onclick="confirmTicketDelete('${id}')">${ic('trash', 16, 2)}ลบงานถาวร</button></div>`);
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn ghost-red" onclick="confirmTicketDelete('${id}')">${ic('trash', 16, 2)}ย้ายเข้าถังขยะ</button></div>`);
 }
 async function confirmTicketDelete(id) {
   if (!await call(`/tickets/${id}/delete`, {}, 'tdErr')) return;
-  closeModal(); closeSheet(); toast(`ลบงาน ${id} แล้ว`); renderAll();
+  closeModal(); closeSheet(); toast(`ย้ายงาน ${id} เข้าถังขยะแล้ว`); renderAll();
+}
+function openCompanyDelete(id) {
+  const c = customers[id];
+  if (!c || !canManagePartners(currentUser)) return;
+  const n = tickets.filter(t => t.customer === id).length, staffN = Object.values(users).filter(x => x.customer === id && !x.removed).length;
+  openModal(`<div class="mh"><h3>ลบบริษัท ${esc(c.name)}?</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0">ย้ายเข้าถังขยะ: บริษัทนี้ สถานที่ ${c.sites.length} แห่ง งาน ${n} งาน และโปรเจกต์/อุปกรณ์/ตาราง MA จะหายจากระบบ${staffN ? `<br>บัญชีพนักงานลูกค้า ${staffN} คนจะเข้าระบบไม่ได้จนกว่าจะกู้คืน` : ''}<br><b>กู้คืนได้ภายใน 30 วัน</b> หลังจากนั้นระบบลบถาวรเอง</p>
+    <div class="err" id="cdErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn ghost-red" onclick="confirmCompanyDelete('${id}')">${ic('trash', 16, 2)}ย้ายเข้าถังขยะ</button></div>`);
+}
+async function confirmCompanyDelete(id) {
+  const name = customers[id]?.name;
+  if (!await call(`/trash/customers/${id}/trash`, {}, 'cdErr')) return;
+  closeModal(); closeSheet(); toast(`ย้าย ${name} เข้าถังขยะแล้ว`); renderAll();
+}
+/* ถังขยะ: บริษัทและงานที่ลบ — กู้คืนได้ · ผู้ดูแลลบถาวรทันทีได้ (พิมพ์ชื่อยืนยัน) · ครบ 30 วันระบบลบเอง */
+async function openTrash() {
+  if (!isManager(currentUser)) return;
+  let d;
+  try { d = await api('/trash'); } catch (e) { toast(e.message); return; }
+  const item = (kind, x, title, sub) => `<div class="srow static trash-row"><span><b>${esc(title)}</b><small>${esc(sub)} · เหลือ ${x.days_left} วัน</small></span>
+      <button class="btn sm" onclick="restoreTrash('${kind}','${esc(x.id)}')">กู้คืน</button>${currentUser.role === 'admin' ? `<button class="btn sm ghost-red" onclick="openTrashPurge('${kind}','${esc(x.id)}')">${ic('trash', 15, 2)}ลบถาวร</button>` : ''}</div>`;
+  const rows = d.customers.map(x => item('customers', x, x.name, `บริษัท · ${x.tickets} งาน`)).concat(d.tickets.map(x => item('tickets', x, `${x.id} ${x.subject}`, `งาน · ${x.customer}`)));
+  openModal(`<div class="mh"><h3>ถังขยะ</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 8px">ของที่ลบจะอยู่ที่นี่ ${d.days} วัน แล้วระบบลบถาวรเอง</p>
+    <div class="err" id="trErr" role="alert"></div>${rows.join('') || empty('ถังขยะว่าง', 'trash')}`);
+}
+async function restoreTrash(kind, id) {
+  if (!await call(`/trash/${kind}/${id}/restore`, {}, 'trErr')) return;
+  closeModal(); toast('กู้คืนแล้ว'); renderAll();
+}
+function openTrashPurge(kind, id) {
+  openModal(`<div class="mh"><h3>ลบถาวร?</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 8px">ลบทันที ย้อนกลับไม่ได้ · พิมพ์${kind === 'customers' ? 'ชื่อบริษัท' : 'หัวข้องาน'}ให้ตรงเพื่อยืนยัน</p>
+    <input id="tpConf" autocomplete="off"><div class="err" id="tpErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="openTrash()">ยกเลิก</button><button class="btn ghost-red" onclick="confirmTrashPurge('${kind}','${esc(id)}')">${ic('trash', 16, 2)}ลบถาวร</button></div>`);
+}
+async function confirmTrashPurge(kind, id) {
+  if (!await call(`/trash/${kind}/${id}/purge`, { confirm: $('tpConf').value.trim() }, 'tpErr')) return;
+  toast('ลบถาวรแล้ว'); openTrash();
 }
 function openAssign(id) {
   const tk = tickets.find(x => x.id === id);
@@ -2989,7 +3030,7 @@ function partnerSheet(id) {
   const histMA = tks.filter(isMAJob), histSvc = tks.filter(t => !isMAJob(t)), histTabNow = histTab === 'svc' ? 'svc' : 'ma';
   const histBody = `<div class="tbar tk-tabs">${textTabs([['ma', 'งาน MA', histMA.length], ['svc', 'แจ้งเหตุ', histSvc.length]], histTabNow, 'setHistTab')}</div>${(histTabNow === 'svc' ? histSvc : histMA).length ? list(histTabNow === 'svc' ? histSvc : histMA) : empty(histTabNow === 'svc' ? 'ยังไม่มีงานแจ้งเหตุ' : 'ยังไม่มีงาน MA', 'list')}`;
   const info = `<div class="card">
-      <div class="badges"><span class="tag">${CONTRACT_LABEL[c.contract] || '-'}</span><span class="sp"></span>${manage ? `<button class="btn sm" onclick="openPartnerForm('${id}')">${ic('pen', 15, 2)}แก้ไข</button>` : ''}</div>
+      <div class="badges"><span class="tag">${CONTRACT_LABEL[c.contract] || '-'}</span><span class="sp"></span>${manage ? `<button class="btn sm" onclick="openPartnerForm('${id}')">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm ghost-red" onclick="openCompanyDelete('${id}')">${ic('trash', 15, 2)}ลบ</button>` : ''}</div>
       <h3 class="tk-title">${esc(c.name)}</h3>
       <dl class="facts"><dt>รหัสบริษัท</dt><dd><b class="mono">${esc(id)}</b> <button class="btn link sm" onclick="copyCode('${esc(id)}')">คัดลอก</button></dd>
         <dt>ผู้ติดต่อหลัก</dt><dd>${esc(c.contact || '-')}</dd>

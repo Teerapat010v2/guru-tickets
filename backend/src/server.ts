@@ -20,10 +20,11 @@ import { projectRoutes } from './modules/project/project.routes.ts';
 import { joinRoutes } from './modules/join/join.routes.ts';
 import { helperRoutes } from './modules/helper/helper.routes.ts';
 import { mailRoutes } from './modules/mail/mail.routes.ts';
+import { trashRoutes } from './modules/trash/trash.routes.ts';
 import { pushRoutes } from './modules/push/push.routes.ts';
 
 // ลำดับไม่มีผล: แต่ละบล็อกจับคู่ method + path ของตัวเอง ไม่ซ้อนกัน
-const routes = [systemRoutes, authRoutes, lineRoutes, stateRoutes, ticketRoutes, maRoutes, userRoutes, assetRoutes, partnerRoutes, customerRoutes, photoRoutes, notificationRoutes, projectRoutes, joinRoutes, helperRoutes, mailRoutes, pushRoutes];
+const routes = [systemRoutes, authRoutes, lineRoutes, stateRoutes, ticketRoutes, maRoutes, userRoutes, assetRoutes, partnerRoutes, customerRoutes, photoRoutes, notificationRoutes, projectRoutes, joinRoutes, helperRoutes, mailRoutes, pushRoutes, trashRoutes];
 
 http.createServer(async (req, res) => {
   if (req.method === 'POST') res.on('finish', () => { if (res.statusCode < 300) bumpRev(); });

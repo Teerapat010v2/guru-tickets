@@ -1436,3 +1436,4 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 /* (รวมกฎ .tiles.compact ที่เจาะจงกว่า และเงาของการ์ดในจอกว้าง) ทางลัดไม่มีพื้นหลังและเงา */
 .tile,.tiles.compact .tile,.mcard{background:transparent;box-shadow:none}
 .tile:hover,.tiles.compact .tile:hover,.mcard:hover{background:var(--card-2)}
+.trash-row{gap:8px;flex-wrap:wrap}.trash-row>span{flex:1;min-width:0}.trash-row small{display:block}

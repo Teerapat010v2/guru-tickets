@@ -163,3 +163,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON push_subscriptions, push_config TO guru_
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS eng_name text;
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS website text;
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS onsite_fee integer;
+
+-- ===== 018_trash.sql =====
+-- 018: ถังขยะ — บริษัทลูกค้าและงานที่ลบจะถูกซ่อนไว้ (deleted_at) กู้คืนได้ และระบบลบถาวรเองเมื่อครบ 30 วัน · รันด้วยบัญชี postgres รันซ้ำได้
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+ALTER TABLE tickets   ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+CREATE INDEX IF NOT EXISTS customers_deleted_idx ON customers(deleted_at) WHERE deleted_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS tickets_deleted_idx   ON tickets(deleted_at)   WHERE deleted_at IS NOT NULL;

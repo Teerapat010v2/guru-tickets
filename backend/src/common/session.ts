@@ -20,7 +20,9 @@ export async function currentUser(req) {
 export async function visibleTicket(me, id) {
   const { rows: [t] } = await pool.query(
     `select t.id, t.status, t.assignee_id, t.customer_id from tickets t
-     where t.id = $1 and (($2 = 'all')
+     where t.id = $1 and to_jsonb(t)->>'deleted_at' is null
+        and not exists (select 1 from customers c where c.id = t.customer_id and to_jsonb(c)->>'deleted_at' is not null)   -- งาน/บริษัทในถังขยะ = ไม่มีสิทธิ์เห็น
+        and (($2 = 'all')
         or ($2 = 'technician' and t.assignee_id = $3)
         or ($2 = 'customer' and t.customer_id = $4))`, [id, scopeOf(me), me.id, me.customer_id]);
   return t ?? null;

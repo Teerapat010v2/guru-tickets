@@ -1,3 +1,4 @@
+import { purgeExpired } from '../trash/trash.service.ts';
 import { monthKey, dueDateThisMonth, isDue } from './ma-schedule.ts';
 import { pool, audit, inTx } from '../../database/pool.ts';
 import { bumpRev } from '../../common/rev.ts';
@@ -9,7 +10,7 @@ import { notify, dispatchers, companyUsers } from '../notification/notification.
 // onlyId: สร้างงานของเดือนนี้ให้ตารางนั้นทันที (แม้ยังไม่ถึงวันที่กำหนด) — ใช้ตอนบันทึกตารางพร้อมช่าง
 export async function runMaSchedules(now = new Date(), onlyId = null) {
   let rows;
-  try { rows = (await pool.query('select s.*, c.name as cname, st.name as sname from ma_schedules s join customers c on c.id = s.customer_id left join sites st on st.id = s.site_id where s.active and ($1::bigint is null or s.id = $1)', [onlyId])).rows; }
+  try { rows = (await pool.query(`select s.*, c.name as cname, st.name as sname from ma_schedules s join customers c on c.id = s.customer_id left join sites st on st.id = s.site_id where s.active and to_jsonb(c)->>'deleted_at' is null and ($1::bigint is null or s.id = $1)`, [onlyId])).rows; }
   catch (err) { if (err.code !== '42P01') console.error('ma:', err.message); return 0; }
   const ym = monthKey(now), months = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   const hasPlan = (await pool.query("select 1 from information_schema.columns where table_name = 'tickets' and column_name = 'planned_on'")).rowCount > 0;
@@ -71,6 +72,8 @@ export async function runReminders() {
 }
 
 export function startJobs() {
+  const purge = () => purgeExpired().then(r => { if (r.tickets || r.customers) console.log('ถังขยะ: ลบถาวร', r); }).catch(err => console.error('trash:', err.message));
+  setTimeout(purge, 30000); setInterval(purge, 3600000);
   setTimeout(() => runMaSchedules().catch(err => console.error('ma:', err.message)), 15000);
   setInterval(() => runMaSchedules().catch(err => console.error('ma:', err.message)), 3600000);
   setInterval(() => runReminders().catch(err => console.error('remind:', err.message)), 3600000);
