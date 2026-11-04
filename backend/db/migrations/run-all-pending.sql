@@ -170,3 +170,13 @@ ALTER TABLE customers ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
 ALTER TABLE tickets   ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
 CREATE INDEX IF NOT EXISTS customers_deleted_idx ON customers(deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS tickets_deleted_idx   ON tickets(deleted_at)   WHERE deleted_at IS NOT NULL;
+
+-- ===== 019_ticket_techs.sql =====
+-- 019: งานหนึ่งงานมีช่างได้หลายคน (งาน MA ไปด้วยกัน) — ช่างทุกคนในงานรวมช่างหลัก (tickets.assignee_id) · รันด้วยบัญชี postgres รันซ้ำได้
+CREATE TABLE IF NOT EXISTS ticket_techs (
+  ticket_id text NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  user_id   text NOT NULL REFERENCES users(id),
+  PRIMARY KEY (ticket_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS ticket_techs_user_idx ON ticket_techs(user_id);
+GRANT SELECT, INSERT, UPDATE, DELETE ON ticket_techs TO guru_app;

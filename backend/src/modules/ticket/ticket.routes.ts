@@ -10,7 +10,7 @@ import { validPng, parsePhotos, savePhotos } from '../photo/photo.service.ts';
 import { notify, dispatchers, byRole, companyUsers } from '../notification/notification.service.ts';
 import { schemaHas } from '../../common/schema.ts';
 import { purgeTicket } from '../trash/trash.service.ts';
-import { openTicketTx, reMail, senderOf, reportRecipients } from './ticket.service.ts';
+import { openTicketTx, reMail, senderOf, reportRecipients, setTechs, validTechs } from './ticket.service.ts';
 
 export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   if (req.method === 'POST' && req.url === '/api/tickets') {
@@ -23,7 +23,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
     const photos = parsePhotos(b.photos);
     if (desc.length > 2000) return send(res, 400, { error: 'invalid_text' });
     if (!photos) return send(res, 400, { error: 'invalid_photo' });
-    let t;
+    let t, techs: any[] = [];
     if (me.role === 'customer') {
       // ลูกค้าเล่าปัญหาช่องเดียว: บรรทัดแรกเป็นหัวข้อ ทีมงานแก้หมวดทีหลังได้ · ร้องเรียนให้ความสำคัญสูงเสมอ
       // แนบรูปอย่างเดียวได้ (ไม่ต้องพิมพ์)
@@ -34,16 +34,31 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         subject: first.length > 60 ? `${first.slice(0, 57)}…` : first,
         priority: type === 'complaint' ? 'high' : b.urgent === true ? 'urgent' : 'medium' };
     } else {
+      // ฟอร์มเดียว เลือกชนิดงานก่อน: งาน MA (ชื่อขึ้นต้น "ตรวจเช็ก MA" · ไม่ต้องเลือกประเภทปัญหา · มอบช่างได้หลายคน) หรืองานบริการ (ช่างคนเดียว)
+      const ma = b.kind === 'ma';
       t = { type, customerId: String(b.customerId ?? ''), location: String(b.location ?? '').trim().slice(0, 100) || null,
-        category: String(b.category ?? ''), subject: String(b.subject ?? '').trim(), priority: String(b.priority ?? '') };
+        category: ma ? 'other' : String(b.category ?? ''), subject: String(b.subject ?? '').trim(), priority: String(b.priority ?? '') };
+      if (ma && !/^ตรวจเช็ก MA/.test(t.subject)) t.subject = `ตรวจเช็ก MA · ${t.subject}`.replace(/ · $/, '');
       if (!t.subject || t.subject.length > 120) return send(res, 400, { error: 'invalid_subject' });
       if (!CATEGORIES.includes(t.category)) return send(res, 400, { error: 'invalid_category' });
       if (!PRIORITIES.includes(t.priority)) return send(res, 400, { error: 'invalid_priority' });
+      techs = await validTechs(me, ma ? b.techIds : (Array.isArray(b.techIds) ? b.techIds.slice(0, 1) : []), canAssignTech);
+      if (!techs) return send(res, 400, { error: 'invalid_assignee' });
+      if (techs.length > 1 && !(await schemaHas('ticket_techs', 'user_id'))) return send(res, 400, { error: 'migration_needed' });
     }
     t.siteId = b.siteId ? String(b.siteId) : null;
     try {
       const id = await openTicketTx(me, t, desc, photos, b.route);
-      return id ? send(res, 200, { id }) : send(res, 400, { error: 'invalid_site' });
+      if (!id) return send(res, 400, { error: 'invalid_site' });
+      if (techs.length) await inTx(async c => {   // มอบหมายช่างทันทีที่สร้าง: คนแรก = ช่างหลัก
+        await c.query("update tickets set assignee_id = $2, status = 'assigned', version = version + 1 where id = $1", [id, techs[0].id]);
+        await setTechs(c, id, techs.map(x => x.id));
+        const names = techs.map(x => x.name).join(', ');
+        await c.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, 'new', 'assigned', $2, $3)", [id, me.id, `มอบหมายให้ ${names}`]);
+        await audit(c, me, `มอบหมาย ${id}`, `→ ${names}`);
+        await notify(c, techs.map(x => x.id).filter(x => x !== me.id), `ได้รับมอบหมาย${/^ตรวจเช็ก MA/.test(t.subject) ? ' MA' : 'งาน'}แล้ว`, t.subject, id);
+      });
+      return send(res, 200, { id });
     } catch (err) {
       if (err.code === '23503') return send(res, 400, { error: 'invalid_company' });   // บริษัทไม่มีอยู่จริง
       throw err;
@@ -85,7 +100,25 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
     if (action === 'assign') {
       if (!canAssign(me, t)) return send(res, 403, { error: 'forbidden' });
       // หัวหน้าทีม/ผู้ดูแลรับงานเองได้ (สร้างงานในปฏิทินให้ตัวเอง) · ที่เหลือต้องเป็นช่าง
-      const aid = String(body.assigneeId ?? ''), self = isManager(me) && aid === me.id;
+      if (Array.isArray(body.techIds) && body.techIds.length > 1) {   // งาน MA ไปหลายคน
+        const subj = (await pool.query('select subject from tickets where id = $1', [id])).rows[0]?.subject ?? '';
+        if (!/^ตรวจเช็ก MA/.test(subj)) return send(res, 400, { error: 'invalid_assignee' });
+        if (!(await schemaHas('ticket_techs', 'user_id'))) return send(res, 400, { error: 'migration_needed' });
+        const list = await validTechs(me, body.techIds, canAssignTech);
+        if (!list || list.length < 2) return send(res, 400, { error: 'invalid_assignee' });
+        const ok = await inTx(async c => {
+          const r = await c.query("update tickets set assignee_id = $2, status = case when status = 'new' then 'assigned' else status end, version = version + 1 where id = $1 and status = $3", [id, list[0].id, t.status]);
+          if (!r.rowCount) return false;
+          await setTechs(c, id, list.map(x => x.id));
+          const names = list.map(x => x.name).join(', ');
+          await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, $2, $3, $4, $5)', [id, t.status, t.status === 'new' ? 'assigned' : t.status, me.id, `มอบหมายให้ ${names}`]);
+          await audit(c, me, `มอบหมาย ${id}`, `→ ${names}`);
+          await notify(c, list.map(x => x.id).filter(x => x !== me.id), 'ได้รับมอบหมาย MA แล้ว', subj, id);
+          return true;
+        });
+        return ok ? send(res, 200, { ok: true }) : send(res, 409, { error: 'status_changed' });
+      }
+      const aid = String(body.assigneeId ?? (Array.isArray(body.techIds) ? body.techIds[0] : '') ?? ''), self = isManager(me) && aid === me.id;
       const { rows: [tech] } = await pool.query(
         "select id, name, team from users where id = $1 and (role = 'technician' or $2::boolean) and removed = false", [aid, self]);
       if (!tech || !(self || canAssignTech(me, tech))) return send(res, 400, { error: 'invalid_assignee' });
@@ -94,6 +127,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
           "update tickets set assignee_id = $2, status = case when status = 'new' then 'assigned' else status end, version = version + 1 where id = $1 and status = $3",
           [id, tech.id, t.status]);
         if (r.rowCount === 0) return false;
+        await setTechs(c, id, [tech.id]);   // มอบหมายใหม่เป็นคนเดียว = ล้างรายชื่อช่างเดิม
         await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, $2, $3, $4, $5)',
           [id, t.status, t.status === 'new' ? 'assigned' : t.status, me.id, `มอบหมายให้ ${tech.name}`]);
         await audit(c, me, `มอบหมาย ${id}`, `→ ${tech.name}`);

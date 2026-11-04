@@ -610,7 +610,7 @@ function homeLead(u) {
       + fold('l-noplan', 'ยังไม่มีวันนัด', np.length ? `<div class="card">${np.slice(0, 10).map(x => `<button class="trow" onclick="openTicket('${x.id}')"><div class="tr-m"><b>${esc(x.subject)}</b><small>${TYPE_LABEL[typeOf(x)]} · ${esc(custName(x.customer))} · ${x.assignee ? esc(shortOf(x.assignee)) : 'ยังไม่มอบหมาย'}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>` : '<p class="hint" style="margin:0">ทุกงานที่เปิดอยู่มีวันนัดแล้ว</p>', { count: np.length, open: np.length > 0 }); })()
   + maMonthFold('l-ma')
   + fold('l-load', 'ภาระงานของช่าง', `<div class="card">${techs.map(x => {
-      const mine = tickets.filter(t => t.assignee === x.id && isOpen(t)), n = mine.length;
+      const mine = tickets.filter(t => techsOf(t).includes(x.id) && isOpen(t)), n = mine.length;
       return `<div class="load"><div class="lname"><b>${esc(x.name)}</b><small>${n} งานเปิด${mine.some(t => t.priority === 'urgent') ? ' · <em class="prio-urgent">มีงานด่วน</em>' : ''}</small></div>
         <div class="lbar"><i style="width:${Math.min(100, n * 25)}%" class="${n >= 3 ? 'hi' : ''}"></i></div></div>`; }).join('')}</div>`, { open: false, count: techs.length }) + '</div>';
 }
@@ -1044,8 +1044,23 @@ async function doLogin() {
 
 /* ---------- ทีมช่าง: โปรไฟล์ · ความถนัด · เพิ่ม/ลบ (หัวหน้า/แอดมิน) ---------- */
 const techs = () => Object.values(users).filter(u => u.role === 'technician' && !u.removed);
-const techLoad = id => tickets.filter(t => t.assignee === id && isOpen(t)).length;
-const techStats = id => { const done = tickets.filter(t => t.report?.by === id); return { open: techLoad(id), done: done.length, avg: avgRating(done) }; };
+/* งานหนึ่งงานมีช่างได้หลายคน (งาน MA ไปด้วยกัน) — งานเข้าประวัติ ยอดเงิน และระยะทางของช่างทุกคนในงาน */
+const techsOf = tk => tk.techs?.length ? tk.techs : tk.assignee ? [tk.assignee] : [];
+const techLoad = id => tickets.filter(t => techsOf(t).includes(id) && isOpen(t)).length;
+const techStats = id => { const done = tickets.filter(t => t.report && (t.report.by === id || techsOf(t).includes(id))); return { open: techLoad(id), done: done.length, avg: avgRating(done) }; };
+/* ยอดเดือนของช่าง: งานที่ออกใบรายงานในเดือนนั้น · เบี้ยเลี้ยง = ค่า On-site ของบริษัท ต่อครั้งที่ไปหน้างาน (ช่างทุกคนในงานได้เต็มจำนวน) · ระยะทาง = กม. ในใบรายงาน (ทุกคนนับเท่ากัน) */
+const ymOf = d => new Date(d).toLocaleDateString('sv').slice(0, 7);
+function techMonth(id, ym) {
+  const jobs = tickets.filter(t => t.report && ymOf(t.report.at) === ym && (techsOf(t).includes(id) || (!techsOf(t).length && t.report.by === id)));
+  const onsite = jobs.filter(t => t.mode !== 'remote');
+  return { jobs, visits: onsite.length, fee: onsite.reduce((a, t) => a + (customers[t.customer]?.onsiteFee || 0), 0), km: jobs.reduce((a, t) => a + (t.report.km || 0), 0) };
+}
+function techMonthCard(id) {
+  const d = new Date(), ym = [0, 1].map(i => { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); return x.toLocaleDateString('sv').slice(0, 7); });
+  const row = ym2 => { const m = techMonth(id, ym2), [y, mo] = ym2.split('-'), label = new Date(+y, +mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' });
+    return `<div class="kpis in-sheet"><div class="kpi wide"><span>${label}</span></div><div class="kpi"><b>${m.jobs.length}</b><span>งานที่ทำ</span></div><div class="kpi"><b>${num(m.fee)}</b><span>บาท (เบี้ยเลี้ยง)</span></div><div class="kpi"><b>${num(m.km)}</b><span>กม.</span></div></div>`; };
+  return `<div class="card">${ym.map(row).join('')}<p class="hint" style="margin:6px 0 0">เบี้ยเลี้ยงนับเฉพาะงานที่ไปหน้างานและออกใบรายงานแล้ว ตามค่า On-site ของแต่ละบริษัท</p></div>`;
+}
 const skillTags = u => (u.skills || []).map(k => `<span class="tag">${ic(CATEGORIES[k]?.icon || 'help', 13, 2)}${CATEGORIES[k]?.label || k}</span>`).join('');
 function renderTeam() {
   const all = techs();
@@ -1085,9 +1100,10 @@ function setSubTab(k) { const id = sheetStack.at(-1)?.id; if (id) subTab[id] = k
 function techSheet(id) {
   const x = users[id];
   if (!x || x.role !== 'technician' || x.removed || !canManageTeam(currentUser)) return [id, empty('ไม่พบข้อมูล', 'search')];
-  const s = techStats(id), open = tickets.filter(t => t.assignee === id && isOpen(t)).sort(byPriority), pj = projects.filter(p => p.owner === id);
+  const s = techStats(id), open = tickets.filter(t => techsOf(t).includes(id) && isOpen(t)).sort(byPriority), pj = projects.filter(p => p.owner === id);
   return [x.name, `<div class="card profile-card">${avatarHtml(x, 88)}<h3 class="tk-title">${esc(x.name)}</h3><p class="hint">${ROLE_LABEL[x.role]} · ${teams[x.team] || ''}</p>
       ${x.phone ? `<a class="btn sm" href="tel:${esc(x.phone)}">${ic('phone', 15, 2)}${esc(x.phone)}</a>` : ''}</div>
+    ${techMonthCard(id)}
     <div class="kpis in-sheet"><div class="kpi"><b>${s.open}</b><span>งานเปิด</span></div><div class="kpi"><b>${s.done}</b><span>งานเสร็จ</span></div>
       <div class="kpi"><b>${s.avg ? '★ ' + num(s.avg) : '–'}</b><span>คะแนน</span></div><div class="kpi"><b>${pj.length}</b><span>โปรเจกต์</span></div></div>
     ${paneTabs(id, [{ k: 'jobs', l: 'งานที่ทำ', n: open.length, body: open.length ? list(open) : empty('ไม่มีงานค้าง') }, pj.length && { k: 'pj', l: 'โปรเจกต์', n: pj.length, body: `<div class="list">${pj.map(projCard).join('')}</div>` }, { k: 'skill', l: 'ความถนัด', n: null, body: `<div class="card"><div class="badges">${skillTags(x) || '<span class="hint">ยังไม่ระบุ</span>'}</div></div>` }])}
@@ -1471,6 +1487,7 @@ function renderMe() {
     <div class="theme-pick" role="radiogroup" aria-label="ภาษา">${LANGS.map(([k, l]) => `<button role="radio" aria-checked="${lang === k}" class="${lang === k ? 'on' : ''}" onclick="setLang('${k}')"><span class="sw sw-lang">${k.toUpperCase()}</span>${l}</button>`).join('')}</div>
     <button class="srow" onclick="setDense(${!dense})"><i>${ic(dense ? 'rows' : 'cards', 20, 1.8)}</i><span>มุมมองรายการ<small>${dense ? 'แบบย่อ — แถวเดียว' : 'แบบเต็ม — แสดงรายละเอียด'}</small></span><span class="switch ${dense ? 'on' : ''}" aria-hidden="true"></span></button>
   </div>`, { open: false })}
+  ${u.role === 'technician' ? fold('s-pay', 'ยอดเดือนนี้ของฉัน', techMonthCard(u.id), { open: true }) : ''}
   ${canApproveMembers(u, u.customer) ? `<div class="sgroup">${row('team', 'จัดการพนักงาน', 'openStaffHub()', `${companyStaff(u).length} คน · ชวน เพิ่ม แก้ไข`)}${row('devices', 'อุปกรณ์ของบริษัท', 'openInventory()', `${assets.length} รายการ · ดูอย่างเดียว`)}</div>` : ''}
   ${isManager(u) ? `<div class="sgroup"><h4>จัดการ</h4>
     ${canManageUsers(u) ? row('team', 'ผู้ใช้และสิทธิ์', "goTab('users')") : ''}
@@ -1646,7 +1663,7 @@ function ticketSheet(id) {
     <h3 class="tk-title">${esc(tk.subject)}</h3>
     <dl class="facts">
       <dt>ลูกค้า</dt><dd>${canSeeCompany(u, tk.customer) ? `<a class="lnk" onclick="openPartner('${tk.customer}')">${esc(custName(tk.customer))}</a>` : esc(custName(tk.customer))}</dd>
-      <dt>ผู้รับผิดชอบ</dt><dd>${tk.assignee ? (isManager(u) && users[tk.assignee]?.role === 'technician' ? `<a class="lnk" onclick="openTech('${tk.assignee}')">${esc(nameOf(tk.assignee))}</a>` : esc(nameOf(tk.assignee))) : '<span class="prio-urgent">ยังไม่มอบหมาย</span>'}</dd>
+      <dt>ผู้รับผิดชอบ</dt><dd>${techsOf(tk).length > 1 ? techsOf(tk).map(x => esc(nameOf(x))).join(', ') : tk.assignee ? (isManager(u) && users[tk.assignee]?.role === 'technician' ? `<a class="lnk" onclick="openTech('${tk.assignee}')">${esc(nameOf(tk.assignee))}</a>` : esc(nameOf(tk.assignee))) : '<span class="prio-urgent">ยังไม่มอบหมาย</span>'}</dd>
       <dt>วันและเวลา</dt><dd>${tk.plan ? `${thDate(tk.plan.date)} · ${tk.plan.from}–${tk.plan.to}${lang === 'en' ? '' : ' น.'}` : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>
     </dl>
     ${acts.length ? `<div class="row sq">${acts.map(a => `<button class="btn sqb ${a.primary ? 'primary' : ''}" onclick="${a.fn}" title="${esc(a.label)}" aria-label="${esc(a.label)}">${ic(a.icon, 22, 1.8)}<span>${esc(a.short || a.label)}</span></button>`).join('')}</div>`
@@ -2051,14 +2068,15 @@ function openAssign(id) {
     .sort((a, b) => (b.fit - a.fit) || (a.load - b.load));
   openModal(`<div class="mh"><h3>มอบหมาย ${tk.id}</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 12px">${esc(tk.subject)} · <span class="prio-${tk.priority}">${PRIORITY_LABEL[tk.priority]}</span> · ${CATEGORIES[cat].label}<br>${esc(custName(tk.customer))} · ${esc(siteLabel(tk))}</p>
-    <div class="opts">${ranked.map((x, i) => `<label class="opt"><input type="radio" name="tech" value="${x.id}" ${(tk.assignee ? x.id === tk.assignee : i === 0) ? 'checked' : ''}>
+    ${isMAJob(tk) ? '<p class="hint" style="margin:0 0 8px">งาน MA เลือกช่างได้มากกว่า 1 คน — งานจะเข้าประวัติของทุกคน</p>' : ''}
+    <div class="opts">${ranked.map((x, i) => `<label class="opt"><input type="${isMAJob(tk) ? 'checkbox' : 'radio'}" name="tech" value="${x.id}" ${(tk.assignee ? techsOf(tk).includes(x.id) : i === 0) ? 'checked' : ''}>
       ${avatarHtml(x, 36)}<div><b>${esc(x.name)}</b>${i === 0 ? ' <span class="tagok">แนะนำ</span>' : ''}<small>${x.fit ? `ถนัด${CATEGORIES[cat].label} · ` : ''}${x.load ? `${x.load} งานเปิดอยู่` : 'ว่าง'}</small></div></label>`).join('') || empty('ยังไม่มีช่างในทีม', 'team')}</div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="confirmAssign('${id}')">มอบหมาย</button></div>`);
 }
 async function confirmAssign(id) {
-  const tk = tickets.find(x => x.id === id), techId = document.querySelector<HTMLInputElement>('input[name=tech]:checked')?.value;
+  const tk = tickets.find(x => x.id === id), picked = [...document.querySelectorAll<HTMLInputElement>('input[name=tech]:checked')].map(x => x.value), techId = picked[0];
   if (!techId || !canAssign(currentUser, tk)) return;
-  if (!await call(`/tickets/${id}/assign`, { assigneeId: techId })) return;
+  if (!await call(`/tickets/${id}/assign`, picked.length > 1 ? { techIds: picked } : { assigneeId: techId })) return;
   notify([techId], `ได้รับมอบหมายงาน${tk.priority === 'urgent' ? ' · ด่วนมาก' : ''}`, `${tk.subject} — ${siteLabel(tk)}`, id);
   closeModal(); toast(`มอบหมาย ${id} ให้ ${nameOf(techId)} แล้ว`); renderAll(); offerInvite(id);
 }
@@ -2112,14 +2130,17 @@ function openCreate(mode = '', cat = '') {
   if (u.role === 'customer') return openCreateCustomer(mode, cat);
   const firstCust = Object.keys(customers)[0];
   openModal(`<div class="mh"><h3>สร้างงานใหม่</h3>${xbtn()}</div>
-    <div class="fl">ประเภท <em>*</em><div class="catpick">${Object.entries(CATEGORIES).map(([k, c]) =>
+    <div class="fl">ชนิดงาน <em>*</em><div class="catpick kindpick"><label><input type="radio" name="kind" value="service" checked onchange="setCreateKind('service')"><span>${ic('tool', 18)}งานบริการ</span></label>
+      <label><input type="radio" name="kind" value="ma" onchange="setCreateKind('ma')"><span>${ic('clock', 18)}งาน MA</span></label></div></div>
+    <div class="fl" id="fCatBox">ประเภท <em>*</em><div class="catpick">${Object.entries(CATEGORIES).map(([k, c]) =>
       `<label><input type="radio" name="cat" value="${k}"><span>${ic(c.icon, 18)}${c.label}</span></label>`).join('')}</div></div>
-    <label class="fl">หัวข้อ <em>*</em><input id="fSubj" placeholder="เช่น คอมพิวเตอร์เปิดไม่ติด"></label>
+    <label class="fl"><span id="fSubjL">หัวข้อ <em>*</em></span><input id="fSubj" placeholder="เช่น คอมพิวเตอร์เปิดไม่ติด"></label>
     <label class="fl">บริษัทลูกค้า <em>*</em><select id="fCust" onchange="$('fSite').innerHTML=siteOptions(this.value)">${Object.values(customers).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
     <div class="two"><label class="fl">สถานที่ <em>*</em><select id="fSite">${siteOptions(firstCust)}</select></label>
     <label class="fl">ชั้น / ห้อง / จุด<input id="fLoc" placeholder="เช่น ชั้น 2 ห้องบัญชี"></label></div>
     <div class="fl">ความสำคัญ<div class="urg">${['low', 'medium', 'high', 'urgent'].map(p =>
       `<label class="u-${p}"><input type="radio" name="prio" value="${p}" ${p === 'medium' ? 'checked' : ''}><span><b>${PRIORITY_LABEL[p]}</b><small>${URGENCY_HELP[p]}</small></span></label>`).join('')}</div></div>
+    <div class="fl"><span id="fTechL">ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)</span><div class="opts compact" id="fTechs">${assignableTechs(u).map(x => `<label class="opt"><input type="checkbox" name="ftech" value="${x.id}" onchange="pickCreateTech(this)">${avatarHtml(x, 28)}<div><b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิดอยู่` : 'ว่าง'}</small></div></label>`).join('') || '<small class="hint">ยังไม่มีช่างในทีม</small>'}</div></div>
     <label class="fl" for="fDesc">รายละเอียด</label>
     ${voiceBox('fDesc', 'rows="3" placeholder="อาการที่พบ เกิดตั้งแต่เมื่อไร"')}
     <div class="tools">${voiceBtn('fDesc', 'พูด')}${photoBtn('create', 'แนบรูป')}</div>
@@ -2127,13 +2148,29 @@ function openCreate(mode = '', cat = '') {
     <div class="err" id="fErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="submitCreate()">สร้างงาน</button></div>`);
 }
+/* ฟอร์มสร้างงานเดียว: เลือกชนิดงานก่อน — งาน MA ไม่ต้องเลือกประเภทปัญหา และเลือกช่างได้หลายคน · งานบริการเลือกช่างได้คนเดียว */
+const createKind = () => document.querySelector<HTMLInputElement>('input[name=kind]:checked')?.value === 'ma' ? 'ma' : 'service';
+function setCreateKind(k) {
+  $('fCatBox').hidden = k === 'ma';
+  $('fSubjL').innerHTML = k === 'ma' ? 'หัวข้อ (ไม่ใส่ = ตรวจเช็ก MA ประจำเดือน)' : 'หัวข้อ <em>*</em>';
+  $('fSubj').placeholder = k === 'ma' ? 'เช่น ตรวจเช็กประจำเดือน' : 'เช่น คอมพิวเตอร์เปิดไม่ติด';
+  $('fTechL').textContent = k === 'ma' ? 'ช่างที่ไปทำ MA (เลือกได้หลายคน · ไม่เลือก = มอบหมายทีหลัง)' : 'ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)';
+  if (k !== 'ma') document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked').forEach((x, i) => { if (i) x.checked = false; });
+}
+function pickCreateTech(el) {
+  if (createKind() === 'ma' || !el.checked) return;
+  document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked').forEach(x => { if (x !== el) x.checked = false; });
+}
 async function submitCreate() {
-  const u = currentUser, cat = document.querySelector<HTMLInputElement>('input[name=cat]:checked')?.value, subj = $('fSubj').value.trim();
+  const u = currentUser, kind = createKind(), cat = document.querySelector<HTMLInputElement>('input[name=cat]:checked')?.value;
+  const months = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+  const subj = $('fSubj').value.trim() || (kind === 'ma' ? `ตรวจเช็ก MA ${months[new Date().getMonth()]} ${new Date().getFullYear() + 543}` : '');
+  const techIds = [...document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked')].map(x => x.value);
   const customer = $('fCust').value, siteId = $('fSite').value;
-  const err = !cat ? 'กรุณาเลือกประเภทปัญหา' : !subj ? 'กรุณากรอกหัวข้อ' : !sitesFor(u, customer).some(s => s.id === siteId) ? 'กรุณาเลือกสถานที่' : '';
+  const err = kind === 'service' && !cat ? 'กรุณาเลือกประเภทปัญหา' : !subj ? 'กรุณากรอกหัวข้อ' : !sitesFor(u, customer).some(s => s.id === siteId) ? 'กรุณาเลือกสถานที่' : '';
   if (err) { $('fErr').textContent = err; return; }
   stopVoice();
-  const d = await call('/tickets', { customerId: customer, siteId, location: $('fLoc').value.trim(), subject: subj, category: cat,
+  const d = await call('/tickets', { kind, techIds, customerId: customer, siteId, location: $('fLoc').value.trim(), subject: subj, category: cat || 'other',
     priority: document.querySelector<HTMLInputElement>('input[name=prio]:checked').value, desc: $('fDesc').value.trim(), photos: pending.create.map(p => PHOTOS[p]) }, 'fErr');
   if (!d) return;
   clearPending('create');

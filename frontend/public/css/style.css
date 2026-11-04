@@ -1437,3 +1437,5 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .tile,.tiles.compact .tile,.mcard{background:transparent;box-shadow:none}
 .tile:hover,.tiles.compact .tile:hover,.mcard:hover{background:var(--card-2)}
 .trash-row{gap:8px;flex-wrap:wrap}.trash-row>span{flex:1;min-width:0}.trash-row small{display:block}
+.kpi.wide{grid-column:1/-1;text-align:left}.kpi.wide span{font-weight:600}
+.opts.compact{max-height:200px;overflow:auto}.kindpick{grid-template-columns:repeat(2,1fr)}

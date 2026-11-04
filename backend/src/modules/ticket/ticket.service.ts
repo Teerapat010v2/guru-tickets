@@ -1,3 +1,4 @@
+import { schemaHas } from '../../common/schema.ts';
 import { ROUTES } from '../../config.ts';
 import { pool, audit, inTx } from '../../database/pool.ts';
 import { savePhotos } from '../photo/photo.service.ts';
@@ -39,4 +40,22 @@ export async function reportRecipients(q, ticketId) {
   if (!isMA && t.reporter) return [t.reporter];
   const { rows: reps } = await q.query("select email from users where customer_id = $1 and role = 'customer' and approver and removed = false and email is not null", [t.customer_id]);
   return [...new Set((reps.length ? reps.map(r => r.email) : [t.cemail]).filter(Boolean))];
+}
+
+// ช่างหลายคนในงานเดียว (ตาราง ticket_techs จาก migration 019): คนแรก = ช่างหลัก (tickets.assignee_id) ที่เหลือบันทึกใน ticket_techs
+// ยังไม่รัน migration = ใช้ได้แค่ช่างคนเดียวเหมือนเดิม
+export const MAX_TECHS = 8;
+export async function setTechs(c, ticketId: string, ids: string[]) {
+  if (await schemaHas('ticket_techs', 'user_id')) {
+    await c.query('delete from ticket_techs where ticket_id = $1', [ticketId]);
+    for (const u of ids) await c.query('insert into ticket_techs (ticket_id, user_id) values ($1, $2) on conflict do nothing', [ticketId, u]);
+  }
+}
+// ตรวจรายชื่อช่าง: ต้องเป็นช่างที่ยังใช้งาน และผู้สั่งมีสิทธิ์มอบหมาย (canAssignTech) · คืนรายชื่อไม่ซ้ำ หรือ null ถ้ามีคนไม่ผ่าน
+export async function validTechs(me, ids: unknown, canAssignTech) {
+  const list = [...new Set((Array.isArray(ids) ? ids : []).map(String))].slice(0, MAX_TECHS);
+  if (!list.length) return [];
+  const { rows } = await pool.query("select id, name, team from users where id = any($1) and role = 'technician' and removed = false", [list]);
+  if (rows.length !== list.length || !rows.every(r => canAssignTech(me, r))) return null;
+  return list.map(id => rows.find(r => r.id === id));
 }

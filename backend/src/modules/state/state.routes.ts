@@ -29,12 +29,13 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     // ช่าง: บริษัทที่มีงานของตัวเอง + บริษัทที่รับผิดชอบงาน MA (เห็นอุปกรณ์ได้เฉพาะกลุ่มหลัง)
     const maCustP = early(me.role === 'technician' ? techMaCustomers(pool, me.id) : Promise.resolve([] as string[]));
     const proofColP = early(schemaHas('project_tasks', 'proof')), mailGateP = early(schemaHas('reports', 'mailed_at'));
-    const tksP = early(pool.query(`
+    const coP = early(schemaHas('ticket_techs', 'user_id'));   // งานหลายช่าง (migration 019)
+    const tksP = early(coP.then(co => pool.query(`
       select t.* from tickets t
       where to_jsonb(t)->>'deleted_at' is null   -- งาน/บริษัทที่อยู่ในถังขยะไม่แสดง
         and not exists (select 1 from customers c where c.id = t.customer_id and to_jsonb(c)->>'deleted_at' is not null)
-        and (($1 = 'all') or ($1 = 'technician' and t.assignee_id = $2) or ($1 = 'customer' and t.customer_id = $3))
-      order by t.created_at desc`, [scopeOf(me), me.id, me.customer_id]));
+        and (($1 = 'all') or ($1 = 'technician' and (t.assignee_id = $2${co ? ' or exists (select 1 from ticket_techs x where x.ticket_id = t.id and x.user_id = $2)' : ''})) or ($1 = 'customer' and t.customer_id = $3))
+      order by t.created_at desc`, [scopeOf(me), me.id, me.customer_id])));
     const usP = early(pool.query('select id, name, role, team, phone, email, customer_id, site_id, approver, skills, removed, to_jsonb(users)->>\'nickname\' as nickname, (to_jsonb(users)->>\'line_user_id\') is not null as line_linked from users order by name'));
     const csP = early(pool.query("select id, name, contract, contact, phone, email, to_jsonb(customers)->>'eng_name' as eng_name, to_jsonb(customers)->>'website' as website, to_jsonb(customers)->>'onsite_fee' as onsite_fee from customers where to_jsonb(customers)->>'deleted_at' is null order by name"));
     const ssP = early(pool.query("select id, customer_id, name, address, contact, phone, lat, lng, to_jsonb(s)->>'map_url' as map_url from sites s where not exists (select 1 from customers c where c.id = s.customer_id and to_jsonb(c)->>'deleted_at' is not null) order by id"));
@@ -71,6 +72,8 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     // รอบที่ 1: รายการงาน + ผู้ใช้ + คำขอสมัคร (ทุกอย่างข้างบนวิ่งอยู่พร้อมกันแล้ว)
     const { rows: tks } = await tksP;
     const ids = tks.map(t => t.id);
+    const TT: Record<string, string[]> = {};
+    if (await coP) for (const r of (await pool.query('select ticket_id, user_id from ticket_techs where ticket_id = any($1) order by user_id', [ids])).rows) (TT[r.ticket_id] ??= []).push(r.user_id);
     const [us, joinsR] = await Promise.all([usP, joinsP]);
     const joins = joinsR.rows;
     // รอบที่ 2: ข้อมูลของแต่ละงาน + รูป (ต้องรู้รหัสงาน/ผู้ใช้ก่อน)
@@ -97,7 +100,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       const r = R[t.id], history = (H[t.id] ?? []).map(h => ({ from: h.from_status, to: h.to_status, by: h.by_user, at: h.at, reason: h.reason }));
       return {
         id: t.id, type: t.type, customer: t.customer_id, siteId: t.site_id, location: t.location ?? '', subject: t.subject, mode: t.work_mode ?? 'onsite',
-        category: t.category, priority: t.priority, status: t.status, assignee: t.assignee_id, version: t.version,
+        category: t.category, priority: t.priority, status: t.status, assignee: me.role === 'technician' && TT[t.id]?.includes(me.id) ? me.id : t.assignee_id, techs: TT[t.id] ?? (t.assignee_id ? [t.assignee_id] : []), version: t.version,
         plan: t.planned_on ? { date: t.planned_on.toLocaleDateString('sv-SE'), from: t.planned_from.slice(0, 5), to: t.planned_to.slice(0, 5) } : null, missionId: null, photos: P[`${t.id}:t`] ?? [],
         history, comments: (C[t.id] ?? []).map(c => ({ by: c.by_user, vis: c.vis, text: c.text, at: c.at, photos: P[`${t.id}:c${c.id}`] ?? [] })),
         worklogs: (W[t.id] ?? []).map(w => ({ by: w.by_user, text: w.text, at: w.at, photos: w.photo_ids })),
