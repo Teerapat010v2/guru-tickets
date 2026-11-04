@@ -3148,6 +3148,10 @@ async function registerScan(cid, p) {
 }
 /* Contact Person ดูรายการอุปกรณ์ของบริษัทตัวเอง (ดูอย่างเดียว) */
 function openInventory() { devCid = null; invAll = false; const cid = currentUser.customer; openModal(`<div class="mh"><h3>อุปกรณ์ของบริษัท</h3>${xbtn()}</div>${invList(cid, false)}`); }
+/* ตัวสร้าง QR เดาว่าเป็น "โน้ตบุ๊ก" ถ้าเครื่องมีแบตเตอรี่ ทำให้ All-in-One ที่มีแบต/UPS ขึ้นผิดประเภท — ถ้ารุ่นเป็น All-in-One ให้ถือเป็นคอมพิวเตอร์ตั้งโต๊ะ
+   (ชื่อรุ่นที่ระบุ AIO ชัดเจน · Lenovo รหัสรุ่น F0xx… คือ IdeaCentre AIO · iMac/ProOne/EliteOne ฯลฯ) */
+const AIO_RE = /all[s-]*in[s-]*one|aio|imac|proone|eliteone|ideacentres*(aio|ad)|f0[a-z0-9]{2}d{3}[a-z]{2,4}|aspires*[cz]d|veritons*z|vivos*aio|vd{3}s*aio/i;
+const scanKind = (pre: any) => (pre?.kind === 'laptop' && AIO_RE.test(`${pre.specs?.model || ''} ${pre.specs?.hostname || ''}`) ? 'computer' : pre?.kind);
 let scanPre = null;   // {kind, specs} จาก QR ที่สแกน — ใช้เติมฟอร์มและแนบสเปคตอนบันทึกเครื่องใหม่
 function openAssetForm(cid, id, pre = null) {
   if (!isStaff(currentUser)) return;
@@ -3155,7 +3159,7 @@ function openAssetForm(cid, id, pre = null) {
   scanPre = x ? null : pre;
   const people = Object.values(users).filter(u => u.role === 'customer' && u.customer === cid && !u.removed).map(u => u.name);
   openModal(`<div class="mh"><h3>${x ? 'แก้ไขอุปกรณ์' : 'เพิ่มอุปกรณ์'}</h3>${xbtn()}</div><p class="hint" style="margin:0">${esc(c.name)}</p>
-    <label class="fl">ประเภท<select id="asType">${ASSET_TYPES.map(([k, l]) => `<option value="${k}" ${(x?.type || (ASSET_TYPES.some(t => t[0] === scanPre?.kind) ? scanPre.kind : invType !== 'all' ? invType : 'computer')) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="fl">ประเภท<select id="asType">${ASSET_TYPES.map(([k, l]) => `<option value="${k}" ${(x?.type || (ASSET_TYPES.some(t => t[0] === scanKind(scanPre)) ? scanKind(scanPre) : invType !== 'all' ? invType : 'computer')) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="fl">ยี่ห้อ / รุ่น <em>*</em><input id="asName" maxlength="100" value="${esc(x?.name || scanPre?.specs.model || '')}" placeholder="เช่น Dell OptiPlex 3080"></label>
     <div class="two"><label class="fl">ผู้ใช้งาน<input id="asUser" maxlength="100" list="asPeople" value="${esc(x?.usedBy || '')}" placeholder="ใครใช้เครื่องนี้"><datalist id="asPeople">${people.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
       <label class="fl">Serial / Asset tag<input id="asSerial" maxlength="60" value="${esc(x?.serial || scanPre?.specs.serial || '')}"></label></div>
