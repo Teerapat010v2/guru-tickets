@@ -3,7 +3,7 @@ import { pushLine } from '../line/line.ts';
 import { pushToUsers } from '../push/push.service.ts';
 
 // การแจ้งเตือน: server สร้างเองตามการกระทำ (ผู้ใช้ส่งแจ้งเตือนหาคนอื่นตรง ๆ ไม่ได้) · ข้ามบัญชีที่ปิดแล้ว
-export async function notify(q, toIds, title, body, ticketId = null, go = null) {
+export async function notify(q, toIds, title, body, ticketId = null, go = null, pushUrl: string | null = null) {
   const to = [...new Set(toIds.filter(Boolean))];
   if (!to.length) return;
   const { rows } = await q.query("select id, to_jsonb(users)->>'line_user_id' as line from users where id = any($1) and removed = false", [to]);
@@ -13,7 +13,7 @@ export async function notify(q, toIds, title, body, ticketId = null, go = null) 
     if (line) pushLine(line, `${title}\n${body}\n${process.env.APP_URL || 'http://localhost:3000'}`).catch(err => console.error('line:', err.message));
   }
   // แจ้งเตือนเข้าเครื่อง (Web Push) ถึงทุกเครื่องที่ผู้ใช้อนุญาต: หน่วงสั้นๆ ให้ธุรกรรมที่เรียกอยู่บันทึกเสร็จก่อน ไม่งั้นเปิดจากแจ้งเตือนแล้วยังไม่เห็นข้อมูล · ไม่รอผล ไม่ทำให้งานหลักล้ม
-  const url = ticketId ? `/?open=${encodeURIComponent(ticketId)}` : '/';
+  const url = pushUrl ?? (ticketId ? `/?open=${encodeURIComponent(ticketId)}` : '/');
   setTimeout(() => pushToUsers(rows.map(r => r.id), { title, body, url, tag: ticketId || undefined }).catch(err => console.error('push:', err.message)), 1000);
 }
 // หัวหน้าทีมและผู้ดูแลที่ยังใช้งานอยู่ (คนกระจายงาน)

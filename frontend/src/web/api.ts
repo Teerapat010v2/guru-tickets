@@ -89,7 +89,7 @@ let mailGateOn = false, partners = [], assets = [];   // assets = อินเ�
 async function loadState() {
   const s: any = await api('/state');
   clearData();
-  mailGateOn = !!s.mailGate; partners = s.partners ?? []; assets = s.assets ?? []; maDue = s.maDue ?? [];   // เปิดเมื่อรัน migration 008 แล้ว
+  dmUnread = s.dmUnread || 0; mailGateOn = !!s.mailGate; partners = s.partners ?? []; assets = s.assets ?? []; maDue = s.maDue ?? [];   // เปิดเมื่อรัน migration 008 แล้ว
   Object.assign(users, s.users);
   Object.assign(customers, s.customers);
   tickets = s.tickets;
@@ -142,6 +142,7 @@ async function syncTick() {
     await loadState();
     const a = document.activeElement as HTMLInputElement;
     if (a?.matches?.('input,textarea,select') && (a.value || a.type === 'password')) syncPending = true; else renderAll();
+    dmRefresh();      // แชทส่วนตัวที่เปิดอยู่เห็นข้อความใหม่ทันที
     mailGateSoon();   // ลูกค้าเซ็น/ให้คะแนนแล้ว → เด้งให้ส่งอีเมลต่อ
     deliverNotifs();  // เดิมเด้งเฉพาะตอนเข้าระบบ ทำให้งานที่มอบหมายระหว่างใช้งานไม่เด้ง
   } catch { /* ออฟไลน์/หมดอายุ: รอบหน้าลองใหม่ */ }

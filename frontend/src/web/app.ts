@@ -441,7 +441,7 @@ function pageHead(title, sub = '', actions = '', opt: any = {}) {
   return `<header class="phead">
     ${back ? `<button class="ibtn back" onclick="goBack()" aria-label="กลับไปหน้าก่อนหน้า" title="กลับไปหน้าก่อนหน้า">${ic('back', 22, 2)}</button>` : ''}
     <div class="ph-t">${opt.logo ? '<button class="logo-btn" onclick="goHome()" aria-label="กลับหน้าหลัก">' + wordmark() + '</button>' : ''}<h1>${title}</h1>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
-    <div class="ph-a">${actions}${toolBtns()}<button class="ibtn bell" onclick="openNotifs()" title="การแจ้งเตือน" aria-label="การแจ้งเตือน${unread ? ` ยังไม่อ่าน ${unread}` : ''}">${ic('bell', 22, 1.7)}${unread ? `<b class="tbdg">${unread}</b>` : ''}</button></div></header>${banner}`;
+    <div class="ph-a">${actions}${toolBtns()}${isStaff(currentUser) ? `<button class="ibtn bell" onclick="openDm()" title="แชทส่วนตัว" aria-label="แชทส่วนตัว${dmUnread ? ` ยังไม่อ่าน ${dmUnread}` : ''}">${ic('chat', 22, 1.7)}${dmUnread ? `<b class="tbdg">${dmUnread}</b>` : ''}</button>` : ''}<button class="ibtn bell" onclick="openNotifs()" title="การแจ้งเตือน" aria-label="การแจ้งเตือน${unread ? ` ยังไม่อ่าน ${unread}` : ''}">${ic('bell', 22, 1.7)}${unread ? `<b class="tbdg">${unread}</b>` : ''}</button></div></header>${banner}`;
 }
 const tiles = (items, cls = '') => `<div class="tiles ${cls}" style="--n:${items.filter(Boolean).length}">${items.filter(Boolean).map(t => `<button class="tile" onclick="${t.fn}"><i>${ic(t.icon, 26, 1.7)}${t.badge ? `<b class="tbdg">${t.badge}</b>` : ''}</i><span>${t.label}</span>${t.sub ? `<small>${t.sub}</small>` : ''}</button>`).join('')}</div>`;
 function textTabs(items, cur, setter) {
@@ -898,19 +898,62 @@ async function syncPush() {
   if (!currentUser || !pushCapable() || Notification.permission !== 'granted') { pushActive = false; return; }
   try { const s = await (await pushReg()).pushManager.getSubscription(); if (s) { await api('/push/subscribe', subJson(s)); pushActive = true; } else pushActive = false; } catch { pushActive = false; }
 }
+/* แชทส่วนตัวระหว่างทีมงาน (หัวหน้าทีม/ผู้ดูแล/ช่าง): ปุ่มแชทที่หัวหน้าจอ → รายชื่อ → ห้องคุย · ข้อความใหม่เด้งแจ้งเตือนเข้าเครื่องเหมือนแจ้งเตือนอื่น */
+let dmPeer = '';
+const dmOpen = () => !!dmPeer && $('modal').classList.contains('open') && !!$('dmThread');
+async function openDm(peer = '') {
+  if (!isStaff(currentUser)) return;
+  dmPeer = peer;
+  if (peer) return renderDmThread();
+  let d;
+  try { d = await api('/dm'); } catch (e) { toast(e.message); return; }
+  const last = Object.fromEntries(d.peers.map(p => [p.id, p]));
+  const people = Object.values(users).filter(x => x.role !== 'customer' && !x.removed && x.id !== currentUser.id)
+    .sort((a, b) => (last[b.id] ? new Date(last[b.id].at).getTime() : 0) - (last[a.id] ? new Date(last[a.id].at).getTime() : 0) || a.name.localeCompare(b.name));
+  openModal(`<div class="mh"><h3>${ic('chat', 20, 2)} แชทส่วนตัว</h3>${xbtn()}</div>
+    <div class="list dense">${people.map(x => { const p = last[x.id]; return `<button class="trow" onclick="openDm('${x.id}')"><div class="tr-m"><b>${esc(x.name)}</b><small>${ROLE_LABEL[x.role] || ''}${p ? ` · ${p.mine ? 'คุณ: ' : ''}${esc(p.text.slice(0, 40))}` : ''}</small></div>${p?.unread ? `<b class="tbdg" style="position:static">${p.unread}</b>` : ''}</button>`; }).join('') || empty('ยังไม่มีทีมงานคนอื่น', 'team')}</div>`);
+}
+let dmDraft = '';
+async function renderDmThread(keepDraft = false) {
+  let d;
+  try { d = await api(`/dm/${encodeURIComponent(dmPeer)}`); } catch (e) { toast(e.message); return; }
+  const x = users[dmPeer];
+  const box = $('dmMsgs'), atEnd = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const msgs = d.messages.map(m => `<div class="dm-m ${m.mine ? 'me' : ''}"><div>${esc(m.text).replace(/\n/g, '<br>')}</div><small>${fmt(new Date(m.at))}</small></div>`).join('') || '<div class="hint">ยังไม่มีข้อความ — พิมพ์ข้อความแรกได้เลย</div>';
+  if (keepDraft && $('dmThread')) { $('dmMsgs').innerHTML = msgs; if (atEnd) $('dmMsgs').scrollTop = $('dmMsgs').scrollHeight; return; }
+  openModal(`<div class="mh"><button class="ibtn" onclick="openDm()" aria-label="กลับ">${ic('back', 22, 2)}</button><h3>${esc(x?.name || '')}</h3>${xbtn()}</div>
+    <div id="dmThread"><div class="dm-msgs" id="dmMsgs">${msgs}</div>
+    <div class="cbox"><textarea id="dmText" rows="2" placeholder="พิมพ์ข้อความ…" aria-label="ข้อความ" onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){sendDm()}">${esc(dmDraft)}</textarea>
+    <div class="err" id="dmErr" role="alert"></div><button class="btn primary" onclick="sendDm()">${ic('send', 16, 2)}ส่ง</button></div></div>`);
+  $('dmMsgs').scrollTop = $('dmMsgs').scrollHeight;
+  loadState().then(() => { if (!dmOpen()) renderAll(); }, () => {});
+}
+async function sendDm() {
+  const el = $('dmText'), text = el.value.trim();
+  if (!text) return;
+  try { await api('/dm', { to: dmPeer, text }); } catch (e) { $('dmErr').textContent = e.message; return; }
+  el.value = ''; dmDraft = '';
+  await renderDmThread(true);
+}
+function dmRefresh() {
+  if (dmOpen()) { dmDraft = $('dmText')?.value || ''; renderDmThread(true); }
+}
 /* เข้าใช้ครั้งแรกบนเครื่องนี้: ชวนเปิดแจ้งเตือนเข้าเครื่อง (เด้งแม้ปิดหน้าจอ/ปิดเว็บ) — ถามครั้งเดียวต่อเครื่อง กด "ไว้ทีหลัง" แล้วไม่ถามซ้ำ (เปิดเองได้ที่ตั้งค่า) */
 async function offerPush() {
   try {
-    if (!currentUser || localStorage.getItem('pushAsked') === '1' || $('modal').classList.contains('open')) return;
+    const asked = +(localStorage.getItem('pushAsked') || 0);   // เวลาที่กด "ไว้ทีหลัง" — ถามใหม่ได้หลังผ่านไป 1 วัน (ช่างมักเผลอกดข้าม)
+    if (!currentUser || (asked && Date.now() - asked < 86400000) || $('modal').classList.contains('open')) return;
     const needInstall = isIOS() && !isStandalone();   // iPhone/iPad เปิดแจ้งเตือนได้เฉพาะเว็บที่เพิ่มลงหน้าจอโฮม
     if (!needInstall && (!pushCapable() || (await pushStatus()) !== 'off')) return;
     openModal(`<div class="mh"><h3>${ic('bell', 20, 2)} เปิดแจ้งเตือนเข้าเครื่อง</h3>${xbtn()}</div>
       <p class="hint" style="margin:0 0 12px">งานใหม่ มอบหมาย และแชท จะเด้งที่เครื่องนี้ทันที <b>แม้ปิดหน้าจอหรือปิดเว็บอยู่</b> (ทั้งมือถือและคอมพิวเตอร์)${needInstall ? '<br><br>iPhone/iPad: กดปุ่มแชร์ → <b>เพิ่มลงหน้าจอโฮม</b> แล้วเปิดจากไอคอนนั้น จึงจะเปิดแจ้งเตือนได้' : ''}</p>
-      <div class="row end"><button class="btn" onclick="localStorage.setItem('pushAsked','1');closeModal()">ไว้ทีหลัง</button>${needInstall ? '' : `<button class="btn primary" onclick="localStorage.setItem('pushAsked','1');closeModal();enablePush()">${ic('bell', 16, 2)}เปิดแจ้งเตือน</button>`}</div>`);
+      <div class="row end"><button class="btn" onclick="localStorage.setItem('pushAsked',Date.now());closeModal()">ไว้ทีหลัง</button>${needInstall ? '' : `<button class="btn primary" onclick="closeModal();enablePush()">${ic('bell', 16, 2)}เปิดแจ้งเตือน</button>`}</div>`);
   } catch {}
 }
 /* แตะแจ้งเตือน → เปิดงานนั้น: เปิดหน้าใหม่ด้วย ?open=รหัสงาน หรือหน้าที่เปิดอยู่ได้รับข้อความจาก service worker */
 function openFromUrl(url: string) {
+  const dmWith = new URL(url, location.href).searchParams.get('dm');
+  if (dmWith && currentUser && isStaff(currentUser)) { closeModal(); openDm(dmWith); return; }
   const id = new URL(url, location.href).searchParams.get('open');
   if (id && currentUser && tickets.some(t => t.id === id)) { closeModal(); openTicket(id); }
 }
@@ -941,7 +984,7 @@ function setNotifTab(k) { notifTab = k; openNotifs(); }
 function openNotif(id) {
   const n = notifs.find(x => x.id === id && x.to === currentUser?.id); if (!n) return;
   n.read = true; api('/notifications/read', { id }).catch(() => {}); closeModal();
-  if (n.go) goTab(n.go); else renderAll();
+  if (n.go?.startsWith('dm:')) { closeModal(); openDm(n.go.slice(3)); } else if (n.go) goTab(n.go); else renderAll();
   if (n.ticketId) openTicket(n.ticketId);
 }
 // อ่านเฉพาะแท็บที่เปิดอยู่ (แชทหรืองาน) — ทีละรายการ เพราะ server อ่านได้ทีละ id หรือทั้งหมด

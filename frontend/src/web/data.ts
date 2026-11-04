@@ -83,6 +83,7 @@ let nextProjectNo = db0.nextProjectNo || 1;
 
 /* การแจ้งเตือน: ส่งถึงผู้ใช้แต่ละคน (to) — แสดงในกระดิ่ง + แจ้งเตือนของเครื่องเมื่อคนนั้นเปิดแอป */
 let notifs = db0.notifs || [];
+let dmUnread = 0;   // ข้อความส่วนตัวที่ยังไม่อ่าน (ทีมงาน)
 let nextNotifNo = db0.nextNotifNo || 1;
 
 /* คำขอสมัครใช้งานจากลิงก์ชวน (?join=รหัสบริษัท) — รอContact Personอนุมัติ */

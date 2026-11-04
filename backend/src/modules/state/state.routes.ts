@@ -147,7 +147,8 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const assets = (await assetsP).rows;
     const maDue = (await maDueP).rows
       .map(r => ({ customerId: r.customer_id, next: r.last_ym === ym && !['resolved', 'closed'].includes(r.cur_status) ? dueDateThisMonth(now, r.day_of_month) : nextDueDate(now, r.day_of_month, r.last_ym) }));
-    return send(res, 200, { me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners, assets, maDue });
+    const dmUnread = staff && (await schemaHas('dm_messages', 'text')) ? (await pool.query('select count(*)::int as n from dm_messages where to_user = $1 and read_at is null', [me.id])).rows[0].n : 0;
+    return send(res, 200, { dmUnread, me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners, assets, maDue });
   }
   return false;
 }
