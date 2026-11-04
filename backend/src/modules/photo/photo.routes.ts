@@ -23,6 +23,9 @@ export async function photoRoutes(req: http.IncomingMessage, res: http.ServerRes
     } else if (kind === 'j') {
       const { rows: [x] } = await pool.query('select customer_id from join_requests where id = $1', [owner]);
       ok = !!x && canApproveMembers(me, x.customer_id);
+    } else if (kind === 'x') {   // สลิปใบเบิก: เจ้าของใบเบิก หรือหัวหน้าทีม/ผู้ดูแล
+      const { rows: [x] } = await pool.query('select user_id from expense_claims where id = $1', [owner]).catch(() => ({ rows: [] }));
+      ok = !!x && (x.user_id === me.id || isManager(me));
     } else if (kind === 'p' && n) {
       // หลักฐานขั้นตอนโปรเจกต์: เห็นได้เท่าที่เห็นโปรเจกต์ (กฎเดียวกับ canSeeProject)
       const { rows: [x] } = await pool.query('select p.customer_id, p.owner_id from project_tasks t join projects p on p.id = t.project_id where t.id = $1 and p.id = $2', [n, owner]);

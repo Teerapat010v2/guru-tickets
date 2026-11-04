@@ -1621,3 +1621,12 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 @media (min-width:960px){.pg-home:has(.hm-side)>.banrow{grid-column:1/-1}.banrow{flex-direction:row;flex-wrap:wrap}.banrow .mailban{width:auto;flex:0 1 auto}}
 #banners{}
 @media (min-width:960px){#banners{left:auto;right:24px;transform:none;top:18px}}
+
+/* ใบเบิกค่าเดินทาง */
+.cl-row{align-items:center}
+.cl-th{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none;background:var(--card-2);display:flex;align-items:center;justify-content:center;color:var(--text-2)}
+.cl-m{flex:1;min-width:0}.cl-m b,.cl-m small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl-st{font-size:.6875rem;font-weight:700;display:block;text-align:right}
+.st-pending{color:#C77700}.st-approved{color:var(--primary)}.st-paid{color:#1E9E5A}.st-rejected{color:var(--danger)}
+.cl-kinds{grid-template-columns:repeat(4,1fr)}.cl-kinds span{justify-content:center;padding:9px 4px;font-size:.8125rem}
+.paynum small.cl-st{margin-top:2px}

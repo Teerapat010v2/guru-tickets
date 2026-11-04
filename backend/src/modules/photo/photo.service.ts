@@ -14,7 +14,7 @@ export function validPng(sig) {
    t = รูปตอนเปิดงาน · c<id> = ความเห็น · w<id> = work log · r = ใบรายงาน (เจ้าของคือเลขงาน) · u = รูปโปรไฟล์ (รหัสผู้ใช้) · j = คำขอสมัคร (รหัสคำขอ) · p<id> = หลักฐานของขั้นตอนโปรเจกต์ (เจ้าของคือรหัสโปรเจกต์) */
 export const MAX_PHOTOS = 5;
 export const JPEG = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]{100,700000})$/;
-export const PHOTO_ID = /^([\w-]{1,40}):([tcwrujp])(\d{0,18}):[0-9a-f]{12}$/;
+export const PHOTO_ID = /^([\w-]{1,40}):([tcwrujpx])(\d{0,18}):[0-9a-f]{12}$/;
 // คืนรายการ dataURL ที่ถูกต้อง · ไม่ส่งมา = [] · ผิดรูปแบบหรือเกินจำนวน = null
 export function parsePhotos(v, max = MAX_PHOTOS) {
   if (v == null) return [];

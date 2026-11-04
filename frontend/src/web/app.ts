@@ -117,7 +117,7 @@ let gpsTimer = null;
 let rpt = { partner: 'all', period: '30', view: 'summary', dim: 'partner' };
 let pfilter = 'all', pquery = '';
 let draft = { desc: '', urgent: false, site: '' };   // ร่างแจ้งปัญหาของลูกค้า — ไม่หายเมื่อปิดฟอร์มโดยไม่ตั้งใจ
-const pending = { create: [], cmt: [], report: [], wl: [] };  // รูปที่เลือกไว้แต่ยังไม่ส่ง
+const pending = { create: [], cmt: [], report: [], wl: [], claim: [] };  // รูปที่เลือกไว้แต่ยังไม่ส่ง
 let folds = store.get('gitsd-folds', {});            // ส่วนที่ผู้ใช้ย่อ/ขยายไว้
 let dense = store.get('gitsd-dense', false);         // มุมมองรายการแบบย่อ
 
@@ -251,15 +251,15 @@ const voiceBox = (id, attrs, value = '') => `<div class="voicebox" id="vb-${id}"
 
 /* ---------- รูปภาพ: ย่อขนาดในเครื่องก่อนแนบ ---------- */
 const MAX_PHOTOS = 5;
-async function compressPhoto(file) {
+async function compressPhoto(file, maxSide = 1024, quality = 0.7) {
   if (!file.type.startsWith('image/')) throw new Error('not image');
   const bmp = await createImageBitmap(file);
   /* ย่อเหลือด้านยาว 1024px (~100KB) เพราะรูปเก็บใน localStorage ที่จุราว 5MB */
-  const s = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  const s = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
   c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
-  const id = `P${nextPhotoNo++}`; PHOTOS[id] = c.toDataURL('image/jpeg', 0.7);
+  const id = `P${nextPhotoNo++}`; PHOTOS[id] = c.toDataURL('image/jpeg', quality);
   return id;
 }
 async function addPhotos(key, input) {
@@ -268,7 +268,8 @@ async function addPhotos(key, input) {
   if (room <= 0) return toast(`แนบได้สูงสุด ${MAX_PHOTOS} รูป`);
   if (files.length > room) toast(`แนบได้อีก ${room} รูป`);
   for (const f of files.slice(0, room)) {
-    try { pending[key].push(await compressPhoto(f)); } catch { toast('เปิดไฟล์รูปนี้ไม่ได้'); }
+    try { pending[key].push(key === 'claim' ? await compressPhoto(f, 1400, 0.78) : await compressPhoto(f)); }   // สลิปต้องอ่านตัวเลขได้ชัด จึงละเอียดกว่ารูปทั่วไป
+     catch { toast('เปิดไฟล์รูปนี้ไม่ได้'); }
   }
   renderThumbs(key);
 }
@@ -385,6 +386,7 @@ function actionsFor(u, tk) {
     const icon = to === 'pending' ? 'pause' : to === 'resolved' ? 'doc' : forward ? 'check' : 'undo';
     acts.push({ label: actionLabel(tk, to), short: to === 'resolved' ? 'ทำเสร็จ' : actionLabel(tk, to), fn: `requestTransition('${tk.id}','${to}')`, primary: forward, icon });
   });
+  if (isStaff(u) && techsOf(tk).includes(u.id)) acts.push({ label: 'แนบสลิปค่าเดินทาง/ค่าน้ำมัน', short: 'แนบสลิป', fn: `openClaimForm('${tk.id}')`, primary: false, icon: 'camera' });
   if (isManager(u)) acts.push({ label: 'ลบงาน', short: 'ลบ', fn: `openTicketDelete('${tk.id}')`, primary: false, icon: 'trash', danger: true });   // ปุ่มลบแสดงตรงๆ ไม่ซ่อนในเมนู (ย้ายเข้าถังขยะ กู้คืนได้ 30 วัน)
   return acts;
 }
@@ -1552,6 +1554,7 @@ function renderMe() {
   + `<div class="me-card">${avatarHtml(u, 76)}<b>${esc(u.name)}</b><small>${ROLE_LABEL[u.role]} · ${u.customer ? esc(custName(u.customer)) : u.team ? teams[u.team] : 'Guru IT Solution'}</small><small>${esc(u.email || '')}</small>
     <button class="btn soft sm" onclick="openProfile()" aria-label="แก้ไขข้อมูลของฉัน" title="แก้ไขข้อมูลของฉัน">${ic('pen', 16, 2)}<span class="lbl">แก้ไขข้อมูลของฉัน</span></button></div>
   ${u.role === 'technician' ? `<h4 class="sec-h">ยอดเงินและระยะทางของฉัน</h4>${techMonthCard(u.id)}` : ''}
+  ${isStaff(u) ? claimCard() : ''}
   <div class="sgroup">
     ${['technician', 'team_leader'].includes(u.role) ? row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`) : ''}
     ${u.role === 'technician' ? row('clock', 'ประวัติการทำงาน', "goTab('history')", 'แยกตามเดือน') : ''}
@@ -2829,26 +2832,110 @@ function execHtml() {
     <div class="xcard"><h3>งานเสร็จต่อบริษัท</h3>${byCo.map(c => `<div class="xco"><span>${esc(custName(c.id))}</span><div class="xbar"><i style="width:${c.n / cmax * 100}%"></i></div><b>${c.n}</b></div>`).join('') || '<p class="hint">ยังไม่มีงานเสร็จในช่วงนี้</p>'}</div>
   </div>`;
 }
+/* ---------- ใบเบิกค่าเดินทาง (ค่าน้ำมัน/ทางด่วน/ที่จอดรถ) พร้อมรูปสลิปเป็นหลักฐาน ----------
+   ทีมงานยื่นเองจากหน้า "ฉัน" หรือปุ่ม "แนบสลิป" ในหน้างาน · หัวหน้าทีม/ผู้ดูแลอนุมัติ/ปฏิเสธ/จ่ายแล้วในหน้าสรุปผล → เบี้ยเลี้ยงช่าง · เดือนเดียวกับยอดเบี้ยเลี้ยง (payYm) */
+const CLAIM_KIND = { fuel: 'ค่าน้ำมัน', toll: 'ทางด่วน', parking: 'ที่จอดรถ', other: 'อื่น ๆ' };
+const CLAIM_ST = { pending: 'รออนุมัติ', approved: 'อนุมัติแล้ว', paid: 'จ่ายแล้ว', rejected: 'ไม่ผ่าน' };
+let claims: any[] = [], claimsYm = '', claimsUser = '', claimsErr = '', claimsBusy = false;
+async function ensureClaims(force = false) {
+  const u = currentUser; if (!u || !isStaff(u)) return;
+  const ym = payYm || curYm();
+  if (claimsUser !== u.id) { claimsUser = u.id; claims = []; claimsYm = ''; claimsErr = ''; }
+  if (!force && (claimsYm === ym || claimsBusy)) return;
+  claimsBusy = true;
+  try { const d = await api(`/expenses?ym=${ym}`); claims = d.claims; claimsYm = ym; claimsErr = ''; await loadPhotos(claims.flatMap(c => c.photos)); }
+  catch (e) { claims = []; claimsYm = ym; claimsErr = e.message; }
+  finally { claimsBusy = false; }
+  renderAll(); if (sheetStack.length) renderSheet();
+}
+const claimSum = (uid, sts?) => claims.filter(c => (uid ? c.user === uid : true) && (!sts || sts.includes(c.status))).reduce((a, c) => a + c.amount, 0);
+const claimRow = (c, who) => `<button class="paylist cl-row" onclick="openClaim('${c.id}')">${c.photos[0] && PHOTOS[c.photos[0]] ? `<img class="cl-th" src="${PHOTOS[c.photos[0]]}" alt="สลิป">` : `<span class="cl-th ph">${ic('camera', 18, 2)}</span>`}
+  <span class="cl-m"><b>${CLAIM_KIND[c.kind]}${who ? ' · ' + esc(nameOf(c.user)) : ''}</b><small>${thDate(c.date)}${c.subject ? ' · ' + esc(c.subject) : ''}</small></span>
+  <span class="paynum">${num(c.amount)} ฿<small class="cl-st st-${c.status}">${CLAIM_ST[c.status]}</small></span></button>`;
+function claimsList(manager) {
+  if (claimsErr) return `<p class="hint" style="margin:12px 0 0">${esc(claimsErr)}</p>`;
+  if (claimsYm !== (payYm || curYm())) return '<p class="hint" style="margin:12px 0 0">กำลังโหลดใบเบิก…</p>';
+  const open = claims.filter(c => c.status === 'pending').length;
+  return `<h4 class="sec-h" style="margin:14px 0 4px">ใบเบิกค่าเดินทาง${manager ? ' ของทีม' : ''} · รวม ${num(claimSum(null))} บาท${open ? ` · <span class="st-pending">รออนุมัติ ${open}</span>` : ''}</h4>
+    <div class="paylist-box">${claims.map(c => claimRow(c, manager)).join('') || '<p class="hint" style="margin:6px 0;text-align:center">ยังไม่มีใบเบิกในเดือนนี้</p>'}</div>`;
+}
+function claimCard() {
+  ensureClaims();
+  return `<h4 class="sec-h">ค่าน้ำมัน / ค่าเดินทาง (แนบสลิปเบิกเงิน)</h4><div class="card paycard">
+    <button class="btn primary block" onclick="openClaimForm()">${ic('camera', 18, 2)}แนบสลิป / ยื่นใบเบิก</button>
+    ${claimsList(false)}<p class="hint" style="margin:8px 0 0">ถ่ายรูปสลิปให้เห็นยอดและวันที่ชัด · หัวหน้าทีมจะอนุมัติและแจ้งผลให้ · ลบได้ตอนที่ยังรออนุมัติ</p></div>`;
+}
+function openClaimForm(ticketId = '') {
+  const u = currentUser; if (!isStaff(u)) return;
+  clearPending('claim');
+  const mine = visibleTickets(u).filter(t => techsOf(t).includes(u.id) || t.report?.by === u.id).sort((a, b) => +new Date(b.history[0].at) - +new Date(a.history[0].at)).slice(0, 40);
+  openModal(`<div class="mh"><h3>แนบสลิป / ยื่นใบเบิก</h3>${xbtn()}</div>
+    <div class="fl">ประเภท<div class="catpick kindpick cl-kinds">${Object.entries(CLAIM_KIND).map(([k, l], i) => `<label><input type="radio" name="clKind" value="${k}" ${i ? '' : 'checked'}><span>${l}</span></label>`).join('')}</div></div>
+    <div class="fl">รูปสลิป <em>*</em><div class="tools">${photoBtn('claim', 'ถ่าย / แนบสลิป')}</div>${thumbsBox('claim')}</div>
+    <div class="two"><label class="fl">จำนวนเงิน (บาท) <em>*</em><input id="clAmt" type="number" inputmode="decimal" min="1" step="0.01" placeholder="เช่น 350"></label>
+    <label class="fl">วันที่ในสลิป <em>*</em><input id="clDate" type="date" value="${new Date().toLocaleDateString('sv')}" max="${new Date().toLocaleDateString('sv')}"></label></div>
+    <label class="fl">งานที่เกี่ยวข้อง (ไม่ผูกก็ได้)<select id="clTicket"><option value="">— ไม่ผูกกับงาน —</option>${mine.map(t => `<option value="${t.id}" ${t.id === ticketId ? 'selected' : ''}>${t.id} · ${esc(t.subject.slice(0, 40))} · ${esc(custName(t.customer))}</option>`).join('')}</select></label>
+    <label class="fl">หมายเหตุ<input id="clNote" maxlength="300" placeholder="เช่น ไป-กลับ ลูกค้า A ระยะ 45 กม."></label>
+    <div class="err" id="clErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="clGo" onclick="submitClaim()">ยื่นใบเบิก</button></div>`);
+}
+async function submitClaim() {
+  const kind = document.querySelector<HTMLInputElement>('input[name=clKind]:checked')?.value || 'fuel', amount = +$('clAmt').value, date = $('clDate').value;
+  const err = !pending.claim.length ? 'ต้องแนบรูปสลิปเป็นหลักฐาน' : !(amount > 0) ? 'กรอกจำนวนเงิน' : amount > 100000 ? 'จำนวนเงินสูงเกินไป' : !date ? 'เลือกวันที่ในสลิป' : '';
+  if (err) { $('clErr').textContent = err; return; }
+  $('clGo').setAttribute('disabled', '');
+  const d = await call('/expenses', { kind, date, amount, ticketId: $('clTicket').value, note: $('clNote').value.trim(), photos: pending.claim.map(x => PHOTOS[x]) }, 'clErr');
+  if (!d) { $('clGo')?.removeAttribute('disabled'); return; }
+  clearPending('claim'); closeModal(); toast('ยื่นใบเบิกแล้ว — รอหัวหน้าทีมอนุมัติ');
+  payYm = date.slice(0, 7) > curYm() ? curYm() : date.slice(0, 7); claimsYm = '';
+  ensureClaims(true);
+}
+function openClaim(id) {
+  const c = claims.find(x => x.id === id), u = currentUser; if (!c) return;
+  const mgr = isManager(u) && (c.user !== u.id || u.role === 'admin'), canDel = u.role === 'admin' || (c.user === u.id && c.status === 'pending');
+  openModal(`<div class="mh"><h3>${CLAIM_KIND[c.kind]} ${num(c.amount)} บาท</h3>${xbtn()}</div>
+    ${gallery(c.photos, true)}
+    <dl class="facts"><dt>ผู้ยื่น</dt><dd>${esc(nameOf(c.user))}</dd><dt>วันที่ในสลิป</dt><dd>${thDate(c.date)}</dd>${c.subject ? `<dt>งาน</dt><dd><a class="lnk" onclick="closeModal();openTicket('${c.ticketId}')">${esc(c.ticketId)} · ${esc(c.subject)}</a></dd>` : ''}${c.note ? `<dt>หมายเหตุ</dt><dd>${esc(c.note)}</dd>` : ''}
+      <dt>สถานะ</dt><dd><b class="cl-st st-${c.status}">${CLAIM_ST[c.status]}</b>${c.decidedBy ? ` · โดย ${esc(nameOf(c.decidedBy))}` : ''}${c.decisionNote ? `<br>${esc(c.decisionNote)}` : ''}</dd></dl>
+    ${mgr && c.status !== 'paid' ? `<label class="fl">หมายเหตุถึงช่าง (จำเป็นเมื่อไม่ผ่าน)<input id="clDec" maxlength="300"></label>` : ''}
+    <div class="err" id="clErr" role="alert"></div>
+    <div class="row end">${canDel ? `<button class="btn ghost-red" onclick="delClaim('${c.id}')">${ic('trash', 16, 2)}ลบ</button>` : ''}${mgr && c.status === 'pending' ? `<button class="btn" onclick="decideClaim('${c.id}','rejected')">ไม่ผ่าน</button><button class="btn primary" onclick="decideClaim('${c.id}','approved')">อนุมัติ</button>` : ''}${mgr && c.status === 'approved' ? `<button class="btn primary" onclick="decideClaim('${c.id}','paid')">จ่ายแล้ว</button>` : ''}</div>`);
+}
+async function decideClaim(id, status) {
+  if (!await call(`/expenses/${id}/decide`, { status, note: $('clDec')?.value.trim() || '' }, 'clErr')) return;
+  closeModal(); toast(status === 'approved' ? 'อนุมัติแล้ว' : status === 'paid' ? 'บันทึกว่าจ่ายแล้ว' : 'ปฏิเสธแล้ว'); ensureClaims(true);
+}
+async function delClaim(id) {
+  if (!await call(`/expenses/${id}/delete`, {}, 'clErr')) return;
+  closeModal(); toast('ลบใบเบิกแล้ว'); ensureClaims(true);
+}
+function downloadClaimsCsv() {
+  const ym = payYm || curYm(), head = ['วันที่ในสลิป', 'ช่าง', 'ประเภท', 'จำนวนเงิน(บาท)', 'สถานะ', 'เลขงาน', 'หมายเหตุ', 'ผู้อนุมัติ', 'เหตุผล/หมายเหตุอนุมัติ'];
+  const csv = '\uFEFF' + [head, ...claims.map(c => [c.date, nameOf(c.user), CLAIM_KIND[c.kind], c.amount, CLAIM_ST[c.status], c.ticketId || '', c.note, c.decidedBy ? nameOf(c.decidedBy) : '', c.decisionNote])].map(rw => rw.map(csvCell).join(',')).join('\r\n');
+  saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `claims-${ym}.csv`);
+}
 /* สรุปเบี้ยเลี้ยงช่างรายเดือน (หัวหน้าทีม/ผู้ดูแล): ช่างทุกคนที่มีงานออกใบรายงานในเดือนนั้น · ส่งออก CSV (UTF-8 มี BOM เปิดใน Excel ภาษาไทยได้) ใช้ทำเงินเดือน */
 const payIds = ym => { const ids = new Set<string>(); tickets.filter(t => t.report && ymOf(t.report.at) === ym).forEach(t => (techsOf(t).length ? techsOf(t) : [t.report.by]).forEach(x => x && ids.add(x))); return [...ids]; };
 const payRows = ym => payIds(ym).map(id => ({ id, name: nameOf(id), ...techMonth(id, ym) })).sort((a, b) => b.fee - a.fee || a.name.localeCompare(b.name, 'th'));
 const csvCell = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
 function downloadPayCsv(detail) {
-  const ym = payYm || curYm(), head = detail ? ['วันที่', 'เลขงาน', 'บริษัท', 'ช่าง', 'ประเภท', 'ไปหน้างาน', 'เบี้ยเลี้ยง(บาท)', 'ระยะทาง(กม.)'] : ['ช่าง', 'จำนวนงาน', 'ไปหน้างาน(ครั้ง)', 'เบี้ยเลี้ยง(บาท)', 'ระยะทาง(กม.)'];
+  const ym = payYm || curYm(), head = detail ? ['วันที่', 'เลขงาน', 'บริษัท', 'ช่าง', 'ประเภท', 'ไปหน้างาน', 'เบี้ยเลี้ยง(บาท)', 'ระยะทาง(กม.)'] : ['ช่าง', 'จำนวนงาน', 'ไปหน้างาน(ครั้ง)', 'เบี้ยเลี้ยง(บาท)', 'ระยะทาง(กม.)', 'ใบเบิกที่อนุมัติ/จ่ายแล้ว(บาท)'];
   const rows = detail
     ? payRows(ym).flatMap(x => x.jobs.map(t => [new Date(t.report.at).toLocaleDateString('sv'), t.id, custName(t.customer), x.name, isMAJob(t) ? 'MA' : 'แจ้งเหตุ', t.mode === 'remote' ? 'ไม่ใช่ (รีโมท)' : 'ใช่', t.mode !== 'remote' ? (customers[t.customer]?.onsiteFee || 0) : 0, t.report.km || 0]))
-    : payRows(ym).map(x => [x.name, x.jobs.length, x.visits, x.fee, Math.round(x.km * 10) / 10]);
+    : payRows(ym).map(x => [x.name, x.jobs.length, x.visits, x.fee, Math.round(x.km * 10) / 10, claimSum(x.id, ['approved', 'paid'])]);
   const csv = '\uFEFF' + [head, ...rows].map(rw => rw.map(csvCell).join(',')).join('\r\n');
   saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `allowance-${ym}${detail ? '-detail' : ''}.csv`);
 }
 function payView() {
+  ensureClaims();
   const ym = payYm || curYm(), [y, mo] = ym.split('-'), label = new Date(+y, +mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' }), rows = payRows(ym);
   const tot = rows.reduce((a, x) => ({ jobs: a.jobs + x.jobs.length, fee: a.fee + x.fee, km: a.km + x.km }), { jobs: 0, fee: 0, km: 0 });
   return `<div class="card paycard"><div class="paynav"><button class="ibtn" onclick="setPayMonth(-1)" aria-label="เดือนก่อน">${ic('back', 20, 2)}</button><b>${label}</b><button class="ibtn" onclick="setPayMonth(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 20, 2)}</button></div>
     <div class="paysum"><div><b>${tot.jobs}</b><span>งานที่ออกใบรายงาน</span></div><div><b>${num(tot.fee)}</b><span>บาท (รวมทีม)</span></div><div><b>${num(tot.km)}</b><span>กม. (รวมทีม)</span></div></div>
-    <div class="tblwrap" style="margin-top:12px"><table class="matrix"><thead><tr><th>ช่าง</th><th>งาน</th><th>ไปหน้างาน</th><th>เบี้ยเลี้ยง (บาท)</th><th>กม.</th></tr></thead><tbody>
-    ${rows.map(x => `<tr><td><button class="btn link sm" onclick="openTech('${x.id}')">${esc(x.name)}</button></td><td>${x.jobs.length}</td><td>${x.visits}</td><td><b>${num(x.fee)}</b></td><td>${num(x.km)}</td></tr>`).join('') || '<tr><td colspan="5" class="hint">ไม่มีงานที่ออกใบรายงานในเดือนนี้</td></tr>'}</tbody></table></div>
-    <div class="row" style="margin-top:12px"><button class="btn sm" onclick="downloadPayCsv(false)">${ic('download', 15, 2)}ส่งออกสรุป (CSV)</button><button class="btn sm" onclick="downloadPayCsv(true)">${ic('download', 15, 2)}ส่งออกรายละเอียดรายงาน (CSV)</button></div>
+    <div class="tblwrap" style="margin-top:12px"><table class="matrix"><thead><tr><th>ช่าง</th><th>งาน</th><th>ไปหน้างาน</th><th>เบี้ยเลี้ยง (บาท)</th><th>กม.</th><th>เบิกที่อนุมัติ</th></tr></thead><tbody>
+    ${rows.map(x => `<tr><td><button class="btn link sm" onclick="openTech('${x.id}')">${esc(x.name)}</button></td><td>${x.jobs.length}</td><td>${x.visits}</td><td><b>${num(x.fee)}</b></td><td>${num(x.km)}</td><td>${num(claimSum(x.id, ['approved', 'paid']))}</td></tr>`).join('') || '<tr><td colspan="6" class="hint">ไม่มีงานที่ออกใบรายงานในเดือนนี้</td></tr>'}</tbody></table></div>
+    ${claimsList(true)}
+    <div class="row" style="margin-top:12px"><button class="btn sm" onclick="downloadPayCsv(false)">${ic('download', 15, 2)}ส่งออกสรุป (CSV)</button><button class="btn sm" onclick="downloadPayCsv(true)">${ic('download', 15, 2)}ส่งออกรายละเอียดรายงาน (CSV)</button><button class="btn sm" onclick="downloadClaimsCsv()">${ic('download', 15, 2)}ส่งออกใบเบิก (CSV)</button></div>
     <p class="hint" style="margin:8px 0 0">นับตามวันที่ออกใบรายงาน · เบี้ยเลี้ยงเฉพาะงานที่ไปหน้างาน ตามค่า On-site ของแต่ละบริษัท งานที่ไปหลายคนได้เต็มจำนวนทุกคน · กม. ตามที่ช่างกรอกในใบรายงาน</p></div>`;
 }
 function renderReports() {
