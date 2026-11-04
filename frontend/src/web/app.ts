@@ -1361,11 +1361,18 @@ async function saveProject() {
 
 /* ปฏิทินงาน (ช่าง = นัดของตัวเอง · หัวหน้าทีม = ทั้งหมด): งานที่วางวันไว้และยังไม่เสร็จ แยกเป็นวัน */
 const plannedTickets = u => visibleTickets(u).filter(t => t.plan && isOpen(t)).sort((a, b) => (a.plan.date + a.plan.from) < (b.plan.date + b.plan.from) ? -1 : 1);
+/* ปฏิทินแสดงงานทั้งหมดของผู้ใช้ (รวมที่เสร็จแล้ว/เคยทำ) แยกสี: ฟ้า = ได้รับมอบหมายและยังไม่เสร็จ · ส้ม = เลยกำหนดแล้วยังไม่เสร็จ · เขียว = เสร็จแล้ว
+   งานที่ไม่มีวันนัดแต่ออกใบรายงานแล้ว วางตามวันที่ออกใบรายงาน */
+const hm2 = (d: Date) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+const calTickets = u => visibleTickets(u).map(t => t.plan ? t : t.report ? { ...t, plan: { date: new Date(t.report.at).toLocaleDateString('sv'), from: hm2(new Date(t.report.at)), to: hm2(new Date(t.report.at)) } } : null)
+  .filter(Boolean).sort((a, b) => (a.plan.date + a.plan.from) < (b.plan.date + b.plan.from) ? -1 : 1);
+const calKind = t => (!isOpen(t) ? 'done' : t.plan.date < new Date().toLocaleDateString('sv') ? 'late' : 'open');
+const CAL_KIND_LABEL = { open: 'รอทำ', late: 'เลยกำหนด', done: 'เสร็จแล้ว' };
 const thDate = d => new Date(d + 'T00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'long', year: 'numeric' });   // เช่น 26 ตุลาคม 2569
 /* ปฏิทินรายเดือน: ตารางเดือน (จุดบอกวันที่มีนัด) + รายการนัดของวันที่เลือกอยู่ใต้ตาราง */
 let calMonth = null, calSel = null;   // calMonth = วันที่ 1 ของเดือนที่แสดง · calSel = 'YYYY-MM-DD'
 const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-const calRow = t => `<button class="trow" onclick="closeModal();openTicket('${t.id}')"><div class="tr-m"><b>${t.plan.from}–${t.plan.to} · ${esc(t.subject)}</b><small>${isMAJob(t) ? 'MA' : 'แจ้งเหตุ'} · ${esc(custName(t.customer))} · ${esc(siteLabel(t))}${isManager(currentUser) ? ' · ' + esc(t.assignee ? shortOf(t.assignee) : 'ยังไม่มอบหมาย') : ''}</small></div>${ic('right', 16, 2)}</button>`;
+const calRow = t => `<button class="trow k-${calKind(t)}" onclick="closeModal();openTicket('${t.id}')"><div class="tr-m"><b>${t.plan.from === t.plan.to ? t.plan.from : t.plan.from + '–' + t.plan.to} · ${esc(t.subject)}</b><small>${isMAJob(t) ? 'MA' : 'แจ้งเหตุ'} · ${esc(custName(t.customer))} · ${esc(siteLabel(t))}${isManager(currentUser) ? ' · ' + esc(t.assignee ? shortOf(t.assignee) : 'ยังไม่มอบหมาย') : ''}</small></div><span class="ck ck-${calKind(t)}">${CAL_KIND_LABEL[calKind(t)]}</span>${ic('right', 16, 2)}</button>`;
 /* นัดส่วนตัวของทีมงาน (ช่าง/หัวหน้า/ผู้ดูแล): เลือกวันในปฏิทินก่อน แล้วค่อยใส่รายละเอียด + เตือนความจำ
    shortcut: เก็บในเบราว์เซอร์เครื่องนี้ (เหมือนโน้ตส่วนตัว) และเตือนได้เฉพาะตอนเปิดหน้าเว็บค้างไว้ — เพิ่มลงปฏิทินในเครื่อง (.ics) เพื่อให้มือถือเตือนแม้ปิดเว็บ; ย้ายไปเก็บที่ server + Web Push เมื่อมีโดเมน HTTPS */
 const evKey = () => `gitsd-events-${currentUser.id}`, firedKey = () => `gitsd-events-fired-${currentUser.id}`;
@@ -1375,21 +1382,22 @@ const calKey = x => (x.ev ? x.ev.from : x.plan.from);
 const evRow = e => `<button class="trow" onclick="openEvForm('${e.date}', '${e.id}')"><div class="tr-m"><b>${e.from}${e.to ? '–' + e.to : ''} · ${esc(e.title)}</b><small>${e.src === 'outlook' ? 'นำเข้าจาก Outlook' : 'นัดของฉัน'}${e.remind >= 0 ? ' · เตือน' + String(REMIND.find(r => r[0] === e.remind)[1]).replace('ก่อน', 'ก่อน ') : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div>${ic('pen', 16, 2)}</button>`;
 function calInner(pl) {
   const now = new Date(), today = ymd(now.getFullYear(), now.getMonth(), now.getDate()), evs = myEvents(), canAdd = isStaff(currentUser);
-  const base = calMonth || new Date((pl[0]?.plan.date || evs[0]?.date || today).slice(0, 7) + '-01T00:00');
+  const base = calMonth || new Date(today.slice(0, 7) + '-01T00:00');
   const y = base.getFullYear(), m = base.getMonth(), first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate(), ym = ymd(y, m, 1).slice(0, 7);
   const by = {}; pl.forEach(t => (by[t.plan.date] ||= []).push(t)); evs.forEach(e => (by[e.date] ||= []).push({ ev: e }));
   const inMonth = Object.keys(by).filter(d => d.startsWith(ym)).sort();
   const sel = calSel && calSel.startsWith(ym) ? calSel : (by[today] || (canAdd && today.startsWith(ym)) ? today : inMonth[0] || null);
-  const cells = [...Array(first).fill('<i></i>'), ...Array.from({ length: days }, (_, i) => { const d = ymd(y, m, i + 1), n = by[d]?.length || 0;
-    return `<button class="cal-c${n ? ' has' : ''}${d === today ? ' today' : ''}${d === sel ? ' sel' : ''}" onclick="calPick('${d}')"${isManager(currentUser) ? ` ondblclick="openJobForm('${d}')"` : ''} aria-label="${i + 1} ${base.toLocaleDateString(loc(), { month: 'long' })}${n ? ' มีนัด ' + n + ' งาน' : ''}">${i + 1}${n ? `<u>${n}</u>` : ''}</button>`; })];
+  const cells = [...Array(first).fill('<i></i>'), ...Array.from({ length: days }, (_, i) => { const d = ymd(y, m, i + 1), n = by[d]?.length || 0, ks = (by[d] || []).filter(x => !x.ev).map(calKind), kc = ks.includes('late') ? 'late' : ks.includes('open') ? 'open' : ks.length ? 'done' : 'ev';
+    return `<button class="cal-c${n ? ' has' : ''}${d === today ? ' today' : ''}${d === sel ? ' sel' : ''}" onclick="calPick('${d}')"${isManager(currentUser) ? ` ondblclick="openJobForm('${d}')"` : ''} aria-label="${i + 1} ${base.toLocaleDateString(loc(), { month: 'long' })}${n ? ' มีนัด ' + n + ' งาน' : ''}">${i + 1}${n ? `<u class="k-${kc}">${n}</u>` : ''}</button>`; })];
   const rows = sel ? (by[sel] || []).sort((p, q) => (calKey(p) < calKey(q) ? -1 : 1)).map(x => (x.ev ? evRow(x.ev) : calRow(x))).join('') : '';
   return `<div class="cal-h"><button class="ibtn" onclick="calGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${base.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><span class="cal-r"><button class="ibtn" onclick="calGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button>${canAdd ? `<button class="ibtn cal-imp" onclick="openCalImport()" title="นำเข้านัดจาก Outlook" aria-label="นำเข้านัดจาก Outlook">${ic('download', 18, 2)}</button>` : ''}</span></div>
     <div class="cal-g">${(lang === 'en' ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']).map(w => `<span>${w}</span>`).join('')}${cells.join('')}</div>
+    <div class="cal-leg"><span class="ck ck-open">รอทำ</span><span class="ck ck-late">เลยกำหนด</span><span class="ck ck-done">เสร็จแล้ว</span></div>
     ${sel ? `<div class="cal-day"><b>${new Date(sel + 'T00:00').toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' })}</b>${rows || '<p class="hint cal-none">ไม่มีนัดในวันนี้</p>'}${canAdd ? `<button class="btn sm" onclick="openEvForm('${sel}')">${ic('plus', 15, 2)}เพิ่มนัดของฉัน</button>` : ''}${isManager(currentUser) ? `<button class="btn sm" onclick="openJobForm('${sel}')">${ic('plus', 15, 2)}สร้างงาน</button>` : ''}</div>` : `<div class="hint cal-none">เดือนนี้ไม่มีนัดหมาย${canAdd ? ' — แตะวันที่เพื่อเพิ่มนัด' : ''}</div>`}`;
 }
-const calHtml = pl => (pl.length || (currentUser && isStaff(currentUser)) ? `<div class="calwrap">${calInner(pl)}</div>` : empty('ยังไม่มีนัดหมาย — หัวหน้าทีมวางวันและเวลาได้ในหน้ารายละเอียดงาน', 'clock'));
-const calRefresh = () => document.querySelectorAll('.calwrap').forEach(e => { e.innerHTML = calInner(plannedTickets(currentUser)); });
-function calGo(n) { const pl = plannedTickets(currentUser), now = new Date(), b = calMonth || new Date((pl[0]?.plan.date || ymd(now.getFullYear(), now.getMonth(), 1)).slice(0, 7) + '-01T00:00'); calMonth = new Date(b.getFullYear(), b.getMonth() + n, 1); calSel = null; calRefresh(); }
+const calHtml = _pl => { const all = currentUser ? calTickets(currentUser) : []; return (all.length || (currentUser && isStaff(currentUser)) ? `<div class="calwrap">${calInner(all)}</div>` : empty('ยังไม่มีนัดหมาย — หัวหน้าทีมวางวันและเวลาได้ในหน้ารายละเอียดงาน', 'clock')); };
+const calRefresh = () => document.querySelectorAll('.calwrap').forEach(e => { e.innerHTML = calInner(calTickets(currentUser)); });
+function calGo(n) { const now = new Date(), b = calMonth || new Date(now.getFullYear(), now.getMonth(), 1); calMonth = new Date(b.getFullYear(), b.getMonth() + n, 1); calSel = null; calRefresh(); }
 function calPick(d) { calSel = d; calRefresh(); }
 function openEvForm(date, id) {
   const e = id ? myEvents().find(x => x.id === id) : null;

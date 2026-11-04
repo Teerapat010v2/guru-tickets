@@ -1487,3 +1487,13 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .dev-row .pill{font-size:.6875rem;padding:2px 8px;flex:none}
 .dev-why{color:var(--danger,#D93025)!important;font-weight:600}
 .dev-card{padding:4px 10px}
+
+/* ปฏิทินแยกสี: ฟ้า = รอทำ · ส้ม = เลยกำหนด · เขียว = เสร็จแล้ว */
+:root{--k-open:var(--primary,#0B63CE);--k-late:#E08A00;--k-done:#1E9E5A}
+.cal-c u.k-open{background:var(--k-open);color:#fff}.cal-c u.k-late{background:var(--k-late);color:#fff}.cal-c u.k-done{background:var(--k-done);color:#fff}.cal-c u.k-ev{background:var(--card-2);color:var(--text-2)}
+.cal-c.sel u{background:#fff!important;color:var(--primary)!important}
+.cal-day .trow.k-open{box-shadow:inset 3px 0 0 var(--k-open)}.cal-day .trow.k-late{box-shadow:inset 3px 0 0 var(--k-late)}.cal-day .trow.k-done{box-shadow:inset 3px 0 0 var(--k-done)}
+.ck{display:inline-flex;align-items:center;gap:5px;font-size:.6875rem;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.ck::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.ck-open{color:var(--k-open);background:rgba(11,99,206,.1)}.ck-late{color:var(--k-late);background:rgba(224,138,0,.12)}.ck-done{color:var(--k-done);background:rgba(30,158,90,.12)}
+.cal-leg{display:flex;justify-content:center;gap:8px;margin:10px 0 0;flex-wrap:wrap}
