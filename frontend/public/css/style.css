@@ -1497,3 +1497,4 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .ck::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .ck-open{color:var(--k-open);background:rgba(11,99,206,.1)}.ck-late{color:var(--k-late);background:rgba(224,138,0,.12)}.ck-done{color:var(--k-done);background:rgba(30,158,90,.12)}
 .cal-leg{display:flex;justify-content:center;gap:8px;margin:10px 0 0;flex-wrap:wrap}
+.tag.fee{color:#1E9E5A;font-weight:700}
