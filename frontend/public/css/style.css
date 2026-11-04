@@ -1542,3 +1542,19 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .tchk small{font-size:.75rem;color:var(--text-2);flex:none}
 .tchk .avatar,.tchk img{flex:none}
 .tchk[hidden]{display:none}
+
+/* ฟอร์มสร้างงานบนคอม: หน้าต่างกว้าง แบ่งสองคอลัมน์ ให้เห็นทั้งฟอร์มโดยไม่ต้องเลื่อนมาก */
+.create-grid{display:block}.cg-col{min-width:0}
+@media (min-width:900px){
+  .modal-card:has(.create-grid){width:min(1080px,calc(100vw - 64px));max-height:92vh;padding:28px 34px 30px}
+  .create-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:32px;align-items:start}
+  .modal-card:has(.create-grid) .fl{font-size:.9375rem;margin-top:14px}
+  .modal-card:has(.create-grid) .fl input,.modal-card:has(.create-grid) .fl select,.modal-card:has(.create-grid) .fl textarea{font-size:1rem}
+  .modal-card:has(.create-grid) .urg{grid-template-columns:repeat(4,1fr)}
+}
+.kindpick{grid-template-columns:repeat(3,1fr)}
+@media (min-width:900px){
+  .modal-card:has(.create-grid) #fCatBox .catpick{grid-template-columns:repeat(3,1fr)}
+  .modal-card:has(.create-grid) .catpick span{padding:9px 10px}
+  .modal-card:has(.create-grid) .fl{margin-top:10px}
+}

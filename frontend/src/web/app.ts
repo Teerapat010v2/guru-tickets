@@ -2198,6 +2198,7 @@ function openCreate(mode = '', cat = '', date = '') {
     <div class="fl">ชนิดงาน <em>*</em><div class="catpick kindpick"><label><input type="radio" name="kind" value="service" checked onchange="setCreateKind('service')"><span>${ic('tool', 18)}งานบริการ</span></label>
       <label><input type="radio" name="kind" value="ma" onchange="setCreateKind('ma')"><span>${ic('clock', 18)}${MA_NAME()}</span></label>
       <label><input type="radio" name="kind" value="project" onchange="setCreateKind('project')"><span>${ic('folder', 18)}โปรเจกต์</span></label></div></div>
+    <div class="create-grid"><div class="cg-col">
     <div class="fl" id="fCatBox">ประเภท <em>*</em><div class="catpick">${Object.entries(CATEGORIES).map(([k, c]) =>
       `<label><input type="radio" name="cat" value="${k}"><span>${ic(c.icon, 18)}${c.label}</span></label>`).join('')}</div></div>
     <label class="fl"><span id="fSubjL">หัวข้อ <em>*</em></span><input id="fSubj" placeholder="เช่น คอมพิวเตอร์เปิดไม่ติด"></label>
@@ -2206,6 +2207,7 @@ function openCreate(mode = '', cat = '', date = '') {
     <label class="fl" id="fLocBox">ชั้น / ห้อง / จุด<input id="fLoc" placeholder="เช่น ชั้น 2 ห้องบัญชี"></label></div>
     <div class="fl" id="fPrioBox">ความสำคัญ<div class="urg">${['low', 'medium', 'high', 'urgent'].map(p =>
       `<label class="u-${p}"><input type="radio" name="prio" value="${p}" ${p === 'medium' ? 'checked' : ''}><span><b>${PRIORITY_LABEL[p]}</b><small>${URGENCY_HELP[p]}</small></span></label>`).join('')}</div></div>
+    </div><div class="cg-col">
     <div class="fl"><span id="fTechL">ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)</span>
       <details class="techsel" id="fTechSel"><summary><span id="fTechSum">ยังไม่เลือก</span></summary>
       <div class="tech-opts" id="fTechs">${[{ ...u, name: `ตัวเอง (${u.name})`, self: true }, ...assignableTechs(u)].map(x => `<label class="tchk" ${x.self ? 'data-self="1"' : ''}><input type="checkbox" name="ftech" value="${x.id}" data-name="${esc(x.name)}" ${date && x.id === u.id ? 'checked' : ''} onchange="pickCreateTech(this)">${avatarHtml(x, 26)}<b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิด` : 'ว่าง'}</small></label>`).join('') || '<small class="hint">ยังไม่มีช่างในทีม</small>'}</div></details></div>
@@ -2216,6 +2218,7 @@ function openCreate(mode = '', cat = '', date = '') {
     ${voiceBox('fDesc', 'rows="3" placeholder="อาการที่พบ เกิดตั้งแต่เมื่อไร"')}
     <div class="tools">${voiceBtn('fDesc', 'พูด')}${photoBtn('create', 'แนบรูป')}</div>
     ${thumbsBox('create')}</div>
+    </div></div>
     <div class="err" id="fErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="fGo" onclick="submitCreate()">สร้างงาน</button></div>`);
 }
