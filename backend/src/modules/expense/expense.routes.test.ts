@@ -51,6 +51,7 @@ test('ยื่นใบเบิก: ต้องมีรูปสลิป �
   assert.equal((await call('tech', 'POST', '/api/expenses', good({ date: 'x' }))).body.error, 'invalid_date');
   assert.equal((await call('tech', 'POST', '/api/expenses', good({ photos: ['data:image/png;base64,AAAA'] }))).body.error, 'invalid_photo');
   assert.equal((await call('cust', 'POST', '/api/expenses', good())).code, 403);
+  assert.equal((await call('lead', 'POST', '/api/expenses', good())).code, 403);   // หัวหน้า/แอดมินยื่นเองไม่ได้ ดูและอนุมัติเท่านั้น
   assert.equal((await call('x', 'POST', '/api/expenses', good())).code, 401);
   mock.restoreAll();
 });

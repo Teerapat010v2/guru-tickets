@@ -38,7 +38,8 @@ export async function expenseRoutes(req: http.IncomingMessage, res: http.ServerR
       status: r.status, decidedBy: r.decided_by, decidedAt: r.decided_at, decisionNote: r.decision_note ?? '', at: r.created_at, photos: r.photo_ids })) });
   }
 
-  if (!m[1]) {   // ยื่นใบเบิกใหม่
+  if (!m[1]) {   // ยื่นใบเบิกใหม่ (เฉพาะช่าง)
+    if (me.role !== 'technician') return send(res, 403, { error: 'forbidden' });
     const b = await readJson(req, PHOTO_BODY);
     const kind = CLAIM_KINDS.includes(b.kind) ? b.kind : 'fuel', date = String(b.date ?? ''), amount = Math.round(Number(b.amount) * 100) / 100;
     const note = String(b.note ?? '').trim().slice(0, 300), tid = b.ticketId ? String(b.ticketId) : null;

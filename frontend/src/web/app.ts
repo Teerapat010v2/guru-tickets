@@ -386,7 +386,7 @@ function actionsFor(u, tk) {
     const icon = to === 'pending' ? 'pause' : to === 'resolved' ? 'doc' : forward ? 'check' : 'undo';
     acts.push({ label: actionLabel(tk, to), short: to === 'resolved' ? 'ทำเสร็จ' : actionLabel(tk, to), fn: `requestTransition('${tk.id}','${to}')`, primary: forward, icon });
   });
-  if (isStaff(u) && techsOf(tk).includes(u.id)) acts.push({ label: 'แนบสลิปค่าเดินทาง/ค่าน้ำมัน', short: 'แนบสลิป', fn: `openClaimForm('${tk.id}')`, primary: false, icon: 'camera' });
+  if (u.role === 'technician' && techsOf(tk).includes(u.id)) acts.push({ label: 'แนบสลิปค่าเดินทาง/ค่าน้ำมัน', short: 'แนบสลิป', fn: `openClaimForm('${tk.id}')`, primary: false, icon: 'camera' });
   if (isManager(u)) acts.push({ label: 'ลบงาน', short: 'ลบ', fn: `openTicketDelete('${tk.id}')`, primary: false, icon: 'trash', danger: true });   // ปุ่มลบแสดงตรงๆ ไม่ซ่อนในเมนู (ย้ายเข้าถังขยะ กู้คืนได้ 30 วัน)
   return acts;
 }
@@ -1554,7 +1554,7 @@ function renderMe() {
   + `<div class="me-card">${avatarHtml(u, 76)}<b>${esc(u.name)}</b><small>${ROLE_LABEL[u.role]} · ${u.customer ? esc(custName(u.customer)) : u.team ? teams[u.team] : 'Guru IT Solution'}</small><small>${esc(u.email || '')}</small>
     <button class="btn soft sm" onclick="openProfile()" aria-label="แก้ไขข้อมูลของฉัน" title="แก้ไขข้อมูลของฉัน">${ic('pen', 16, 2)}<span class="lbl">แก้ไขข้อมูลของฉัน</span></button></div>
   ${u.role === 'technician' ? `<h4 class="sec-h">ยอดเงินและระยะทางของฉัน</h4>${techMonthCard(u.id)}` : ''}
-  ${isStaff(u) ? claimCard() : ''}
+  ${u.role === 'technician' ? claimCard() : ''}
   <div class="sgroup">
     ${['technician', 'team_leader'].includes(u.role) ? row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`) : ''}
     ${u.role === 'technician' ? row('clock', 'ประวัติการทำงาน', "goTab('history')", 'แยกตามเดือน') : ''}
@@ -2866,7 +2866,7 @@ function claimCard() {
     ${claimsList(false)}<p class="hint" style="margin:8px 0 0">ถ่ายรูปสลิปให้เห็นยอดและวันที่ชัด · หัวหน้าทีมจะอนุมัติและแจ้งผลให้ · ลบได้ตอนที่ยังรออนุมัติ</p></div>`;
 }
 function openClaimForm(ticketId = '') {
-  const u = currentUser; if (!isStaff(u)) return;
+  const u = currentUser; if (u.role !== 'technician') return;
   clearPending('claim');
   const mine = visibleTickets(u).filter(t => techsOf(t).includes(u.id) || t.report?.by === u.id).sort((a, b) => +new Date(b.history[0].at) - +new Date(a.history[0].at)).slice(0, 40);
   openModal(`<div class="mh"><h3>แนบสลิป / ยื่นใบเบิก</h3>${xbtn()}</div>
