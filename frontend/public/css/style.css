@@ -1571,3 +1571,7 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .dm-x:active{transform:scale(.94)}
 @media (min-width:900px){.modal-card:has(.dm-full){border-radius:0}.dm-full{padding:0 24px 18px}.dm-row{max-width:70%}}
 .helplist{margin:0 0 12px;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:.875rem;line-height:1.5}
+/* ตัวหนังสือเล็กเกินไป (<11px) อ่านยากบนมือถือ: ปุ่ม .sm, ป้ายแกนกราฟ, ปุ่มในการ์ดงานไม่ให้ตัวหนังสือชิดขอบ */
+.btn.sm{font-size:max(.75rem,11.5px)}
+.xcol small{font-size:max(.7188rem,11px)}
+.tc-f .btn.sm,.tcard .btn.sm{min-height:34px;padding:4px 14px;font-size:max(.75rem,11.5px)}
