@@ -1321,7 +1321,19 @@ function addNote() {
   const t = $('noteText').value.trim(); if (!t) return;
   stopVoice(); const notes = store.get(notesKey(), []); notes.unshift({ text: t, at: Date.now() }); store.set(notesKey(), notes); openNotes();
 }
-function delNote(i) { const notes = store.get(notesKey(), []); notes.splice(i, 1); store.set(notesKey(), notes); openNotes(); }
+/* หน้าต่างยืนยันก่อนลบ (window.confirm ถูกบล็อกในหน้าต่างแอป): ยกเลิก = กลับหน้าเดิม · ยืนยัน = ทำต่อ (ถ้าล้มจะแจ้งในหน้าต่างนี้) */
+let cfAct: { yes: () => any; back?: () => any } | null = null;
+function confirmDo(title: string, text: string, yes: () => any, back?: () => any, label = 'ลบ') {
+  cfAct = { yes, back };
+  openModal(`<div class="mh"><h3>${esc(title)}</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0">${esc(text)}</p><div class="err" id="cfErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="confirmNo()">ยกเลิก</button><button class="btn primary danger-btn" onclick="confirmYes()">${esc(label)}</button></div>`);
+}
+function confirmNo() { const b = cfAct?.back; cfAct = null; if (b) b(); else closeModal(); }
+async function confirmYes() { const a = cfAct; cfAct = null; if (a) await a.yes(); }
+function delNote(i) {
+  confirmDo('ลบโน้ตนี้?', 'ลบแล้วกู้คืนไม่ได้', () => { const notes = store.get(notesKey(), []); notes.splice(i, 1); store.set(notesKey(), notes); openNotes(); }, () => openNotes());
+}
 
 /* ---------- โปรเจกต์: ผู้รับผิดชอบ + ความคืบหน้าตามขั้นตอน ---------- */
 const pct = p => p.tasks.length ? Math.round(p.tasks.filter(x => x.done).length / p.tasks.length * 100) : 0;
@@ -1374,8 +1386,10 @@ async function attachProof(id, i, input) {
 }
 async function removeProof(id, i) {
   const p = projects.find(x => x.id === id); if (!p || !canEditProject(currentUser, p)) return;
-  if (await call(`/projects/${id}/tasks/${p.tasks[i].id}`, { photo: null })) toast('ลบรูปหลักฐานแล้ว');
-  renderAll();
+  confirmDo('ลบรูปหลักฐาน?', 'รูปนี้จะถูกลบออกจากขั้นตอนของโปรเจกต์', async () => {
+    if (await call(`/projects/${id}/tasks/${p.tasks[i].id}`, { photo: null })) { closeModal(); toast('ลบรูปหลักฐานแล้ว'); }
+    renderAll();
+  });
 }
 async function addTask(id) {
   const p = projects.find(x => x.id === id), t = $('newTask').value.trim();
@@ -1471,7 +1485,10 @@ function saveEv(id) {
   if (remind >= 0 && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
   calSel = date; calMonth = new Date(date.slice(0, 7) + '-01T00:00'); closeModal(); calRefresh(); toast('บันทึกนัดแล้ว');
 }
-function delEv(id) { store.set(evKey(), myEvents().filter(x => x.id !== id)); closeModal(); calRefresh(); toast('ลบนัดแล้ว'); }
+function delEv(id) {
+  const e = myEvents().find(x => x.id === id); if (!e) return;
+  confirmDo('ลบนัดนี้?', e.title, () => { store.set(evKey(), myEvents().filter(x => x.id !== id)); closeModal(); calRefresh(); toast('ลบนัดแล้ว'); }, () => openEvForm('', id));
+}
 function evIcs(id) {
   const e = myEvents().find(x => x.id === id); if (!e) return;
   const t = (d, hm) => `${d.replace(/-/g, '')}T${hm.replace(':', '')}00`, esc2 = x => String(x).replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
@@ -2384,6 +2401,26 @@ function formalEN(root) {
   for (let n = w.nextNode(); n; n = w.nextNode()) nodes.push(n);
   for (const n of nodes) { const v = n.nodeValue.trim(); for (const [re, to] of FORMAL_EN as [RegExp, string][]) if (re.test(v)) { n.nodeValue = n.nodeValue.replace(v, v.replace(re, to)); break; } }
 }
+async function htmlToPdf(html: string): Promise<ArrayBuffer> {
+  if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+  if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const stage = document.createElement('div');
+  stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff';
+  stage.innerHTML = `<article class="paper" style="box-shadow:none;margin:0;max-width:none;padding:28px 32px">${html}</article>`;
+  document.body.appendChild(stage);
+  try {
+    await document.fonts.ready;
+    const cv = await html2canvas(stage, { scale: 2, backgroundColor: '#fff', useCORS: true });
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), W = 190, H = 277, pxMm = cv.width / W, slice = Math.floor(H * pxMm);
+    for (let y = 0, p = 0; y < cv.height; y += slice, p++) {
+      const part = document.createElement('canvas'); part.width = cv.width; part.height = Math.min(slice, cv.height - y);
+      part.getContext('2d').drawImage(cv, 0, y, cv.width, part.height, 0, 0, cv.width, part.height);
+      if (p) pdf.addPage();
+      pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', 10, 10, W, part.height / pxMm);
+    }
+    return pdf.output('arraybuffer');
+  } finally { stage.remove(); }
+}
 async function reportPdf(tk, l = 'th') {
   if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
   if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
@@ -2910,9 +2947,11 @@ async function decideClaim(id, status) {
   if (!await call(`/expenses/${id}/decide`, { status, note: $('clDec')?.value.trim() || '' }, 'clErr')) return;
   closeModal(); toast(status === 'approved' ? 'อนุมัติแล้ว' : status === 'paid' ? 'บันทึกว่าจ่ายแล้ว' : 'ปฏิเสธแล้ว'); ensureClaims(true);
 }
-async function delClaim(id) {
-  if (!await call(`/expenses/${id}/delete`, {}, 'clErr')) return;
-  closeModal(); toast('ลบใบเบิกแล้ว'); ensureClaims(true);
+function delClaim(id) {
+  confirmDo('ลบใบเบิกนี้?', 'ใบเบิกและรูปสลิปจะถูกลบถาวร', async () => {
+    if (!await call(`/expenses/${id}/delete`, {}, 'cfErr')) return;
+    closeModal(); toast('ลบใบเบิกแล้ว'); ensureClaims(true);
+  }, () => openClaim(id));
 }
 function downloadClaimsCsv() {
   const ym = payYm || curYm(), head = ['วันที่ในสลิป', 'ช่าง', 'ประเภท', 'จำนวนเงิน(บาท)', 'สถานะ', 'เลขงาน', 'หมายเหตุ', 'ผู้อนุมัติ', 'เหตุผล/หมายเหตุอนุมัติ'];
@@ -3032,7 +3071,7 @@ function openRefForm(id) {
       <label class="fl">อีเมล<input id="rfEmail" type="email" inputmode="email" maxlength="100" value="${esc(p?.email || '')}"></label></div>
     <label class="fl">หมายเหตุ<textarea id="rfNote" rows="2" maxlength="500">${esc(p?.note || '')}</textarea></label>
     <div class="err" id="refErr" role="alert"></div>
-    <div class="row end">${p ? `<button class="btn ghost-red ${refArm === p.id ? 'primary' : ''}" onclick="delRef('${p.id}')">${refArm === p.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ'}</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveRef('${p?.id || ''}')">บันทึก</button></div>`);
+    <div class="row end">${p ? `<button class="btn ghost-red" onclick="delRef('${p.id}')">ลบ</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveRef('${p?.id || ''}')">บันทึก</button></div>`);
 }
 async function saveRef(id) {
   const body = { name: $('rfName').value.trim(), contact: $('rfContact').value.trim(), phone: $('rfPhone').value.trim(), email: $('rfEmail').value.trim(), note: $('rfNote').value.trim() };
@@ -3041,13 +3080,12 @@ async function saveRef(id) {
   closeModal(); toast('บันทึกแล้ว'); renderAll();
 }
 /* ลบแบบกดสองครั้ง: window.confirm ถูกบล็อกในหน้าต่างแอป จึงไม่ใช้ (เหมือน deleteMa) */
-let refArm = null;
-async function delRef(id) {
+function delRef(id) {
   const p = partners.find(x => x.id === id); if (!p) return;
-  if (refArm !== id) { refArm = id; return openRefForm(id); }
-  refArm = null;
-  if (!await call(`/partners/${id}`, { ...p, removed: true }, 'refErr')) return;
-  closeModal(); toast('ลบแล้ว'); renderAll();
+  confirmDo(`ลบ ${p.name}?`, 'รายการนี้จะหายจากรายชื่อ', async () => {
+    if (!await call(`/partners/${id}`, { ...p, removed: true }, 'cfErr')) return;
+    closeModal(); toast('ลบแล้ว'); renderAll();
+  }, () => openRefForm(id));
 }
 function renderCustomers() {
   const u = currentUser, all = Object.values(customers);
@@ -3069,7 +3107,7 @@ function maPane(cid) {
     <dl class="facts"><dt>ทุกวันที่</dt><dd>${x.dayOfMonth}${x.startTime ? ' · ' + x.startTime + (x.endTime ? '–' + x.endTime : '') + ' น.' : ''}${x.active ? '' : ' · พักอยู่'}</dd>
       <dt>ช่างประจำ</dt><dd>${x.assignee ? esc(nameOf(x.assignee)) : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>
       <dt>สถานที่</dt><dd>${esc(c.sites.find(s => s.id === x.siteId)?.name || 'ทุกสถานที่')}</dd></dl>
-    <div class="row"><button class="btn sm" onclick="openMaForm('${cid}', '${x.id}')">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm ${maArm === x.id ? 'primary' : ''}" onclick="deleteMa('${x.id}')">${ic('trash', 15, 2)}${maArm === x.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ'}</button></div></div>`;
+    <div class="row"><button class="btn sm" onclick="openMaForm('${cid}', '${x.id}')">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm" onclick="deleteMa('${x.id}')">${ic('trash', 15, 2)}ลบ</button></div></div>`;
   const quick = `<div class="card"><p class="hint" style="margin:0 0 8px">ตั้งครั้งเดียว ระบบสร้างงานและมอบหมายช่างให้อัตโนมัติทุกเดือน — แก้เมื่อมีการเปลี่ยนแปลงเท่านั้น</p>
     <div class="two"><label class="fl">ทำทุกวันที่<select id="mqDay" onchange="mqDayPick = +this.value">${maDayOpts(mqDayPick)}</select></label><label class="fl">ช่างประจำ<select id="mqWho">${maTechOpts()}</select></label></div>
     <div class="two"><label class="fl">เวลาเริ่มงาน<input id="mqFrom" type="time" value="${mqFromPick}" onchange="mqFromPick = this.value"></label><label class="fl">เวลาเลิกงาน<input id="mqTo" type="time" value="${mqToPick}" onchange="mqToPick = this.value"></label></div>
@@ -3108,12 +3146,11 @@ async function saveMa(cid, id) {
   if (now) await runMaNow();
 }
 /* ลบแบบกดสองครั้ง: window.confirm ถูกบล็อกในหน้าต่างแอป จึงไม่ใช้ · งานที่สร้างไปแล้วยังอยู่ */
-let maArm = null;
-async function deleteMa(id) {
-  if (maArm !== id) { maArm = id; return renderSheet(); }
-  maArm = null;
-  try { await api(`/ma-schedules/${id}`, { delete: true }); } catch (e) { return toast(e.message); }
-  await loadMaSchedules(); toast('ลบตารางงาน MA แล้ว'); renderSheet();
+function deleteMa(id) {
+  confirmDo('ลบตารางงาน MA นี้?', 'ระบบจะไม่สร้างงาน MA รอบถัดไปจากตารางนี้ (งานที่สร้างแล้วยังอยู่)', async () => {
+    try { await api(`/ma-schedules/${id}`, { delete: true }); } catch (e) { return toast(e.message); }
+    await loadMaSchedules(); closeModal(); toast('ลบตารางงาน MA แล้ว'); renderSheet();
+  }, () => renderSheet());
 }
 async function saveMaQuick(cid) {
   try { await api('/ma-schedules', { customerId: cid, name: customers[cid].name, description: '', startTime: $('mqFrom').value, endTime: $('mqTo').value, siteId: '', priority: 'medium', active: true, dayOfMonth: +$('mqDay').value, assignee: $('mqWho').value }); }
@@ -3175,6 +3212,32 @@ function devSeverity(x) {
   if (msg === 'ควรอัปเกรด') return 100;
   return 0;
 }
+/* รายงานอุปกรณ์ของบริษัท (PDF): สรุปตามประเภท/สถานะ · เครื่องที่ควรดูแลก่อน · รายการทั้งหมดพร้อมสเปค — ดูบนจอ/พิมพ์ หรือกดดาวน์โหลด PDF */
+function assetReportHtml(cid) {
+  const c = customers[cid], mine = assets.filter(x => x.customer === cid).sort((a, b) => ASSET_TYPES.findIndex(t => t[0] === a.type) - ASSET_TYPES.findIndex(t => t[0] === b.type) || a.name.localeCompare(b.name));
+  const siteName = x => c.sites.find(s => s.id === x.site)?.name || '-', typeName = x => ASSET_TYPES.find(t => t[0] === x.type)?.[1] || '-';
+  const byType = ASSET_TYPES.map(([k, l]) => [l, mine.filter(x => x.type === k).length]).filter(o => o[1]);
+  const byStatus = Object.entries(ASSET_STATUS).map(([k, l]) => [l, mine.filter(x => (x.status || 'active') === k).length]).filter(o => o[1]);
+  const bad = mine.map(x => ({ x, sev: devSeverity(x) })).filter(o => o.sev > 0).sort((a, b) => b.sev - a.sev);
+  const spec = x => { const s = x.specs; return s ? [s.os, s.ramGB ? s.ramGB + ' GB RAM' : '', s.diskType, s.year ? 'ปี ' + s.year : '', s.score != null ? 'คะแนน ' + s.score : ''].filter(Boolean).map(esc).join(' · ') : '<small>ยังไม่มีข้อมูลสเปค</small>'; };
+  const chips = arr => arr.map(([l, n]) => `<b>${esc(l)}</b> ${n}`).join(' &nbsp;·&nbsp; ');
+  return paperHead('รายงานอุปกรณ์ของบริษัท', 'IT Asset Report', `<small>${esc(thDate(new Date().toLocaleDateString('sv')))}</small>`)
+    + `<h2>${esc(c.name)}</h2><p style="margin:0 0 4px;font-size:.78rem">ทั้งหมด <b>${mine.length}</b> รายการ</p>
+    <p style="margin:0 0 4px;font-size:.72rem">${chips(byType) || '-'}</p><p style="margin:0;font-size:.72rem">${chips(byStatus) || ''}</p>`
+    + (bad.length ? `<h2>เครื่องที่ควรดูแลก่อน (${bad.length})</h2><table class="p-table"><thead><tr><th>อุปกรณ์</th><th>ผู้ใช้งาน</th><th>ข้อสังเกต</th></tr></thead><tbody>${bad.map(o => `<tr><td><b>${esc(o.x.name)}</b><br><small>${typeName(o.x)}</small></td><td>${esc(o.x.usedBy || '-')}</td><td>${o.x.status === 'repair' ? 'อยู่ระหว่างซ่อม' : esc(advice(o.x)[0])}</td></tr>`).join('')}</tbody></table>` : '')
+    + `<h2>รายการอุปกรณ์ทั้งหมด</h2><table class="p-table"><thead><tr><th>#</th><th>อุปกรณ์</th><th>ผู้ใช้งาน</th><th>สถานที่</th><th>Serial</th><th>สเปค</th><th>สถานะ</th></tr></thead><tbody>${mine.map((x, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(x.name)}</b><br><small>${typeName(x)}</small></td><td>${esc(x.usedBy || '-')}</td><td>${esc(siteName(x))}</td><td>${esc(x.serial || '-')}</td><td>${spec(x)}</td><td>${ASSET_STATUS[x.status || 'active'] || ''}</td></tr>`).join('')}</tbody></table>`;
+}
+function openAssetReport(cid) {
+  const c = customers[cid]; if (!c || !canSeeCompany(currentUser, cid)) return;
+  closeModal();
+  openDoc(`รายงานอุปกรณ์ ${c.name}`, assetReportHtml(cid), `<button class="btn sm" onclick="downloadAssetPdf('${cid}')">${ic('download', 16, 2)}ดาวน์โหลด PDF</button>`);
+}
+async function downloadAssetPdf(cid) {
+  const c = customers[cid]; if (!c) return;
+  toast('กำลังสร้าง PDF…');
+  try { saveBlob(pdfBlob(await htmlToPdf(assetReportHtml(cid))), `รายงานอุปกรณ์-${c.name}-${new Date().toLocaleDateString('sv')}.pdf`); }
+  catch (e) { toast(e.message || 'สร้าง PDF ไม่สำเร็จ'); }
+}
 let invAll = false;   // false = สรุป (3 เครื่องที่ต้องดูแล) · true = รายการทั้งหมด
 function setInvAll(v) { invAll = v; invRefresh(); }
 function invRefresh() { if (sheetStack.length) renderSheet(); else if (devCid) openDevicesOf(devCid); else openInventory(); }
@@ -3185,7 +3248,8 @@ function invList(cid, edit) {
   const typeName = x => ASSET_TYPES.find(t => t[0] === x.type)?.[1] || '';
   // แถวกะทัดรัด: ชื่อ + (ประเภท · ผู้ใช้) · ปัญหาขึ้นบรรทัดสีแดงใต้ชื่อ · รายละเอียดสเปคเปิดดูได้ในฟอร์ม
   const row = (x, why = false) => `<${edit ? `button class="trow dev-row" onclick="openAssetForm('${cid}', '${x.id}')"` : 'div class="trow dev-row"'}>${devChip(ASSET_ICON[x.type] || 'box')}<div class="tr-m"><b>${esc(x.name)}</b><small>${typeName(x)}${x.usedBy ? ' · ' + esc(x.usedBy) : ''}${sites.length > 1 && x.site ? ' · ' + esc(sites.find(s => s.id === x.site)?.name || '') : ''}</small>${why ? `<small class="dev-why">${x.status === 'repair' ? 'อยู่ระหว่างซ่อม' : esc(advice(x)[0])}</small>` : ''}</div>${x.status !== 'active' && !why ? `<span class="pill p-pending">${ASSET_STATUS[x.status]}</span>` : ''}${edit && !why && x.specs ? `<span class="pill ${advice(x)[1]}">${esc(advice(x)[0].split(' · ')[0])}</span>` : ''}${edit ? ic('right', 16, 2) : ''}</${edit ? 'button' : 'div'}>`;
-  const actions = edit ? `<div class="row dev-act"><button class="btn sm" onclick="openScan('${cid}')">${ic('camera', 15, 2)}สแกนคิวอาร์</button><button class="btn sm" onclick="openAssetForm('${cid}')">${ic('plus', 15, 2)}เพิ่มอุปกรณ์</button></div>` : '';
+  const repBtn = mine.length ? `<button class="btn sm" onclick="openAssetReport('${cid}')">${ic('doc', 15, 2)}รายงาน PDF</button>` : '';
+  const actions = edit ? `<div class="row dev-act"><button class="btn sm" onclick="openScan('${cid}')">${ic('camera', 15, 2)}สแกนคิวอาร์</button><button class="btn sm" onclick="openAssetForm('${cid}')">${ic('plus', 15, 2)}เพิ่มอุปกรณ์</button>${repBtn}</div>` : repBtn ? `<div class="row dev-act">${repBtn}</div>` : '';
   const summary = `<p class="hint" style="margin:0 0 8px">${mine.length ? ASSET_TYPES.filter(([k]) => by[k].length).map(([k, l]) => `${l} ${by[k].length}`).join(' · ') + ` — รวม ${mine.length} รายการ` : 'ยังไม่มีข้อมูลอุปกรณ์'}</p>`;
   if (!mine.length) return actions + summary;
   if (invAll) return actions + summary + `<div class="tbar tk-tabs">${textTabs(tabs, invType, 'setInvType')}</div><div class="card dev-card">${shown.map(x => row(x)).join('') || '<p class="hint">ไม่มีรายการในหมวดนี้</p>'}</div><button class="btn sm" onclick="setInvAll(false)">${ic('back', 15, 2)}กลับไปสรุป</button>`;
@@ -3291,7 +3355,7 @@ function openAssetForm(cid, id, pre = null) {
     ${specsCard(x || (scanPre && { specs: scanPre.specs }))}
     ${x?.collectKey ? `<div class="card"><b>ตัวเก็บสเปคอัตโนมัติ</b><p class="hint" style="margin:4px 0 6px">คัดลอกคำสั่งนี้ไปรันใน PowerShell บนเครื่องนี้ จะขึ้น QR ให้ช่างสแกนด้วยปุ่มสแกนคิวอาร์ในหน้านี้</p><code class="mono" style="word-break:break-all;font-size:0.75rem">powershell -ExecutionPolicy Bypass -Command "iwr ${location.origin}/asset-collector/collect.ps1 -OutFile $env:TEMP\\collect.ps1; & $env:TEMP\\collect.ps1 -Key ${x.collectKey}"</code>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูลล่าสุด ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>` : ''}
     <div class="err" id="asErr" role="alert"></div>
-    <div class="row end">${x ? `<button class="btn ghost-red ${asArm === x.id ? 'primary' : ''}" onclick="delAsset('${cid}', '${x.id}')">${asArm === x.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ'}</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveAsset('${cid}', '${x?.id || ''}')">บันทึก</button></div>`);
+    <div class="row end">${x ? `<button class="btn ghost-red" onclick="delAsset('${cid}', '${x.id}')">ลบ</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveAsset('${cid}', '${x?.id || ''}')">บันทึก</button></div>`);
 }
 async function saveAsset(cid, id) {
   const back = devCid;
@@ -3302,14 +3366,13 @@ async function saveAsset(cid, id) {
   scanPre = null; closeModal(); toast(body.specs ? 'บันทึกอุปกรณ์พร้อมสเปคแล้ว' : 'บันทึกแล้ว'); renderAll(); if (back) openDevicesOf(back);
 }
 /* ลบแบบกดสองครั้ง: window.confirm ถูกบล็อกในหน้าต่างแอป จึงไม่ใช้ (เหมือน deleteMa) */
-let asArm = null;
-async function delAsset(cid, id) {
+function delAsset(cid, id) {
   const back = devCid;
   const x = assets.find(a => a.id === id); if (!x) return;
-  if (asArm !== id) { asArm = id; return openAssetForm(cid, id); }
-  asArm = null;
-  if (!await call(`/assets/${id}`, { ...x, customerId: cid, siteId: x.site || '', removed: true }, 'asErr')) return;
-  closeModal(); toast('ลบแล้ว'); renderAll(); if (back) openDevicesOf(back);
+  confirmDo(`ลบอุปกรณ์ ${x.name || x.id}?`, 'อุปกรณ์นี้จะหายจากรายการของบริษัท', async () => {
+    if (!await call(`/assets/${id}`, { ...x, customerId: cid, siteId: x.site || '', removed: true }, 'cfErr')) return;
+    closeModal(); toast('ลบแล้ว'); renderAll(); if (back) openDevicesOf(back);
+  }, () => openAssetForm(cid, id));
 }
 /* พนักงานของบริษัท: บัญชีที่ใช้งานอยู่ (Contact Person = หัวหน้าพนักงาน / พนักงาน) + คำขอสมัครที่ยังรอContact Personยืนยัน */
 function staffPane(cid) {

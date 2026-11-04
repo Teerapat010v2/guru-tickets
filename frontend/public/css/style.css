@@ -1643,3 +1643,4 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
   .modal-card:has(.notif-pop) .tbar{margin:0 0 6px}
   .modal-card:has(.notif-pop) .notif-r{padding:8px 6px}
 }
+.btn.danger-btn{background:var(--danger);border-color:var(--danger);color:#fff}
