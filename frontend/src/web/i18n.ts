@@ -326,7 +326,7 @@ const EN = {
   'เบราว์เซอร์นี้แจ้งเตือนได้เฉพาะในแอป': 'This browser can only notify you inside the app',
 
   /* หน้า "ฉัน" / ตั้งค่า */
-  'การแสดงผล': 'Display', 'โหมดสี': 'Colour mode', 'กลางวัน': 'Day', 'กลางคืน': 'Night', 'ภาษา': 'Language',
+  'การแสดงผล': 'Display', 'ตั้งค่า': 'Settings', 'ตั้งค่าการแจ้งเตือน': 'Notification settings', 'โหมดสี': 'Colour mode', 'กลางวัน': 'Day', 'กลางคืน': 'Night', 'ภาษา': 'Language',
   'มุมมองรายการ': 'List view', 'แบบย่อ — แถวเดียว': 'Compact — one line', 'แบบเต็ม — แสดงรายละเอียด': 'Full — with details',
   'ย่อรายการ (แสดงแบบสั้น)': 'Compact list', 'ขยายรายการ (แสดงรายละเอียด)': 'Full list',
   'ย่อ / ขยายทั้งหมด': 'Collapse / expand all', 'ย่อทั้งหมดแล้ว': 'All collapsed', 'ขยายทั้งหมดแล้ว': 'All expanded',

@@ -1564,11 +1564,11 @@ function renderMe() {
     ${['technician', 'team_leader'].includes(u.role) ? row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`) : ''}
     ${u.role === 'technician' ? row('clock', 'ประวัติการทำงาน', "goTab('history')", 'แยกตามเดือน') : ''}
     ${row('note', 'โน้ตส่วนตัว', 'openNotes()', `${store.get(notesKey(), []).length} โน้ต · เห็นเฉพาะคุณ`)}
+  </div>
+  ${fold('me-disp', 'ตั้งค่า', `<div class="sgroup">
+    ${row('bell', 'ตั้งค่าการแจ้งเตือน', 'openPushSettings()', !('Notification' in window) ? 'เบราว์เซอร์นี้แจ้งเตือนได้เฉพาะในแอป' : Notification.permission === 'granted' ? 'เด้งเตือนบนเครื่องนี้: เปิดอยู่' : 'แตะเพื่อเปิดเด้งเตือนบนเครื่องนี้')}
     ${isManager(u) ? row('send', 'อีเมลของระบบ', 'mailStatusCheck()', 'แตะเพื่อตรวจ — ถ้าพร้อม ระบบส่งคำเชิญนัดหมายเองอัตโนมัติ') : ''}
     ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('send', 'ตัวช่วย Outlook', 'helperSetup()', helperCached() ? 'ติดตั้งแล้ว — แตะเพื่อตรวจ/อัปเดต (รุ่น ' + HELPER_VERSION + ')' : 'แตะเพื่อตรวจ และติดตั้งให้อัตโนมัติถ้ายังไม่มี') : ''}
-    ${row('bell', 'ตั้งค่าการแจ้งเตือน', 'openPushSettings()', !('Notification' in window) ? 'เบราว์เซอร์นี้แจ้งเตือนได้เฉพาะในแอป' : Notification.permission === 'granted' ? 'เด้งเตือนบนเครื่องนี้: เปิดอยู่' : 'แตะเพื่อเปิดเด้งเตือนบนเครื่องนี้')}
-  </div>
-  ${fold('me-disp', 'การแสดงผล', `<div class="sgroup">
     <div class="srow static"><i>${ic('palette', 20, 1.8)}</i><span>โหมดสี</span></div>
     <div class="theme-pick" role="radiogroup" aria-label="โหมดสี">${THEMES.map(([k, l, i]) => `<button role="radio" aria-checked="${theme === k}" class="${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><span class="sw sw-${k}">${ic(i, 20, 1.8)}</span>${l}</button>`).join('')}</div>
     <div class="srow static"><i>${ic('globe', 20, 1.8)}</i><span>ภาษา</span></div>
