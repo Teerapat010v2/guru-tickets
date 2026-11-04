@@ -2196,39 +2196,68 @@ function openCreate(mode = '', cat = '', date = '') {
   const firstCust = Object.keys(customers)[0];
   openModal(`<div class="mh"><h3>สร้างงานใหม่</h3>${xbtn()}</div>
     <div class="fl">ชนิดงาน <em>*</em><div class="catpick kindpick"><label><input type="radio" name="kind" value="service" checked onchange="setCreateKind('service')"><span>${ic('tool', 18)}งานบริการ</span></label>
-      <label><input type="radio" name="kind" value="ma" onchange="setCreateKind('ma')"><span>${ic('clock', 18)}งาน MA</span></label></div></div>
+      <label><input type="radio" name="kind" value="ma" onchange="setCreateKind('ma')"><span>${ic('clock', 18)}${MA_NAME()}</span></label>
+      <label><input type="radio" name="kind" value="project" onchange="setCreateKind('project')"><span>${ic('folder', 18)}โปรเจกต์</span></label></div></div>
     <div class="fl" id="fCatBox">ประเภท <em>*</em><div class="catpick">${Object.entries(CATEGORIES).map(([k, c]) =>
       `<label><input type="radio" name="cat" value="${k}"><span>${ic(c.icon, 18)}${c.label}</span></label>`).join('')}</div></div>
     <label class="fl"><span id="fSubjL">หัวข้อ <em>*</em></span><input id="fSubj" placeholder="เช่น คอมพิวเตอร์เปิดไม่ติด"></label>
     <label class="fl">บริษัทลูกค้า <em>*</em><select id="fCust" onchange="$('fSite').innerHTML=siteOptions(this.value)">${Object.values(customers).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
     <div class="two"><label class="fl">สถานที่ <em>*</em><select id="fSite">${siteOptions(firstCust)}</select></label>
-    <label class="fl">ชั้น / ห้อง / จุด<input id="fLoc" placeholder="เช่น ชั้น 2 ห้องบัญชี"></label></div>
-    <div class="fl">ความสำคัญ<div class="urg">${['low', 'medium', 'high', 'urgent'].map(p =>
+    <label class="fl" id="fLocBox">ชั้น / ห้อง / จุด<input id="fLoc" placeholder="เช่น ชั้น 2 ห้องบัญชี"></label></div>
+    <div class="fl" id="fPrioBox">ความสำคัญ<div class="urg">${['low', 'medium', 'high', 'urgent'].map(p =>
       `<label class="u-${p}"><input type="radio" name="prio" value="${p}" ${p === 'medium' ? 'checked' : ''}><span><b>${PRIORITY_LABEL[p]}</b><small>${URGENCY_HELP[p]}</small></span></label>`).join('')}</div></div>
-    <div class="fl"><span id="fTechL">ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)</span><div class="opts compact" id="fTechs">${[{ ...u, name: `ตัวเอง (${u.name})` }, ...assignableTechs(u)].map(x => `<label class="opt"><input type="checkbox" name="ftech" value="${x.id}" ${date && x.id === u.id ? 'checked' : ''} onchange="pickCreateTech(this)">${avatarHtml(x, 28)}<div><b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิดอยู่` : 'ว่าง'}</small></div></label>`).join('') || '<small class="hint">ยังไม่มีช่างในทีม</small>'}</div></div>
-    <label class="fl">วันนัด${date ? ' <em>*</em>' : ' (ไม่ใส่ก็ได้ — วางแผนทีหลังได้)'}<input id="fDate" type="date" value="${date}"></label>
-    <div class="two"><label class="fl">เริ่ม<input id="fFrom" type="time" value="09:00"></label><label class="fl">ถึง<input id="fTo" type="time" value="12:00"></label></div>
-    <label class="fl" for="fDesc">รายละเอียด</label>
+    <div class="fl"><span id="fTechL">ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)</span>
+      <details class="techsel" id="fTechSel"><summary><span id="fTechSum">ยังไม่เลือก</span></summary>
+      <div class="tech-opts" id="fTechs">${[{ ...u, name: `ตัวเอง (${u.name})`, self: true }, ...assignableTechs(u)].map(x => `<label class="tchk" ${x.self ? 'data-self="1"' : ''}><input type="checkbox" name="ftech" value="${x.id}" data-name="${esc(x.name)}" ${date && x.id === u.id ? 'checked' : ''} onchange="pickCreateTech(this)">${avatarHtml(x, 26)}<b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิด` : 'ว่าง'}</small></label>`).join('') || '<small class="hint">ยังไม่มีช่างในทีม</small>'}</div></details></div>
+    <label class="fl"><span id="fDateL">วันนัด${date ? ' <em>*</em>' : ' (ไม่ใส่ก็ได้ — วางแผนทีหลังได้)'}</span><input id="fDate" type="date" value="${date}"></label>
+    <div class="two" id="fTimeRow"><label class="fl">เริ่ม<input id="fFrom" type="time" value="09:00"></label><label class="fl">ถึง<input id="fTo" type="time" value="12:00"></label></div>
+    <label class="fl" id="fTasksBox" hidden>ขั้นตอนงาน (บรรทัดละ 1 ขั้น)<textarea id="fTasks" rows="4" placeholder="สำรวจหน้างาน&#10;เดินสาย&#10;ติดตั้ง&#10;ส่งมอบ"></textarea></label>
+    <div id="fDescBox"><label class="fl" for="fDesc">รายละเอียด</label>
     ${voiceBox('fDesc', 'rows="3" placeholder="อาการที่พบ เกิดตั้งแต่เมื่อไร"')}
     <div class="tools">${voiceBtn('fDesc', 'พูด')}${photoBtn('create', 'แนบรูป')}</div>
-    ${thumbsBox('create')}
+    ${thumbsBox('create')}</div>
     <div class="err" id="fErr" role="alert"></div>
-    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="submitCreate()">สร้างงาน</button></div>`);
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="fGo" onclick="submitCreate()">สร้างงาน</button></div>`);
 }
 /* ฟอร์มสร้างงานเดียว: เลือกชนิดงานก่อน — งาน MA ไม่ต้องเลือกประเภทปัญหา และเลือกช่างได้หลายคน · งานบริการเลือกช่างได้คนเดียว */
-const createKind = () => document.querySelector<HTMLInputElement>('input[name=kind]:checked')?.value === 'ma' ? 'ma' : 'service';
+const createKind = () => { const v = document.querySelector<HTMLInputElement>('input[name=kind]:checked')?.value; return v === 'ma' || v === 'project' ? v : 'service'; };
+function updTechSum() {
+  const n = [...document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked')].map(x => x.dataset.name);
+  $('fTechSum').textContent = n.length ? n.join(', ') : 'ยังไม่เลือก';
+}
 function setCreateKind(k) {
-  $('fCatBox').hidden = k === 'ma';
-  $('fSubjL').innerHTML = k === 'ma' ? 'หัวข้อ (ไม่ใส่ = ตรวจเช็ก MA ประจำเดือน)' : 'หัวข้อ <em>*</em>';
-  $('fSubj').placeholder = k === 'ma' ? 'เช่น ตรวจเช็กประจำเดือน' : 'เช่น คอมพิวเตอร์เปิดไม่ติด';
-  $('fTechL').textContent = k === 'ma' ? 'ช่างที่ไปทำ MA (เลือกได้หลายคน · ไม่เลือก = มอบหมายทีหลัง)' : 'ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)';
-  if (k !== 'ma') document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked').forEach((x, i) => { if (i) x.checked = false; });
+  const ma = k === 'ma', pj = k === 'project';
+  $('fCatBox').hidden = ma;
+  $('fSubjL').innerHTML = pj ? 'ชื่อโปรเจกต์ <em>*</em>' : ma ? 'หัวข้อ (ไม่ใส่ = ตรวจเช็ก MA ของบริษัท/สถานที่นี้)' : 'หัวข้อ <em>*</em>';
+  $('fSubj').placeholder = pj ? 'เช่น ติดตั้งกล้องวงจรปิด 8 จุด' : ma ? 'เช่น ตรวจเช็กประจำเดือน' : 'เช่น คอมพิวเตอร์เปิดไม่ติด';
+  $('fTechL').textContent = ma ? 'ช่างที่ไปทำ MA (เลือกได้หลายคน · ไม่เลือก = มอบหมายทีหลัง)' : pj ? 'ผู้รับผิดชอบโปรเจกต์ (ช่าง 1 คน) *' : 'ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)';
+  $('fDateL').innerHTML = pj ? 'กำหนดเสร็จ <em>*</em>' : 'วันนัด (ไม่ใส่ก็ได้ — วางแผนทีหลังได้)';
+  for (const id of ['fPrioBox', 'fLocBox', 'fTimeRow', 'fDescBox']) $(id).hidden = pj;
+  $('fTasksBox').hidden = !pj;
+  $('fGo').textContent = pj ? 'สร้างโปรเจกต์' : 'สร้างงาน';
+  if (pj && !$('fDate').value) $('fDate').value = new Date(Date.now() + 7 * 86400000).toLocaleDateString('sv');
+  document.querySelectorAll<HTMLElement>('.tchk[data-self]').forEach(x => { x.hidden = pj; if (pj) x.querySelector<HTMLInputElement>('input').checked = false; });   // โปรเจกต์ต้องเป็นช่าง
+  if (!ma) document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked').forEach((x, i) => { if (i) x.checked = false; });
+  updTechSum();
 }
 function pickCreateTech(el) {
-  if (createKind() === 'ma' || !el.checked) return;
-  document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked').forEach(x => { if (x !== el) x.checked = false; });
+  if (createKind() !== 'ma' && el.checked) document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked').forEach(x => { if (x !== el) x.checked = false; });
+  updTechSum();
+  if (createKind() !== 'ma' && el.checked) $('fTechSel').removeAttribute('open');   // เลือกคนเดียวแล้วพับเก็บ
+}
+async function submitProject(subj, cat, customer, siteId, due, owner) {
+  const err = !subj ? 'กรุณากรอกชื่อโปรเจกต์' : !cat ? 'กรุณาเลือกประเภท' : !sitesFor(currentUser, customer).some(s => s.id === siteId) ? 'กรุณาเลือกสถานที่' : !due ? 'กรุณาเลือกวันกำหนดเสร็จ' : !owner ? 'กรุณาเลือกผู้รับผิดชอบ (ช่าง 1 คน)' : '';
+  if (err) { $('fErr').textContent = err; return; }
+  const tasks = $('fTasks').value.split('\n').map(x => x.trim()).filter(Boolean);
+  const d = await call('/projects', { name: subj, category: cat, customerId: customer, siteId, ownerId: owner, due, tasks }, 'fErr');
+  if (!d) return;
+  closeModal(); toast('สร้างโปรเจกต์แล้ว'); renderAll(); openProject(d.id);
 }
 async function submitCreate() {
+  if (createKind() === 'project') {
+    const ids = [...document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked')].map(x => x.value);
+    return submitProject($('fSubj').value.trim(), document.querySelector<HTMLInputElement>('input[name=cat]:checked')?.value, $('fCust').value, $('fSite').value, $('fDate').value, ids[0]);
+  }
   const u = currentUser, kind = createKind(), cat = document.querySelector<HTMLInputElement>('input[name=cat]:checked')?.value;
   const subj = $('fSubj').value.trim() || (kind === 'ma' ? `ตรวจเช็ก MA · ${maAuto($('fCust').value, $('fSite').value)}`.slice(0, 120) : '');
   const techIds = [...document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked')].map(x => x.value);
@@ -3156,7 +3185,7 @@ function partnerSheet(id) {
   const maBadge = md ? (md.next.slice(0, 7) === thisMonth ? `<div class="card"><b><span class="mdot" aria-hidden="true"></span>เดือนนี้ยังไม่ได้ไป</b><small>ต้องไปวันที่ ${fmtD(new Date(md.next + 'T00:00'))}</small></div>` : `<div class="card"><b>เดือนนี้ไปแล้ว</b><small>ครั้งถัดไป ${fmtD(new Date(md.next + 'T00:00'))}</small></div>`) : '';
   // ประวัติงาน: แยก งาน MA กับ แจ้งเหตุ เป็นแท็บย่อย (งานค้างอยู่ด้านบนของแต่ละกลุ่ม)
   const histMA = tks.filter(isMAJob), histSvc = tks.filter(t => !isMAJob(t)), histTabNow = histTab === 'svc' ? 'svc' : 'ma';
-  const histBody = `<div class="tbar tk-tabs">${textTabs([['ma', 'งาน MA', histMA.length], ['svc', 'แจ้งเหตุ', histSvc.length]], histTabNow, 'setHistTab')}</div>${(histTabNow === 'svc' ? histSvc : histMA).length ? list(histTabNow === 'svc' ? histSvc : histMA) : empty(histTabNow === 'svc' ? 'ยังไม่มีงานแจ้งเหตุ' : 'ยังไม่มีงาน MA', 'list')}`;
+  const histBody = `<div class="tbar tk-tabs">${textTabs([['ma', MA_NAME(), histMA.length], ['svc', 'แจ้งเหตุ', histSvc.length]], histTabNow, 'setHistTab')}</div>${(histTabNow === 'svc' ? histSvc : histMA).length ? list(histTabNow === 'svc' ? histSvc : histMA) : empty(histTabNow === 'svc' ? 'ยังไม่มีงานแจ้งเหตุ' : 'ยังไม่มีงาน MA', 'list')}`;
   const info = `<div class="card">
       <div class="badges"><span class="tag">${CONTRACT_LABEL[c.contract] || '-'}</span><span class="sp"></span>${manage ? `<button class="btn sm" onclick="openPartnerForm('${id}')">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm ghost-red" onclick="openCompanyDelete('${id}')">${ic('trash', 15, 2)}ลบ</button>` : ''}</div>
       <h3 class="tk-title">${esc(c.name)}</h3>

@@ -428,7 +428,7 @@ const EN = {
 /* คำแปลของฟีเจอร์ใหม่: ปฏิทินสร้างงาน · คำเชิญ Outlook และตัวช่วย · อุปกรณ์ลูกค้า · แก้ไข/ลบงาน — ใช้ Object.assign เพื่อไม่ชนคีย์เดิม (ค่าที่ใส่ทีหลังชนะ) */
 Object.assign(EN, {
   /* สร้างงานจากปฏิทิน */
-  'สร้างงานในปฏิทิน': 'Create a job in the calendar', 'ประเภทงาน': 'Job type', 'งาน MA': 'MA job', 'งานบริการ': 'Service job', 'ประเภทปัญหา': 'Problem type',
+  'สร้างงานในปฏิทิน': 'Create a job in the calendar', 'ประเภทงาน': 'Job type', 'งาน MA': 'MA job', 'งานบำรุงรักษา (MA)': 'Maintenance (MA)', 'งานบริการ': 'Service job', 'ประเภทปัญหา': 'Problem type',
   'เลือกวันที่': 'Choose a date', 'เลือกเวลาเริ่มและถึง': 'Choose the start and end time', 'เวลาถึงต้องหลังเวลาเริ่ม': 'The end time must be after the start time',
   'กรุณาเลือกสถานที่': 'Please choose a site', 'กรุณาเลือกประเภทปัญหา': 'Please choose a problem type', 'กรุณาเลือกประเภท': 'Please choose a type', 'กรุณากรอกหัวข้อ': 'Please enter a subject',
   'ตัวเอง': 'Myself',

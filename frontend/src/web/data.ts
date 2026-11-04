@@ -28,7 +28,9 @@ const STATUS_LABEL = {
 const PRIORITY_LABEL = { urgent: 'ด่วนมาก', high: 'สูง', medium: 'ปานกลาง', low: 'ต่ำ' };
 const PRIORITY_ORDER = { urgent: 0, high: 1, medium: 2, low: 3 };
 /* ประเภทงาน (ไม่มี type = งานบริการ) — โปรเจกต์แยกเป็นข้อมูลของตัวเองใน projects */
-const TYPE_LABEL = { service: 'แจ้งเหตุ', ma: 'งาน MA', complaint: 'ร้องเรียน' };
+/* บนคอม (จอกว้าง) เรียกเต็มว่า "งานบำรุงรักษา (MA)" · บนมือถือใช้ "งาน MA" ให้พอดีจอ */
+const MA_NAME = () => (matchMedia('(min-width:900px)').matches ? 'งานบำรุงรักษา (MA)' : 'งาน MA');
+const TYPE_LABEL = { service: 'แจ้งเหตุ', get ma() { return MA_NAME(); }, complaint: 'ร้องเรียน' };
 
 const CUST_STATUS = {
   new: 'ได้รับเรื่องแล้ว', assigned: 'มอบหมายช่างแล้ว', in_progress: 'ช่างกำลังแก้ไข',
