@@ -475,14 +475,14 @@ function ticketCard(tk, opts: any = {}) {
     const cs = custStatus(tk);
     return `<div class="tcard ${tk.status === 'resolved' ? 'attn' : ''} ${isUnread(tk) ? 'tkun' : ''}" onclick="openTicket('${tk.id}')" role="button" tabindex="0">
       <div class="tc-h">${ticketIcon(tk)}<div class="tc-t"><b>${esc(tk.subject)}</b><small>${tk.id} · แจ้ง ${ago(tk.history[0].at)}</small></div></div>
-      <div class="tc-f"><span class="sdot d-${tk.status}" aria-hidden="true"></span>${complaintTag(tk)}<span class="pill p-${tk.status}">${esc(cs.t)}</span>${tk.photos?.length ? `<span class="tag">${ic('camera', 13, 2)}${tk.photos.length}</span>` : ''}</div>
+      <div class="tc-f">${complaintTag(tk)}<span class="pill p-${tk.status}">${esc(cs.t)}</span>${tk.photos?.length ? `<span class="tag">${ic('camera', 13, 2)}${tk.photos.length}</span>` : ''}</div>
       ${qbtn}
     </div>`;
   }
   return `<div class="tcard ${isUnread(tk) ? 'tkun' : ''}" onclick="openTicket('${tk.id}')" role="button" tabindex="0">
     <div class="tc-h">${ticketIcon(tk)}<div class="tc-t"><b>${esc(tk.subject)}</b><small>${tk.id} · ${esc(custName(tk.customer))}</small></div>
       ${['urgent', 'high'].includes(tk.priority) ? `<span class="prio prio-${tk.priority}">${PRIORITY_LABEL[tk.priority]}</span>` : ''}</div>
-    <div class="tc-f"><span class="sdot d-${tk.status}" aria-hidden="true"></span>${complaintTag(tk)}<span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>
+    <div class="tc-f">${complaintTag(tk)}<span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>
       ${isManager(u) ? `<span class="tag ${tk.assignee ? '' : 'warn'}">${ic('user', 13, 2)}${tk.assignee ? esc(shortOf(tk.assignee)) : 'ยังไม่มอบหมาย'}</span>` : `<span class="tag">${esc(siteOf(tk)?.name || '-')}</span>`}
       ${tk.plan ? `<span class="tag">${ic('clock', 13, 2)}${tk.plan.date.slice(5)} ${tk.plan.from}–${tk.plan.to}</span>` : ''}${tk.mode === 'remote' ? `<span class="tag">${ic('globe', 13, 2)}รีโมท</span>` : ''}
       ${tk.rating ? starsHtml(tk.rating.score, 12) : ''}<span class="sp"></span>${qbtn}</div>
@@ -1500,7 +1500,7 @@ function renderMe() {
   const row = (icon, label, fn, sub = '') => `<button class="srow" onclick="${fn}"><i>${ic(icon, 20, 1.8)}</i><span>${label}${sub ? `<small>${sub}</small>` : ''}</span>${ic('right', 16, 2)}</button>`;
   return pageHead('ฉัน')
   + `<div class="me-card">${avatarHtml(u, 76)}<b>${esc(u.name)}</b><small>${ROLE_LABEL[u.role]} · ${u.customer ? esc(custName(u.customer)) : u.team ? teams[u.team] : 'Guru IT Solution'}</small><small>${esc(u.email || '')}</small>
-    <button class="btn soft sm" onclick="openProfile()">${ic('pen', 16, 2)}แก้ไขข้อมูลของฉัน</button></div>
+    <button class="btn soft sm" onclick="openProfile()" aria-label="แก้ไขข้อมูลของฉัน" title="แก้ไขข้อมูลของฉัน">${ic('pen', 16, 2)}<span class="lbl">แก้ไขข้อมูลของฉัน</span></button></div>
   ${u.role === 'technician' ? `<h4 class="sec-h">ยอดเงินและระยะทางของฉัน</h4>${techMonthCard(u.id)}` : ''}
   <div class="sgroup">
     ${['technician', 'team_leader'].includes(u.role) ? row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`) : ''}
@@ -2926,7 +2926,7 @@ const ASSET_STATUS = { active: 'ใช้งานอยู่', repair: 'ซ่
 const ASSET_ICON = { computer: 'pc', laptop: 'laptop', printer: 'print', network: 'router', server: 'server', cctv: 'cctv', other: 'box' };
 const devChip = (name: string) => `<i class="dev-ic" aria-hidden="true">${ic(name, 20, 1.8)}</i>`;   // ป้ายไอคอนมุมมน หน้าแถวอุปกรณ์/บริษัท
 let invType = 'all';
-function setInvType(k) { invType = k; if (sheetStack.length) renderSheet(); else if (devCid) openDevicesOf(devCid); else openInventory(); }
+function setInvType(k) { invType = k; invRefresh(); }
 /* อุปกรณ์ลูกค้า: หัวหน้าทีม/ผู้ดูแลเห็นทุกบริษัท · ช่างเห็นเฉพาะบริษัทที่ตัวเองรับผิดชอบงาน MA (server ส่งมาให้เท่านั้น) — เลือกบริษัท → รายการอุปกรณ์ (สแกน QR เพิ่ม/อัปเดตได้) */
 let devCid = null;
 const devCompanies = u => Object.values(customers).filter(c => canSeeCompany(u, c.id)).sort((a, b) => a.name.localeCompare(b.name, 'th'));
@@ -2940,6 +2940,7 @@ function openDevices() {
 }
 function openDevicesOf(cid) {
   const c = customers[cid]; if (!c || !canSeeCompany(currentUser, cid)) return;
+  if (devCid !== cid) invAll = false;
   devCid = cid;
   openModal(`<div class="mh"><button class="ibtn" onclick="openDevices()" aria-label="กลับไปรายชื่อบริษัท">${ic('back', 18, 2)}</button><h3>${esc(c.name)}</h3>${xbtn()}</div>${invList(cid, true)}`);
 }
@@ -2959,14 +2960,34 @@ function specsCard(x) {
   const disks = (s.disks || []).map(d => esc(`${d.name} · ${d.type || '-'} · ${d.sizeGB} GB`)).join('<br>');
   return `<div class="card"><b>สเปคเครื่อง</b><dl class="facts" style="margin-top:8px">${row('รุ่น', esc(s.model))}${row('ชื่อเครื่อง', esc(s.hostname))}${row('Serial', esc(s.serial))}${row('คะแนนสุขภาพ', s.score != null ? `${s.score}/100${s.verdict ? ' · ' + esc(s.verdict) : ''}` : '')}${row('CPU', esc(s.cpu))}${row('GPU', esc(s.gpu))}${row('RAM', esc(s.ram || (s.ramGB ? s.ramGB + ' GB' : '')))}${row('ดิสก์', disks)}${row('ระบบปฏิบัติการ', esc(s.os ? `${s.os} ${s.osBuild || ''}` : ''))}${row('BIOS', esc(s.bios))}${row('MAC', esc(s.mac))}${row('IP', esc(s.ip))}${row('เปิดเครื่องล่าสุด', esc(s.lastBoot))}${row('ปีที่ผลิต', esc(s.year))}</dl>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูล ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>`;
 }
+/* ความรุนแรงของปัญหา (มาก = แย่กว่า) เพื่อเลือก 3 เครื่องที่ต้องดูแลก่อน: ซ่อม > ควรเปลี่ยน (อายุมาก) > คะแนนสุขภาพต่ำ > ควรอัปเกรด · 0 = ไม่มีปัญหา/ไม่มีสเปค */
+function devSeverity(x) {
+  const [msg] = advice(x), age = x.specs?.year ? new Date().getFullYear() - x.specs.year : 0;
+  if (x.status === 'repair') return 1000;
+  if (!x.specs) return 0;
+  if (msg.startsWith('ควรเปลี่ยน')) return 500 + age;
+  if (msg.startsWith('ควรตรวจเช็ก')) return 300 + (100 - (x.specs.score ?? 100));
+  if (msg === 'ควรอัปเกรด') return 100;
+  return 0;
+}
+let invAll = false;   // false = สรุป (3 เครื่องที่ต้องดูแล) · true = รายการทั้งหมด
+function setInvAll(v) { invAll = v; invRefresh(); }
+function invRefresh() { if (sheetStack.length) renderSheet(); else if (devCid) openDevicesOf(devCid); else openInventory(); }
 function invList(cid, edit) {
   const mine = assets.filter(x => x.customer === cid), sites = customers[cid]?.sites || [];
   const by = Object.fromEntries(ASSET_TYPES.map(([k]) => [k, mine.filter(x => x.type === k)])), shown = invType === 'all' ? mine : by[invType] || [];
   const tabs = [['all', 'ทั้งหมด', mine.length], ...ASSET_TYPES.filter(([k]) => by[k].length).map(([k, l]) => [k, l, by[k].length])];
-  const row = x => `<${edit ? `button class="trow" onclick="openAssetForm('${cid}', '${x.id}')"` : 'div class="trow"'}>${devChip(ASSET_ICON[x.type] || 'box')}<div class="tr-m"><b>${esc(x.name)}</b><small>${ASSET_TYPES.find(t => t[0] === x.type)[1]}${x.usedBy ? ' · ผู้ใช้: ' + esc(x.usedBy) : ''}${x.serial ? ' · S/N ' + esc(x.serial) : ''}${x.specs ? ` · ${esc(x.specs.cpu || '-')} · RAM ${x.specs.ramGB || '-'} GB` : ''}${sites.length > 1 && x.site ? ' · ' + esc(sites.find(s => s.id === x.site)?.name || '') : ''}</small></div>${x.status !== 'active' ? `<span class="pill p-pending">${ASSET_STATUS[x.status]}</span>` : ''}${edit && x.collectKey !== undefined ? `<span class="pill ${advice(x)[1]}">${advice(x)[0]}</span>` : ''}${edit ? ic('pen', 16, 2) : ''}</${edit ? 'button' : 'div'}>`;
-  return `<p class="hint" style="margin:0 0 8px">${mine.length ? ASSET_TYPES.filter(([k]) => by[k].length).map(([k, l]) => `${l} ${by[k].length}`).join(' · ') + ` — รวม ${mine.length} รายการ` : 'ยังไม่มีข้อมูลอุปกรณ์'}</p>`
-    + (mine.length ? `<div class="tbar tk-tabs">${textTabs(tabs, invType, 'setInvType')}</div><div class="card">${shown.map(row).join('') || '<p class="hint">ไม่มีรายการในหมวดนี้</p>'}</div>` : '')
-    + (edit ? `<div class="row"><button class="btn sm" onclick="openAssetForm('${cid}')">${ic('plus', 15, 2)}เพิ่มอุปกรณ์</button><button class="btn sm" onclick="openScan('${cid}')">${ic('camera', 15, 2)}สแกนคิวอาร์</button></div>` : '');
+  const typeName = x => ASSET_TYPES.find(t => t[0] === x.type)?.[1] || '';
+  // แถวกะทัดรัด: ชื่อ + (ประเภท · ผู้ใช้) · ปัญหาขึ้นบรรทัดสีแดงใต้ชื่อ · รายละเอียดสเปคเปิดดูได้ในฟอร์ม
+  const row = (x, why = false) => `<${edit ? `button class="trow dev-row" onclick="openAssetForm('${cid}', '${x.id}')"` : 'div class="trow dev-row"'}>${devChip(ASSET_ICON[x.type] || 'box')}<div class="tr-m"><b>${esc(x.name)}</b><small>${typeName(x)}${x.usedBy ? ' · ' + esc(x.usedBy) : ''}${sites.length > 1 && x.site ? ' · ' + esc(sites.find(s => s.id === x.site)?.name || '') : ''}</small>${why ? `<small class="dev-why">${x.status === 'repair' ? 'อยู่ระหว่างซ่อม' : esc(advice(x)[0])}</small>` : ''}</div>${x.status !== 'active' && !why ? `<span class="pill p-pending">${ASSET_STATUS[x.status]}</span>` : ''}${edit && !why && x.specs ? `<span class="pill ${advice(x)[1]}">${esc(advice(x)[0].split(' · ')[0])}</span>` : ''}${edit ? ic('right', 16, 2) : ''}</${edit ? 'button' : 'div'}>`;
+  const actions = edit ? `<div class="row dev-act"><button class="btn sm" onclick="openScan('${cid}')">${ic('camera', 15, 2)}สแกนคิวอาร์</button><button class="btn sm" onclick="openAssetForm('${cid}')">${ic('plus', 15, 2)}เพิ่มอุปกรณ์</button></div>` : '';
+  const summary = `<p class="hint" style="margin:0 0 8px">${mine.length ? ASSET_TYPES.filter(([k]) => by[k].length).map(([k, l]) => `${l} ${by[k].length}`).join(' · ') + ` — รวม ${mine.length} รายการ` : 'ยังไม่มีข้อมูลอุปกรณ์'}</p>`;
+  if (!mine.length) return actions + summary;
+  if (invAll) return actions + summary + `<div class="tbar tk-tabs">${textTabs(tabs, invType, 'setInvType')}</div><div class="card dev-card">${shown.map(x => row(x)).join('') || '<p class="hint">ไม่มีรายการในหมวดนี้</p>'}</div><button class="btn sm" onclick="setInvAll(false)">${ic('back', 15, 2)}กลับไปสรุป</button>`;
+  const bad = mine.map(x => ({ x, sev: devSeverity(x) })).filter(o => o.sev > 0).sort((p, q) => q.sev - p.sev), top = bad.slice(0, 3);
+  return actions + summary + `<h4 class="sec-h" style="margin-top:6px">ต้องดูแลก่อน${bad.length ? ` <small class="muted">· ${top.length} จาก ${bad.length} เครื่องที่มีปัญหา</small>` : ''}</h4>`
+    + (top.length ? `<div class="card dev-card">${top.map(o => row(o.x, true)).join('')}</div>` : '<div class="card"><p class="hint" style="margin:0;text-align:center">ไม่มีเครื่องที่มีปัญหา ✓</p></div>')
+    + `<button class="btn block" onclick="setInvAll(true)">ดูอุปกรณ์ทั้งหมด (${mine.length})${ic('right', 15, 2)}</button>`;
 }
 /* สแกน QR จากโปรแกรมบนเครื่องลูกค้า — 2 แบบ: (1) asset-collector/collect.ps1: {key, specs} บันทึกลงอุปกรณ์ที่มีคีย์ (2) โปรแกรมบันทึกสเปค (pcinfo): {v:1, kind, specs} ไม่มีคีย์
    = ลงทะเบียนเครื่องใหม่ในบริษัทที่เปิดรายการอยู่ (cid) หรืออัปเดตเครื่องเดิมถ้า Serial ตรงกัน */
@@ -3043,7 +3064,7 @@ async function registerScan(cid, p) {
   } catch (e) { toast(e.message); }
 }
 /* Contact Person ดูรายการอุปกรณ์ของบริษัทตัวเอง (ดูอย่างเดียว) */
-function openInventory() { devCid = null; const cid = currentUser.customer; openModal(`<div class="mh"><h3>อุปกรณ์ของบริษัท</h3>${xbtn()}</div>${invList(cid, false)}`); }
+function openInventory() { devCid = null; invAll = false; const cid = currentUser.customer; openModal(`<div class="mh"><h3>อุปกรณ์ของบริษัท</h3>${xbtn()}</div>${invList(cid, false)}`); }
 let scanPre = null;   // {kind, specs} จาก QR ที่สแกน — ใช้เติมฟอร์มและแนบสเปคตอนบันทึกเครื่องใหม่
 function openAssetForm(cid, id, pre = null) {
   if (!isStaff(currentUser)) return;

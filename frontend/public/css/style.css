@@ -1454,10 +1454,9 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .pushline{display:flex;align-items:center;gap:4px;font-size:.8125rem;color:var(--muted,#6b7785);padding:2px 0 8px}.pushline span:first-child{display:inline-flex;align-items:center;gap:6px}.pushline .btn.link{min-height:0;padding:2px 6px;font-size:.8125rem}
 .pushban{background:#FFF4E5;color:#9A5B00}
 /* งานที่ยังไม่อ่าน/ใหม่: จุดแดง + แถบแดงด้านซ้าย + ชื่อหนา */
-.tcard.tkun{position:relative;box-shadow:inset 4px 0 0 var(--danger,#D93025)}
-.tkun .sdot{background:var(--danger,#D93025)!important;width:12px;height:12px;box-shadow:0 0 0 4px rgba(217,48,37,.22);animation:tkpulse 1.6s ease-in-out infinite}
-@keyframes tkpulse{50%{box-shadow:0 0 0 7px rgba(217,48,37,.08)}}
-@media (prefers-reduced-motion:reduce){.tkun .sdot{animation:none}}
+.tkun{position:relative}
+.tkun::after{content:"";position:absolute;top:10px;right:10px;width:12px;height:12px;border-radius:50%;background:var(--danger,#D93025);box-shadow:0 0 0 3px rgba(217,48,37,.2)}
+.trow.tkun::after{top:8px;right:8px;width:10px;height:10px}
 .tcard.tkun .tc-t b,.trow.tkun .tr-m b{font-weight:800}
 /* ยอดเงิน/ระยะทางรายเดือน (หน้าฉัน) */
 .paycard{padding:12px}
@@ -1478,4 +1477,13 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .me-card small{grid-column:2}
 .me-card .btn{grid-column:3;grid-row:1/4;margin:0;padding:0 12px;min-height:36px;font-size:.8125rem}
 .sec-h{margin:14px 4px 6px;font-size:.875rem;color:var(--text-2);font-weight:600}
-.me-card .btn{font-size:0;gap:0;padding:0 10px;min-width:40px}.me-card .btn svg{width:18px;height:18px}
+.me-card .btn{gap:0;padding:0 10px;min-width:40px}.me-card .btn .lbl{display:none}.me-card .btn svg{width:18px;height:18px}
+
+/* อุปกรณ์: การ์ดกะทัดรัด */
+.dev-act{margin:0 0 10px;gap:8px}
+.dev-row{padding:8px 4px;gap:10px}.dev-row .dev-ic{width:34px;height:34px;border-radius:10px}.dev-row .dev-ic svg{width:18px;height:18px}
+.dev-row .tr-m b{font-size:.9375rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dev-row .tr-m small{font-size:.75rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dev-row .pill{font-size:.6875rem;padding:2px 8px;flex:none}
+.dev-why{color:var(--danger,#D93025)!important;font-weight:600}
+.dev-card{padding:4px 10px}
