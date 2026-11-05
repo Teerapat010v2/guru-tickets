@@ -2639,7 +2639,7 @@ function mailDraft(id) {
   if (!to.length) { toast('ไม่พบอีเมลผู้รับของงานนี้'); return null; }
   const tech = users[tk.assignee] || users[r.by], line = '────────────────────────';
   const body = [`เรียน ${custName(tk.customer)}`, '', 'ทีมงาน Guru IT ขอแจ้งว่างานด้านล่างดำเนินการเสร็จเรียบร้อยแล้ว', '', line,
-    `งาน : ${tk.subject} (${tk.id})`, `ใบรายงานเลขที่ : ${r.no}`, tech ? `ผู้ปฏิบัติงาน : ${tech.name}` : '', `เวลาที่ใช้ : ${hrs(r.hours)}`, r.parts ? `อุปกรณ์/อะไหล่ : ${r.parts}` : '', line, '',
+    `งาน : ${tk.subject} (${tk.id})`, `ใบรายงานเลขที่ : ${r.no}`, tech ? `ผู้ปฏิบัติงาน : ${tech.name}` : '', `เวลาที่ใช้ : ${hrs(r.hours)}`, r.parts && r.parts !== "-" ? `อุปกรณ์/อะไหล่ : ${r.parts}` : '', line, '',
     'สรุปงานที่ทำ', r.summary, '', 'ใบรายงานฉบับภาษาอังกฤษแนบมาพร้อมอีเมลนี้ กรุณาตรวจสอบและเซ็นรับงานในระบบ Guru IT Service Desk', 'หากยังพบปัญหา โปรดแจ้งกลับได้ทันที', '', 'ขอแสดงความนับถือ', tech?.name || 'Guru IT Solution', 'Guru IT Solution Co., Ltd.'].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join('\n');
   return { to: to.join(','), cc: SUPPORT_CC, subject: `ใบรายงาน ${r.no} — ${tk.subject}`, body };
 }
