@@ -3265,30 +3265,40 @@ function assetReportHtml(cid, ids) {
   const c = customers[cid], all = assets.filter(x => x.customer === cid);
   const pick = (ids ? all.filter(x => ids.includes(x.id)) : all).sort((a, b) => devOrder(a) - devOrder(b) || a.name.localeCompare(b.name));
   const siteName = x => c.sites.find(s => s.id === x.site)?.name || '', typeName = x => ASSET_TYPES.find(t => t[0] === x.type)?.[1] || '';
-  const cntAll = k => all.filter(x => devClass(x) === k).length, today = new Date().toLocaleDateString('sv'), year = new Date().getFullYear();
-  const tiles = [['รวม', all.length, 'dc-total'], ...DEV_CLS.filter(([k]) => cntAll(k) && k !== 'retired').map(([k, l, cl]) => [l, cntAll(k), cl])];
+  const today = new Date().toLocaleDateString('sv'), year = new Date().getFullYear(), docNo = `AR-${cid}-${today.replace(/-/g, '')}`;
+  const nAll = k => all.filter(x => devClass(x) === k).length, nPick = k => pick.filter(x => devClass(x) === k).length;
   const spec = x => {
-    const s = x.specs; if (!s) return '';
-    return [s.cpu, s.ramGB ? `${s.ramGB} GB RAM` : s.ram, s.diskType ? `${s.diskType}${s.diskGB ? ' ' + s.diskGB + ' GB' : ''}` : '', s.os, s.year ? `ปี ${s.year} (อายุ ${year - s.year} ปี)` : '', s.score != null ? `คะแนนสุขภาพ ${s.score}/100` : ''].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
+    const s = x.specs; if (!s) return '<span class="ar2-mute">ไม่มีข้อมูลสเปค</span>';
+    const j = (arr) => arr.filter(Boolean).map(esc).join(' · ');
+    return [esc(s.cpu || ''), j([s.ramGB ? `RAM ${s.ramGB} GB` : s.ram, s.diskType ? `${s.diskType}${s.diskGB ? ' ' + s.diskGB + ' GB' : ''}` : '', s.os]), j([s.year ? `ปี ${s.year} (อายุ ${year - s.year} ปี)` : '', s.score != null ? `คะแนน ${s.score}/100` : ''])].filter(Boolean).join('<br>');
   };
-  const item = (x, i) => {
-    const k = devClass(x), cl = devCls(x), [msg] = advice(x), meta = [typeName(x), x.usedBy && `ผู้ใช้ ${esc(x.usedBy)}`, siteName(x) && esc(siteName(x)), x.serial && `S/N ${esc(x.serial)}`].filter(Boolean).join(' &nbsp;·&nbsp; ');
-    return `<div class="ar-item keep ${cl[2]}"><div class="ar-no">${i + 1}</div><div class="ar-body">
-      <div class="ar-top"><b>${esc(x.name)}</b><span class="ar-tag ${cl[2]}">${cl[1]}</span></div>
-      <div class="ar-meta">${meta}</div>
-      ${spec(x) ? `<div class="ar-spec">${spec(x)}</div>` : ''}
-      ${DEV_PROB.includes(k) ? `<div class="ar-adv">${k === 'repair' ? 'อยู่ระหว่างซ่อม' : esc(msg)}</div>` : ''}
-      ${x.note ? `<div class="ar-note">หมายเหตุ: ${esc(x.note)}</div>` : ''}</div></div>`;
-  };
-  const groups: [string, any[]][] = DEV_CLS.map(([k, l]) => [l, pick.filter(x => devClass(x) === k)] as [string, any[]]).filter(g => g[1].length);
-  let n = 0;
-  const scope = pick.length < all.length ? `แสดง ${pick.length} จาก ${all.length} เครื่อง · เฉพาะ: ${[...new Set(pick.map(x => devCls(x)[1]))].join(', ')}` : `แสดงทั้งหมด ${all.length} เครื่อง`;
-  return paperHead('รายงานอุปกรณ์ไอที', 'IT Asset Report', `<small>${esc(thDate(today))}</small>`)
-    + `<div class="ar-co"><b>${esc(c.name)}</b>${c.contact ? `<small>ผู้ติดต่อ ${esc(c.contact)}</small>` : ''}</div>
-    <div class="ar-tiles">${tiles.map(([l, v, cl]) => `<div class="ar-tile ${cl}"><b>${v}</b><small>${l}</small></div>`).join('')}</div>
-    <p class="ar-scope">${scope}</p>`
-    + groups.map(([l, arr]) => `<h2 class="ar-h keep">${l} <span>${arr.length}</span></h2>${arr.map(x => item(x, n++)).join('')}`).join('')
-    + `<div class="p-foot keep">จัดทำโดย ${esc(currentUser.name)} · Guru IT Solution Co., Ltd. · ข้อมูล ณ ${esc(thDate(today))}</div>`;
+  const rows = pick.map((x, i) => {
+    const k = devClass(x), cl = devCls(x), [msg] = advice(x);
+    const rec = k === 'repair' ? 'อยู่ระหว่างซ่อม' : DEV_PROB.includes(k) ? msg : k === 'ok' ? 'ใช้งานได้ดี' : k === 'retired' ? 'เลิกใช้งาน' : 'รอข้อมูลสเปค';
+    return `<div class="ar2-r keep"><span class="c">${i + 1}</span>
+      <span><b>${esc(x.name)}</b><br><span class="ar2-mute">${esc(typeName(x))}</span></span>
+      <span>${esc(x.usedBy || '-')}<br><span class="ar2-mute">${esc(siteName(x) || '-')}</span></span>
+      <span class="ar2-sn">${esc(x.serial || '-')}</span>
+      <span>${spec(x)}</span>
+      <span><b class="ar2-st ${DEV_PROB.slice(0, 2).includes(k) ? 'hot' : ''}">${cl[1]}</b><br><span class="ar2-mute">${esc(rec === cl[1] ? '' : rec)}</span>${x.note ? `<br><span class="ar2-mute">หมายเหตุ: ${esc(x.note)}</span>` : ''}</span></div>`;
+  }).join('');
+  const sumRows = DEV_CLS.filter(([k]) => nAll(k)).map(([k, l]) => `<tr><td>${l}</td><td class="n">${nAll(k)}</td><td class="n">${nPick(k) || '-'}</td></tr>`).join('');
+  const names = k => pick.filter(x => devClass(x) === k).map(x => `${esc(x.name)}${x.usedBy ? ` (${esc(x.usedBy)})` : ''}`).join(', ');
+  const recs = [['repair', 'อยู่ระหว่างซ่อม — ติดตามความคืบหน้าและกำหนดส่งมอบ'], ['replace', 'ควรเปลี่ยนเครื่อง — เสนอจัดซื้อทดแทนตามอายุและสภาพการใช้งาน'], ['check', 'ควรตรวจเช็ก — นัดตรวจสภาพฮาร์ดแวร์และสุขภาพระบบ'], ['upgrade', 'ควรอัปเกรด — เพิ่ม RAM / เปลี่ยนเป็น SSD / อัปเดตระบบปฏิบัติการ']]
+    .filter(([k]) => nPick(k)).map(([k, t]) => `<li><b>${t.split(' — ')[0]} ${nPick(k)} เครื่อง</b> — ${t.split(' — ')[1]}<br><span class="ar2-mute">${names(k)}</span></li>`).join('');
+  const scope = pick.length < all.length ? `รายงานฉบับนี้แสดงเฉพาะอุปกรณ์ที่เลือก ${pick.length} จากทั้งหมด ${all.length} รายการ` : `รายงานฉบับนี้ครอบคลุมอุปกรณ์ทั้งหมด ${all.length} รายการ`;
+  return paperHead('รายงานสรุปอุปกรณ์ไอที', 'IT Asset Summary Report', `<span class="p-no">เลขที่เอกสาร ${esc(docNo)}</span>`)
+    + `<table class="ar2-info"><tr><th>บริษัท</th><td>${esc(c.name)}</td><th>วันที่จัดทำ</th><td>${esc(thDate(today))}</td></tr>
+      <tr><th>ผู้ติดต่อ</th><td>${esc(c.contact || '-')}</td><th>ผู้จัดทำ</th><td>${esc(currentUser.name)}</td></tr></table>
+    <h2 class="ar2-h keep">1. สรุปภาพรวม</h2>
+    <table class="ar2-sum keep"><thead><tr><th>สถานะ</th><th class="n">ทั้งหมดของบริษัท</th><th class="n">ในรายงานนี้</th></tr></thead><tbody>${sumRows}
+      <tr class="tot"><td>รวม</td><td class="n">${all.length}</td><td class="n">${pick.length}</td></tr></tbody></table>
+    <p class="ar2-scope">${scope}</p>
+    ${recs ? `<h2 class="ar2-h keep">2. ข้อเสนอแนะ</h2><ol class="ar2-rec">${recs}</ol>` : ''}
+    <h2 class="ar2-h keep">${recs ? '3' : '2'}. รายการอุปกรณ์</h2>
+    <div class="ar2-t"><div class="ar2-r ar2-th keep"><span class="c">ที่</span><span>อุปกรณ์</span><span>ผู้ใช้งาน / สถานที่</span><span>Serial No.</span><span>สเปค</span><span>สถานะ / ข้อสังเกต</span></div>${rows}</div>
+    <div class="ar2-sign keep"><div><i></i><b>ผู้จัดทำ</b><small>${esc(currentUser.name)}</small><small>วันที่ ${esc(thDate(today))}</small></div><div><i></i><b>ผู้ตรวจสอบ / อนุมัติ</b><small>(................................................)</small><small>วันที่ ........ / ........ / ........</small></div></div>
+    <div class="p-foot keep">Guru IT Solution Co., Ltd. · เอกสารฉบับนี้จัดทำโดยระบบ Guru IT Service Desk · ข้อมูล ณ ${esc(thDate(today))}</div>`;
 }
 async function downloadAssetPdf() {
   const c = customers[arCid]; if (!c) return;
