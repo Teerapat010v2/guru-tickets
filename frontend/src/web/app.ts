@@ -2462,10 +2462,22 @@ const wrap76 = t => t.replace(/.{76}/g, '$&\r\n');
 const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const saveBlob = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
 const pdfBlob = buf => new Blob([buf], { type: 'application/pdf' });
+/* ข้อความอีเมลเป็น HTML แบบทางการ (กติกาเดียวกับตัวช่วย Outlook): ย่อหน้า "หัวข้อ: ค่า" = กล่องรายละเอียด · บรรทัดสั้น ๆ ไม่มีเครื่องหมาย = หัวข้อย่อย */
+function bodyHtml(text: string) {
+  const parts = text.split(/\n[ \t]*\n/).map(para => {
+    const ls = para.split('\n');
+    if (ls.every(l => /^[A-Za-z][A-Za-z ]{1,24}:\s/.test(l))) return `<div style="margin:0 0 16px;padding:3px 0 3px 12px;border-left:3px solid #1456c9">${ls.map(l => { const i = l.indexOf(':'); return `<b>${esc(l.slice(0, i + 1))}</b>${esc(l.slice(i + 1))}`; }).join('<br>')}</div>`;
+    if (ls[0].length <= 24 && !/[,.:]/.test(ls[0])) return `<p style="margin:0 0 4px;font-weight:bold;color:#1456c9;letter-spacing:.3px">${esc(ls[0])}</p>${ls.length > 1 ? `<p style="margin:0 0 16px">${ls.slice(1).map(esc).join('<br>')}</p>` : ''}`;
+    return `<p style="margin:0 0 16px">${ls.map(esc).join('<br>')}</p>`;
+  });
+  return `<div style="font-family:Calibri,'Segoe UI',sans-serif;font-size:11pt;line-height:1.5;color:#1f2937">${parts.join('')}</div>`;
+}
 function buildEml(d, files) {
-  const bd = `=_guru_${Date.now().toString(36)}`, utf8 = t => b64(new TextEncoder().encode(t));
+  const bd = `=_guru_${Date.now().toString(36)}`, alt = `=_alt_${Date.now().toString(36)}`, utf8 = t => b64(new TextEncoder().encode(t));
   return ['X-Unsent: 1', `To: ${d.to}`, `Cc: ${d.cc}`, `Subject: =?UTF-8?B?${utf8(d.subject)}?=`, 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${bd}"`, '',
-    `--${bd}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(utf8(d.body)),
+    `--${bd}`, `Content-Type: multipart/alternative; boundary="${alt}"`, '',
+    `--${alt}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(utf8(d.body)),
+    `--${alt}`, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(utf8(bodyHtml(d.body))), `--${alt}--`,
     ...files.flatMap(f => [`--${bd}`, `Content-Type: application/pdf; name="${f.name}"`, 'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${f.name}"`, '', wrap76(b64(new Uint8Array(f.buf)))]), `--${bd}--`, ''].join('\r\n');
 }
 /* บันทึกว่าช่างกดส่งอีเมลยืนยันแล้ว (ปลดล็อกหน้าต่างบังคับ) — ใช้ได้เมื่อรัน migration 008 */
@@ -2575,7 +2587,7 @@ function helperModal(id, why = '') {
 // หน้าต่างเบราว์เซอร์ในแอป Claude (Electron) ส่งลิงก์ guru-outlook:// ให้ Windows ไม่ได้ — รู้ล่วงหน้าไม่ต้องรอ 12 วินาที
 const EMBEDDED = /Electron|Claude\//.test(navigator.userAgent);
 const EMBEDDED_MSG = 'เบราว์เซอร์ที่ใช้อยู่ตอนนี้ (หน้าต่างในแอป Claude) เปิดโปรแกรมบน Windows ไม่ได้ — เปิดหน้านี้ใน Edge หรือ Chrome แล้วกดอีกครั้ง หรือใช้ Outlook เว็บไปก่อน';
-const HELPER_VERSION = 3;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
+const HELPER_VERSION = 4;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
 const helperKey = () => `gitsd-helper-v-${currentUser?.id}`;
 const helperCached = () => +store.get(helperKey(), 0) >= HELPER_VERSION;
 const helperAck = () => location.origin + '/api/helper/ack';

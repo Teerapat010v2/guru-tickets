@@ -14,7 +14,7 @@ $q = [System.Web.HttpUtility]::ParseQueryString($uri.Query)
 # The web page passes cb=<server>/api/helper/ack and t=<one-time code> in "ping" links and in compose/meeting links. We answer by calling the server
 # back with our version so the page knows the helper is installed and working (no UI). The callback must be an http(s) address ending in
 # /api/helper/ack and the code a 24-char hex string: nothing else is ever requested.
-$HelperVersion = 3
+$HelperVersion = 4
 $cb = $q['cb']; $t = $q['t']
 function Ack {
   if ($cb -match '^https?://[A-Za-z0-9.:\[\]-]+/api/helper/ack$' -and $t -match '^[0-9a-f]{24}$') {
@@ -66,7 +66,19 @@ $m.Subject = $subject
 if ($cc) { $m.CC = $cc.Replace(',', ';') }
 foreach ($p in $paths) { $m.Attachments.Add($p) | Out-Null }
 $m.Display()   # เปิดหน้าต่างก่อน เพื่อให้ Outlook ใส่ลายเซ็นเริ่มต้นของบัญชีนี้ลงในเนื้อความ แล้วค่อยเติมข้อความไว้ก่อนลายเซ็น
-$html = '<div style="font-family:Calibri,sans-serif;font-size:11pt">' + ([System.Net.WebUtility]::HtmlEncode($body) -replace "`r?`n", '<br>') + '</div>'
+# จัดรูปแบบข้อความเป็น HTML แบบทางการ: ย่อหน้าที่ทุกบรรทัดเป็น "หัวข้อ: ค่า" = กล่องรายละเอียด (หัวข้อตัวหนา มีเส้นสีน้ำเงินด้านซ้าย) · บรรทัดสั้น ๆ ที่ไม่มีเครื่องหมาย = หัวข้อย่อยตัวหนา
+$enc = { param($t) [System.Net.WebUtility]::HtmlEncode($t) }
+$parts = foreach ($para in (($body -replace "`r", '') -split "`n[ `t]*`n")) {
+  $ls = @($para -split "`n")
+  if (($ls | Where-Object { $_ -notmatch '^[A-Za-z][A-Za-z ]{1,24}:\s' }).Count -eq 0) {
+    '<div style="margin:0 0 16px;padding:3px 0 3px 12px;border-left:3px solid #1456c9">' + (($ls | ForEach-Object { $i = $_.IndexOf(':'); '<b>' + (& $enc $_.Substring(0, $i + 1)) + '</b>' + (& $enc $_.Substring($i + 1)) }) -join '<br>') + '</div>'
+  } elseif ($ls[0].Length -le 24 -and $ls[0] -notmatch '[,.:]') {
+    '<p style="margin:0 0 4px;font-weight:bold;color:#1456c9;letter-spacing:.3px">' + (& $enc $ls[0]) + '</p>' + $(if ($ls.Count -gt 1) { '<p style="margin:0 0 16px">' + ((& $enc ($ls[1..($ls.Count - 1)] -join "`n")) -replace "`n", '<br>') + '</p>' } else { '' })
+  } else {
+    '<p style="margin:0 0 16px">' + ((& $enc $para) -replace "`n", '<br>') + '</p>'
+  }
+}
+$html = '<div style="font-family:Calibri,Segoe UI,sans-serif;font-size:11pt;line-height:1.5;color:#1f2937">' + ($parts -join '') + '</div>'
 $cur = $m.HTMLBody
 $b = $cur.IndexOf('<body')
 $at = if ($b -ge 0) { $cur.IndexOf('>', $b) + 1 } else { 0 }
