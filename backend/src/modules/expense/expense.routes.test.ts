@@ -16,13 +16,15 @@ const tokens = Object.fromEntries(Object.keys(USERS).map(k => [hashToken(k), USE
 const JPEG = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from('ffd8ff', 'hex'), Buffer.alloc(120, 1)]).toString('base64');
 
 let claim: any = { id: 'Xabcdefabcdef', user_id: 'uT', status: 'pending', kind: 'fuel', amount: 350 };
-const sqls: string[] = [];
+const sqls: string[] = [], listSql: { sql: string; params: any[] }[] = [];
 function setup() {
   const handler = async (sql: string, params: any[] = []) => {
     sqls.push(sql);
     if (/from sessions s/.test(sql)) return { rows: [tokens[params[0]]].filter(Boolean) };
     if (/information_schema\.columns/.test(sql)) return { rows: [{}], rowCount: 1 };
     if (/from expense_claims where id/.test(sql)) return { rows: [claim] };
+    if (/from audit_log where detail like/.test(sql)) return { rows: [{ at: '2026-11-05T10:00:00Z', actor: 'ช่าง', role: 'technician', action: 'ยื่นใบเบิกค่าน้ำมัน', detail: 'Xabcdefabcdef · 350 บาท · 2026-11-05 · ไป-กลับ · รูป 2' }] };
+    if (/from expense_claims c left join tickets/.test(sql)) { listSql.push({ sql, params }); return { rows: [] }; }
     if (/role in \('team_leader', 'admin'\)/.test(sql)) return { rows: [{ id: 'uL' }, { id: 'uA' }] };
     if (/to_jsonb\(users\)->>'line_user_id'/.test(sql)) return { rows: params[0].map((id: string) => ({ id, line: null })) };
     if (/from tickets t/.test(sql)) return { rows: [{ id: 'T-2001', status: 'new', assignee_id: 'uT', customer_id: 'C1' }] };
@@ -98,5 +100,40 @@ test('เส้นทางอื่นไม่ถูกจับ', async () =>
   setup();
   assert.equal((await call('tech', 'GET', '/api/other')).handled, false);
   assert.equal((await call('tech', 'PUT', '/api/expenses')).handled, false);
+  mock.restoreAll();
+});
+
+test('แนบสลิปได้สูงสุด 7 รูป (8 รูปไม่ผ่าน)', async () => {
+  setup(); sqls.length = 0;
+  assert.equal((await call('tech', 'POST', '/api/expenses', good({ photos: Array(8).fill(JPEG) }))).body.error, 'invalid_photo');
+  const r = await call('tech', 'POST', '/api/expenses', good({ photos: Array(7).fill(JPEG) }));
+  assert.equal(r.code, 200);
+  assert.equal(sqls.filter(q => /insert into photos/.test(q)).length >= 1, true);
+  mock.restoreAll();
+});
+
+test('ดูรายการเป็นช่วงวันที่ (สรุปรายสัปดาห์): ช่วงเกิน 93 วันหรือกลับด้านไม่ผ่าน · ช่างเห็นเฉพาะของตัวเอง', async () => {
+  setup(); listSql.length = 0;
+  assert.equal((await call('tech', 'GET', '/api/expenses?from=2026-11-03&to=2026-11-09')).code, 200);
+  assert.match(listSql.at(-1).sql, /between \$1::date and \$3::date/);
+  assert.deepEqual(listSql.at(-1).params, ['2026-11-03', 'uT', '2026-11-09']);   // ช่างถูกบังคับให้เห็นของตัวเอง
+  assert.equal((await call('lead', 'GET', '/api/expenses?from=2026-11-03&to=2026-11-09')).code, 200);
+  assert.equal(listSql.at(-1).params[1], null);   // หัวหน้าเห็นทั้งทีม
+  assert.equal((await call('lead', 'GET', '/api/expenses?from=2026-01-01&to=2026-12-31')).body.error, 'invalid_date');
+  assert.equal((await call('lead', 'GET', '/api/expenses?from=2026-11-09&to=2026-11-03')).body.error, 'invalid_date');
+  mock.restoreAll();
+});
+
+test('ประวัติของใบเบิก: เจ้าของและหัวหน้าดูได้ · คนอื่นดูไม่ได้', async () => {
+  setup();
+  claim = { ...claim, user_id: 'uT', status: 'pending' };
+  const r = await call('tech', 'GET', '/api/expenses/Xabcdefabcdef/history');
+  assert.equal(r.code, 200);
+  assert.equal(r.body.events[0].action, 'ยื่นใบเบิกค่าน้ำมัน');
+  assert.equal(r.body.events[0].note, '2026-11-05 · ไป-กลับ · รูป 2');
+  assert.equal((await call('lead', 'GET', '/api/expenses/Xabcdefabcdef/history')).code, 200);
+  claim = { ...claim, user_id: 'uOther' };
+  assert.equal((await call('tech', 'GET', '/api/expenses/Xabcdefabcdef/history')).code, 403);
+  claim = { ...claim, user_id: 'uT' };
   mock.restoreAll();
 });
