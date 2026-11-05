@@ -2410,6 +2410,12 @@ async function htmlToPdf(html: string): Promise<ArrayBuffer> {
   document.body.appendChild(stage);
   try {
     await document.fonts.ready;
+    // ไม่ให้การ์ด/หัวข้อ (.keep) คร่อมรอยตัดหน้า: ถ้าจะคร่อมให้ดันลงหน้าถัดไป
+    const pageCss = 277 * 794 / 190;
+    stage.querySelectorAll<HTMLElement>('.keep').forEach(el => {
+      const top = el.offsetTop, bot = top + el.offsetHeight;
+      if (Math.floor(top / pageCss) !== Math.floor((bot - 1) / pageCss) && el.offsetHeight < pageCss) el.style.marginTop = `${pageCss - (top % pageCss)}px`;
+    });
     const cv = await html2canvas(stage, { scale: 2, backgroundColor: '#fff', useCORS: true });
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), W = 190, H = 277, pxMm = cv.width / W, slice = Math.floor(H * pxMm);
     for (let y = 0, p = 0; y < cv.height; y += slice, p++) {
@@ -2631,7 +2637,10 @@ function mailDraft(id) {
   if (!r) return null;
   const to = customerRecipients(tk);
   if (!to.length) { toast('ไม่พบอีเมลผู้รับของงานนี้'); return null; }
-  const body = [`เรียน ${custName(tk.customer)},`, '', `งาน "${tk.subject}" (${tk.id}) ดำเนินการเสร็จเรียบร้อยแล้ว`, '', `สรุปงาน: ${r.summary}`, r.parts ? `อุปกรณ์/อะไหล่: ${r.parts}` : '', `เวลาที่ใช้: ${hrs(r.hours)}`, `เลขที่ใบรายงาน: ${r.no}`, '', 'แนบใบรายงานฉบับภาษาอังกฤษมาพร้อมอีเมลนี้', ''].filter((l, i, a) => l || a[i - 1]).join('\n');
+  const tech = users[tk.assignee] || users[r.by], line = '────────────────────────';
+  const body = [`เรียน ${custName(tk.customer)}`, '', 'ทีมงาน Guru IT ขอแจ้งว่างานด้านล่างดำเนินการเสร็จเรียบร้อยแล้ว', '', line,
+    `งาน : ${tk.subject} (${tk.id})`, `ใบรายงานเลขที่ : ${r.no}`, tech ? `ผู้ปฏิบัติงาน : ${tech.name}` : '', `เวลาที่ใช้ : ${hrs(r.hours)}`, r.parts ? `อุปกรณ์/อะไหล่ : ${r.parts}` : '', line, '',
+    'สรุปงานที่ทำ', r.summary, '', 'ใบรายงานฉบับภาษาอังกฤษแนบมาพร้อมอีเมลนี้ กรุณาตรวจสอบและเซ็นรับงานในระบบ Guru IT Service Desk', 'หากยังพบปัญหา โปรดแจ้งกลับได้ทันที', '', 'ขอแสดงความนับถือ', tech?.name || 'Guru IT Solution', 'Guru IT Solution Co., Ltd.'].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join('\n');
   return { to: to.join(','), cc: SUPPORT_CC, subject: `ใบรายงาน ${r.no} — ${tk.subject}`, body };
 }
 const mailQuery = d => `to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`;
@@ -3212,30 +3221,79 @@ function devSeverity(x) {
   if (msg === 'ควรอัปเกรด') return 100;
   return 0;
 }
-/* รายงานอุปกรณ์ของบริษัท (PDF): สรุปตามประเภท/สถานะ · เครื่องที่ควรดูแลก่อน · รายการทั้งหมดพร้อมสเปค — ดูบนจอ/พิมพ์ หรือกดดาวน์โหลด PDF */
-function assetReportHtml(cid) {
-  const c = customers[cid], mine = assets.filter(x => x.customer === cid).sort((a, b) => ASSET_TYPES.findIndex(t => t[0] === a.type) - ASSET_TYPES.findIndex(t => t[0] === b.type) || a.name.localeCompare(b.name));
-  const siteName = x => c.sites.find(s => s.id === x.site)?.name || '-', typeName = x => ASSET_TYPES.find(t => t[0] === x.type)?.[1] || '-';
-  const byType = ASSET_TYPES.map(([k, l]) => [l, mine.filter(x => x.type === k).length]).filter(o => o[1]);
-  const byStatus = Object.entries(ASSET_STATUS).map(([k, l]) => [l, mine.filter(x => (x.status || 'active') === k).length]).filter(o => o[1]);
-  const bad = mine.map(x => ({ x, sev: devSeverity(x) })).filter(o => o.sev > 0).sort((a, b) => b.sev - a.sev);
-  const spec = x => { const s = x.specs; return s ? [s.os, s.ramGB ? s.ramGB + ' GB RAM' : '', s.diskType, s.year ? 'ปี ' + s.year : '', s.score != null ? 'คะแนน ' + s.score : ''].filter(Boolean).map(esc).join(' · ') : '<small>ยังไม่มีข้อมูลสเปค</small>'; };
-  const chips = arr => arr.map(([l, n]) => `<b>${esc(l)}</b> ${n}`).join(' &nbsp;·&nbsp; ');
-  return paperHead('รายงานอุปกรณ์ของบริษัท', 'IT Asset Report', `<small>${esc(thDate(new Date().toLocaleDateString('sv')))}</small>`)
-    + `<h2>${esc(c.name)}</h2><p style="margin:0 0 4px;font-size:.78rem">ทั้งหมด <b>${mine.length}</b> รายการ</p>
-    <p style="margin:0 0 4px;font-size:.72rem">${chips(byType) || '-'}</p><p style="margin:0;font-size:.72rem">${chips(byStatus) || ''}</p>`
-    + (bad.length ? `<h2>เครื่องที่ควรดูแลก่อน (${bad.length})</h2><table class="p-table"><thead><tr><th>อุปกรณ์</th><th>ผู้ใช้งาน</th><th>ข้อสังเกต</th></tr></thead><tbody>${bad.map(o => `<tr><td><b>${esc(o.x.name)}</b><br><small>${typeName(o.x)}</small></td><td>${esc(o.x.usedBy || '-')}</td><td>${o.x.status === 'repair' ? 'อยู่ระหว่างซ่อม' : esc(advice(o.x)[0])}</td></tr>`).join('')}</tbody></table>` : '')
-    + `<h2>รายการอุปกรณ์ทั้งหมด</h2><table class="p-table"><thead><tr><th>#</th><th>อุปกรณ์</th><th>ผู้ใช้งาน</th><th>สถานที่</th><th>Serial</th><th>สเปค</th><th>สถานะ</th></tr></thead><tbody>${mine.map((x, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(x.name)}</b><br><small>${typeName(x)}</small></td><td>${esc(x.usedBy || '-')}</td><td>${esc(siteName(x))}</td><td>${esc(x.serial || '-')}</td><td>${spec(x)}</td><td>${ASSET_STATUS[x.status || 'active'] || ''}</td></tr>`).join('')}</tbody></table>`;
+/* รายงานอุปกรณ์ของบริษัท (PDF): เลือกได้ว่าจะพิมพ์เครื่องไหน (ตามสถานะ/คำแนะนำ หรือติ๊กทีละเครื่อง) · สรุปเป็นป้ายตัวเลข + การ์ดต่อเครื่องจัดกลุ่มตามความเร่งด่วน */
+const DEV_CLS = [['repair', 'ซ่อม', 'dc-repair'], ['replace', 'ควรเปลี่ยน', 'dc-replace'], ['check', 'ควรตรวจเช็ก', 'dc-check'], ['upgrade', 'ควรอัปเกรด', 'dc-upgrade'], ['ok', 'ใช้งานได้ดี', 'dc-ok'], ['nospec', 'ยังไม่มีสเปค', 'dc-nospec'], ['retired', 'เลิกใช้', 'dc-retired']];
+const DEV_PROB = ['repair', 'replace', 'check', 'upgrade'];
+function devClass(x) {
+  if (x.status === 'repair') return 'repair';
+  if (x.status === 'retired') return 'retired';
+  const [m] = advice(x);
+  return !x.specs ? 'nospec' : m.startsWith('ควรเปลี่ยน') ? 'replace' : m.startsWith('ควรตรวจเช็ก') ? 'check' : m === 'ควรอัปเกรด' ? 'upgrade' : 'ok';
 }
+const devOrder = x => DEV_CLS.findIndex(c => c[0] === devClass(x));
+const devCls = x => DEV_CLS.find(c => c[0] === devClass(x));
+let arSel: Set<string> = new Set(), arCid = '';
 function openAssetReport(cid) {
   const c = customers[cid]; if (!c || !canSeeCompany(currentUser, cid)) return;
-  closeModal();
-  openDoc(`รายงานอุปกรณ์ ${c.name}`, assetReportHtml(cid), `<button class="btn sm" onclick="downloadAssetPdf('${cid}')">${ic('download', 16, 2)}ดาวน์โหลด PDF</button>`);
+  arCid = cid;
+  const mine = assets.filter(x => x.customer === cid).sort((a, b) => devOrder(a) - devOrder(b) || a.name.localeCompare(b.name));
+  const cnt = k => mine.filter(x => devClass(x) === k).length, nProb = mine.filter(x => DEV_PROB.includes(devClass(x))).length;
+  arSel = new Set(mine.filter(x => !nProb || DEV_PROB.includes(devClass(x))).map(x => x.id));
+  openModal(`<div class="mh"><h3>รายงานอุปกรณ์ · ${esc(c.name)}</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 8px">เลือกกลุ่มที่ต้องการพิมพ์ หรือติ๊กทีละเครื่องด้านล่าง</p>
+    <div class="ar-chips"><button class="ar-chip" onclick="arPick('all')">ทั้งหมด <b>${mine.length}</b></button>${nProb ? `<button class="ar-chip" onclick="arPick('prob')">ที่มีปัญหา <b>${nProb}</b></button>` : ''}
+      ${DEV_CLS.filter(([k]) => cnt(k)).map(([k, l, cl]) => `<button class="ar-chip ${cl}" onclick="arPick('${k}')">${l} <b>${cnt(k)}</b></button>`).join('')}</div>
+    <div class="ar-list">${mine.map(x => { const cl = devCls(x); return `<label class="ar-pick"><input type="checkbox" value="${x.id}" ${arSel.has(x.id) ? 'checked' : ''} onchange="arToggle(this)"><span class="ar-dot ${cl[2]}"></span><span class="ar-n"><b>${esc(x.name)}</b><small>${esc(x.usedBy || '-')}</small></span><span class="ar-tag ${cl[2]}">${cl[1]}</span></label>`; }).join('')}</div>
+    <div class="row end"><span class="hint" id="arCount" style="margin:0 auto 0 0"></span><button class="btn" onclick="arGo(false)">ดูตัวอย่าง</button><button class="btn primary" onclick="arGo(true)">${ic('download', 16, 2)}สร้าง PDF</button></div>`);
+  arCount();
 }
-async function downloadAssetPdf(cid) {
-  const c = customers[cid]; if (!c) return;
+function arCount() { const el = $('arCount'); if (el) el.textContent = `เลือก ${arSel.size} เครื่อง`; }
+function arToggle(el) { el.checked ? arSel.add(el.value) : arSel.delete(el.value); arCount(); }
+function arPick(k) {
+  const list = assets.filter(x => x.customer === arCid);
+  arSel = new Set(list.filter(x => k === 'all' || (k === 'prob' ? DEV_PROB.includes(devClass(x)) : devClass(x) === k)).map(x => x.id));
+  ($('modalCard') as any).querySelectorAll('.ar-pick input').forEach(i => { i.checked = arSel.has(i.value); });
+  arCount();
+}
+function arGo(pdf) {
+  if (!arSel.size) return toast('เลือกอย่างน้อย 1 เครื่อง');
+  if (pdf) return downloadAssetPdf();
+  closeModal();
+  openDoc(`รายงานอุปกรณ์ ${customers[arCid].name}`, assetReportHtml(arCid, [...arSel]), `<button class="btn sm" onclick="downloadAssetPdf()">${ic('download', 16, 2)}ดาวน์โหลด PDF</button>`);
+}
+function assetReportHtml(cid, ids) {
+  const c = customers[cid], all = assets.filter(x => x.customer === cid);
+  const pick = (ids ? all.filter(x => ids.includes(x.id)) : all).sort((a, b) => devOrder(a) - devOrder(b) || a.name.localeCompare(b.name));
+  const siteName = x => c.sites.find(s => s.id === x.site)?.name || '', typeName = x => ASSET_TYPES.find(t => t[0] === x.type)?.[1] || '';
+  const cntAll = k => all.filter(x => devClass(x) === k).length, today = new Date().toLocaleDateString('sv'), year = new Date().getFullYear();
+  const tiles = [['รวม', all.length, 'dc-total'], ...DEV_CLS.filter(([k]) => cntAll(k) && k !== 'retired').map(([k, l, cl]) => [l, cntAll(k), cl])];
+  const spec = x => {
+    const s = x.specs; if (!s) return '';
+    return [s.cpu, s.ramGB ? `${s.ramGB} GB RAM` : s.ram, s.diskType ? `${s.diskType}${s.diskGB ? ' ' + s.diskGB + ' GB' : ''}` : '', s.os, s.year ? `ปี ${s.year} (อายุ ${year - s.year} ปี)` : '', s.score != null ? `คะแนนสุขภาพ ${s.score}/100` : ''].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
+  };
+  const item = (x, i) => {
+    const k = devClass(x), cl = devCls(x), [msg] = advice(x), meta = [typeName(x), x.usedBy && `ผู้ใช้ ${esc(x.usedBy)}`, siteName(x) && esc(siteName(x)), x.serial && `S/N ${esc(x.serial)}`].filter(Boolean).join(' &nbsp;·&nbsp; ');
+    return `<div class="ar-item keep ${cl[2]}"><div class="ar-no">${i + 1}</div><div class="ar-body">
+      <div class="ar-top"><b>${esc(x.name)}</b><span class="ar-tag ${cl[2]}">${cl[1]}</span></div>
+      <div class="ar-meta">${meta}</div>
+      ${spec(x) ? `<div class="ar-spec">${spec(x)}</div>` : ''}
+      ${DEV_PROB.includes(k) ? `<div class="ar-adv">${k === 'repair' ? 'อยู่ระหว่างซ่อม' : esc(msg)}</div>` : ''}
+      ${x.note ? `<div class="ar-note">หมายเหตุ: ${esc(x.note)}</div>` : ''}</div></div>`;
+  };
+  const groups: [string, any[]][] = DEV_CLS.map(([k, l]) => [l, pick.filter(x => devClass(x) === k)] as [string, any[]]).filter(g => g[1].length);
+  let n = 0;
+  const scope = pick.length < all.length ? `แสดง ${pick.length} จาก ${all.length} เครื่อง · เฉพาะ: ${[...new Set(pick.map(x => devCls(x)[1]))].join(', ')}` : `แสดงทั้งหมด ${all.length} เครื่อง`;
+  return paperHead('รายงานอุปกรณ์ไอที', 'IT Asset Report', `<small>${esc(thDate(today))}</small>`)
+    + `<div class="ar-co"><b>${esc(c.name)}</b>${c.contact ? `<small>ผู้ติดต่อ ${esc(c.contact)}</small>` : ''}</div>
+    <div class="ar-tiles">${tiles.map(([l, v, cl]) => `<div class="ar-tile ${cl}"><b>${v}</b><small>${l}</small></div>`).join('')}</div>
+    <p class="ar-scope">${scope}</p>`
+    + groups.map(([l, arr]) => `<h2 class="ar-h keep">${l} <span>${arr.length}</span></h2>${arr.map(x => item(x, n++)).join('')}`).join('')
+    + `<div class="p-foot keep">จัดทำโดย ${esc(currentUser.name)} · Guru IT Solution Co., Ltd. · ข้อมูล ณ ${esc(thDate(today))}</div>`;
+}
+async function downloadAssetPdf() {
+  const c = customers[arCid]; if (!c) return;
   toast('กำลังสร้าง PDF…');
-  try { saveBlob(pdfBlob(await htmlToPdf(assetReportHtml(cid))), `รายงานอุปกรณ์-${c.name}-${new Date().toLocaleDateString('sv')}.pdf`); }
+  try { saveBlob(pdfBlob(await htmlToPdf(assetReportHtml(arCid, [...arSel]))), `รายงานอุปกรณ์-${c.name}-${new Date().toLocaleDateString('sv')}.pdf`); }
   catch (e) { toast(e.message || 'สร้าง PDF ไม่สำเร็จ'); }
 }
 let invAll = false;   // false = สรุป (3 เครื่องที่ต้องดูแล) · true = รายการทั้งหมด

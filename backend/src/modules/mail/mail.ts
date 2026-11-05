@@ -30,18 +30,23 @@ const signature = u => !u ? '' : `<p style="margin:18px 0 0;color:#18212d">${esc
 const sentFrom = u => (u?.name ? `"${u.name.replace(/["\\]/g, '')}" <${from()}>` : from());
 
 export function reportMail({ no, subject, summary, parts, hours, signName, checklist }, sender) {
+  const row = (l, v) => `<tr><td style="padding:6px 0;color:#5f6875;width:130px;vertical-align:top">${l}</td><td style="padding:6px 0;color:#18212d">${v}</td></tr>`;
   return {
     subject: `ใบรายงาน ${no} — ${subject}`,
-    html: `<div style="font-family:sans-serif;color:#18212d">
-      <h2 style="margin:0 0 8px">ใบรายงานการปฏิบัติงาน ${esc(no)}</h2>
-      <p style="margin:0 0 12px">งาน: ${esc(subject)}</p>
-      <p><b>สรุปงานที่ทำ</b><br>${esc(summary).replace(/\n/g, '<br>')}</p>
-      ${parts ? `<p><b>อุปกรณ์ / อะไหล่</b><br>${esc(parts)}</p>` : ''}
-      <p><b>เวลาที่ใช้</b> ${Number(hours)} ชั่วโมง</p>
-      ${checklistHtml(checklist)}
-      <p><b>ผู้รับงาน</b> ${esc(signName)}</p>
-      ${signature(sender)}
-      <p style="color:#5f6875;font-size:12px">ส่งจากระบบ Guru IT Service Desk</p></div>`,
+    html: `<div style="font-family:Segoe UI,Tahoma,sans-serif;color:#18212d;max-width:600px">
+      <div style="border-top:4px solid #1456c9;background:#f6f8fb;padding:16px 20px;border-radius:6px 6px 0 0">
+        <div style="font-size:12px;color:#5f6875;letter-spacing:.5px">GURU IT SOLUTION · SERVICE REPORT</div>
+        <div style="font-size:20px;font-weight:600;margin-top:2px">ใบรายงานการปฏิบัติงาน ${esc(no)}</div></div>
+      <div style="border:1px solid #e3e8ef;border-top:0;padding:8px 20px 16px;border-radius:0 0 6px 6px">
+        <table style="border-collapse:collapse;width:100%;font-size:14px">
+          ${row('งาน', `<b>${esc(subject)}</b>`)}
+          ${row('สรุปงานที่ทำ', esc(summary).replace(/\n/g, '<br>'))}
+          ${parts ? row('อุปกรณ์ / อะไหล่', esc(parts)) : ''}
+          ${row('เวลาที่ใช้', `${Number(hours)} ชั่วโมง`)}
+          ${row('ผู้รับงาน (ลูกค้า)', esc(signName))}</table>
+        ${checklistHtml(checklist)}
+        ${signature(sender)}</div>
+      <p style="color:#8a929e;font-size:12px;margin:10px 0 0">ส่งจากระบบ Guru IT Service Desk</p></div>`,
   };
 }
 
