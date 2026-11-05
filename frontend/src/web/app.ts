@@ -1316,6 +1316,16 @@ function mapXY(m, ll) {
 /* ---------- โน้ตส่วนตัวของแต่ละบัญชี ---------- */
 // shortcut: โน้ตเก็บในเบราว์เซอร์เครื่องนี้ — ย้ายไปเก็บที่ server เมื่อต้องเปิดจากหลายเครื่อง
 const notesKey = () => `gitsd-notes-${currentUser.id}`;
+/* วิธีใช้งานสั้น ๆ ตามบทบาท (ไม่มีเอกสารอื่น — เปิดจากหน้า ฉัน) */
+const HELP_STEPS: Record<string, string[]> = {
+  customer: ['กดปุ่ม "แจ้งปัญหา" เล่าอาการสั้น ๆ แนบรูปได้ แล้วส่ง', 'ติดตามสถานะที่หน้า "งานของฉัน" ทีมงานจะติดต่อกลับและนัดวันเข้าไป', 'เมื่อช่างทำเสร็จ จะมีรายการ "รอคุณเซ็นรับ" — ตรวจงานแล้วเซ็นรับและให้คะแนน', 'ติดต่อทีมงานหรือร้องเรียนได้จากปุ่มบนหน้าแรก', 'เปิดแจ้งเตือนในหน้า ฉัน > ตั้งค่า จะได้ไม่พลาดความคืบหน้า'],
+  technician: ['งานที่ได้รับมอบหมายอยู่ที่หน้าแรก กดเปิดดูรายละเอียดและกดเริ่มงาน', 'บันทึกความคืบหน้าและแนบรูประหว่างทำงานได้ที่หน้างานนั้น', 'ทำเสร็จกด "ทำเสร็จ" กรอกใบรายงาน แล้วให้ลูกค้าเซ็นบนเครื่อง หรือส่งให้เซ็นในแอป', 'หลังออกใบรายงาน ต้องกดส่งอีเมลยืนยันถึงลูกค้า ระบบแนบ PDF ให้', 'ค่าน้ำมัน/ทางด่วน: กด "แนบสลิป" ในหน้า ฉัน ดูสรุปรายสัปดาห์และสถานะอนุมัติได้ที่เดียวกัน'],
+  manager: ['งานใหม่ที่ยังไม่มีผู้รับอยู่ที่หน้าแรก กด "มอบหมาย" เลือกช่างและวันนัดในขั้นตอนเดียว', 'สร้างงานเองด้วยปุ่ม "สร้างงาน" เลือกประเภท งานบริการ MA หรือโปรเจกต์ ได้ในฟอร์มเดียว', 'อนุมัติใบเบิกค่าเดินทางที่ สรุปผล > เบี้ยเลี้ยงช่าง (ดูรายสัปดาห์หรือรายเดือน ส่งออก CSV ได้)', 'อุปกรณ์ลูกค้า: ดูสเปคและสร้างรายงาน PDF เลือกเฉพาะเครื่องที่ต้องดูแลได้', 'ลบงานหรือบริษัทแล้วกู้คืนได้ในถังขยะภายใน 30 วัน (หน้า ฉัน)']
+};
+function openHelp() {
+  const steps = HELP_STEPS[isManager(currentUser) ? 'manager' : currentUser.role] || HELP_STEPS.customer;
+  openModal(`<div class="mh"><h3>วิธีใช้งาน · ${ROLE_LABEL[currentUser.role]}</h3>${xbtn()}</div><ol class="helplist">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="row end"><button class="btn primary" onclick="closeModal()">เข้าใจแล้ว</button></div>`);
+}
 function openNotes() {
   const notes = store.get(notesKey(), []);
   openModal(`<div class="mh"><h3>โน้ตส่วนตัว</h3>${xbtn()}</div><p class="hint" style="margin:0 0 10px">เห็นเฉพาะคุณ</p>
@@ -1586,6 +1596,7 @@ function renderMe() {
   <div class="sgroup">
     ${['technician', 'team_leader'].includes(u.role) ? row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`) : ''}
     ${u.role === 'technician' ? row('clock', 'ประวัติการทำงาน', "goTab('history')", 'แยกตามเดือน') : ''}
+    ${row('help', 'วิธีใช้งาน', 'openHelp()', 'ขั้นตอนหลักตามบทบาทของคุณ')}
     ${row('note', 'โน้ตส่วนตัว', 'openNotes()', `${store.get(notesKey(), []).length} โน้ต · เห็นเฉพาะคุณ`)}
   </div>
   ${fold('me-disp', 'ตั้งค่า', `<div class="sgroup">
@@ -2560,6 +2571,16 @@ function sendPlain(id) { mailtoReport(id); markMailed(id); }
 let modalLock = false, gateChecked = false;
 const pendingMail = u => (mailGateOn && u && isStaff(u) ? tickets.filter(t => t.report && !t.report.mailedAt && (isManager(u) || t.report.by === u.id || t.assignee === u.id)) : []);
 const myPendingMail = u => pendingMail(u).filter(t => t.report.by === u.id || t.assignee === u.id);
+/* หน้าต่างบังคับส่งอีเมล: กดส่งไม่ได้ (เช่น ไม่มีอินเทอร์เน็ต) → "ส่งทีหลัง" ได้ 3 ครั้งต่องาน ครั้งละ 30 นาที · แบนเนอร์ค้างส่งยังอยู่ตลอด */
+const MD_KEY = 'mail-defer';
+const mailDefers = (): Record<string, { n: number; until: number }> => store.get(MD_KEY, {});
+const mailDeferred = (id: string) => (mailDefers()[id]?.until || 0) > Date.now();
+const mailDeferLeft = (id: string) => 3 - (mailDefers()[id]?.n || 0);
+function mailLater(id: string) {
+  if (mailDeferLeft(id) <= 0) return;
+  const d = mailDefers(); d[id] = { n: (d[id]?.n || 0) + 1, until: Date.now() + 30 * 60000 };
+  store.set(MD_KEY, d); modalLock = false; closeModal(); toast('ส่งทีหลังได้ — จะเตือนอีกครั้งใน 30 นาที'); setTimeout(mailGateSoon, 30 * 60000 + 1000); renderAll();
+}
 function mailGate(listAll = false) {
   const u = currentUser, mine = myPendingMail(u);
   if (!u || !mailGateOn) return;
@@ -2568,18 +2589,19 @@ function mailGate(listAll = false) {
     openModal(`<div class="mh"><h3>ค้างส่งอีเมลยืนยัน (${all.length})</h3>${xbtn()}</div><div class="list">${all.map(t => `<div class="trow"><div class="tr-m"><b>${esc(t.subject)}</b><small>${t.id} · ${esc(custName(t.customer))} · ${esc(nameOf(t.report.by))}</small></div><button class="btn sm primary" onclick="closeModal();sendConfirmMail('${t.id}')">ส่ง</button></div>`).join('')}</div>`);
     return;
   }
-  const t = mine[0], hasTo = !!(isMAJob(t) || users[t.history[0]?.by]?.email || Object.values(users).some(x => x.role === 'customer' && x.customer === t.customer && x.approver && x.email) || customers[t.customer]?.email);
+  const ready = mine.filter(x => !mailDeferred(x.id)); if (!ready.length) return;
+  const t = ready[0], hasTo = !!(isMAJob(t) || users[t.history[0]?.by]?.email || Object.values(users).some(x => x.role === 'customer' && x.customer === t.customer && x.approver && x.email) || customers[t.customer]?.email);
   modalLock = true;
   if (isPhone()) prefetchMailPdf(t.id).catch(() => {});   // เตรียม PDF ไว้ก่อน ให้ปุ่มส่งเรียกหน้าต่างแชร์ได้ทันที (ดู mailPdfCache)
   openModal(`<div class="mh"><h3 class="redt">ต้องส่งอีเมลยืนยันก่อน</h3></div>
-    <p class="hint">งาน ${t.id} · ${esc(t.subject)} เสร็จแล้ว — ต้องส่งใบรายงานถึงลูกค้าทุกครั้ง ระบบแนบ PDF ภาษาอังกฤษให้อัตโนมัติ${mine.length > 1 ? `<br><b>ยังค้างอีก ${mine.length - 1} งาน</b>` : ''}</p>
+    <p class="hint">งาน ${t.id} · ${esc(t.subject)} เสร็จแล้ว — ต้องส่งใบรายงานถึงลูกค้าทุกครั้ง ระบบแนบ PDF ภาษาอังกฤษให้อัตโนมัติ${ready.length > 1 ? `<br><b>ยังค้างอีก ${ready.length - 1} งาน</b>` : ''}</p>
     ${hasTo ? `<button class="btn big alert block" onclick="sendConfirmMail('${t.id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>
-    <p class="hint" style="margin:12px 0 0;text-align:center"><a class="lnk" onclick="sendPlain('${t.id}')">สร้าง PDF ไม่ได้? ส่งโดยไม่แนบไฟล์</a></p>` : `<p class="err">ไม่พบอีเมลผู้รับของงานนี้ ให้หัวหน้าทีมใส่อีเมลของลูกค้าก่อน</p>
+    <p class="hint" style="margin:12px 0 0;text-align:center"><a class="lnk" onclick="sendPlain('${t.id}')">สร้าง PDF ไม่ได้? ส่งโดยไม่แนบไฟล์</a></p>${mailDeferLeft(t.id) > 0 ? `<p class="hint" style="margin:8px 0 0;text-align:center"><a class="lnk" onclick="mailLater('${t.id}')">ส่งทีหลัง (เตือนอีกใน 30 นาที · เหลือ ${mailDeferLeft(t.id)} ครั้ง)</a></p>` : ''}` : `<p class="err">ไม่พบอีเมลผู้รับของงานนี้ ให้หัวหน้าทีมใส่อีเมลของลูกค้าก่อน</p>
     <button class="btn block" onclick="markMailed('${t.id}')">ยืนยันว่าแจ้งลูกค้าทางช่องทางอื่นแล้ว</button>`}`);
 }
 function mailGateSoon() {
   const u = currentUser;
-  if (!u || modalLock || !mailGateOn || $('modal').classList.contains('open') || $('doc').classList.contains('open') || !myPendingMail(u).length) return;
+  if (!u || modalLock || !mailGateOn || $('modal').classList.contains('open') || $('doc').classList.contains('open') || !myPendingMail(u).some(t => !mailDeferred(t.id))) return;
   mailGate();
 }
 /* ตัวช่วยเปิด Outlook: ติดตั้งครั้งเดียวต่อเครื่อง (ไม่ต้องเป็นผู้ดูแลระบบ) — ไฟล์ติดตั้งประกอบจาก /outlook-helper/outlook.ps1 + install.template.cmd */
@@ -3870,6 +3892,7 @@ loadState().catch(() => {}).finally(() => {
 /* กดปุ่ม: สั่นเบา ๆ บนมือถือ (รู้ว่ากดติดแล้ว) · กดค้างเกิน 0.35 วิ = ใส่คลาส is-hold ให้เห็นว่ากำลังกดค้าง */
 (() => {
   const SEL = 'button,[role=button],.lnk,a[href],label.opt,.catpick label,.urg label,.kindpick label,summary,.tab,[onclick]:not(.modal-bg):not(.modal)';
+  const RIP = '.btn,.fab,.tool-btn,.ar-chip,.theme-pick button,.ttabs button,.tchips button,.stars button';
   let held: Element | null = null, timer = 0;
   const clear = () => { clearTimeout(timer); held?.classList.remove('is-hold'); held = null; };
   document.addEventListener('pointerdown', e => {
@@ -3877,6 +3900,12 @@ loadState().catch(() => {}).finally(() => {
     if (!el || el.disabled || el.getBoundingClientRect().height > 320) return;
     if (e.pointerType === 'touch') try { navigator.vibrate?.(8); } catch { }
     clear(); timer = window.setTimeout(() => { held = el; el.classList.add('is-hold'); }, 350);
+    const rp = (e.target as Element)?.closest?.(RIP) as HTMLElement | null;
+    if (rp && !(rp as HTMLButtonElement).disabled && getComputedStyle(rp).overflow === 'hidden' && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+      const b = rp.getBoundingClientRect(), d = Math.max(b.width, b.height) * 2, s = document.createElement('span');
+      s.className = 'rip'; s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - b.left - d / 2}px;top:${e.clientY - b.top - d / 2}px`;
+      rp.appendChild(s); setTimeout(() => s.remove(), 650);
+    }
   }, { passive: true });
   for (const t of ['pointerup', 'pointercancel', 'pointerleave', 'dragstart', 'scroll']) document.addEventListener(t, clear, { passive: true, capture: true });
 })();

@@ -1715,7 +1715,8 @@ body{font-variant-numeric:tabular-nums}
 .btn:not(.primary):not(.link):active:not(:disabled),.ibtn:active,.tool-btn:active,.ar-chip:active{background-color:var(--line)}
 .btn.primary:active:not(:disabled),.fab:active{filter:brightness(.86)}
 .tcard:active,.mcard:active,.trow:active,.srow:active{transform:scale(.985);background-color:var(--card-2);opacity:1}
-.is-hold{transform:scale(.93)!important;box-shadow:0 0 0 3px var(--primary-s),inset 0 0 0 2px var(--primary)!important;filter:brightness(.94)}
+html .is-hold{transform:scale(.93);box-shadow:0 0 0 3px var(--primary-s),inset 0 0 0 2px var(--primary);filter:brightness(.94);animation:holdin .24s ease-out both}
+@keyframes holdin{from{transform:scale(.98);box-shadow:0 0 0 0 var(--primary-s),inset 0 0 0 0 var(--primary)}to{transform:scale(.93);box-shadow:0 0 0 3px var(--primary-s),inset 0 0 0 2px var(--primary)}}
 .tcard.is-hold,.mcard.is-hold,.trow.is-hold,.srow.is-hold{transform:scale(.97)!important}
 /* หน้าหลัก/รายการงาน: ไม่มีจุดนำหน้า — เหลือจุดแดง "ยังไม่อ่าน" มุมขวาบนจุดเดียว */
 .tcard .tc-f .pill::before{display:none}
@@ -1734,7 +1735,8 @@ button:not(:disabled):active,[role=button]:active,label.opt:active,.catpick labe
 .tab:active{transform:scale(.92);filter:none;background-color:var(--primary-s)}
 .xbtn:active,.dm-x:active{transform:scale(.88)}
 .is-hold{transform:scale(.93)!important;box-shadow:0 0 0 3px var(--primary-s),inset 0 0 0 2px var(--primary)!important;filter:brightness(.94)}
-.tcard.is-hold,.mcard.is-hold,.trow.is-hold,.srow.is-hold,.paylist.is-hold{transform:scale(.97)!important}
+html .tcard.is-hold,html .mcard.is-hold,html .trow.is-hold,html .srow.is-hold,html .paylist.is-hold{transform:scale(.97);animation-name:holdincard}
+@keyframes holdincard{from{transform:scale(.99);box-shadow:0 0 0 0 var(--primary-s),inset 0 0 0 0 var(--primary)}to{transform:scale(.97);box-shadow:0 0 0 3px var(--primary-s),inset 0 0 0 2px var(--primary)}}
 /* ที่เหลือ: แถว/กล่องที่มี onclick และป้ายติ๊กเช็กลิสต์ */
 [onclick]:not(.modal-bg):not(.modal):not(button):not(.trow):not(.tcard):active{opacity:.7}
 label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{transform:scale(.97);filter:brightness(.93)}
@@ -1772,3 +1774,16 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 @media (min-width:960px){.banrow .banwrap{width:auto;flex:0 1 auto}}
 /* หน้าแรกแอดมิน/หัวหน้าทีม: ทางลัดอยู่ใต้รายการงาน แถวเดียวกะทัดรัด */
 .hm-main>.tiles.compact{max-width:none;margin:16px 0 6px}
+
+/* ===== โมชั่นตอนกด: ระลอกคลื่นจากจุดที่แตะ · กดค้างยุบลงพร้อมกรอบสี ===== */
+.btn,.tool-btn,.ar-chip,.theme-pick button,.ttabs button,.tchips button,.stars button{position:relative}
+.btn,.fab,.tool-btn,.ar-chip,.theme-pick button,.ttabs button,.tchips button,.stars button{overflow:hidden}
+.rip{position:absolute;border-radius:50%;background:currentColor;opacity:.18;transform:scale(0);animation:rip .55s ease-out forwards;pointer-events:none}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+/* เครื่องที่ตั้ง "ลดการเคลื่อนไหว": ปิดแอนิเมชันใหญ่/วนซ้ำ แต่ยังให้เห็นการยุบ/เปลี่ยนสีตอนกดแบบสั้น ๆ (0.12 วิ) เพื่อรู้ว่ากดติดแล้ว */
+@media (prefers-reduced-motion:reduce){
+  .rip{display:none}
+  button,[role=button],.btn,.ibtn,.fab,.tool-btn,.tile,.mcard,.tcard,.trow,.srow,.fold-btn,.ttabs button,.tchips button,.tk-tabs button,.ar-chip,.cal-c,.stars button,.theme-pick button,label.opt,.catpick label,.urg label,.kindpick label{
+    transition:transform .12s ease-out,background-color .12s,box-shadow .12s,filter .12s,opacity .12s!important}
+  html .is-hold{animation:holdin .12s ease-out both!important}
+}
