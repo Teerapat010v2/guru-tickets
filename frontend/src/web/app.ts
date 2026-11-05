@@ -15,7 +15,7 @@ function ago(d) {
   return fmtD(d);
 }
 const nameOf = id => users[id]?.name || (id === 'system' ? 'ระบบ' : id);
-const shortOf = id => users[id]?.nick || nameOf(id);   // ที่แคบ (การ์ด ปฏิทิน) ใช้ชื่อเล่นแทนชื่อเต็มที่ยาว
+const shortOf = id => nameOf(id);   // แสดงชื่อจริงทุกที่ (ไม่ใช้ชื่อเล่น)
 const mapUrl = addr => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`;
 const siteMap = s => (s?.mapUrl || (s?.lat && s?.lng ? `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}` : mapUrl(s?.address || '')));   // ลิงก์ที่ใส่ไว้ > พิกัด > ค้นจากที่อยู่
 const mapUrlErr = v => (v && !/^https?:\/\/\S+$/i.test(v) ? 'ลิงก์แผนที่ต้องขึ้นต้นด้วย https:// (คัดลอกจากปุ่มแชร์ใน Google Maps) หรือเว้นว่างไว้' : '');
@@ -1248,7 +1248,7 @@ function openTechForm(id) {
     <button type="button" class="join-photo" onclick="$('techFile').click()"><i id="techPh">${x?.photo && PHOTOS[x.photo] ? `<img src="${PHOTOS[x.photo]}" alt="">` : ic('camera', 28, 1.7)}</i>รูปโปรไฟล์</button>
     <input type="file" id="techFile" accept="image/*" hidden onchange="techPhotoPick(this)">
     <label class="fl">ชื่อ <em>*</em><input id="tName" maxlength="60" value="${esc(x?.name || '')}"></label>
-    <label class="fl">ชื่อเล่น (แสดงแทนชื่อเต็มในที่แคบ)<input id="tNick" maxlength="20" value="${esc(x?.nick || '')}"></label>
+    <label class="fl">ชื่อเล่น (เก็บไว้เฉย ๆ ระบบแสดงชื่อจริง)<input id="tNick" maxlength="20" value="${esc(x?.nick || '')}"></label>
     ${emailField('tEmail', x?.email)}
     <label class="fl">เบอร์โทร <em>*</em><input id="tPhone" type="tel" inputmode="tel" maxlength="15" value="${esc(x?.phone || '')}"></label>
     ${pwField('tPw', !x)}
@@ -1613,7 +1613,7 @@ function openProfile() {
     <button type="button" class="join-photo" onclick="$('techFile').click()"><i id="techPh">${u.photo && PHOTOS[u.photo] ? `<img src="${PHOTOS[u.photo]}" alt="">` : ic('camera', 28, 1.7)}</i>เปลี่ยนรูปโปรไฟล์</button>${u.photo && PHOTOS[u.photo] ? '<button type="button" class="btn link sm" id="rmPhoto" onclick="removeMyPhoto()">ลบรูปโปรไฟล์</button>' : ''}
     <input type="file" id="techFile" accept="image/*" hidden onchange="techPhotoPick(this)">
     <label class="fl">ชื่อ-นามสกุล <em>*</em><input id="mName" maxlength="80" value="${esc(u.name)}"></label>
-    <label class="fl">ชื่อเล่น (แสดงแทนชื่อเต็มในที่แคบ)<input id="mNick" maxlength="20" value="${esc(u.nick || '')}"></label>
+    <label class="fl">ชื่อเล่น (เก็บไว้เฉย ๆ ระบบแสดงชื่อจริง)<input id="mNick" maxlength="20" value="${esc(u.nick || '')}"></label>
     <label class="fl">เบอร์โทร<input id="mPhone" type="tel" inputmode="tel" maxlength="15" placeholder="เช่น 081-234-5678" value="${esc(u.phone || '')}"></label>
     ${emailField('mEmail', u.email, `oninput="$('mCur').style.display = normEmail(this.value) === currentUser.email ? 'none' : ''"`)}
     <label class="fl" id="mCur" style="display:none">รหัสผ่านปัจจุบัน (ยืนยันการเปลี่ยนอีเมล) <em>*</em><input id="mCurPw" type="password" autocomplete="current-password" maxlength="200"></label>
@@ -1747,7 +1747,7 @@ function ticketSheet(id) {
   const msgs = seen.map(c => {
     const mine = c.by === u.id, staff = users[c.by] ? isStaff(users[c.by]) : false;
     return `<div class="bubble ${mine ? 'me' : ''} ${c.vis === 'internal' ? 'internal' : ''}">
-      <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}${esc(users[c.by]?.nick || nameOf(c.by).split(' ')[0])} · ${c.at.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}</div>${gallery(c.photos)}${c.text ? `<div class="btxt">${esc(c.text)}</div>` : ''}</div>`;
+      <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}${esc(nameOf(c.by))} · ${c.at.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}</div>${gallery(c.photos)}${c.text ? `<div class="btxt">${esc(c.text)}</div>` : ''}</div>`;
   }).join('') || '<div class="hint">ยังไม่มีข้อความ</div>';
   const convo = `<div class="card"><div class="thread">${msgs}</div>${composerHtml(tk)}</div>`;
   const timeline = `<div class="timeline">${tk.history.slice().reverse().map(h => `<div><b>${h.from ? STATUS_LABEL[h.from] + ' → ' : ''}${STATUS_LABEL[h.to]}</b> <span>โดย ${esc(nameOf(h.by))}</span><br><span class="mono">${fmt(h.at)}</span>${h.reason ? `<div class="reason">${esc(h.reason)}</div>` : ''}</div>`).join('')}</div>`;
