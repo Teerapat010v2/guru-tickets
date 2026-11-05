@@ -342,10 +342,6 @@ button.trow{width:100%;border:0;background:none;font:inherit;text-align:left}
 .lbar{flex:1;height:6px;border-radius:4px;background:var(--card-2);overflow:hidden}
 .lbar i{display:block;height:100%;background:var(--primary);border-radius:4px}
 .lbar i.hi{background:var(--warn)}
-.rolegrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.rg{background:var(--card);border:0;border-radius:var(--radius);padding:12px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font:inherit}
-.rg i{color:var(--text-2)}
-.rg b{font-size:1.25rem;line-height:1;font-weight:500}.rg span{font-size:0.75rem;color:var(--text-2)}
 
 /* หน้ารายละเอียด (sheet) */
 .sheet{position:absolute;inset:0;background:var(--bg);z-index:30;display:flex;flex-direction:column;transform:translateY(100%);visibility:hidden;
