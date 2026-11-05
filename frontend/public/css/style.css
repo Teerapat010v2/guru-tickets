@@ -683,7 +683,7 @@ label.fl+.voicebox{margin-top:6px}
   .about{max-width:640px;justify-content:flex-start}
   .rolegrid{max-width:720px}
 }
-@media (min-width:1400px){ .list:not(.dense){grid-template-columns:repeat(3,1fr)} }
+@media (min-width:1400px){ .list:not(.dense){grid-template-columns:repeat(auto-fill,minmax(340px,1fr))} }
 
 @media print{
   @page{size:A4;margin:12mm}
@@ -1695,3 +1695,14 @@ body{font-variant-numeric:tabular-nums}
   .gimg img{transition:transform .2s ease-out}
   .gimg:hover img{transform:scale(1.03)}
 }
+
+/* มือถือ: ถ้าปุ่มขวามากจนหัวข้อเหลือแคบกว่า 7rem (เช่น "บริษัทลูกค้าและพาร์ทเนอร์" ของหัวหน้า) ให้ปุ่มลงแถวใหม่ชิดขวา แทนบีบหัวข้อจนตัวอักษรหักเป็นแถวตั้ง */
+@media (max-width:599px){
+  .phead{flex-wrap:wrap}
+  .ph-t{flex:1 1 7rem;min-width:7rem}
+  .ph-a{margin-left:auto}
+}
+/* ปุ่มกลุ่มในหน้าต่างเลือกพิมพ์รายงานอุปกรณ์: แตะง่ายบนมือถือ */
+@media (max-width:599px){ .ar-chip{min-height:36px} .ar-pick{min-height:48px} }
+/* ตารางในเอกสารรายงานบนมือถือ: ให้พอดีจอ ไม่ต้องเลื่อนข้างเพื่อดูคอลัมน์ท้าย */
+@media (max-width:599px){ .paper .p-table{font-size:.625rem} .paper .p-table th,.paper .p-table td{padding:4px 3px} .paper .p-table td:first-child,.paper .p-table th:first-child{padding-left:0} }
