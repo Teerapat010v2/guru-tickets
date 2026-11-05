@@ -3778,12 +3778,12 @@ loadState().catch(() => {}).finally(() => {
 
 /* กดปุ่ม: สั่นเบา ๆ บนมือถือ (รู้ว่ากดติดแล้ว) · กดค้างเกิน 0.35 วิ = ใส่คลาส is-hold ให้เห็นว่ากำลังกดค้าง */
 (() => {
-  const SEL = '.btn,.ibtn,.fab,.tool-btn,.tile,.mcard,.tcard,.trow,.srow,.fold-btn,.theme-pick button,.ttabs button,.tchips button,.tk-tabs button,.ar-chip,.cal-c,.stars button';
+  const SEL = 'button,[role=button],.lnk,a[href],label.opt,.catpick label,.urg label,.kindpick label,summary,.tab,[onclick]:not(.modal-bg):not(.modal)';
   let held: Element | null = null, timer = 0;
   const clear = () => { clearTimeout(timer); held?.classList.remove('is-hold'); held = null; };
   document.addEventListener('pointerdown', e => {
     const el = (e.target as Element)?.closest?.(SEL) as HTMLButtonElement | null;
-    if (!el || el.disabled) return;
+    if (!el || el.disabled || el.getBoundingClientRect().height > 320) return;
     if (e.pointerType === 'touch') try { navigator.vibrate?.(8); } catch { }
     clear(); timer = window.setTimeout(() => { held = el; el.classList.add('is-hold'); }, 350);
   }, { passive: true });

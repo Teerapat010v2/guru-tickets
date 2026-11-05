@@ -1721,3 +1721,20 @@ body{font-variant-numeric:tabular-nums}
 .tcard .tc-f .pill::before{display:none}
 .tcard .tc-f .pill{padding-left:0}
 .trow[onclick^="openTicket"]>.sdot{display:none}
+
+/* ===== เอฟเฟกต์กดครอบคลุมทุกตัวที่กดได้ (ปุ่ม ลิงก์ ป้ายเลือก แถว/การ์ดที่มี onclick) ===== */
+button:not(:disabled),[role=button],.lnk,a[href],label.opt,.catpick label,.urg label,.kindpick label,summary,[onclick]:not(.modal-bg):not(.modal){
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:not(:disabled):not(.modal-bg),[role=button],label.opt,.catpick label,.urg label,.kindpick label,summary{
+  transition:transform .1s ease-out,background-color .1s,box-shadow .12s,opacity .1s,filter .1s}
+button:not(:disabled):active,[role=button]:active,label.opt:active,.catpick label:active,.urg label:active,.kindpick label:active,summary:active{transform:scale(.96);filter:brightness(.92)}
+.trow:active,.tcard:active,.mcard:active,.srow:active,.paylist:active,.rr-main:active,.mailban:active,.dm-li:active{transform:scale(.985)}
+.lnk:active,a[href]:active{opacity:.55}
+.gimg:active,.proof-img:active,.join-photo:active{transform:scale(.97);filter:brightness(.9)}
+.tab:active{transform:scale(.92);filter:none;background-color:var(--primary-s)}
+.xbtn:active,.dm-x:active{transform:scale(.88)}
+.is-hold{transform:scale(.93)!important;box-shadow:0 0 0 3px var(--primary-s),inset 0 0 0 2px var(--primary)!important;filter:brightness(.94)}
+.tcard.is-hold,.mcard.is-hold,.trow.is-hold,.srow.is-hold,.paylist.is-hold{transform:scale(.97)!important}
+/* ที่เหลือ: แถว/กล่องที่มี onclick และป้ายติ๊กเช็กลิสต์ */
+[onclick]:not(.modal-bg):not(.modal):not(button):not(.trow):not(.tcard):active{opacity:.7}
+label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{transform:scale(.97);filter:brightness(.93)}
