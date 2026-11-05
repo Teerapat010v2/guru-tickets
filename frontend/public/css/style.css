@@ -1769,7 +1769,7 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .banrow .banwrap{width:100%}
 @media (min-width:960px){.banrow .banwrap{width:auto;flex:0 1 auto}}
 /* หน้าแรกแอดมิน/หัวหน้าทีม: ทางลัดอยู่ใต้รายการงาน แถวเดียวกะทัดรัด */
-.hm-main>.tiles.compact{max-width:none;margin:16px 0 6px}
+
 
 /* ===== โมชั่นตอนกด: ระลอกคลื่นจากจุดที่แตะ · กดค้างยุบลงพร้อมกรอบสี ===== */
 .btn,.tool-btn,.ar-chip,.theme-pick button,.ttabs button,.tchips button,.stars button{position:relative}
