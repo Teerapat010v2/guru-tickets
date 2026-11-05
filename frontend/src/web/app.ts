@@ -436,13 +436,18 @@ const xbtn = () => `<button class="xbtn" onclick="closeModal()" aria-label="ป�
 const ibtn = (icon, label, fn, pressed?) => `<button class="ibtn ${pressed ? 'on' : ''}" onclick="${fn}" title="${label}" aria-label="${label}" ${pressed != null ? `aria-pressed="${!!pressed}"` : ''}>${ic(icon, 22, 1.7)}</button>`;
 const wordmark = () => '<span class="wm">Guru<b>IT</b></span>';
 const footLogo = '<img class="foot-logo" src="img/logo.png" alt="Guru IT Solution Co., Ltd." width="80" height="24">';
+/* แบนเนอร์ชวนเปิดแจ้งเตือน: ปิดได้ จำไว้ 30 วันในเครื่องนี้ (ตั้งค่าได้ที่หน้า ฉัน > ตั้งค่า เสมอ) */
+const PB_KEY = 'pushban-hide';
+const pushBanHidden = () => Date.now() - (+store.get(PB_KEY, 0) || 0) < 30 * 864e5;
+const pushBanner = (fn: string, text: string) => `<div class="banwrap"><button class="mailban pushban" onclick="${fn}">${ic('bell', 16, 2)}${text}</button><button class="ban-x" onclick="dismissPushBan()" aria-label="ซ่อนข้อความนี้ 30 วัน" title="ซ่อน 30 วัน">${ic('x', 16, 2.2)}</button></div>`;
+function dismissPushBan() { store.set(PB_KEY, Date.now()); toast('ซ่อนแล้ว — เปิดแจ้งเตือนได้ที่ ฉัน > ตั้งค่า'); renderAll(); }
 function pageHead(title, sub = '', actions = '', opt: any = {}) {
   /* ย้อนกลับได้ทุกหน้าที่เปิดต่อจากหน้าอื่น (opt.back = false เพื่อซ่อน) */
   const back = opt.back !== false && tabStack.length > 0 && !tabsFor(currentUser).some(t => t.id === tab);   // หน้าในเมนูล่างไม่ต้องมีปุ่มย้อนกลับ
   const unread = myNotifs().filter(n => !n.read).length;
   const pm = pendingMail(currentUser).length, banner = (pm ? `<button class="mailban" onclick="mailGate(true)">${ic('alert', 16, 2)}ค้างส่งอีเมลยืนยัน ${pm} งาน — กดเพื่อส่ง</button>` : '')
-    + (pushDenied ? `<button class="mailban pushban" onclick="openPushSettings()">${ic('bell', 16, 2)}เบราว์เซอร์บล็อกแจ้งเตือนของเว็บนี้ไว้ — กดดูวิธีเปิด</button>` : '')
-    + (pushOff ? `<button class="mailban pushban" onclick="pushBanTap()">${ic('bell', 16, 2)}${isIOS() && !isStandalone() ? 'iPhone: เพิ่มเว็บลงหน้าจอโฮมเพื่อรับแจ้งเตือน — กดดูวิธี' : 'ยังไม่ได้เปิดแจ้งเตือนเข้าเครื่องนี้ — กดเพื่อเปิด จะได้ไม่พลาดงาน/ข้อความ'}</button>` : '');
+    + (pushDenied && !pushBanHidden() ? pushBanner('openPushSettings()', 'เบราว์เซอร์บล็อกแจ้งเตือนของเว็บนี้ไว้ — กดดูวิธีเปิด') : '')
+    + (pushOff && !pushBanHidden() ? pushBanner('pushBanTap()', isIOS() && !isStandalone() ? 'iPhone: เพิ่มเว็บลงหน้าจอโฮมเพื่อรับแจ้งเตือน — กดดูวิธี' : 'ยังไม่ได้เปิดแจ้งเตือนเข้าเครื่องนี้ — กดเพื่อเปิด จะได้ไม่พลาดงาน/ข้อความ') : '');
   return `<header class="phead">
     ${back ? `<button class="ibtn back" onclick="goBack()" aria-label="กลับไปหน้าก่อนหน้า" title="กลับไปหน้าก่อนหน้า">${ic('back', 22, 2)}</button>` : ''}
     <div class="ph-t">${opt.logo ? '<button class="logo-btn" onclick="goHome()" aria-label="กลับหน้าหลัก">' + wordmark() + '</button>' : ''}<h1>${title}</h1>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
@@ -500,7 +505,7 @@ function homeCustomer(u) {
   const open = vis.filter(isOpen);
   const toRate = vis.filter(x => canRate(u, x)).slice(0, 1);
   const myProjects = projects.filter(p => canSeeProject(u, p) && pct(p) < 100);
-  return pageHead(`สวัสดี คุณ${u.name}`, custName(u.customer), '', { tools: false })
+  return pageHead(`สวัสดี ${/^คุณ/.test(u.name.trim()) ? '' : 'คุณ'}${u.name}`, custName(u.customer), '', { tools: false })
   + tiles([
       { icon: 'alert', label: 'แจ้งเหตุ', fn: 'openCreate()' },
       { icon: 'chat', label: 'ติดต่อ', fn: 'openContact()' },
@@ -622,12 +627,11 @@ function homeLead(u) {
 function homeAdmin(u) {
   const roleCount = r => Object.values(users).filter(x => x.role === r).length;
   return pageHead('หน้าหลัก', `ผู้ดูแลระบบ · ${u.name}`)
-  + '<div class="hm-main">' + tiles([
+  + '<div class="hm-main">' + workSection(u) + tiles([
       { icon: 'team', label: 'ผู้ใช้และสิทธิ์', sub: `${Object.values<any>(users).filter(x => !x.removed).length} คน`, fn: "goTab('users')" },
       { icon: 'building', label: 'ลูกค้า', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
       { icon: 'devices', label: 'อุปกรณ์ลูกค้า', sub: `${assets.length} เครื่อง`, fn: 'openDevices()' },
-      { icon: 'chart', label: 'รายงาน', fn: "rpt.view='summary';goTab('reports')" }])
-  + workSection(u) + '</div><div class="hm-side">'
+      { icon: 'chart', label: 'รายงาน', fn: "rpt.view='summary';goTab('reports')" }], 'compact') + '</div><div class="hm-side">'
   + fold('a-plan', 'ปฏิทินงาน', calHtml(plannedTickets(u)), { count: plannedTickets(u).length, open: true })
   + maMonthFold('a-ma')
   + fold('a-roles', 'ผู้ใช้ตามบทบาท', `<div class="rolegrid">${ROLE_ORDER.map(r => `<button class="rg" onclick="goTab('users')"><i>${ic(ROLE_META[r].icon, 20)}</i><b>${roleCount(r)}</b><span>${ROLE_LABEL[r]}</span></button>`).join('')}</div>`, { open: false })
@@ -655,6 +659,7 @@ function renderTickets() {
   const u = currentUser;
   const title = { customer: 'งานของฉัน', technician: 'งานของฉัน', team_leader: 'งานทั้งหมด', admin: 'งานทั้งหมด' }[u.role];
   const sub = { customer: custName(u.customer), technician: 'เฉพาะงานที่มอบหมายให้คุณ', team_leader: 'ทุกงานในระบบ', admin: 'ทุกงานในระบบ' }[u.role];
+  if (u.role === 'customer' && filter !== 'all') filter = 'all';   // แท็บ ยังไม่เสร็จ/เสร็จแล้ว ทำหน้าที่เดียวกับตัวเลือกสถานะ จึงไม่แสดงตัวเลือกซ้ำ
   const vis = ofType(u, visibleTickets(u));
   // ช่างในหมวด MA: เห็นเฉพาะบริษัทที่รับผิดชอบ เรียงแบบหน้าหัวหน้าทีม ไม่มีแท็บยังไม่เสร็จ/เสร็จแล้ว
   if ((u.role === 'technician' || isManager(u)) && jobType === 'ma') return pageHead(title, isManager(u) ? 'บริษัท MA ทั้งหมด' : 'บริษัท MA ที่คุณรับผิดชอบ') + typeChips(u) + maMonthFold('t-ma', true);
@@ -663,7 +668,7 @@ function renderTickets() {
   + (isStaff(u) ? typeChips(u) : '')
   // แถบเครื่องมือแถวเดียว: เลือกสถานะ (ดรอปดาวน์พร้อมจำนวน) ซ้าย · เรียงงาน (ปุ่มเดียวสลับ) ขวา — บนคอมสถานะอยู่ที่เมนูซ้ายแทน
   + (() => { const vis = ofType(u, visibleTickets(u)), n = vis.filter(isOpen).length; return `<div class="tbar">${textTabs([['open', 'ยังไม่เสร็จ', n], ['done', 'เสร็จแล้ว', vis.length - n]], doneTab ? 'done' : 'open', 'setDoneTab')}</div>`; })()
-  + `<div class="tlbar${doneTab ? ' no-state' : ''}"><label class="statesel ${filter !== 'all' ? 'on' : ''}"><select aria-label="สถานะงาน" onchange="setFilter(this.value)">${filtersFor(u).map(([k, l, fn]) => `<option value="${k}" ${filter === k ? 'selected' : ''}>${l} (${vis.filter(fn).length})</option>`).join('')}</select></label>
+  + `<div class="tlbar${doneTab || u.role === 'customer' ? ' no-state' : ''}"><label class="statesel ${filter !== 'all' ? 'on' : ''}"><select aria-label="สถานะงาน" onchange="setFilter(this.value)">${filtersFor(u).map(([k, l, fn]) => `<option value="${k}" ${filter === k ? 'selected' : ''}>${l} (${vis.filter(fn).length})</option>`).join('')}</select></label>
     <button type="button" class="sortbtn" onclick="setSort('${sortBy === 'date' ? 'priority' : 'date'}')" aria-label="เรียงงานตาม ${sortBy === 'date' ? 'วันที่แจ้ง' : 'ความสำคัญ'} แตะเพื่อสลับ">${ic('swap', 16, 2)}${sortBy === 'date' ? 'วันที่แจ้ง · เก่าสุดก่อน' : 'ความสำคัญ'}</button>${densityBtn()}</div>`
   + `<div id="tlist">${ticketListHtml()}</div>`;
 }
