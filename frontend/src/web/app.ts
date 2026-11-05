@@ -576,7 +576,7 @@ function renderHistory() {
   return pageHead('ประวัติการทำงาน', rows.length ? `ทั้งหมด ${rows.length} งาน · ${hrs(rows.reduce((t, x) => t + (+x.report.hours || 0), 0))}` : '')
   + (months.length ? months.map((g, i) => fold('h-' + g.k, g.d.toLocaleDateString(loc(), { month: 'long', year: 'numeric' }),
       `<div class="card">${g.rows.map(x => `<div class="rrow">
-        <div class="rr-main" onclick="openTicket('${x.id}')"><div class="rr-top"><span>${fmtD(x.report.at)}</span><span>${hrs(x.report.hours)}</span></div>
+        <div class="rr-main" role="button" tabindex="0" onclick="openTicket('${x.id}')"><div class="rr-top"><span>${fmtD(x.report.at)}</span><span>${hrs(x.report.hours)}</span></div>
           <b>${esc(x.subject)}</b><p class="rr-sum">${esc(x.report.summary)}</p><small>${esc(custName(x.customer))} · ${esc(siteLabel(x))}${x.report.km != null ? ` · ${num(x.report.km)} กม.` : ''}</small>${signBadge(x)}</div>
         <button class="ibtn" onclick="openReport('${x.id}')" aria-label="ดูใบรายงาน ${x.report.no}" title="ดูใบรายงาน">${ic('doc', 20, 1.8)}</button></div>`).join('')}</div>`,
       { count: g.rows.length, open: i === 0 })).join('')
@@ -2357,10 +2357,12 @@ async function addWorklog(id) {
 
 /* ---------- Modal ---------- */
 let modalReturn = null;
+/* หน้าต่างป๊อปอัปเปิดอยู่: หน้าด้านหลังกดหรือกด Tab เข้าไม่ได้ (โปรแกรมอ่านจอก็ข้ามไป) */
+const setBackInert = (on: boolean) => ['screen', 'tabbar', 'fab'].forEach(id => { const el = document.getElementById(id); if (el) on ? el.setAttribute('inert', '') : el.removeAttribute('inert'); });
 function openModal(html) {
   stopVoice();
   if (!$('modal').classList.contains('open')) modalReturn = document.activeElement;
-  $('modalCard').innerHTML = html; $('modal').classList.add('open'); $('modal').setAttribute('aria-hidden', 'false'); $('modalCard').scrollTop = 0;
+  $('modalCard').innerHTML = html; setBackInert(true); $('modal').classList.add('open'); $('modal').setAttribute('aria-hidden', 'false'); $('modalCard').scrollTop = 0;
   $('modalCard').setAttribute('aria-label', $('modalCard').querySelector('h3')?.textContent || 'หน้าต่าง');
   /* ย้ายโฟกัสเข้าหน้าต่างให้ผู้ใช้คีย์บอร์ด/โปรแกรมอ่านจอ — ใช้ปุ่มปิด เพื่อไม่ให้คีย์บอร์ดมือถือเด้ง */
   ($('modalCard').querySelector('.xbtn') || $('modalCard').querySelector('button'))?.focus({ preventScroll: true });
@@ -2368,7 +2370,7 @@ function openModal(html) {
 }
 function closeModal() {
   if (modalLock) return; devCid = null;   // หน้าต่าง "ต้องส่งอีเมลยืนยัน" ปิดไม่ได้จนกว่าจะกดส่ง
-  stopVoice(); $('modal').classList.remove('open'); $('modal').setAttribute('aria-hidden', 'true'); syncHistory();
+  stopVoice(); $('modal').classList.remove('open'); $('modal').setAttribute('aria-hidden', 'true'); setBackInert(false); syncHistory();
   if (modalReturn?.isConnected) modalReturn.focus({ preventScroll: true }); modalReturn = null;
   setTimeout(mailGateSoon, 400);
 }
@@ -3093,7 +3095,7 @@ function renderReports() {
   ${execHtml()}
   ${dashHtml(rows)}
   ${fold('r-list', 'งานที่ทำเสร็จ', rows.length ? `<div class="card">${rows.map(x => `<div class="rrow">
-      <div class="rr-main" onclick="openTicket('${x.id}')"><div class="rr-top"><span class="mono">${x.report.no}</span><span>${fmtD(x.report.at)}</span></div>
+      <div class="rr-main" role="button" tabindex="0" onclick="openTicket('${x.id}')"><div class="rr-top"><span class="mono">${x.report.no}</span><span>${fmtD(x.report.at)}</span></div>
         <b>${esc(x.subject)}</b><small>${esc(custName(x.customer))} · ${esc(siteLabel(x))} · ${esc(nameOf(x.report.by))} · ${hrs(x.report.hours)}</small>${signBadge(x)} ${x.rating ? starsHtml(x.rating.score, 12) : ''}</div>
       <button class="ibtn" onclick="openReport('${x.id}')" aria-label="ดูใบรายงาน ${x.report.no}" title="ดูใบรายงาน">${ic('doc', 20, 1.8)}</button></div>`).join('')}</div>` : empty('ยังไม่มีงานที่ทำเสร็จในช่วงนี้', 'doc'), { count: rows.length, open: false })}`;
 }
@@ -3833,7 +3835,17 @@ function renderAll() {
 }
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeTop();
-  if (e.key === 'Enter' && ((e.target as HTMLElement).classList?.contains('tcard') || (e.target as HTMLElement).classList?.contains('trow'))) (e.target as HTMLElement).click();
+  const tg = e.target as HTMLElement;
+  if (e.key === 'Enter' && (tg.classList?.contains('tcard') || tg.classList?.contains('trow'))) tg.click();
+  else if ((e.key === 'Enter' || e.key === ' ') && tg.getAttribute?.('role') === 'button' && tg.tagName !== 'BUTTON') { e.preventDefault(); tg.click(); }
+  // กด Tab ในหน้าต่างป๊อปอัป: วนอยู่ภายในหน้าต่าง ไม่หลุดไปหน้าด้านหลัง
+  if (e.key === 'Tab' && $('modal').classList.contains('open')) {
+    const card = $('modalCard'), f = ([...card.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')] as HTMLElement[]).filter(x => x.offsetParent !== null), a = document.activeElement;
+    if (!f.length) { e.preventDefault(); return; }
+    if (!card.contains(a)) { e.preventDefault(); f[0].focus(); }
+    else if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  }
 });
 applyTheme();
 // เปิดหน้า: ถ้ายังมี session ที่ server ให้เข้าใช้งานต่อเลย ไม่งั้นแสดงหน้าเข้าสู่ระบบ

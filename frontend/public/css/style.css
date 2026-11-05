@@ -9,7 +9,7 @@ html{font-size:16px}
   color-scheme:light;
   --brand-blue:#0668D3;
   --backdrop:#E9EEF4; --bg:#F3F6FA; --surface:#FFFFFF; --card:#FFFFFF; --card-2:#F1F4F8; --line:#E4E9EF;
-  --text:#18212D; --text-2:#5F6875; --text-3:#9AA3AE;
+  --text:#18212D; --text-2:#5F6875; --text-3:#858E9A; --text-ph:#67707D;   /* text-3 = ไอคอน/จุด (≥3:1) · text-ph = ข้อความจาง เช่น ตัวอย่างในช่องกรอก (≥4.5:1) */
   --primary:#0668D3; --primary-d:#0552A8; --primary-s:#E7F0FC; --btn:#0668D3; --btn-d:#0552A8; --on-btn:#FFFFFF;
   --danger:#C4320F; --danger-s:#FDECE7; --warn:#9A5500; --warn-s:#FFF3DF; --ok:#11804B; --ok-s:#E3F5EB; --gold:#F2A900;
   --scrim:rgba(15,25,40,.42); --shadow:0 12px 32px -12px rgba(15,35,65,.28);
@@ -22,7 +22,7 @@ html{font-size:16px}
 :root[data-theme=dark]{
   color-scheme:dark;
   --backdrop:#06090D; --bg:#0D131A; --surface:#141B24; --card:#18212B; --card-2:#202B37; --line:#26313D;
-  --text:#E6EDF4; --text-2:#9AA7B5; --text-3:#6C7988;
+  --text:#E6EDF4; --text-2:#9AA7B5; --text-3:#6C7988; --text-ph:#8592A0;
   --primary:#6AAEFF; --primary-d:#3D8BF0; --primary-s:rgba(90,162,255,.14); --btn:#2670D4; --btn-d:#1F62BD; --on-btn:#FFFFFF;
   --danger:#FF7A59; --danger-s:rgba(255,122,89,.14); --warn:#F0B057; --warn-s:rgba(240,176,87,.14); --ok:#4CC98A; --ok-s:rgba(76,201,138,.14); --gold:#F5B92E;
   --scrim:rgba(0,0,0,.62); --shadow:0 12px 30px -10px rgba(0,0,0,.65);
@@ -44,7 +44,7 @@ button{font-family:inherit;color:inherit}
 [hidden]{display:none!important}
 .sp{flex:1}
 a{color:var(--primary)}
-::placeholder{color:var(--text-3)}
+::placeholder{color:var(--text-ph)}
 
 /* ---------- โครงแอป (มือถือ) ---------- */
 .shell{max-width:640px;margin:0 auto;height:100vh;height:100dvh;background:var(--bg);position:relative;display:flex;flex-direction:column;overflow:hidden}
@@ -506,7 +506,7 @@ label.fl+.voicebox{margin-top:6px}
 .matrix thead th{vertical-align:bottom}
 .matrix thead .role-chip{font-size:0.6875rem;white-space:normal}
 .matrix td small{font-size:0.6875rem;color:var(--text-2)}
-.matrix .yes svg{margin:auto;color:var(--ok)}.matrix .nope{color:var(--text-3)}
+.matrix .yes svg{margin:auto;color:var(--ok)}.matrix .nope{color:var(--text-ph)}
 
 /* แผนที่จำลอง */
 .mapwrap{position:relative;height:200px;border-radius:12px;overflow:hidden;
