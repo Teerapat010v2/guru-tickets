@@ -916,7 +916,7 @@ async function renderPushBox() {
   const st = await pushStatus();
   box.innerHTML = st === 'on'
     ? `<div class="pushline"><span>${ic('bell', 15, 2)} แจ้งเตือนเข้าเครื่องนี้: เปิดอยู่</span><span class="sp"></span><button class="btn link sm" onclick="testPush()">ทดสอบ</button><button class="btn link sm" onclick="pushHelp()">ไม่ขึ้น/ไม่มีเสียง?</button><button class="btn link sm" onclick="disablePush()">ปิด</button></div>`
-    : st === 'off' ? `<div class="pushline"><span>${ic('bell', 15, 2)} แจ้งเตือนเข้าเครื่องนี้: ปิดอยู่</span><span class="sp"></span><button class="btn link sm" onclick="enablePush()">เปิด</button></div>`
+    : st === 'off' ? `<div class="pushline"><span>${ic('bell', 15, 2)} แจ้งเตือนเข้าเครื่องนี้: ปิดอยู่</span><span class="sp"></span><button class="btn link sm" onclick="enablePush()">เปิดแจ้งเตือน</button></div>`
     : st === 'denied' ? `<p class="hint">เครื่องนี้บล็อกการแจ้งเตือนของเว็บนี้ไว้ — เปิดได้ที่การตั้งค่าเบราว์เซอร์ (ไอคอนกุญแจ/ตั้งค่าไซต์ข้างช่องที่อยู่) แล้วเลือก "อนุญาต" จากนั้นกลับมากดเปิดใหม่</p>`
     : isIOS() && !isStandalone() ? `<p class="hint">iPhone/iPad: ต้องเพิ่มเว็บนี้ลงหน้าจอโฮมก่อน (ปุ่มแชร์ → เพิ่มลงหน้าจอโฮม) แล้วเปิดจากไอคอนนั้น จึงจะเปิดแจ้งเตือนเข้าเครื่องได้ (iOS 16.4 ขึ้นไป)</p>`
     : `<p class="hint">เบราว์เซอร์นี้ยังไม่รองรับแจ้งเตือนเข้าเครื่อง — ใช้ Chrome / Edge / Firefox / Safari เวอร์ชันล่าสุด</p>`;
@@ -1203,7 +1203,7 @@ function openMsgForm(ids) {
     <p class="hint" style="margin:0">ถึง: ${label}</p>
     <label class="fl">ข้อความ <em>*</em><textarea id="msgText" rows="4" maxlength="500" placeholder="เช่น วันนี้ให้ไปชั้น 3 ก่อน 10 โมง"></textarea></label>
     <div class="err" id="msgErr" role="alert"></div>
-    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="sendTeamMsg()">ส่ง</button></div>`);
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="sendTeamMsg()">ส่งข้อความ</button></div>`);
 }
 async function sendTeamMsg() {
   const text = $('msgText').value.trim();
@@ -2007,7 +2007,7 @@ function openContact() {
       <label class="fl">เบอร์โทร<input id="ctAccPhone" type="tel" inputmode="tel" maxlength="15" placeholder="เช่น 081-234-5678"></label></div>
     <div id="ct-other" style="display:none"><label class="fl" for="ctOtherText">รายละเอียด <em>*</em></label>${voiceBox('ctOtherText', 'rows="3" maxlength="1000" placeholder="บอกเราสั้น ๆ ว่าต้องการอะไร"')}<div class="tools">${voiceBtn('ctOtherText', 'พูดแทนพิมพ์')}</div></div>
     <div class="err" id="ctErr" role="alert"></div>
-    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveContact()">ส่ง</button></div>`);
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveContact()">ส่งคำขอ</button></div>`);
 }
 async function saveContact() {
   const kinds = [...document.querySelectorAll<HTMLInputElement>('input[name=ctype]:checked')].map(i => i.value), v = id => $(id).value.trim(), err = m => { $('ctErr').textContent = m; };
@@ -2623,7 +2623,7 @@ async function installHelper(then = null) {
     if (v == null) { $('hpWait').textContent = 'ยังไม่พบการติดตั้ง — เปิดไฟล์ที่ดาวน์โหลดแล้วลองใหม่ที่หน้า "ฉัน" › ตัวช่วย Outlook'; return; }
     store.set(helperKey(), v);
     $('hpWait').textContent = `ติดตั้งตัวช่วย Outlook แล้ว (รุ่น ${v})`;
-    $('hpBtns').innerHTML = helperThen ? '<button class="btn primary" onclick="helperContinue()">ทำต่อ</button>' : modalLock ? '<button class="btn primary" onclick="helperContinue()">ตกลง</button>' : '<button class="btn primary" onclick="closeModal()">ตกลง</button>';
+    $('hpBtns').innerHTML = helperThen ? '<button class="btn primary" onclick="helperContinue()">ทำต่อ</button>' : modalLock ? '<button class="btn primary" onclick="helperContinue()">ทำต่อ</button>' : '<button class="btn primary" onclick="closeModal()">ปิด</button>';
   } catch { toast('ดาวน์โหลดตัวติดตั้งไม่สำเร็จ ลองใหม่อีกครั้ง'); }
 }
 // ต้องกดปุ่มเอง (ไม่เปิด Outlook เองหลังรอนาน): เบราว์เซอร์ยอมให้เปิดโปรแกรมภายนอกเฉพาะตอนมีการกดล่าสุด
