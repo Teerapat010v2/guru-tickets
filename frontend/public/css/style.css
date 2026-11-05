@@ -1706,3 +1706,18 @@ body{font-variant-numeric:tabular-nums}
 @media (max-width:599px){ .ar-chip{min-height:36px} .ar-pick{min-height:48px} }
 /* ตารางในเอกสารรายงานบนมือถือ: ให้พอดีจอ ไม่ต้องเลื่อนข้างเพื่อดูคอลัมน์ท้าย */
 @media (max-width:599px){ .paper .p-table{font-size:.625rem} .paper .p-table th,.paper .p-table td{padding:4px 3px} .paper .p-table td:first-child,.paper .p-table th:first-child{padding-left:0} }
+
+/* ===== ปุ่มตอบสนองทันที: กด = ยุบ+พื้นเข้มขึ้น · กดค้าง (ตั้งแต่ ~0.35 วิ) = ยุบลึก มีกรอบสี คงไว้จนปล่อย ===== */
+.btn,.ibtn,.fab,.tool-btn,.tile,.mcard,.tcard,.trow,.srow,.fold-btn,.theme-pick button,.ttabs button,.tchips button,.tk-tabs button,.ar-chip,.cal-c,.stars button{
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  transition:transform .1s ease-out,background-color .1s,box-shadow .12s,opacity .1s,filter .1s}
+.btn:active:not(:disabled),.ibtn:active,.fab:active,.tool-btn:active,.tile:active,.fold-btn:active,.theme-pick button:active,.ttabs button:active,.tchips button:active,.tk-tabs button:active,.ar-chip:active,.cal-c:active,.stars button:active{transform:scale(.95);opacity:1}
+.btn:not(.primary):not(.link):active:not(:disabled),.ibtn:active,.tool-btn:active,.ar-chip:active{background-color:var(--line)}
+.btn.primary:active:not(:disabled),.fab:active{filter:brightness(.86)}
+.tcard:active,.mcard:active,.trow:active,.srow:active{transform:scale(.985);background-color:var(--card-2);opacity:1}
+.is-hold{transform:scale(.93)!important;box-shadow:0 0 0 3px var(--primary-s),inset 0 0 0 2px var(--primary)!important;filter:brightness(.94)}
+.tcard.is-hold,.mcard.is-hold,.trow.is-hold,.srow.is-hold{transform:scale(.97)!important}
+/* หน้าหลัก/รายการงาน: ไม่มีจุดนำหน้า — เหลือจุดแดง "ยังไม่อ่าน" มุมขวาบนจุดเดียว */
+.tcard .tc-f .pill::before{display:none}
+.tcard .tc-f .pill{padding-left:0}
+.trow[onclick^="openTicket"]>.sdot{display:none}
