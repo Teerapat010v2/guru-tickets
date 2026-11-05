@@ -3456,7 +3456,7 @@ async function openScan(cid) {
     let p = null; try { p = JSON.parse(data); } catch { return false; }   // QR อื่นที่ไม่ใช่ของระบบ
     const fromTool = !p?.key && p?.v === 1 && p.specs && typeof p.specs === 'object';
     if (!fromTool && !(p?.key && p.specs)) return false;
-    if (fromTool) { registerScan(cid, p); return true; }
+    if (fromTool) { registerScan(cid, cleanScan(p)); return true; }
     try { await api('/assets/collect', p); await loadState(); closeModal(); toast('บันทึกสเปคแล้ว'); renderAll(); if (back) openDevicesOf(back); } catch (e) { toast(e.message); }
     return true;
   };
@@ -3503,6 +3503,17 @@ async function scanFromImage(input: HTMLInputElement) {
     if (!code) return msg('ไม่พบคิวอาร์ในรูปนี้ — ถ่ายให้เห็นคิวอาร์ชัดเจนทั้งอัน แล้วลองใหม่');
     if (!(await scanTake(code.data))) msg('คิวอาร์นี้ไม่ใช่ของโปรแกรมบันทึกสเปค Guru');
   } catch { msg('อ่านรูปนี้ไม่ได้ — ลองรูปอื่น'); }
+}
+/* เมนบอร์ดบางรุ่นไม่ได้ใส่ข้อมูลใน BIOS จึงได้ค่าเช่น "To Be Filled By O.E.M." เหมือนกันทุกเครื่อง — ถ้าเก็บไว้ ชื่อรุ่นจะขึ้นเป็นข้อความนี้
+   และ Serial ซ้ำกันจะทำให้เครื่องใหม่ถูกนับเป็นเครื่องเดิม (อัปเดตทับ ไม่เพิ่มเครื่องใหม่) → ตัดค่าที่ไม่ใช่ข้อมูลจริงทิ้ง */
+const JUNK_SPEC = /^(to be filled by o\.?e\.?m\.?|default string|system (product name|serial number|manufacturer|version)|not (specified|available|applicable)|n\/a|none|unknown|o\.?e\.?m\.?|oem|type1(productconfigid|serial)|0+|123456789\d*|x+|-+)$/i;
+const goodSpec = (v: any) => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return t && !JUNK_SPEC.test(t) ? t : ''; };
+const cleanModel = (v: any) => String(v ?? '').split(/\s+/).filter(w => w).join(' ').replace(/(to be filled by o\.?e\.?m\.?\s*)+/gi, '').replace(/\b(default string|system product name)\b/gi, '').replace(/\s+/g, ' ').trim();
+function cleanScan(p) {
+  const s = { ...p.specs };
+  s.serial = goodSpec(s.serial) || goodSpec(s.board?.serial) || '';
+  s.model = goodSpec(cleanModel(s.model)) || goodSpec(s.board?.product ? `${goodSpec(s.board.vendor)} ${goodSpec(s.board.product)}`.trim() : '') || goodSpec(s.hostname) || '';
+  return { ...p, specs: s };
 }
 async function registerScan(cid, p) {
   const back = devCid;
