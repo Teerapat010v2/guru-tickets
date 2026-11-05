@@ -26,27 +26,29 @@ const checklistHtml = c => !c ? '' : `<h3 style="margin:16px 0 6px">MA Checklist
 
 // ผู้ส่ง = ช่างผู้รับผิดชอบงาน: ชื่อบนหัวจดหมายเป็นชื่อช่าง ตอบกลับเข้าอีเมลช่างโดยตรง และมีลายเซ็นท้ายจดหมาย
 // shortcut: ส่งผ่านกล่องจดหมายกลางของบริษัท (From ต้องเป็นกล่องที่ SMTP อนุญาต) — จะส่งจากกล่องของช่างเองได้เมื่อตั้ง Send-As ใน Microsoft 365
-const signature = u => !u ? '' : `<p style="margin:18px 0 0;color:#18212d">${esc(u.name)}<br>Guru IT Solution Co., Ltd.${u.phone ? `<br>โทร ${esc(u.phone)}` : ''}${u.email ? `<br>${esc(u.email)}` : ''}</p>`;
+const signature = u => !u ? '' : `<p style="margin:18px 0 0;color:#18212d">Best regards,<br>${esc(u.name)}<br>Guru IT Solution Co., Ltd.${u.phone ? `<br>Tel ${esc(u.phone)}` : ''}${u.email ? `<br>${esc(u.email)}` : ''}</p>`;
 const sentFrom = u => (u?.name ? `"${u.name.replace(/["\\]/g, '')}" <${from()}>` : from());
 
 export function reportMail({ no, subject, summary, parts, hours, signName, checklist }, sender) {
-  const row = (l, v) => `<tr><td style="padding:6px 0;color:#5f6875;width:130px;vertical-align:top">${l}</td><td style="padding:6px 0;color:#18212d">${v}</td></tr>`;
+  const row = (l, v) => `<tr><td style="padding:5px 16px 5px 0;color:#6b7480;vertical-align:top;white-space:nowrap">${l}</td><td style="padding:5px 0;color:#18212d">${v}</td></tr>`;
+  const hrs = Number(hours), time = `${hrs} ${hrs === 1 ? 'hour' : 'hours'}`;
   return {
-    subject: `ใบรายงาน ${no} — ${subject}`,
-    html: `<div style="font-family:Segoe UI,Tahoma,sans-serif;color:#18212d;max-width:600px">
-      <div style="border-top:4px solid #1456c9;background:#f6f8fb;padding:16px 20px;border-radius:6px 6px 0 0">
-        <div style="font-size:12px;color:#5f6875;letter-spacing:.5px">GURU IT SOLUTION · SERVICE REPORT</div>
-        <div style="font-size:20px;font-weight:600;margin-top:2px">ใบรายงานการปฏิบัติงาน ${esc(no)}</div></div>
-      <div style="border:1px solid #e3e8ef;border-top:0;padding:8px 20px 16px;border-radius:0 0 6px 6px">
-        <table style="border-collapse:collapse;width:100%;font-size:14px">
-          ${row('งาน', `<b>${esc(subject)}</b>`)}
-          ${row('สรุปงานที่ทำ', esc(summary).replace(/\n/g, '<br>'))}
-          ${parts ? row('อุปกรณ์ / อะไหล่', esc(parts)) : ''}
-          ${row('เวลาที่ใช้', `${Number(hours)} ชั่วโมง`)}
-          ${row('ผู้รับงาน (ลูกค้า)', esc(signName))}</table>
-        ${checklistHtml(checklist)}
-        ${signature(sender)}</div>
-      <p style="color:#8a929e;font-size:12px;margin:10px 0 0">ส่งจากระบบ Guru IT Service Desk</p></div>`,
+    subject: `Service Report ${no} — ${subject}`,
+    html: `<div style="font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#18212d;max-width:600px;font-size:14px;line-height:1.55">
+      <p style="margin:0 0 14px">Hi,</p>
+      <p style="margin:0 0 16px">The work below has been completed and signed off. Here is a summary for your records.</p>
+      <div style="border-left:3px solid #1456c9;padding:2px 0 2px 14px;margin:0 0 18px">
+        <div style="font-size:12px;color:#6b7480;letter-spacing:.4px">SERVICE REPORT ${esc(no)}</div>
+        <div style="font-size:17px;font-weight:600;margin-top:2px">${esc(subject)}</div></div>
+      <table style="border-collapse:collapse;font-size:14px">
+        ${row('Work done', esc(summary).replace(/\n/g, '<br>'))}
+        ${parts ? row('Parts used', esc(parts)) : ''}
+        ${row('Time spent', time)}
+        ${row('Signed off by', esc(signName))}</table>
+      ${checklistHtml(checklist)}
+      <p style="margin:20px 0 0">If anything doesn&rsquo;t look right, just reply to this email and we&rsquo;ll follow up.</p>
+      ${signature(sender)}
+      <p style="color:#8a929e;font-size:12px;margin:22px 0 0">Sent by Guru IT Service Desk</p></div>`,
   };
 }
 

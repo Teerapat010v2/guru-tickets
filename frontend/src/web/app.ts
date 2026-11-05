@@ -2637,11 +2637,14 @@ function mailDraft(id) {
   if (!r) return null;
   const to = customerRecipients(tk);
   if (!to.length) { toast('ไม่พบอีเมลผู้รับของงานนี้'); return null; }
-  const tech = users[tk.assignee] || users[r.by], line = '────────────────────────';
-  const body = [`เรียน ${custName(tk.customer)}`, '', 'ทีมงาน Guru IT ขอแจ้งว่างานด้านล่างดำเนินการเสร็จเรียบร้อยแล้ว', '', line,
-    `งาน : ${tk.subject} (${tk.id})`, `ใบรายงานเลขที่ : ${r.no}`, tech ? `ผู้ปฏิบัติงาน : ${tech.name}` : '', `เวลาที่ใช้ : ${hrs(r.hours)}`, r.parts && r.parts !== "-" ? `อุปกรณ์/อะไหล่ : ${r.parts}` : '', line, '',
-    'สรุปงานที่ทำ', r.summary, '', 'ใบรายงานฉบับภาษาอังกฤษแนบมาพร้อมอีเมลนี้ กรุณาตรวจสอบและเซ็นรับงานในระบบ Guru IT Service Desk', 'หากยังพบปัญหา โปรดแจ้งกลับได้ทันที', '', 'ขอแสดงความนับถือ', tech?.name || 'Guru IT Solution', 'Guru IT Solution Co., Ltd.'].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join('\n');
-  return { to: to.join(','), cc: SUPPORT_CC, subject: `ใบรายงาน ${r.no} — ${tk.subject}`, body };
+  const tech = users[tk.assignee] || users[r.by], hr = +r.hours || 0;
+  const parts = r.parts && r.parts !== '-' ? r.parts : '';
+  const body = [`Hi ${custName(tk.customer)} team,`, '', 'Our engineer has completed the work below. The service report is attached for your records.', '',
+    `Job: ${tk.subject}`, `Reference: ${tk.id} · ${r.no}`, tech ? `Engineer: ${tech.name}` : '', `Time spent: ${hr} ${hr === 1 ? 'hour' : 'hours'}`, parts ? `Parts used: ${parts}` : '', '',
+    'What we did', r.summary, '',
+    "Please take a moment to review and sign off in Guru IT Service Desk. If anything still isn't right, just reply to this email and we'll follow up.", '',
+    'Thanks,', tech?.name || 'Guru IT Solution', 'Guru IT Solution Co., Ltd.'].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join(String.fromCharCode(10));
+  return { to: to.join(','), cc: SUPPORT_CC, subject: `Service Report ${r.no} — ${tk.subject}`, body };
 }
 const mailQuery = d => `to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`;
 function mailtoReport(id) { const d = mailDraft(id); if (d) location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`; }
