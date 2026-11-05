@@ -1555,7 +1555,7 @@ function checkReminders() {
     const start = new Date(`${e.date}T${e.from}`).getTime(), end = e.to ? new Date(`${e.date}T${e.to}`).getTime() : start + 3600000;
     if (now < start - e.remind * 60000 || now >= end) continue;
     fired[e.id] = true; changed = true;
-    const msg = `🔔 ${e.from} ${e.title}`;
+    const msg = `${e.from} ${e.title}`;
     toast(msg, 15000);
     if ('Notification' in window && Notification.permission === 'granted') try { new Notification('เตือนความจำ', { body: `${e.from} · ${e.title}`, icon: 'img/icon-192.png', tag: e.id }); } catch { /* ไม่รองรับ */ }
     if (navigator.vibrate) navigator.vibrate(200);

@@ -171,7 +171,7 @@ a{color:var(--primary)}
 
 /* ปุ่มลอย + */
 .fab{position:absolute;right:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:25;width:58px;height:58px;border-radius:50%;border:0;background:var(--btn);color:var(--on-btn);
-  display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 10px 24px -6px rgba(6,104,211,.55);transition:transform .12s}
+  display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 8px 20px -8px rgba(15,35,65,.35);transition:transform .12s}
 .fab span{display:none}
 .ftool{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:0.8125rem;font-weight:600;cursor:pointer;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;padding:0}
 .ph-a .ftool{width:44px;height:44px;font-size:0.8125rem}
@@ -471,7 +471,7 @@ label.fl+.voicebox{margin-top:6px}
 
 /* หน้าจอสำเร็จ / ให้คะแนน */
 .done{text-align:center;padding:8px 0 4px}
-.done-ic{width:72px;height:72px;margin:6px auto 12px;border-radius:50%;background:var(--ok);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 10px var(--ok-s);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.done-ic{width:72px;height:72px;margin:6px auto 12px;border-radius:50%;background:var(--ok);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 10px var(--ok-s);animation:pop .35s cubic-bezier(.2,.8,.2,1)}
 @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
 .done h3{margin:0;font-size:1.3125rem;font-weight:500}
 .done p{margin:6px 0 0;font-size:0.9375rem}
@@ -594,7 +594,7 @@ label.fl+.voicebox{margin-top:6px}
 .p-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:14px;border-bottom:2px solid var(--brand-blue)}
 .p-logo{width:150px;height:auto}
 .p-title{text-align:right}
-.p-title h1{margin:0;font-size:1.25rem;font-weight:800;color:var(--brand-blue)}
+.p-title h1{margin:0;font-size:1.25rem;font-weight:600;color:var(--brand-blue)}
 .p-title>small{display:block;color:#6B7280;font-size:0.6875rem;letter-spacing:.5px;text-transform:uppercase}
 .p-no{font-size:0.75rem;margin-top:2px}
 .paper h2{font-size:0.8438rem;font-weight:600;color:#111827;margin:18px 0 6px}
@@ -735,7 +735,7 @@ label.fl+.voicebox{margin-top:6px}
 textarea,input,select{border-radius:14px}
 .btn.primary.block{border-radius:999px}
 /* ปุ่มลอยเงานุ่ม */
-.fab{box-shadow:0 10px 22px -8px rgba(6,104,211,.55)}
+.fab{box-shadow:0 8px 20px -8px rgba(15,35,65,.35)}
 /* เมนูล่าง: ตัวที่เลือกมีพื้นแคปซูลหลังไอคอน */
 .tab.on i{background:var(--primary-s);border-radius:999px;padding:2px 16px}
 .tab i{display:flex;align-items:center;justify-content:center;padding:2px 16px}
@@ -1211,10 +1211,10 @@ textarea,input,select{border-radius:14px}
 .cal-g span:nth-child(1),.cal-g span:nth-child(7){color:var(--danger)}
 .cal-c{position:relative;width:100%;max-width:40px;height:40px;margin:0 auto;border:0;border-radius:50%;background:none;color:var(--text);font:inherit;font-size:0.875rem;font-weight:500;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;transition:background .15s,color .15s}
 .cal-c:hover{background:var(--card-2)}
-.cal-c u{position:absolute;bottom:1px;left:50%;transform:translateX(-50%);text-decoration:none;font-size:0.5625rem;font-weight:700;color:var(--primary);background:var(--primary-s);border-radius:99px;min-width:15px;padding:0 4px;line-height:14px;text-align:center}
+.cal-c u{position:absolute;bottom:1px;left:50%;transform:translateX(-50%);text-decoration:none;font-size:0.5625rem;font-weight:600;color:var(--primary);background:var(--primary-s);border-radius:99px;min-width:15px;padding:0 4px;line-height:14px;text-align:center}
 .cal-c.has{font-weight:600}
 .cal-c.today{box-shadow:inset 0 0 0 1.5px var(--primary)}
-.cal-c.sel{background:var(--primary);color:#fff;box-shadow:0 4px 12px -4px var(--primary)}
+.cal-c.sel{background:var(--primary);color:#fff;box-shadow:0 4px 12px -6px rgba(15,35,65,.35)}
 .cal-c.sel u{background:#fff;color:var(--primary)}
 .cal-none{text-align:center;margin:12px 0 0}
 .calwrap .cal-day{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
@@ -1250,7 +1250,7 @@ textarea,input,select{border-radius:14px}
 @media (max-width:599px){.csr{font-size:0.6875rem}.csr-t td,.csr-t th{padding:2px 3px}.csr-top img{width:110px}.csr-sign{gap:16px}}
 
 /* รหัสผูก LINE */
-.line-code{font-size:1.75rem;font-weight:700;letter-spacing:.3em;text-align:center;margin:8px 0;color:var(--primary)}
+.line-code{font-size:1.75rem;font-weight:600;letter-spacing:.3em;text-align:center;margin:8px 0;color:var(--primary)}
 
 /* แถบเตือน: ค้างส่งอีเมลยืนยันหลังจบงาน */
 .mailban{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 10px;padding:9px 12px;border:0;border-radius:12px;background:#FDECEC;color:var(--danger);font:inherit;font-size:0.8125rem;font-weight:600;text-align:left;cursor:pointer}
@@ -1261,11 +1261,10 @@ textarea,input,select{border-radius:14px}
 .redt{color:var(--danger)}
 
 /* ปุ่มส่งอีเมลยืนยัน: เด่นเป็นพิเศษ กันลืม */
-.btn.big{min-height:52px;font-size:1rem;font-weight:700;gap:10px}
+.btn.big{min-height:52px;font-size:1rem;font-weight:600;gap:10px}
 .btn.alert{background:var(--danger);border-color:var(--danger);color:#fff}
 .btn.alert:hover{filter:brightness(.95)}
-.btn.big.alert{animation:mailpulse 2.4s ease-in-out infinite;margin-bottom:12px}
-@keyframes mailpulse{0%,100%{box-shadow:0 0 0 0 rgba(196,50,15,.35)}50%{box-shadow:0 0 0 7px rgba(196,50,15,0)}}
+.btn.big.alert{margin-bottom:12px}
 
 /* ใบรายงาน MA (CSR): ปรับให้ดูเป็นทางการและอ่านง่ายขึ้น — โครงเดิมไม่เปลี่ยน */
 .csr{font-family:'Prompt',system-ui,sans-serif;font-size:0.8125rem;line-height:1.45;color:#1F2933}
@@ -1397,7 +1396,7 @@ textarea,input,select{border-radius:14px}
 /* ตรวจหน้าจอทุกบทบาท: ป้าย MA ถูก `:root[data-theme=light] .tag{background:var(--bg)}` ทับ จนตัวหนังสือขาวอยู่บนพื้นขาว (มองไม่เห็นในโหมดสว่าง) และขาวบนฟ้าอ่อนในโหมดมืด */
 :root .tag.ma{background:var(--btn);color:var(--on-btn);font-weight:600}
 /* วันที่ที่เลือกในปฏิทินโหมดมืด: ขาวบนฟ้าอ่อน 2.3:1 → ใช้สีปุ่ม · แถวเตือนในรายงานโหมดมืด: พื้นชมพูอ่อนตายตัว + ตัวหนังสือส้มสว่าง 2.25:1 */
-:root[data-theme=dark] .cal-c.sel{background:var(--btn);box-shadow:0 4px 12px -4px var(--btn)}
+:root[data-theme=dark] .cal-c.sel{background:var(--btn);box-shadow:0 4px 12px -6px rgba(0,0,0,.5)}
 :root[data-theme=dark] .cal-c.sel u{color:var(--btn)}
 :root[data-theme=dark] .xrow.hot b{background:var(--danger-s)}
 /* ขีด "–" ในตารางสิทธิ์ และบรรทัดท้ายเอกสาร: คอนทราสต์ต่ำ */
@@ -1441,7 +1440,7 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .opts.compact{max-height:200px;overflow:auto}.kindpick{grid-template-columns:repeat(2,1fr)}
 /* ช่างบนมือถือ: ปุ่มขั้นตอนถัดไปค้างล่างจอ + ขยายพื้นที่แตะของปุ่มเม็ดยา/แท็บให้ถึง 44px โดยไม่เปลี่ยนขนาดที่เห็น */
 .stick-act{position:sticky;bottom:0;z-index:5;margin:8px -4px 0;padding:14px 4px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to bottom,transparent,var(--bg) 35%)}
-.stick-act .btn{min-height:52px;font-size:1rem;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.stick-act .btn{min-height:52px;font-size:1rem;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 @media (min-width:900px){.stick-act{display:none}}
 @media (pointer:coarse){.card>.row.sq .sqb,.tk-tabs button,.tbar button{position:relative}.card>.row.sq .sqb::after,.tk-tabs button::after,.tbar button::after{content:"";position:absolute;inset:-6px 0}}
 
@@ -1452,7 +1451,7 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .tkun{position:relative}
 .tkun::after{content:"";position:absolute;top:10px;right:10px;width:12px;height:12px;border-radius:50%;background:var(--danger,#D93025);box-shadow:0 0 0 3px rgba(217,48,37,.2)}
 .trow.tkun::after{top:8px;right:8px;width:10px;height:10px}
-.tcard.tkun .tc-t b,.trow.tkun .tr-m b{font-weight:800}
+.tcard.tkun .tc-t b,.trow.tkun .tr-m b{font-weight:600}
 /* ยอดเงิน/ระยะทางรายเดือน (หน้าฉัน) */
 .paycard{padding:12px}
 .paynav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
@@ -1463,7 +1462,7 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .paylist-box{margin-top:10px;max-height:240px;overflow:auto}
 .paylist{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:8px 2px;border:0;border-top:1px solid var(--line);background:none;font:inherit;text-align:left;cursor:pointer}
 .paylist b{font-size:.875rem;font-weight:600;display:block}.paylist small{display:block;font-size:.75rem;color:var(--muted,#6b7785)}
-.paynum{text-align:right;font-weight:700;font-size:.875rem;white-space:nowrap}
+.paynum{text-align:right;font-weight:600;font-size:.875rem;white-space:nowrap}
 
 /* หน้าฉัน (มือถือ): โปรไฟล์แถวเดียวกะทัดรัด ให้ยอดเงินและเมนูขึ้นมาอยู่ในจอแรก */
 .me-card{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:12px;row-gap:0;text-align:left;padding:12px 14px}
@@ -1492,7 +1491,7 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .ck::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .ck-open{color:var(--k-open);background:rgba(11,99,206,.1)}.ck-late{color:var(--k-late);background:rgba(224,138,0,.12)}.ck-done{color:var(--k-done);background:rgba(30,158,90,.12)}
 .cal-leg{display:flex;justify-content:center;gap:8px;margin:10px 0 0;flex-wrap:wrap}
-.tag.fee{color:#1E9E5A;font-weight:700}
+.tag.fee{color:#1E9E5A;font-weight:600}
 
 /* แชทส่วนตัว — หน้าตาแบบไลน์ */
 .dm-list{display:flex;flex-direction:column}
@@ -1502,7 +1501,7 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .dm-li-m small{display:block;color:var(--text-2);font-size:.8125rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dm-li-r{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .dm-li-r time{font-size:.6875rem;color:var(--text-2)}
-.dm-badge{font-style:normal;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#06C755;color:#fff;font-size:.6875rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.dm-badge{font-style:normal;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#06C755;color:#fff;font-size:.6875rem;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
 .dm-wrap{display:flex;flex-direction:column;height:min(78dvh,640px);margin:-4px -4px -8px}
 .dm-head{display:flex;align-items:center;gap:10px;padding:0 0 10px;border-bottom:1px solid var(--line)}
 .dm-hm{flex:1;min-width:0}.dm-hm b{display:block;font-size:1rem;font-weight:600}.dm-hm small{display:block;font-size:.75rem;color:var(--text-2)}
@@ -1525,7 +1524,7 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 /* หน้าหลักช่าง: สรุป ต้องทำ / นัดวันนี้ / เสร็จเดือนนี้ — แถบเล็กกะทัดรัด ตัวเลขข้างป้าย */
 .tech-kpis{gap:6px;margin-bottom:8px}
 .tech-kpis .kpi{display:flex;align-items:baseline;justify-content:center;gap:6px;padding:7px 4px;border-radius:12px}
-.tech-kpis .kpi b{font-size:1.0625rem;font-weight:700;line-height:1}
+.tech-kpis .kpi b{font-size:1.0625rem;font-weight:600;line-height:1}
 .tech-kpis .kpi span{font-size:.75rem;line-height:1}
 
 /* รายชื่อช่างในฟอร์มสร้างงาน: ย่อ/ขยายได้ แถวละบรรทัด */
@@ -1584,7 +1583,7 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .bn-ic{width:38px;height:38px;border-radius:50%;background:var(--primary-s,#E8F0FB);color:var(--primary,#0B63CE);display:flex;align-items:center;justify-content:center;flex:none}
 .banner.chat .bn-ic{background:rgba(6,199,85,.14);color:#06A845}
 .bn-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.bn-m b{font-size:.9375rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bn-m b{font-size:.9375rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bn-m span{font-size:.8125rem;color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .bn-x{width:32px;height:32px;border-radius:50%;border:0;background:var(--card-2);color:var(--text-2);display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
 @keyframes bnin{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:none}}
@@ -1626,7 +1625,7 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .cl-row{align-items:center}
 .cl-th{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none;background:var(--card-2);display:flex;align-items:center;justify-content:center;color:var(--text-2)}
 .cl-m{flex:1;min-width:0}.cl-m b,.cl-m small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cl-st{font-size:.6875rem;font-weight:700;display:block;text-align:right}
+.cl-st{font-size:.6875rem;font-weight:600;display:block;text-align:right}
 .st-pending{color:#C77700}.st-approved{color:var(--primary)}.st-paid{color:#1E9E5A}.st-rejected{color:var(--danger)}
 .cl-kinds{grid-template-columns:repeat(4,1fr)}.cl-kinds span{justify-content:center;padding:9px 4px;font-size:.8125rem}
 .paynum small.cl-st{margin-top:2px}
@@ -1684,3 +1683,6 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .ar2-sign i{display:block;width:100%;height:46px;border-bottom:1px solid #374151;margin-bottom:6px}
 .ar2-sign small{color:#4B5563}
 @media print{.ar2-r,.ar2-sum,.ar2-sign{break-inside:avoid;page-break-inside:avoid}.ar2-h{break-after:avoid}}
+
+/* ตัวเลขกว้างเท่ากันทุกหลัก (ยอดเงิน จำนวน เวลา เรียงตรงคอลัมน์) */
+body{font-variant-numeric:tabular-nums}
