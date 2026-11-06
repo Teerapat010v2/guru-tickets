@@ -44,7 +44,7 @@ const CATEGORIES = {
   install: { label: 'ติดตั้งเครื่อง', icon: 'pc' },
   repair:  { label: 'ซ่อมอุปกรณ์', icon: 'tool' },
   cctv:    { label: 'กล้องวงจรปิด', icon: 'cctv' },
-  other:   { label: 'อื่น ๆ', icon: 'help' },
+  other:   { label: 'อื่น ๆ', icon: 'devices' },
 };
 
 const ROLE_LABEL = { customer: 'ลูกค้า', technician: 'ช่างเทคนิค', team_leader: 'หัวหน้าทีม', admin: 'ผู้ดูแลระบบ' };

@@ -35,6 +35,7 @@ const IC = {
   chev: '<path d="M6 9l6 6 6-6"/>',
   send: '<path d="M4 12l16-8-6 16-3-7z"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+  ma: '<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1M9 13l2.2 2.2L15.5 11"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>',
   me: '<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 14.5a4.5 4.5 0 007 0"/>',
@@ -465,7 +466,7 @@ const complaintTag = tk => (tk.type === 'complaint' ? `<span class="tag warn">${
 function ticketIcon(tk) {
   const p = tk.photos?.find(id => PHOTOS[id]);
   return p ? `<i class="tc-ic photo"><img src="${PHOTOS[p]}" alt="รูปปัญหาที่ลูกค้าถ่าย" loading="lazy"></i>`
-    : `<i class="tc-ic cat-${catOf(tk)}" title="${CATEGORIES[catOf(tk)].label}">${ic(CATEGORIES[catOf(tk)].icon, 22, 1.7)}</i>`;
+    : `<i class="tc-ic cat-${catOf(tk)}" title="${CATEGORIES[catOf(tk)].label}">${ic(tk.type === 'complaint' ? 'alert' : isMAJob(tk) ? 'ma' : CATEGORIES[catOf(tk)].icon, 22, 1.7)}</i>`;
 }
 
 /* รายการงาน: แบบเต็ม (การ์ด) หรือแบบย่อ (แถวเดียว) */
