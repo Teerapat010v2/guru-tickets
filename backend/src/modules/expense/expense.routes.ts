@@ -15,6 +15,7 @@ import { parsePhotos, savePhotos } from '../photo/photo.service.ts';
 export const CLAIM_KINDS = ['fuel', 'toll', 'parking', 'other'];
 const STATUSES = ['approved', 'rejected', 'paid'];
 export const CLAIM_MAX_PHOTOS = 7;
+export const PAY_MAX_PHOTOS = 3;   // สลิปโอนเงินที่หัวหน้าทีม/ผู้ดูแลแนบตอนกด "จ่ายแล้ว" (รหัสรูป ใบเบิก:x1:สุ่ม)
 const YMD = /^\d{4}-\d\d-\d\d$/;
 const KIND_TH = { fuel: 'ค่าน้ำมัน', toll: 'ทางด่วน', parking: 'ที่จอดรถ', other: 'อื่น ๆ' };
 
@@ -40,11 +41,12 @@ export async function expenseRoutes(req: http.IncomingMessage, res: http.ServerR
     const who = isManager(me) ? (q.get('user') && q.get('user') !== 'all' ? q.get('user') : null) : me.id;
     const { rows } = await pool.query(`select c.id, c.user_id, c.ticket_id, c.kind, to_char(c.spent_on, 'YYYY-MM-DD') as spent_on, c.amount::float8 as amount, c.note, c.status,
         c.decided_by, c.decided_at, c.decision_note, c.created_at, t.subject,
-        coalesce((select json_agg(p.id order by p.id) from photos p where p.id like c.id || ':x:%'), '[]') as photo_ids
+        coalesce((select json_agg(p.id order by p.id) from photos p where p.id like c.id || ':x:%'), '[]') as photo_ids,
+        coalesce((select json_agg(p.id order by p.id) from photos p where p.id like c.id || ':x1:%'), '[]') as pay_photo_ids
       from expense_claims c left join tickets t on t.id = c.ticket_id
       where ${from ? 'c.spent_on between $1::date and $3::date' : "to_char(c.spent_on, 'YYYY-MM') = $1"} and ($2::text is null or c.user_id = $2) order by c.spent_on desc, c.created_at desc`, from ? [from, who, to] : [ym, who]);
     return send(res, 200, { ym, from, to, claims: rows.map(r => ({ id: r.id, user: r.user_id, ticketId: r.ticket_id, subject: r.subject ?? null, kind: r.kind, date: r.spent_on, amount: r.amount, note: r.note ?? '',
-      status: r.status, decidedBy: r.decided_by, decidedAt: r.decided_at, decisionNote: r.decision_note ?? '', at: r.created_at, photos: r.photo_ids })) });
+      status: r.status, decidedBy: r.decided_by, decidedAt: r.decided_at, decisionNote: r.decision_note ?? '', at: r.created_at, photos: r.photo_ids, payPhotos: r.pay_photo_ids })) });
   }
 
   if (!m[1]) {   // ยื่นใบเบิกใหม่ (เฉพาะช่าง)
@@ -80,7 +82,7 @@ export async function expenseRoutes(req: http.IncomingMessage, res: http.ServerR
   if (m[2] === 'delete') {
     if (!(me.role === 'admin' || (x.user_id === me.id && x.status === 'pending'))) return send(res, 403, { error: 'forbidden' });
     await inTx(async c => {
-      await c.query('delete from photos where id like $1', [`${x.id}:x:%`]);
+      await c.query('delete from photos where id like $1 or id like $2', [`${x.id}:x:%`, `${x.id}:x1:%`]);
       await c.query('delete from expense_claims where id = $1', [x.id]);
       await audit(c, me, `ลบใบเบิก${KIND_TH[x.kind]}`, `${x.id} · ${x.amount} บาท`);
     });
@@ -88,14 +90,17 @@ export async function expenseRoutes(req: http.IncomingMessage, res: http.ServerR
   }
   // decide
   if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
-  const b = await readJson(req), status = String(b.status ?? ''), note = String(b.note ?? '').trim().slice(0, 300);
+  const b = await readJson(req, 4_000_000), status = String(b.status ?? ''), note = String(b.note ?? '').trim().slice(0, 300);
   if (!STATUSES.includes(status)) return send(res, 400, { error: 'invalid_status' });
   if (status === 'rejected' && !note) return send(res, 400, { error: 'invalid_text' });   // ปฏิเสธต้องบอกเหตุผล
   if (x.user_id === me.id && me.role !== 'admin') return send(res, 403, { error: 'forbidden' });   // ห้ามอนุมัติใบเบิกของตัวเอง (ยกเว้นผู้ดูแล)
+  const slips = status === 'paid' ? parsePhotos(b.photos, PAY_MAX_PHOTOS) : [];   // สลิปโอนเงินแนบได้เฉพาะตอนจ่ายแล้ว
+  if (!slips) return send(res, 400, { error: 'invalid_photo' });
   await inTx(async c => {
     await c.query('update expense_claims set status = $2, decided_by = $3, decided_at = now(), decision_note = $4 where id = $1', [x.id, status, me.id, note || null]);
-    await audit(c, me, `${status === 'approved' ? 'อนุมัติ' : status === 'paid' ? 'จ่ายแล้ว' : 'ปฏิเสธ'}ใบเบิก${KIND_TH[x.kind]}`, `${x.id} · ${x.amount} บาท${note ? ' · ' + note : ''}`);
-    await notify(c, [x.user_id], status === 'approved' ? 'ใบเบิกได้รับอนุมัติ' : status === 'paid' ? 'ใบเบิกจ่ายเงินแล้ว' : 'ใบเบิกไม่ผ่าน', `${KIND_TH[x.kind]} ${x.amount.toLocaleString('en-US')} บาท${note ? ' · ' + note : ''}`);
+    if (slips.length) await savePhotos(c, x.id, 'x1', slips);
+    await audit(c, me, `${status === 'approved' ? 'อนุมัติ' : status === 'paid' ? 'จ่ายแล้ว' : 'ปฏิเสธ'}ใบเบิก${KIND_TH[x.kind]}`, `${x.id} · ${x.amount} บาท${note ? ' · ' + note : ''}${slips.length ? ` · สลิปโอน ${slips.length}` : ''}`);
+    await notify(c, [x.user_id], status === 'approved' ? 'ใบเบิกได้รับอนุมัติ' : status === 'paid' ? slips.length ? 'ใบเบิกจ่ายเงินแล้ว · มีสลิปโอน' : 'ใบเบิกจ่ายเงินแล้ว' : 'ใบเบิกไม่ผ่าน', `${KIND_TH[x.kind]} ${x.amount.toLocaleString('en-US')} บาท${note ? ' · ' + note : ''}`);
   });
   return send(res, 200, { ok: true });
 }

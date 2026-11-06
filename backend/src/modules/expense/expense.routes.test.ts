@@ -137,3 +137,15 @@ test('ประวัติของใบเบิก: เจ้าของแ
   claim = { ...claim, user_id: 'uT' };
   mock.restoreAll();
 });
+
+test('จ่ายแล้ว: แนบสลิปโอนได้สูงสุด 3 รูป และช่างได้แจ้งเตือน · ช่างอนุมัติ/แนบเองไม่ได้', async () => {
+  setup(); sqls.length = 0;
+  const url = '/api/expenses/Xabcdefabcdef/decide';
+  assert.equal((await call('tech', 'POST', url, { status: 'paid', photos: [JPEG] })).code, 403);
+  assert.equal((await call('lead', 'POST', url, { status: 'paid', photos: Array(4).fill(JPEG) })).body.error, 'invalid_photo');
+  const r = await call('lead', 'POST', url, { status: 'paid', photos: [JPEG, JPEG] });
+  assert.equal(r.code, 200);
+  assert.equal(sqls.filter(q => /insert into photos/.test(q)).length, 2);
+  assert.ok(sqls.some(q => /insert into notifications/.test(q)));
+  mock.restoreAll();
+});

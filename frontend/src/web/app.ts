@@ -117,7 +117,7 @@ let gpsTimer = null;
 let rpt = { partner: 'all', period: '30', view: 'summary', dim: 'partner' };
 let pfilter = 'all', pquery = '';
 let draft = { desc: '', urgent: false, site: '' };   // ร่างแจ้งปัญหาของลูกค้า — ไม่หายเมื่อปิดฟอร์มโดยไม่ตั้งใจ
-const pending = { create: [], cmt: [], report: [], wl: [], claim: [] };  // รูปที่เลือกไว้แต่ยังไม่ส่ง
+const pending = { create: [], cmt: [], report: [], wl: [], claim: [], pay: [] };  // รูปที่เลือกไว้แต่ยังไม่ส่ง
 let folds = store.get('gitsd-folds', {});            // ส่วนที่ผู้ใช้ย่อ/ขยายไว้
 let dense = store.get('gitsd-dense', false);         // มุมมองรายการแบบย่อ
 
@@ -251,7 +251,7 @@ const voiceBox = (id, attrs, value = '') => `<div class="voicebox" id="vb-${id}"
 
 /* ---------- รูปภาพ: ย่อขนาดในเครื่องก่อนแนบ ---------- */
 const MAX_PHOTOS = 5, MAX_CLAIM_PHOTOS = 7;
-const maxOf = (key: string) => (key === 'claim' ? MAX_CLAIM_PHOTOS : MAX_PHOTOS);
+const maxOf = (key: string) => (key === 'claim' ? MAX_CLAIM_PHOTOS : key === 'pay' ? 3 : MAX_PHOTOS);
 async function compressPhoto(file, maxSide = 1024, quality = 0.7) {
   if (!file.type.startsWith('image/')) throw new Error('not image');
   const bmp = await createImageBitmap(file);
@@ -269,7 +269,7 @@ async function addPhotos(key, input) {
   if (room <= 0) return toast(`แนบได้สูงสุด ${maxOf(key)} รูป`);
   if (files.length > room) toast(`แนบได้อีก ${room} รูป`);
   for (const f of files.slice(0, room)) {
-    try { pending[key].push(key === 'claim' ? await compressPhoto(f, 1280, 0.72) : await compressPhoto(f)); }   // สลิปต้องอ่านตัวเลขได้ชัด จึงละเอียดกว่ารูปทั่วไป
+    try { pending[key].push(key === 'claim' || key === 'pay' ? await compressPhoto(f, 1280, 0.72) : await compressPhoto(f)); }   // สลิปต้องอ่านตัวเลขได้ชัด จึงละเอียดกว่ารูปทั่วไป
      catch { toast('เปิดไฟล์รูปนี้ไม่ได้'); }
   }
   renderThumbs(key);
@@ -2934,7 +2934,7 @@ async function ensureClaims(force = false) {
   if (claimsUser !== u.id) { claimsUser = u.id; claims = []; claimsYm = ''; claimsErr = ''; }
   if (!force && (claimsYm === ym || claimsBusy)) return;
   claimsBusy = true;
-  try { const d = await api(`/expenses?ym=${ym}`); claims = d.claims; claimsYm = ym; claimsErr = ''; await loadPhotos(claims.flatMap(c => c.photos)); }
+  try { const d = await api(`/expenses?ym=${ym}`); claims = d.claims; claimsYm = ym; claimsErr = ''; await loadPhotos(claims.flatMap(c => [...c.photos, ...(c.payPhotos || [])])); }
   catch (e) { claims = []; claimsYm = ym; claimsErr = e.message; }
   finally { claimsBusy = false; }
   renderAll(); if (sheetStack.length) renderSheet();
@@ -3053,21 +3053,23 @@ const clFallback = c => [{ action: 'ยื่น', actor: nameOf(c.user), at: c.
 
 async function openClaim(id) {
   const c = [...clData, ...claims].find(x => x.id === id), u = currentUser; if (!c) return;
-  await loadPhotos(c.photos);
+  clearPending('pay'); await loadPhotos([...c.photos, ...(c.payPhotos || [])]);
   const mgr = isManager(u) && (c.user !== u.id || u.role === 'admin'), canDel = u.role === 'admin' || (c.user === u.id && c.status === 'pending');
   openModal(`<div class="mh"><h3>${CLAIM_KIND[c.kind]} ${num(c.amount)} บาท</h3>${xbtn()}</div>
     ${gallery(c.photos, true)}
+    ${c.payPhotos?.length ? `<h4 class="sec-h" style="margin:10px 0 6px">สลิปโอนเงิน</h4>${gallery(c.payPhotos, true)}` : ''}
     <dl class="facts"><dt>ผู้ยื่น</dt><dd>${esc(nameOf(c.user))}</dd><dt>วันที่ในสลิป</dt><dd>${thDate(c.date)}</dd>${c.subject ? `<dt>งาน</dt><dd><a class="lnk" onclick="closeModal();openTicket('${c.ticketId}')">${esc(c.ticketId)} · ${esc(c.subject)}</a></dd>` : ''}${c.note ? `<dt>หมายเหตุ</dt><dd>${esc(c.note)}</dd>` : ''}
       <dt>สถานะ</dt><dd><b class="cl-st st-${c.status}">${CLAIM_ST[c.status]}</b>${c.decidedBy ? ` · โดย ${esc(nameOf(c.decidedBy))}` : ''}${c.decisionNote ? `<br>${esc(c.decisionNote)}` : ''}</dd></dl>
     <h4 class="sec-h" style="margin:14px 0 6px">ประวัติ</h4><ol class="cl-tl" id="clTl">${clTimeline(clFallback(c))}</ol>
+    ${mgr && c.status === 'approved' ? `<div class="fl">สลิปโอนเงิน (แนบแล้วช่างจะเห็น)<div class="tools">${photoBtn('pay', 'แนบสลิปโอน')}</div>${thumbsBox('pay')}</div>` : ''}
     ${mgr && c.status !== 'paid' ? `<label class="fl">หมายเหตุถึงช่าง (จำเป็นเมื่อไม่ผ่าน)<input id="clDec" maxlength="300"></label>` : ''}
     <div class="err" id="clErr" role="alert"></div>
     <div class="row end">${canDel ? `<button class="btn ghost-red" onclick="delClaim('${c.id}')">${ic('trash', 16, 2)}ลบ</button>` : ''}${mgr && c.status === 'pending' ? `<button class="btn" onclick="decideClaim('${c.id}','rejected')">ไม่ผ่าน</button><button class="btn primary" onclick="decideClaim('${c.id}','approved')">อนุมัติ</button>` : ''}${mgr && c.status === 'approved' ? `<button class="btn primary" onclick="decideClaim('${c.id}','paid')">จ่ายแล้ว</button>` : ''}</div>`);
   api(`/expenses/${id}/history`).then(d => { const el = $('clTl'); if (el && d.events?.length) el.innerHTML = clTimeline(d.events); }).catch(() => { });
 }
 async function decideClaim(id, status) {
-  if (!await call(`/expenses/${id}/decide`, { status, note: $('clDec')?.value.trim() || '' }, 'clErr')) return;
-  closeModal(); toast(status === 'approved' ? 'อนุมัติแล้ว' : status === 'paid' ? 'บันทึกว่าจ่ายแล้ว' : 'ปฏิเสธแล้ว'); ensureClaims(true); clReload();
+  if (!await call(`/expenses/${id}/decide`, { status, note: $('clDec')?.value.trim() || '', photos: status === 'paid' ? pending.pay.map(x => PHOTOS[x]) : undefined }, 'clErr')) return;
+  clearPending('pay'); closeModal(); toast(status === 'approved' ? 'อนุมัติแล้ว' : status === 'paid' ? 'บันทึกว่าจ่ายแล้ว' : 'ปฏิเสธแล้ว'); ensureClaims(true); clReload();
 }
 function delClaim(id) {
   confirmDo('ลบใบเบิกนี้?', 'ใบเบิกและรูปสลิปจะถูกลบถาวร', async () => {

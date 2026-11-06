@@ -715,6 +715,7 @@ const EN_MORE: Record<string, string> = {
 for (const [k, v] of Object.entries(EN_MORE)) if (!(k in EN)) { (EN as any)[k] = v; if (k.length < 8) WHOLE_ONLY.add(k); }
 RULES.push([/ข้อความใหม่จาก/g, 'New message from '], [/(^|· )รีโมท(?= ·|$)/g, '$1Remote']);
 const EN_MORE2: Record<string, string> = {
+  'สลิปโอนเงิน': 'Transfer slip', 'สลิปโอนเงิน (แนบแล้วช่างจะเห็น)': 'Transfer slip (the technician will see it)', 'แนบสลิปโอน': 'Attach transfer slip', 'ใบเบิกจ่ายเงินแล้ว · มีสลิปโอน': 'Claim paid · transfer slip attached',
  "ลิงก์แผนที่ต้องขึ้นต้นด้วย https:// (คัดลอกจากปุ่มแชร์ใน Google Maps) หรือเว้นว่างไว้": "The map link must start with https:// (copy it from the Share button in Google Maps) or be left empty",
  "ไมโครโฟนถูกบล็อก — อนุญาตไมโครโฟนให้เว็บนี้ในการตั้งค่าเบราว์เซอร์ แล้วลองใหม่": "Microphone is blocked — allow the microphone for this site in your browser settings, then try again",
  "เชื่อมต่อบริการรู้จำเสียงไม่ได้ — ต้องต่ออินเทอร์เน็ต (เบราว์เซอร์ส่งเสียงไปประมวลผลที่เซิร์ฟเวอร์)": "Cannot reach the speech recognition service — an internet connection is required (the browser sends audio to a server)",
