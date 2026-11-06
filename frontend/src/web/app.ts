@@ -3188,7 +3188,7 @@ function renderReports() {
   const head = pageHead('สรุปผล',rpt.view === 'audit' ? 'ทุกการกระทำถูกบันทึกและแก้ไขไม่ได้' : rpt.view === 'pay' ? 'ยอดเบี้ยเลี้ยงและระยะทางของช่างรายเดือน' : PERIODS[rpt.period],
     rpt.view === 'summary' ? ibtn('print', 'พิมพ์รายงานสรุป', 'openSummaryDoc()') + ibtn('download', 'ดาวน์โหลด CSV', 'downloadCsv()') : '');
   const tabs = canSeeAudit(u) ? `<div class="tbar">${textTabs([['summary', 'แดชบอร์ด'], ['pay', 'เบี้ยเลี้ยงช่าง'], ['audit', 'บันทึกตรวจสอบ']], rpt.view, 'setRptView')}</div>` : '';
-  if (rpt.view === 'audit') return head + tabs + `<div class="card">${auditRows(auditLog.slice(0, 40))}</div>`;
+  if (rpt.view === 'audit') return head + tabs + auditPanel();
   if (rpt.view === 'pay' && canSeeAudit(u)) return head + tabs + payView();
   const rows = reportRows();
   return head + tabs + `
@@ -3629,7 +3629,7 @@ function openAssetForm(cid, id, pre = null) {
     ${specsCard(x || (scanPre && { specs: scanPre.specs }))}
     ${x?.collectKey ? `<div class="card"><b>ตัวเก็บสเปคอัตโนมัติ</b><p class="hint" style="margin:4px 0 6px">คัดลอกคำสั่งนี้ไปรันใน PowerShell บนเครื่องนี้ จะขึ้น QR ให้ช่างสแกนด้วยปุ่มสแกนคิวอาร์ในหน้านี้</p><code class="mono" style="word-break:break-all;font-size:0.75rem">powershell -ExecutionPolicy Bypass -Command "iwr ${location.origin}/asset-collector/collect.ps1 -OutFile $env:TEMP\\collect.ps1; & $env:TEMP\\collect.ps1 -Key ${x.collectKey}"</code>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูลล่าสุด ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>` : ''}
     <div class="err" id="asErr" role="alert"></div>
-    <div class="row end">${x ? `<button class="btn ghost-red" onclick="delAsset('${cid}', '${x.id}')">ลบ</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveAsset('${cid}', '${x?.id || ''}')">บันทึก</button></div>`);
+    <div class="row end">${x && isManager(currentUser) ? `<button class="btn" onclick="openHistoryOf('${x.id}')">${ic('clock', 15, 2)}ประวัติ</button>` : ''}${x ? `<button class="btn ghost-red" onclick="delAsset('${cid}', '${x.id}')">ลบ</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveAsset('${cid}', '${x?.id || ''}')">บันทึก</button></div>`);
 }
 async function saveAsset(cid, id) {
   const back = devCid;
@@ -3917,6 +3917,36 @@ async function confirmRemoveUser(id) {
 const phoneTaken = (phone, exceptId) => Object.values(users).some(x => x.phone === phone && x.id !== exceptId && !x.removed);
 
 /* ---------- บันทึกตรวจสอบ ---------- */
+/* ประวัติทั้งระบบ: ค้นหา/กรองตามคน บทบาท วันที่ · ดึงจาก /api/audit ครั้งละ 100 รายการ (หัวหน้าทีม/ผู้ดูแล) */
+const au: any = { q: '', actor: '', role: '', from: '', to: '', rows: [], more: false, actors: [], loaded: false, busy: false, err: '' };
+async function auLoad(reset = true) {
+  if (au.busy) return; au.busy = true; au.err = '';
+  const p = new URLSearchParams(); for (const k of ['q', 'actor', 'role', 'from', 'to']) if (au[k]) p.set(k, au[k]); if (!reset) p.set('offset', String(au.rows.length));
+  try { const d = await api('/audit?' + p); au.rows = reset ? d.rows : [...au.rows, ...d.rows]; au.more = d.more; if (d.actors) au.actors = d.actors; au.loaded = true; }
+  catch (e) { au.err = e.message; au.loaded = true; }
+  finally { au.busy = false; renderAll(); }
+}
+/* ไปหน้าประวัติทั้งระบบพร้อมค้นคำที่กำหนด (เช่น รหัสเครื่อง) */
+function openHistoryOf(term: string) { closeModal(); Object.assign(au, { q: term, actor: '', role: '', from: '', to: '', rows: [], loaded: false }); rpt.view = 'audit'; goTab('reports'); }
+function auSet(k: string, v: string) { au[k] = v; }
+function auApply() { au.rows = []; auLoad(true); }
+function auClear() { Object.assign(au, { q: '', actor: '', role: '', from: '', to: '' }); auApply(); }
+function auditPanel() {
+  if (!au.loaded && !au.busy) setTimeout(() => auLoad(true), 0);
+  const opt = (v, l, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(l)}</option>`;
+  return `<div class="card au-filter">
+    <div class="au-row"><label class="fl au-q">ค้นหา<input id="auQ" value="${esc(au.q)}" maxlength="80" placeholder="รหัสงาน T-2001 · รหัสเครื่อง · ชื่อบริษัท · คำในรายละเอียด" onchange="auSet('q',this.value)" onkeydown="if(event.key==='Enter'){auSet('q',this.value);auApply()}"></label></div>
+    <div class="au-row">
+      <label class="fl">ผู้ทำรายการ<select onchange="auSet('actor',this.value);auApply()">${opt('', 'ทุกคน', !au.actor)}${([...new Map(au.actors.map(a => [a.name, a])).values()] as any[]).map(a => opt(a.name, `${a.name} (${ROLE_LABEL[a.role] || a.role})`, au.actor === a.name)).join('')}</select></label>
+      <label class="fl">บทบาท<select onchange="auSet('role',this.value);auApply()">${opt('', 'ทุกบทบาท', !au.role)}${[['technician', 'ช่าง'], ['team_leader', 'หัวหน้าทีม'], ['admin', 'ผู้ดูแล'], ['customer', 'ลูกค้า'], ['system', 'ระบบ']].map(([k, l]) => opt(k, l, au.role === k)).join('')}</select></label>
+      <label class="fl">ตั้งแต่วันที่<input type="date" value="${esc(au.from)}" onchange="auSet('from',this.value);auApply()"></label>
+      <label class="fl">ถึงวันที่<input type="date" value="${esc(au.to)}" onchange="auSet('to',this.value);auApply()"></label>
+    </div>
+    <div class="row end"><button class="btn sm" onclick="auClear()">ล้างตัวกรอง</button><button class="btn primary sm" onclick="auSet('q',$('auQ').value);auApply()">${ic('search', 15, 2)}ค้นหา</button></div></div>
+    <div class="card" style="margin-top:12px">${au.err ? `<p class="err" style="display:block">${esc(au.err)}</p>` : !au.loaded ? '<p class="hint" style="padding:14px">กำลังโหลด…</p>' : auditRows(au.rows)}
+      ${au.more ? `<div class="row" style="padding:10px"><button class="btn block" onclick="auLoad(false)" ${au.busy ? 'disabled' : ''}>โหลดเพิ่ม</button></div>` : ''}</div>
+    <p class="hint" style="margin:8px 0 0">${au.loaded && !au.err ? `แสดง ${au.rows.length} รายการ${au.more ? ' (มีเพิ่ม)' : ''} · ` : ''}บันทึกทุกการกระทำของทุกบทบาท แก้ไขไม่ได้</p>`;
+}
 function auditRows(rows) {
   return rows.map(a => `<div class="auditline"><span class="role-dot rc-${a.role}" title="${ROLE_LABEL[a.role] || ''}"></span><div><b>${esc(a.actor)}</b> ${esc(a.action)} ${a.detail ? '<span>' + esc(a.detail) + '</span>' : ''}<br><small class="mono">${fmtS(a.at)}</small></div></div>`).join('') || '<div class="hint">ยังไม่มีเหตุการณ์</div>';
 }

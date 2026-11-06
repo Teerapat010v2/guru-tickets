@@ -1,0 +1,30 @@
+import type http from 'node:http';
+import { isManager } from '../../common/rules.ts';
+import { pool } from '../../database/pool.ts';
+import { send } from '../../common/http.ts';
+import { currentUser } from '../../common/session.ts';
+
+// ประวัติการกระทำทั้งระบบ (หัวหน้าทีม/ผู้ดูแลเท่านั้น) · GET /api/audit?q=คำค้น&actor=ชื่อ&role=บทบาท&from=YYYY-MM-DD&to=YYYY-MM-DD&offset=0
+//   ค้นคำในชื่อการกระทำและรายละเอียด (เช่น รหัสงาน T-2001 หรือรหัสอุปกรณ์ A1b2c3d4 = ประวัติของงาน/เครื่องนั้น) · ครั้งละ 100 รายการ
+const YMD = /^\d{4}-\d\d-\d\d$/;
+const PAGE = 100;
+const like = (s: string) => `%${s.replace(/[\\%_]/g, c => '\\' + c)}%`;
+
+export async function auditRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
+  const m = req.url.match(/^\/api\/audit(?:\?([^#]*))?$/);
+  if (!m || req.method !== 'GET') return false;
+  const me = await currentUser(req);
+  if (!me) return send(res, 401, { error: 'not_signed_in' });
+  if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
+  const q = new URLSearchParams(m[1] ?? '');
+  const text = (q.get('q') ?? '').trim().slice(0, 80), actor = (q.get('actor') ?? '').trim().slice(0, 100), role = (q.get('role') ?? '').trim().slice(0, 20);
+  const from = YMD.test(q.get('from') ?? '') ? q.get('from') : null, to = YMD.test(q.get('to') ?? '') ? q.get('to') : null;
+  const offset = Math.max(0, Math.min(100000, Math.floor(Number(q.get('offset'))) || 0));
+  const { rows } = await pool.query(`select at, actor_name as actor, role, action, detail from audit_log
+    where ($1::text is null or action ilike $1 escape '\\' or coalesce(detail, '') ilike $1 escape '\\')
+      and ($2::text is null or actor_name = $2) and ($3::text is null or role = $3)
+      and ($4::date is null or at >= $4::date) and ($5::date is null or at < $5::date + 1)
+    order by at desc, id desc limit $6 offset $7`, [text ? like(text) : null, actor || null, role || null, from, to, PAGE + 1, offset]);
+  const actors = offset ? undefined : (await pool.query('select actor_name as name, role, count(*)::int as n from audit_log group by actor_name, role order by n desc limit 100')).rows;
+  return send(res, 200, { rows: rows.slice(0, PAGE), more: rows.length > PAGE, actors });
+}

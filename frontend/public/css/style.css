@@ -1801,3 +1801,8 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
   .me-col>*{margin-top:0}
   .me-card+.me-grid{margin-top:16px}
 }
+
+/* ประวัติทั้งระบบ: ตัวกรอง */
+.au-filter{display:flex;flex-direction:column;gap:10px}
+.au-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.au-row .au-q{grid-column:1/-1}

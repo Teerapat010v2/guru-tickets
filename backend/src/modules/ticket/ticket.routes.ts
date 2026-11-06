@@ -356,6 +356,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       await inTx(async c => {
         const { rows: [cm] } = await c.query('insert into comments (ticket_id, by_user, vis, text) values ($1, $2, $3, $4) returning id', [id, me.id, vis, text]);
         await savePhotos(c, id, `c${cm.id}`, photos);
+        await audit(c, me, `ส่งความเห็น ${id}`, `${vis === 'public' ? 'ถึงลูกค้า' : 'ภายในทีม'}${text ? ' · ' + text.slice(0, 80) : ''}${photos.length ? ` · รูป ${photos.length}` : ''}`);
         const { rows: [x] } = await c.query('select subject, customer_id, assignee_id from tickets where id = $1', [id]);
         // แชทแจ้งฝั่งตรงข้าม: ลูกค้า → ช่าง (หรือหัวหน้าถ้ายังไม่มอบหมาย) · ทีมงาน → บริษัทลูกค้า (internal → ทีมงานด้วยกัน)
         // ช่างทุกคนในงาน (งาน MA หลายช่าง) ได้รับข้อความด้วย · ยังไม่มอบหมาย = หัวหน้าทีม/ผู้ดูแล
@@ -375,7 +376,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         const { rows: [w] } = await c.query('insert into worklogs (ticket_id, by_user, text) values ($1, $2, $3) returning id', [id, me.id, text]);
         const pids = await savePhotos(c, id, `w${w.id}`, photos);
         if (pids.length) await c.query('update worklogs set photo_ids = $2 where id = $1', [w.id, pids]);
-        if (pids.length) await audit(c, me, `บันทึก Work log ${id}`, `แนบรูป ${pids.length} รูป`);
+        await audit(c, me, `บันทึก Work log ${id}`, `${text.slice(0, 80)}${pids.length ? ` · รูป ${pids.length}` : ''}`);
       });
       return send(res, 200, { ok: true });
     }
