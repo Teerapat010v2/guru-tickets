@@ -58,7 +58,7 @@ function canSeeSummaryReport(u) { return isManager(u); }
 function canSeePartners(u) { return isManager(u); }
 // ช่างที่ทำงาน MA ให้บริษัทไหน เห็นข้อมูลบริษัทนั้น (อุปกรณ์/สเปค) ได้ — งาน MA ที่รับอยู่ (ยังไม่ปิด) หรือตารางที่หัวหน้าตั้งให้เป็นช่างประจำ (maDue = ตารางของช่างคนนี้)
 // ตรงกับ server (asset.scope.ts) · server เป็นคนตัดสินว่าส่งข้อมูลอะไรให้ ฟังก์ชันนี้แค่เลือกว่าจะแสดงอะไร
-function canSeeCompany(u, cid) { return isManager(u) || (u.role === 'technician' && (tickets.some(t => t.customer === cid && (t.assignee === u.id || t.techs?.includes(u.id)) && isMAJob(t) && t.status !== 'closed') || maDue.some(s => s.customerId === cid))); }
+function canSeeCompany(u, cid) { return isManager(u) || (u.role === 'technician' && (tickets.some(t => t.customer === cid && (t.assignee === u.id || t.techs?.includes(u.id)) && isMAJob(t) && (t.status !== 'closed' || Date.now() - new Date(t.history?.[0]?.at || 0).getTime() < 120 * 864e5)) || maDue.some(s => s.customerId === cid))); }
 function canManagePartners(u) { return isManager(u); }
 function sitesFor(u, customerId) {
   if (u.role === 'customer' && u.customer !== customerId) return [];
