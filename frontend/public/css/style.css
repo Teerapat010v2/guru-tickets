@@ -1783,3 +1783,10 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
     transition:transform .12s ease-out,background-color .12s,box-shadow .12s,filter .12s,opacity .12s!important}
   html .is-hold{animation:holdin .12s ease-out both!important}
 }
+
+/* เครื่องมือ (ลิงก์/ไฟล์ไว้ใช้งาน) */
+.tool-r{gap:10px;align-items:center}
+.tool-r .tool-ic{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:var(--r-md,10px);background:var(--surface-2,rgba(127,127,127,.12));color:var(--primary)}
+.tool-r .tr-m{min-width:0;flex:1}
+.tool-r .tr-m b,.tool-r .tr-m small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.tool-r .btn{flex:none;text-decoration:none}

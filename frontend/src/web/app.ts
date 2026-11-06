@@ -36,6 +36,7 @@ const IC = {
   send: '<path d="M4 12l16-8-6 16-3-7z"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
   ma: '<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1M9 13l2.2 2.2L15.5 11"/>',
+  link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>',
   me: '<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 14.5a4.5 4.5 0 007 0"/>',
@@ -1325,6 +1326,60 @@ function openHelp() {
   const steps = HELP_STEPS[isManager(currentUser) ? 'manager' : currentUser.role] || HELP_STEPS.customer;
   openModal(`<div class="mh"><h3>วิธีใช้งาน · ${ROLE_LABEL[currentUser.role]}</h3>${xbtn()}</div><ol class="helplist">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="row end"><button class="btn primary" onclick="closeModal()">เข้าใจแล้ว</button></div>`);
 }
+/* เครื่องมือ (หน้า "ฉัน" ของทีมงาน): ลิงก์/ไฟล์เล็ก ≤ 5 MB ไว้ใช้งาน — ส่วนกลางของทีม (หัวหน้า/ผู้ดูแลจัดการ) และส่วนตัว */
+let toolList: any[] | null = null, toolTab = 'team', toolErr = '', toolFile: { name: string; data: string } | null = null, toolMode = 'link';
+const TOOL_MAX = 5 * 1024 * 1024;
+const toolSize = (n: number) => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+async function openTools() {
+  if (!isStaff(currentUser)) return;
+  toolFile = null; toolMode = 'link'; toolErr = '';
+  if (!toolList) { try { toolList = (await api('/tools')).tools; } catch (e) { toolList = []; toolErr = e.message === 'migration_needed' ? 'ยังไม่ได้เปิดใช้ตารางเครื่องมือ — ให้ผู้ดูแลรันไฟล์ migration 022' : e.message; } }
+  renderTools();
+}
+function renderTools() {
+  const u = currentUser, mgr = isManager(u), list = (toolList || []).filter(t => t.scope === toolTab), canAdd = toolTab === 'user' || mgr;
+  const item = t => `<div class="trow jrow tool-r"><i class="tool-ic">${ic(t.url ? 'link' : 'note', 20, 1.8)}</i><div class="tr-m"><b>${esc(t.title)}</b><small>${t.url ? esc(t.url.replace(/^https?:\/\//, '').slice(0, 60)) : esc(t.fileName || '')} · ${t.url ? 'ลิงก์' : toolSize(t.fileSize || 0)}</small></div>
+    ${t.url ? `<a class="btn sm" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">เปิด</a>` : `<a class="btn sm" href="/api/tools/${t.id}/file" download>${ic('download', 15, 2)}ดาวน์โหลด</a>`}
+    ${t.scope === 'user' || mgr ? ibtn('trash', 'ลบ', `delTool('${t.id}')`) : ''}</div>`;
+  openModal(`<div class="mh"><h3>เครื่องมือ</h3>${xbtn()}</div>
+    <div class="seg" role="tablist"><button role="tab" aria-selected="${toolTab === 'team'}" class="${toolTab === 'team' ? 'on' : ''}" onclick="setToolTab('team')">ส่วนกลางของทีม</button><button role="tab" aria-selected="${toolTab === 'user'}" class="${toolTab === 'user' ? 'on' : ''}" onclick="setToolTab('user')">ส่วนตัว</button></div>
+    <p class="hint" style="margin:8px 0 10px">${toolTab === 'team' ? (mgr ? 'ทีมงานทุกคนเห็น — คุณเพิ่มและลบได้' : 'หัวหน้าทีมและผู้ดูแลเป็นคนเพิ่ม — ทุกคนเปิดใช้ได้') : 'เห็นเฉพาะคุณ'}</p>
+    ${toolErr ? `<div class="err" role="alert" style="display:block">${esc(toolErr)}</div>` : ''}
+    ${list.length ? `<div class="card">${list.map(item).join('')}</div>` : empty(toolTab === 'team' ? 'ยังไม่มีเครื่องมือส่วนกลาง' : 'ยังไม่มีเครื่องมือส่วนตัว', 'tool')}
+    ${canAdd && !toolErr.startsWith('ยังไม่ได้เปิด') ? `<h4 class="sec-h" style="margin:16px 0 6px">เพิ่มเครื่องมือ</h4>
+      <label class="fl">ชื่อ <em>*</em><input id="tlTitle" maxlength="100" placeholder="เช่น ไดรเวอร์เครื่องพิมพ์ HP"></label>
+      <div class="seg" role="tablist" style="margin-bottom:8px"><button role="tab" class="${toolMode === 'link' ? 'on' : ''}" onclick="setToolMode('link')">ลิงก์</button><button role="tab" class="${toolMode === 'file' ? 'on' : ''}" onclick="setToolMode('file')">ไฟล์ (ไม่เกิน 5 MB)</button></div>
+      ${toolMode === 'link' ? `<label class="fl">ลิงก์ <em>*</em><input id="tlUrl" type="url" inputmode="url" maxlength="1000" placeholder="https://…"></label>`
+        : `<label class="btn block">${ic('plus', 16, 2)}${toolFile ? esc(toolFile.name) : 'เลือกไฟล์'}<input type="file" hidden onchange="pickToolFile(this)"></label>`}
+      <div class="err" id="tlErr" role="alert"></div>
+      <div class="row end"><button class="btn primary" id="tlGo" onclick="addTool()">${ic('plus', 16, 2)}เพิ่ม</button></div>` : ''}`);
+}
+function setToolTab(k: string) { toolTab = k; toolFile = null; toolMode = 'link'; renderTools(); }
+function setToolMode(k: string) { const t = ($('tlTitle') as HTMLInputElement)?.value || ''; toolMode = k; renderTools(); ($('tlTitle') as HTMLInputElement).value = t; }
+function pickToolFile(input: HTMLInputElement) {
+  const f = input.files?.[0]; input.value = ''; if (!f) return;
+  if (f.size > TOOL_MAX) { $('tlErr').textContent = `ไฟล์ใหญ่เกิน 5 MB (${toolSize(f.size)}) — ใช้ลิงก์ Google Drive/OneDrive แทน`; return; }
+  const r = new FileReader(), t = ($('tlTitle') as HTMLInputElement).value;
+  r.onload = () => { toolFile = { name: f.name, data: String(r.result) }; renderTools(); const el = $('tlTitle') as HTMLInputElement; el.value = t || f.name.replace(/\.[^.]+$/, ''); toolMode = 'file'; };
+  r.onerror = () => { $('tlErr').textContent = 'อ่านไฟล์ไม่ได้ ลองใหม่'; };
+  r.readAsDataURL(f);
+}
+async function addTool() {
+  const title = ($('tlTitle') as HTMLInputElement).value.trim(), url = ($('tlUrl') as HTMLInputElement)?.value.trim();
+  const err = !title ? 'กรอกชื่อเครื่องมือ' : toolMode === 'file' ? (toolFile ? '' : 'เลือกไฟล์ก่อน') : !/^https?:\/\/\S+$/i.test(url || '') ? 'ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://' : '';
+  if (err) { $('tlErr').textContent = err; return; }
+  $('tlGo').setAttribute('disabled', '');
+  const body: any = { scope: toolTab, title }; if (toolMode === 'file') body.file = toolFile; else body.url = url;
+  if (!await call('/tools', body, 'tlErr')) { $('tlGo')?.removeAttribute('disabled'); return; }
+  toolList = null; toast('เพิ่มเครื่องมือแล้ว'); openTools();
+}
+function delTool(id: string) {
+  const t = (toolList || []).find(x => x.id === id); if (!t) return;
+  confirmDo(`ลบเครื่องมือ "${t.title}"?`, t.scope === 'team' ? 'ทีมงานทุกคนจะไม่เห็นรายการนี้อีก' : 'รายการนี้จะหายจากรายการของคุณ', async () => {
+    if (!await call(`/tools/${id}/delete`, {}, 'cfErr')) return;
+    toolList = null; toast('ลบแล้ว'); openTools();
+  }, () => renderTools());
+}
 function openNotes() {
   const notes = store.get(notesKey(), []);
   openModal(`<div class="mh"><h3>โน้ตส่วนตัว</h3>${xbtn()}</div><p class="hint" style="margin:0 0 10px">เห็นเฉพาะคุณ</p>
@@ -1596,6 +1651,7 @@ function renderMe() {
     ${['technician', 'team_leader'].includes(u.role) ? row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`) : ''}
     ${u.role === 'technician' ? row('clock', 'ประวัติการทำงาน', "goTab('history')", 'แยกตามเดือน') : ''}
     ${row('help', 'วิธีใช้งาน', 'openHelp()', 'ขั้นตอนหลักตามบทบาทของคุณ')}
+    ${isStaff(u) ? row('tool', 'เครื่องมือ', 'openTools()', 'ลิงก์และไฟล์ไว้ใช้งาน · ส่วนกลางของทีมและส่วนตัว') : ''}
     ${row('note', 'โน้ตส่วนตัว', 'openNotes()', `${store.get(notesKey(), []).length} โน้ต · เห็นเฉพาะคุณ`)}
   </div>
   ${fold('me-disp', 'ตั้งค่า', `<div class="sgroup">
