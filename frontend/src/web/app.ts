@@ -3521,7 +3521,9 @@ function cleanScan(p) {
 }
 async function registerScan(cid, p) {
   const back = devCid;
-  const sn = String(p.specs.serial || '').trim().toLowerCase(), found = sn && assets.find(a => (a.serial || '').trim().toLowerCase() === sn && a.collectKey);
+  const sn = String(p.specs.serial || '').trim().toLowerCase(), mac = String(p.specs.mac || '').trim().toLowerCase(), host = String(p.specs.hostname || '').trim().toLowerCase();
+  // เครื่องที่ไม่มี Serial จริง (BIOS ว่าง) → จับคู่ด้วย MAC แล้วค่อยชื่อเครื่องในบริษัทเดียวกัน กันสแกนเครื่องเดิมซ้ำแล้วเพิ่มเป็นเครื่องใหม่
+  const found = assets.find(a => a.collectKey && (sn ? (a.serial || '').trim().toLowerCase() === sn : (mac && (a.specs?.mac || '').trim().toLowerCase() === mac) || (!mac && host && a.customer === cid && (a.specs?.hostname || '').trim().toLowerCase() === host)));
   if (!found) { closeModal(); return openAssetForm(cid, '', p); }
   try {
     await api('/assets/collect', { key: found.collectKey, specs: p.specs }); await loadState(); closeModal();

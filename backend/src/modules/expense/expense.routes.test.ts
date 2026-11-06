@@ -141,6 +141,10 @@ test('ประวัติของใบเบิก: เจ้าของแ
 test('จ่ายแล้ว: แนบสลิปโอนได้สูงสุด 3 รูป และช่างได้แจ้งเตือน · ช่างอนุมัติ/แนบเองไม่ได้', async () => {
   setup(); sqls.length = 0;
   const url = '/api/expenses/Xabcdefabcdef/decide';
+  claim = { ...claim, user_id: 'uT', status: 'pending' };
+  assert.equal((await call('lead', 'POST', url, { status: 'paid' })).code, 409);   // ยังไม่อนุมัติ จ่ายไม่ได้
+  claim = { ...claim, status: 'approved' };
+  assert.equal((await call('lead', 'POST', url, { status: 'rejected', note: 'x' })).code, 409);   // อนุมัติแล้วย้อนเป็นไม่ผ่านไม่ได้
   assert.equal((await call('tech', 'POST', url, { status: 'paid', photos: [JPEG] })).code, 403);
   assert.equal((await call('lead', 'POST', url, { status: 'paid', photos: Array(4).fill(JPEG) })).body.error, 'invalid_photo');
   const r = await call('lead', 'POST', url, { status: 'paid', photos: [JPEG, JPEG] });

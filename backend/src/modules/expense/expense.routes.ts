@@ -92,7 +92,8 @@ export async function expenseRoutes(req: http.IncomingMessage, res: http.ServerR
   if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
   const b = await readJson(req, 4_000_000), status = String(b.status ?? ''), note = String(b.note ?? '').trim().slice(0, 300);
   if (!STATUSES.includes(status)) return send(res, 400, { error: 'invalid_status' });
-  if (status === 'rejected' && !note) return send(res, 400, { error: 'invalid_text' });   // ปฏิเสธต้องบอกเหตุผล
+  if (status === 'rejected' && !note) return send(res, 400, { error: 'invalid_text' });
+  if (x.status !== (status === 'paid' ? 'approved' : 'pending')) return send(res, 409, { error: 'invalid_state' });   // อนุมัติ/ปฏิเสธได้จากรออนุมัติ · จ่ายแล้วได้จากอนุมัติแล้วเท่านั้น (กันกดซ้ำ/ย้อนสถานะ)   // ปฏิเสธต้องบอกเหตุผล
   if (x.user_id === me.id && me.role !== 'admin') return send(res, 403, { error: 'forbidden' });   // ห้ามอนุมัติใบเบิกของตัวเอง (ยกเว้นผู้ดูแล)
   const slips = status === 'paid' ? parsePhotos(b.photos, PAY_MAX_PHOTOS) : [];   // สลิปโอนเงินแนบได้เฉพาะตอนจ่ายแล้ว
   if (!slips) return send(res, 400, { error: 'invalid_photo' });
