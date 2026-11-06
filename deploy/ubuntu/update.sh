@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# อัปเดตเว็บบนเซิร์ฟเวอร์เป็นโค้ดล่าสุด: sudo bash /opt/guru/deploy/ubuntu/update.sh
+# อัปเดตเว็บบนเซิร์ฟเวอร์เป็นโค้ดล่าสุด: sudo bash /opt/guru-service/deploy/ubuntu/update.sh
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "ต้องรันด้วย sudo"; exit 1; }
-cd /opt/guru
+APP_DIR=${APP_DIR:-/opt/guru-service}; cd "$APP_DIR"
 /usr/local/bin/guru-backup                       # สำรองก่อนทุกครั้ง
 sudo -u guru git pull --ff-only
 sudo -u guru bash -c 'cd backend && npm ci --omit=dev'

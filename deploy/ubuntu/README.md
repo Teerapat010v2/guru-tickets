@@ -10,8 +10,8 @@
    sudo SITE=<IP-หรือชื่อเครื่อง> REPO_URL=https://<token>@github.com/GuruITGit/helpdesk.git bash setup.sh
    ```
 
-   ถ้ายังไม่มีไฟล์ `setup.sh` บนเครื่อง ให้ก๊อปโฟลเดอร์ `deploy/ubuntu` ขึ้นไป (`scp -r deploy/ubuntu user@เซิร์ฟเวอร์:~/`) · repo เป็น private จึงต้องใช้ token ของ GitHub (read-only) หรือก๊อปทั้งโปรเจกต์ไปไว้ที่ `/opt/guru` เอง
-2. **เติมค่า SMTP / LINE** ใน `/opt/guru/backend/.env` (ค่าเดียวกับใน Render → Environment) แล้ว `sudo systemctl restart guru-api`
+   ถ้ายังไม่มีไฟล์ `setup.sh` บนเครื่อง ให้ก๊อปโฟลเดอร์ `deploy/ubuntu` ขึ้นไป (`scp -r deploy/ubuntu user@เซิร์ฟเวอร์:~/`) · repo เป็น private จึงต้องใช้ token ของ GitHub (read-only) หรือก๊อปทั้งโปรเจกต์ไปไว้ที่ `/opt/guru-service` เอง
+2. **เติมค่า SMTP / LINE** ใน `/opt/guru-service/backend/.env` (ค่าเดียวกับใน Render → Environment) แล้ว `sudo systemctl restart guru-api`
 3. **ติดตั้งใบรับรอง** บนอุปกรณ์ผู้ใช้ (ข้อ "HTTPS ใน LAN" ด้านล่าง) แล้วเปิด `https://<SITE>` ทดสอบ
 4. **วันย้ายจริง** (ก่อนย้ายให้แจ้งทุกคนหยุดใช้ชั่วคราว ไม่งั้นข้อมูลที่ทำหลัง dump จะหาย)
    - ดึงข้อมูลเดิม: `bash export-from-supabase.sh '<ลิงก์ Supabase บัญชี postgres>'` (พิมพ์ลิงก์เองในเครื่อง ไม่ต้องส่งให้ใคร)
@@ -21,9 +21,9 @@
 ## หลังย้าย
 
 - สำรอง: อัตโนมัติ 02:30 ทุกวันที่ `/var/backups/guru` (เก็บ 14 วัน) · สำรองมือ `sudo guru-backup` · **ควรก๊อปไฟล์ไปเครื่องอื่นด้วย** เพราะเครื่องเดียวพังคือข้อมูลหาย
-- อัปเดตโค้ด: `sudo bash /opt/guru/deploy/ubuntu/update.sh` (สำรอง → ดึงโค้ด → migration → build → restart)
+- อัปเดตโค้ด: `sudo bash /opt/guru-service/deploy/ubuntu/update.sh` (สำรอง → ดึงโค้ด → migration → build → restart)
 - ดูสถานะ/ล็อก: `systemctl status guru-api guru-web caddy` · `journalctl -u guru-api -f`
-- สร้าง/รีเซ็ตผู้ใช้: `cd /opt/guru/backend && sudo -u guru node --env-file=.env scripts/create-user.ts` (และ `set-password.ts`)
+- สร้าง/รีเซ็ตผู้ใช้: `cd /opt/guru-service/backend && sudo -u guru node --env-file=.env scripts/create-user.ts` (และ `set-password.ts`)
 - migration ใหม่ในอนาคต: `update.sh` รันให้เอง (ไม่ต้องใช้ migrate.cmd)
 
 ## HTTPS ใน LAN (ไม่มีโดเมน)

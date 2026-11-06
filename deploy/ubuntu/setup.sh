@@ -5,14 +5,15 @@
 #   sudo SITE=192.168.1.50 REPO_URL=https://<token>@github.com/GuruITGit/helpdesk.git bash setup.sh
 #
 # ตัวแปร:  SITE      ที่อยู่ที่ผู้ใช้เปิดเว็บ (IP / ชื่อเครื่องใน LAN / โดเมน) — ถ้าไม่ใส่ใช้ IP แรกของเครื่อง
-#          REPO_URL  ที่ clone โค้ด (ถ้าก๊อปโฟลเดอร์มาไว้ที่ /opt/guru เองแล้ว ไม่ต้องใส่)
+#          REPO_URL  ที่ clone โค้ด (ถ้าก๊อปโฟลเดอร์มาไว้ที่ $APP_DIR เองแล้ว ไม่ต้องใส่)
 #          BRANCH    ค่าเริ่มต้น main
+#          APP_DIR   โฟลเดอร์ติดตั้ง ค่าเริ่มต้น /opt/guru-service
 #          DUMP      ไฟล์ .dump จาก export-from-supabase.sh — ใส่แล้วจะกู้ข้อมูลเดิมทั้งหมด (ใช้ตอนฐานยังว่างเท่านั้น)
 #          PUBLIC_TLS=1  ใช้โดเมนจริงที่ชี้มาที่เซิร์ฟเวอร์ (Let's Encrypt) แทนใบรับรองภายใน
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "ต้องรันด้วย sudo/root"; exit 1; }
 
-APP_DIR=/opt/guru; APP_USER=guru; BRANCH=${BRANCH:-main}
+APP_DIR=${APP_DIR:-/opt/guru-service}; APP_USER=guru; BRANCH=${BRANCH:-main}
 SITE=${SITE:-$(hostname -I | awk '{print $1}')}
 [ -n "$SITE" ] || { echo "หา IP ของเครื่องไม่เจอ — ใส่ SITE=... เอง"; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
