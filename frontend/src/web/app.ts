@@ -3220,6 +3220,7 @@ function renderCustomers() {
 }
 /* ตารางงาน MA ประจำเดือน (หัวหน้าทีม/ผู้ดูแล): ตั้งวันที่ของเดือน ผู้รับผิดชอบ แล้ว server สร้างงานให้เองทุกเดือน — เดือนที่ไม่มีวันนั้นใช้วันสุดท้ายของเดือน */
 let maSchedules = [], maErr = '', maLoaded = false;
+let maCust: string[] = [];   // บริษัทที่ช่างรับผิดชอบงาน MA (server คำนวณ ใช้กติกาเดียวกับสิทธิ์แก้อุปกรณ์)
 let maDue = [];   // ตาราง MA ที่ช่างคนนี้ประจำ (ช่างเท่านั้น): เดือนนี้ไปแล้วหรือยัง
 let mqDayPick = null, mqFromPick = '09:00', mqToPick = '17:00';   // ค่าที่เลือกในฟอร์ม MA ประจำ — คงไว้ตอนหน้าวาดใหม่ (ไม่งั้นกลับไปเป็นค่าเริ่มต้น)
 async function loadMaSchedules() { try { maSchedules = await api('/ma-schedules'); maErr = ''; maLoaded = true; } catch (e) { maSchedules = []; maErr = e.message; } }
