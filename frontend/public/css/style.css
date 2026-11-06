@@ -1790,3 +1790,14 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .tool-r .tr-m{min-width:0;flex:1}
 .tool-r .tr-m b,.tool-r .tr-m small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 .tool-r .btn{flex:none;text-decoration:none}
+
+/* หน้า "ฉัน": จอกว้างแบ่งเป็น 2 คอลัมน์ จอแคบเรียงต่อกันเหมือนเดิม */
+.me-col{display:contents}
+@media (min-width:1100px){
+  .me-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start;margin-top:16px}
+  .me-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .me-col>.sgroup{margin:0;max-width:none}
+  .me-col>.sec-h:first-child{margin-top:0}
+  .me-col>*{margin-top:0}
+  .me-card+.me-grid{margin-top:16px}
+}
