@@ -76,6 +76,14 @@ grant usage, select on all sequences in schema public to guru_app;
 alter default privileges in schema public grant select, insert, update, delete on tables to guru_app;
 alter default privileges in schema public grant usage, select on sequences to guru_app;
 SQL
+# ข้อมูลที่กู้จาก Supabase อาจเปิด Row Level Security ไว้โดยไม่มี policy → guru_app มองไม่เห็นแถวเลย · โปรเจกต์นี้ตั้งใจปิด RLS ทุกตาราง (สิทธิ์ตรวจที่ backend) จึงปิดทั้งหมดที่เปิดอยู่
+sudo -u postgres psql -v ON_ERROR_STOP=1 -q -d guru_desk <<'SQL'
+do $$ declare t text; begin
+  for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity loop
+    execute format('alter table public.%I disable row level security', t);
+  end loop;
+end $$;
+SQL
 
 echo "== 4/7 ไฟล์ตั้งค่า backend/.env"
 if [ ! -f "$ENV_FILE" ]; then
