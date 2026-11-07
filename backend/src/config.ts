@@ -3,6 +3,7 @@ export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const ROLES = ['admin', 'team_leader', 'technician', 'customer'];
 export const CATEGORIES = ['printer', 'network', 'account', 'install', 'repair', 'cctv', 'other'];
 export const PRIORITIES = ['urgent', 'high', 'medium', 'low'];
+export const OT_RATE = 400;   // ค่า OT ต่อครั้ง (บาท)
 export const COOKIE = 'gd_session';
 export const SESSION_HOURS = 12;
 export const LOCK_MS = 15 * 60000;

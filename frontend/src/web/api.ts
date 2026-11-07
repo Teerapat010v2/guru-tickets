@@ -15,7 +15,7 @@ const API_ERR = {
   company_removed: 'บริษัทของคุณถูกลบออกจากระบบ — ติดต่อ Guru IT Solution', company_trashed: 'กู้คืนบริษัทของงานนี้ก่อน แล้วค่อยกู้คืนงาน',
   invalid_amount: 'จำนวนเงินไม่ถูกต้อง', need_photo: 'ต้องแนบรูปสลิปเป็นหลักฐาน', invalid_ticket: 'งานที่เลือกไม่ถูกต้อง', invalid_status: 'สถานะไม่ถูกต้อง',
   not_trashed: 'รายการนี้ไม่ได้อยู่ในถังขยะ', already_trashed: 'บริษัทนี้อยู่ในถังขยะแล้ว', confirm_mismatch: 'พิมพ์ชื่อไม่ตรง ลบไม่สำเร็จ',
-  invalid_assignee: 'เลือกช่างที่มอบหมายไม่ได้',
+  invalid_assignee: 'เลือกช่างที่มอบหมายไม่ได้', duplicate: 'บันทึก OT ของวันและงานนี้ไว้แล้ว',
   invalid_text: 'ข้อความว่างหรือยาวเกินกำหนด',
   invalid_hours: 'จำนวนชั่วโมงไม่ถูกต้อง (0–999)',
   invalid_name: 'กรุณากรอกชื่อ (ไม่เกิน 100 ตัว)',

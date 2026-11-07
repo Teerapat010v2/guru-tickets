@@ -1178,12 +1178,13 @@ function setPayMonth(delta) {
   renderAll(); if (sheetStack.length) renderSheet();
 }
 function techMonthCard(id) {
-  const ym = payYm || curYm(), m = techMonth(id, ym), [y, mo] = ym.split('-'), label = new Date(+y, +mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' });
+  ensureOts();
+  const ym = payYm || curYm(), m = techMonth(id, ym), ot = otsYm === ym ? otOf(id) : { n: 0, amt: 0 }, [y, mo] = ym.split('-'), label = new Date(+y, +mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' });
   const jobs = m.jobs.slice().sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)).map(t => {
     const fee = t.mode !== 'remote' ? (customers[t.customer]?.onsiteFee || 0) : 0;
     return `<button class="paylist" onclick="openTicket('${t.id}')"><span><b>${esc(t.subject)}</b><small>${new Date(t.report.at).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })} · ${esc(custName(t.customer))}</small></span><span class="paynum">${fee ? num(fee) + ' ฿' : '–'}${t.report.km ? `<small>${num(t.report.km)} กม.</small>` : ''}</span></button>`; }).join('');
   return `<div class="card paycard"><div class="paynav"><button class="ibtn" onclick="setPayMonth(-1)" aria-label="เดือนก่อน">${ic('back', 20, 2)}</button><b>${label}</b><button class="ibtn" onclick="setPayMonth(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 20, 2)}</button></div>
-    <div class="paysum"><div><b>${m.jobs.length}</b><span>งาน</span></div><div><b>${num(m.fee)}</b><span>บาท</span></div><div><b>${num(m.km)}</b><span>กม.</span></div></div>
+    <div class="paysum"><div><b>${m.jobs.length}</b><span>งาน</span></div><div><b>${num(m.fee)}</b><span>บาท</span></div><div><b>${num(m.km)}</b><span>กม.</span></div><div><b>${num(ot.amt)}</b><span>OT บาท (${ot.n})</span></div></div>
     ${jobs ? `<div class="paylist-box">${jobs}</div>` : '<p class="hint" style="margin:8px 0 0;text-align:center">ไม่มีงานที่ออกใบรายงานในเดือนนี้</p>'}
     <p class="hint" style="margin:8px 0 0">เบี้ยเลี้ยงนับเฉพาะงานที่ไปหน้างานและออกใบรายงานแล้ว ตามค่า On-site ของแต่ละบริษัท</p></div>`;
 }
@@ -1647,6 +1648,7 @@ function renderMe() {
     <button class="btn soft sm" onclick="openProfile()" aria-label="แก้ไขข้อมูลของฉัน" title="แก้ไขข้อมูลของฉัน">${ic('pen', 16, 2)}<span class="lbl">แก้ไขข้อมูลของฉัน</span></button></div>
   <div class="me-grid"><div class="me-col">
   ${u.role === 'technician' ? `<h4 class="sec-h">ยอดเงินและระยะทางของฉัน</h4>${techMonthCard(u.id)}` : ''}
+  ${u.role === 'technician' ? otCard() : ''}
   ${u.role === 'technician' ? claimCard() : ''}
   ${u.role !== 'technician' ? `  <div class="sgroup">
     ${['technician', 'team_leader'].includes(u.role) ? row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`) : ''}
@@ -3159,26 +3161,87 @@ function downloadClaimsCsv() {
   const csv = '\uFEFF' + [head, ...clData.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).map(c => [weekStartOf(c.date), c.date, nameOf(c.user), CLAIM_KIND[c.kind], c.amount, CLAIM_ST[c.status], c.photos.length, c.ticketId || '', c.note, c.decidedBy ? nameOf(c.decidedBy) : '', c.decisionNote])].map(rw => rw.map(csvCell).join(',')).join('\r\n');
   saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `claims-${f}_${t}.csv`);
 }
+/* ---------- OT ของช่าง: ครั้งละ 400 บาท (ยอดตั้งที่ server) · ช่างบันทึกเองจากหน้า "ฉัน" · หัวหน้าทีม/ผู้ดูแลเห็นของช่างทุกคนในหน้าสรุปผล → เบี้ยเลี้ยงช่าง · เดือนเดียวกับ payYm ---------- */
+let ots: any[] = [], otsYm = '', otsUser = '', otBusy = false, otRate = 400;
+async function ensureOts(force = false) {
+  const u = currentUser; if (!u || !isStaff(u)) return;
+  const ym = payYm || curYm();
+  if (otsUser !== u.id) { otsUser = u.id; ots = []; otsYm = ''; }
+  if (!force && (otsYm === ym || otBusy)) return;
+  otBusy = true;
+  try { const d = await api(`/overtime?ym=${ym}`); ots = d.items; otRate = d.rate; }
+  catch { ots = []; }   // ยังไม่ได้รัน migration 023 → แสดงว่าง
+  finally { otBusy = false; otsYm = ym; }
+  renderAll(); if (sheetStack.length) renderSheet();
+}
+const otOf = (uid: string) => { const l = ots.filter(o => o.user === uid); return { n: l.length, amt: l.reduce((a, o) => a + o.amount, 0) }; };
+const otDay = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
+function otCard() {
+  ensureOts();
+  const me = currentUser, mine = ots.filter(o => o.user === me.id), s = otOf(me.id);
+  const rows = mine.map(o => `<div class="paylist"><span><b>${otDay(o.date)}${o.ticketId ? ' · ' + esc(o.subject || o.ticketId) : ''}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><span class="paynum">${num(o.amount)} ฿${Date.now() - new Date(o.at).getTime() < 86400000 ? `<small><button class="btn link sm" onclick="deleteOt('${o.id}')">ลบ</button></small>` : ''}</span></div>`).join('');
+  return `<h4 class="sec-h">OT (฿${num(otRate)} ต่อครั้ง)</h4><div class="card paycard">
+    <button class="btn primary block" onclick="openOtForm()">${ic('clock', 18, 2)}บันทึก OT</button>
+    <div class="paysum"><div><b>${s.n}</b><span>ครั้ง (เดือนที่เลือก)</span></div><div><b>${num(s.amt)}</b><span>บาท</span></div></div>
+    ${rows ? `<div class="paylist-box">${rows}</div>` : '<p class="hint" style="margin:8px 0 0;text-align:center">ยังไม่มี OT ในเดือนนี้</p>'}
+    <p class="hint" style="margin:8px 0 0">บันทึกได้วันละ 1 ครั้งต่องาน ย้อนหลังไม่เกิน 60 วัน · หัวหน้าทีมและผู้ดูแลเห็นรายการและยอดของทุกคน · ลบเองได้ภายใน 24 ชั่วโมงหลังบันทึก</p></div>`;
+}
+function openOtForm(ticketId = '') {
+  const u = currentUser; if (u.role !== 'technician') return;
+  const mine = visibleTickets(u).filter(t => techsOf(t).includes(u.id) || t.report?.by === u.id).sort((a, b) => +new Date(b.history[0].at) - +new Date(a.history[0].at)).slice(0, 40), today = new Date().toLocaleDateString('sv');
+  openModal(`<div class="mh"><h3>บันทึก OT</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0">ได้ครั้งละ ${num(otRate)} บาท</p>
+    <label class="fl">วันที่ทำ OT <em>*</em><input id="otDate" type="date" value="${today}" max="${today}"></label>
+    <label class="fl">งานที่เกี่ยวข้อง (ไม่ผูกก็ได้)<select id="otTicket"><option value="">— ไม่ผูกกับงาน —</option>${mine.map(t => `<option value="${t.id}" ${t.id === ticketId ? 'selected' : ''}>${t.id} · ${esc(t.subject.slice(0, 40))} · ${esc(custName(t.customer))}</option>`).join('')}</select></label>
+    <label class="fl">หมายเหตุ<input id="otNote" maxlength="300" placeholder="เช่น แก้ระบบหลังเลิกงานถึง 21:00"></label>
+    <div class="err" id="otErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="otGo" onclick="submitOt()">บันทึก OT</button></div>`);
+}
+async function submitOt() {
+  const date = $('otDate').value; if (!date) { $('otErr').textContent = 'เลือกวันที่'; return; }
+  $('otGo').setAttribute('disabled', '');
+  const d = await call('/overtime', { date, ticketId: $('otTicket').value, note: $('otNote').value.trim() }, 'otErr');
+  if (!d) { $('otGo')?.removeAttribute('disabled'); return; }
+  closeModal(); toast(`บันทึก OT แล้ว +${num(d.amount)} บาท`);
+  payYm = date.slice(0, 7) > curYm() ? curYm() : date.slice(0, 7);
+  ensureOts(true);
+}
+function deleteOt(id) {
+  confirmDo('ลบ OT นี้?', 'รายการ OT และยอดเงินจะถูกลบ', async () => {
+    if (!await call(`/overtime/${id}/delete`, {}, 'cfErr')) return;
+    closeModal(); toast('ลบ OT แล้ว'); ensureOts(true);
+  });
+}
+/* รายการ OT ของทีม (หัวหน้าทีม/ผู้ดูแล): ใครทำวันไหน งานอะไร เท่าไร */
+function otTeamList() {
+  const list = ots.slice().sort((a, b) => b.date.localeCompare(a.date) || nameOf(a.user).localeCompare(nameOf(b.user), 'th'));
+  return `<h4 class="sec-h" style="margin:16px 0 6px">OT ของทีม (฿${num(otRate)} ต่อครั้ง)</h4>` + (list.length
+    ? `<div class="tblwrap"><table class="matrix"><thead><tr><th>วันที่</th><th>ช่าง</th><th>งาน</th><th>หมายเหตุ</th><th>บาท</th>${currentUser.role === 'admin' ? '<th></th>' : ''}</tr></thead><tbody>
+    ${list.map(o => `<tr><td>${otDay(o.date)}</td><td><button class="btn link sm" onclick="openTech('${o.user}')">${esc(nameOf(o.user))}</button></td><td>${o.ticketId ? `<button class="btn link sm" onclick="openTicket('${o.ticketId}')">${esc((o.subject || o.ticketId).slice(0, 30))}</button>` : '–'}</td><td>${esc(o.note || '')}</td><td><b>${num(o.amount)}</b></td>${currentUser.role === 'admin' ? `<td><button class="btn link sm" onclick="deleteOt('${o.id}')">ลบ</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`
+    : '<p class="hint" style="margin:8px 0;text-align:center">ไม่มี OT ในเดือนนี้</p>');
+}
 /* สรุปเบี้ยเลี้ยงช่างรายเดือน (หัวหน้าทีม/ผู้ดูแล): ช่างทุกคนที่มีงานออกใบรายงานในเดือนนั้น · ส่งออก CSV (UTF-8 มี BOM เปิดใน Excel ภาษาไทยได้) ใช้ทำเงินเดือน */
-const payIds = ym => { const ids = new Set<string>(); tickets.filter(t => t.report && ymOf(t.report.at) === ym).forEach(t => (techsOf(t).length ? techsOf(t) : [t.report.by]).forEach(x => x && ids.add(x))); return [...ids]; };
-const payRows = ym => payIds(ym).map(id => ({ id, name: nameOf(id), ...techMonth(id, ym) })).sort((a, b) => b.fee - a.fee || a.name.localeCompare(b.name, 'th'));
+const payIds = ym => { const ids = new Set<string>(); tickets.filter(t => t.report && ymOf(t.report.at) === ym).forEach(t => (techsOf(t).length ? techsOf(t) : [t.report.by]).forEach(x => x && ids.add(x))); if (otsYm === ym) ots.forEach(o => ids.add(o.user)); return [...ids]; };
+const payRows = ym => payIds(ym).map(id => ({ id, name: nameOf(id), ...techMonth(id, ym), ot: otsYm === ym ? otOf(id) : { n: 0, amt: 0 } })).sort((a, b) => b.fee + b.ot.amt - (a.fee + a.ot.amt) || a.name.localeCompare(b.name, 'th'));
 const csvCell = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
 function downloadPayCsv(detail) {
-  const ym = payYm || curYm(), head = detail ? ['วันที่', 'เลขงาน', 'บริษัท', 'ช่าง', 'ประเภท', 'ไปหน้างาน', 'เบี้ยเลี้ยง(บาท)', 'ระยะทาง(กม.)'] : ['ช่าง', 'จำนวนงาน', 'ไปหน้างาน(ครั้ง)', 'เบี้ยเลี้ยง(บาท)', 'ระยะทาง(กม.)', 'ใบเบิกที่อนุมัติ/จ่ายแล้ว(บาท)'];
+  const ym = payYm || curYm(), head = detail ? ['วันที่', 'เลขงาน', 'บริษัท', 'ช่าง', 'ประเภท', 'ไปหน้างาน', 'เบี้ยเลี้ยง(บาท)', 'ระยะทาง(กม.)'] : ['ช่าง', 'จำนวนงาน', 'ไปหน้างาน(ครั้ง)', 'เบี้ยเลี้ยง(บาท)', 'OT(ครั้ง)', 'OT(บาท)', 'ระยะทาง(กม.)', 'ใบเบิกที่อนุมัติ/จ่ายแล้ว(บาท)'];
   const rows = detail
-    ? payRows(ym).flatMap(x => x.jobs.map(t => [new Date(t.report.at).toLocaleDateString('sv'), t.id, custName(t.customer), x.name, isMAJob(t) ? 'MA' : 'แจ้งเหตุ', t.mode === 'remote' ? 'ไม่ใช่ (รีโมท)' : 'ใช่', t.mode !== 'remote' ? (customers[t.customer]?.onsiteFee || 0) : 0, t.report.km || 0]))
-    : payRows(ym).map(x => [x.name, x.jobs.length, x.visits, x.fee, Math.round(x.km * 10) / 10, claimSum(x.id, ['approved', 'paid'])]);
+    ? [...payRows(ym).flatMap(x => x.jobs.map(t => [new Date(t.report.at).toLocaleDateString('sv'), t.id, custName(t.customer), x.name, isMAJob(t) ? 'MA' : 'แจ้งเหตุ', t.mode === 'remote' ? 'ไม่ใช่ (รีโมท)' : 'ใช่', t.mode !== 'remote' ? (customers[t.customer]?.onsiteFee || 0) : 0, t.report.km || 0])),
+      ...(otsYm === ym ? ots.map(o => [o.date, o.ticketId || '', o.ticketId ? custName(tickets.find(t => t.id === o.ticketId)?.customer) : '', nameOf(o.user), 'OT', '', o.amount, '']) : [])]
+    : payRows(ym).map(x => [x.name, x.jobs.length, x.visits, x.fee, x.ot.n, x.ot.amt, Math.round(x.km * 10) / 10, claimSum(x.id, ['approved', 'paid'])]);
   const csv = '\uFEFF' + [head, ...rows].map(rw => rw.map(csvCell).join(',')).join('\r\n');
   saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `allowance-${ym}${detail ? '-detail' : ''}.csv`);
 }
 function payView() {
-  ensureClaims();
+  ensureClaims(); ensureOts();
   const ym = payYm || curYm(), [y, mo] = ym.split('-'), label = new Date(+y, +mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' }), rows = payRows(ym);
-  const tot = rows.reduce((a, x) => ({ jobs: a.jobs + x.jobs.length, fee: a.fee + x.fee, km: a.km + x.km }), { jobs: 0, fee: 0, km: 0 });
+  const tot = rows.reduce((a, x) => ({ jobs: a.jobs + x.jobs.length, fee: a.fee + x.fee, km: a.km + x.km, ot: a.ot + x.ot.amt, otn: a.otn + x.ot.n }), { jobs: 0, fee: 0, km: 0, ot: 0, otn: 0 });
   return `<div class="card paycard"><div class="paynav"><button class="ibtn" onclick="setPayMonth(-1)" aria-label="เดือนก่อน">${ic('back', 20, 2)}</button><b>${label}</b><button class="ibtn" onclick="setPayMonth(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 20, 2)}</button></div>
-    <div class="paysum"><div><b>${tot.jobs}</b><span>งานที่ออกใบรายงาน</span></div><div><b>${num(tot.fee)}</b><span>บาท (รวมทีม)</span></div><div><b>${num(tot.km)}</b><span>กม. (รวมทีม)</span></div></div>
-    <div class="tblwrap" style="margin-top:12px"><table class="matrix"><thead><tr><th>ช่าง</th><th>งาน</th><th>ไปหน้างาน</th><th>เบี้ยเลี้ยง (บาท)</th><th>กม.</th><th>เบิกที่อนุมัติ</th></tr></thead><tbody>
-    ${rows.map(x => `<tr><td><button class="btn link sm" onclick="openTech('${x.id}')">${esc(x.name)}</button></td><td>${x.jobs.length}</td><td>${x.visits}</td><td><b>${num(x.fee)}</b></td><td>${num(x.km)}</td><td>${num(claimSum(x.id, ['approved', 'paid']))}</td></tr>`).join('') || '<tr><td colspan="6" class="hint">ไม่มีงานที่ออกใบรายงานในเดือนนี้</td></tr>'}</tbody></table></div>
+    <div class="paysum"><div><b>${tot.jobs}</b><span>งานที่ออกใบรายงาน</span></div><div><b>${num(tot.fee)}</b><span>บาท (รวมทีม)</span></div><div><b>${num(tot.km)}</b><span>กม. (รวมทีม)</span></div><div><b>${num(tot.ot)}</b><span>OT บาท (${tot.otn} ครั้ง)</span></div></div>
+    <div class="tblwrap" style="margin-top:12px"><table class="matrix"><thead><tr><th>ช่าง</th><th>งาน</th><th>ไปหน้างาน</th><th>เบี้ยเลี้ยง (บาท)</th><th>OT (ครั้ง)</th><th>OT (บาท)</th><th>กม.</th><th>เบิกที่อนุมัติ</th></tr></thead><tbody>
+    ${rows.map(x => `<tr><td><button class="btn link sm" onclick="openTech('${x.id}')">${esc(x.name)}</button></td><td>${x.jobs.length}</td><td>${x.visits}</td><td><b>${num(x.fee)}</b></td><td>${x.ot.n}</td><td><b>${num(x.ot.amt)}</b></td><td>${num(x.km)}</td><td>${num(claimSum(x.id, ['approved', 'paid']))}</td></tr>`).join('') || '<tr><td colspan="8" class="hint">ไม่มีงานหรือ OT ในเดือนนี้</td></tr>'}</tbody></table></div>
+    ${otTeamList()}
     <h4 class="sec-h" style="margin:16px 0 6px">ใบเบิกค่าเดินทางของทีม</h4>${clPanel(true)}
     <div class="row" style="margin-top:12px"><button class="btn sm" onclick="downloadPayCsv(false)">${ic('download', 15, 2)}ส่งออกสรุป (CSV)</button><button class="btn sm" onclick="downloadPayCsv(true)">${ic('download', 15, 2)}ส่งออกรายละเอียดรายงาน (CSV)</button><button class="btn sm" onclick="downloadClaimsCsv()">${ic('download', 15, 2)}ส่งออกใบเบิก (CSV)</button></div>
     <p class="hint" style="margin:8px 0 0">นับตามวันที่ออกใบรายงาน · เบี้ยเลี้ยงเฉพาะงานที่ไปหน้างาน ตามค่า On-site ของแต่ละบริษัท งานที่ไปหลายคนได้เต็มจำนวนทุกคน · กม. ตามที่ช่างกรอกในใบรายงาน</p></div>`;

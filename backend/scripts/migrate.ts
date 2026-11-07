@@ -38,10 +38,10 @@ try {
 
 // ตรวจผลจริงจากฐานข้อมูล ไม่เชื่อแค่ว่าคำสั่งไม่ error
 const need = [['tickets', 'work_mode', '003'], ['reports', 'checklist', '004'], ['ma_schedules', 'day_of_month', '005'], ['users', 'nickname', '006'], ['users', 'line_user_id', '007'],
-  ['reports', 'mailed_at', '008'], ['partners', 'name', '009'], ['assets', 'name', '010'], ['reports', 'km', '011'], ['assets', 'specs', '012'], ['ma_schedules', 'end_time', '013'], ['project_tasks', 'proof', '014'], ['sites', 'map_url', '015'], ['push_subscriptions', 'endpoint', '016'], ['customers', 'onsite_fee', '017'], ['tickets', 'deleted_at', '018'], ['ticket_techs', 'user_id', '019'], ['dm_messages', 'text', '020'], ['expense_claims', 'id', '021']];
+  ['reports', 'mailed_at', '008'], ['partners', 'name', '009'], ['assets', 'name', '010'], ['reports', 'km', '011'], ['assets', 'specs', '012'], ['ma_schedules', 'end_time', '013'], ['project_tasks', 'proof', '014'], ['sites', 'map_url', '015'], ['push_subscriptions', 'endpoint', '016'], ['customers', 'onsite_fee', '017'], ['tickets', 'deleted_at', '018'], ['ticket_techs', 'user_id', '019'], ['dm_messages', 'text', '020'], ['expense_claims', 'id', '021'], ['tools', 'id', '022'], ['overtime_logs', 'id', '023']];
 const { rows } = await client.query('select table_name t, column_name c from information_schema.columns where table_schema = current_schema()');
 const have = new Set(rows.map(r => `${r.t}.${r.c}`));
 const missing = need.filter(([t, c]) => !have.has(`${t}.${c}`));
 await client.end();
 if (missing.length) { console.error('ยังขาด:', missing.map(([t, c, n]) => `${n} ${t}.${c}`).join(', ')); process.exit(1); }
-console.log(`migration 002–021 ครบ (${need.length} จุดตรวจผ่าน)`);
+console.log(`migration 002–023 ครบ (${need.length} จุดตรวจผ่าน)`);
