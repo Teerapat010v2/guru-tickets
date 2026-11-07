@@ -3174,37 +3174,75 @@ async function ensureOts(force = false) {
   finally { otBusy = false; otsYm = ym; }
   renderAll(); if (sheetStack.length) renderSheet();
 }
-const otOf = (uid: string) => { const l = ots.filter(o => o.user === uid); return { n: l.length, amt: l.reduce((a, o) => a + o.amount, 0) }; };
+/* นับเป็นเงินเฉพาะ OT ที่อนุมัติแล้ว (pending = รออนุมัติ · rejected = ไม่ผ่าน) */
+const otOf = (uid: string) => { const l = ots.filter(o => o.user === uid && o.status === 'approved'); return { n: l.length, amt: l.reduce((a, o) => a + o.amount, 0), pend: ots.filter(o => o.user === uid && o.status === 'pending').length }; };
+const OT_ST = { pending: 'รออนุมัติ', approved: 'อนุมัติแล้ว', rejected: 'ไม่ผ่าน' };
+const otTag = o => `<span class="tag ${o.status === 'approved' ? 'ok' : o.status === 'rejected' ? 'no' : ''}">${OT_ST[o.status]}${o.source === 'assigned' ? ' · หัวหน้ามอบหมาย' : ''}</span>`;
 const otDay = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
 function otCard() {
   ensureOts();
   const me = currentUser, mine = ots.filter(o => o.user === me.id), s = otOf(me.id);
-  const rows = mine.map(o => `<div class="paylist"><span><b>${otDay(o.date)}${o.ticketId ? ' · ' + esc(o.subject || o.ticketId) : ''}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><span class="paynum">${num(o.amount)} ฿${Date.now() - new Date(o.at).getTime() < 86400000 ? `<small><button class="btn link sm" onclick="deleteOt('${o.id}')">ลบ</button></small>` : ''}</span></div>`).join('');
+  const rows = mine.map(o => `<div class="paylist"><span><b>${otDay(o.date)}${o.ticketId ? ' · ' + esc(o.subject || o.ticketId) : ''}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}<small>${otTag(o)}${o.status === 'rejected' && o.decisionNote ? ' · ' + esc(o.decisionNote) : ''}</small></span><span class="paynum">${num(o.amount)} ฿${o.status === 'pending' ? `<small><button class="btn link sm" onclick="deleteOt('${o.id}')">ยกเลิกคำขอ</button></small>` : ''}</span></div>`).join('');
   return `<h4 class="sec-h">OT (฿${num(otRate)} ต่อครั้ง)</h4><div class="card paycard">
-    <button class="btn primary block" onclick="openOtForm()">${ic('clock', 18, 2)}บันทึก OT</button>
-    <div class="paysum"><div><b>${s.n}</b><span>ครั้ง (เดือนที่เลือก)</span></div><div><b>${num(s.amt)}</b><span>บาท</span></div></div>
+    <button class="btn primary block" onclick="openOtForm()">${ic('clock', 18, 2)}ขอ OT</button>
+    <div class="paysum"><div><b>${s.n}</b><span>ครั้งที่อนุมัติ</span></div><div><b>${num(s.amt)}</b><span>บาท</span></div><div class="${s.pend ? 'hot' : ''}"><b>${s.pend}</b><span>รออนุมัติ</span></div></div>
     ${rows ? `<div class="paylist-box">${rows}</div>` : '<p class="hint" style="margin:8px 0 0;text-align:center">ยังไม่มี OT ในเดือนนี้</p>'}
-    <p class="hint" style="margin:8px 0 0">บันทึกได้วันละ 1 ครั้งต่องาน ย้อนหลังไม่เกิน 60 วัน · หัวหน้าทีมและผู้ดูแลเห็นรายการและยอดของทุกคน · ลบเองได้ภายใน 24 ชั่วโมงหลังบันทึก</p></div>`;
+    <p class="hint" style="margin:8px 0 0">กดขอ OT แล้วหัวหน้าทีมจะอนุมัติและแจ้งผลให้ · ถ้าหัวหน้ามอบหมายงาน OT ให้ (เช่น เข้าออฟฟิศวันหยุด) จะขึ้นในรายการนี้และนับยอดทันที · ขอได้วันละ 1 ครั้งต่องาน ย้อนหลังไม่เกิน 60 วัน</p></div>`;
 }
 function openOtForm(ticketId = '') {
   const u = currentUser; if (u.role !== 'technician') return;
   const mine = visibleTickets(u).filter(t => techsOf(t).includes(u.id) || t.report?.by === u.id).sort((a, b) => +new Date(b.history[0].at) - +new Date(a.history[0].at)).slice(0, 40), today = new Date().toLocaleDateString('sv');
-  openModal(`<div class="mh"><h3>บันทึก OT</h3>${xbtn()}</div>
-    <p class="hint" style="margin:0">ได้ครั้งละ ${num(otRate)} บาท</p>
+  openModal(`<div class="mh"><h3>ขอ OT</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0">ครั้งละ ${num(otRate)} บาท · ส่งให้หัวหน้าทีมอนุมัติ</p>
     <label class="fl">วันที่ทำ OT <em>*</em><input id="otDate" type="date" value="${today}" max="${today}"></label>
     <label class="fl">งานที่เกี่ยวข้อง (ไม่ผูกก็ได้)<select id="otTicket"><option value="">— ไม่ผูกกับงาน —</option>${mine.map(t => `<option value="${t.id}" ${t.id === ticketId ? 'selected' : ''}>${t.id} · ${esc(t.subject.slice(0, 40))} · ${esc(custName(t.customer))}</option>`).join('')}</select></label>
     <label class="fl">หมายเหตุ<input id="otNote" maxlength="300" placeholder="เช่น แก้ระบบหลังเลิกงานถึง 21:00"></label>
     <div class="err" id="otErr" role="alert"></div>
-    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="otGo" onclick="submitOt()">บันทึก OT</button></div>`);
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="otGo" onclick="submitOt()">ส่งคำขอ OT</button></div>`);
 }
 async function submitOt() {
   const date = $('otDate').value; if (!date) { $('otErr').textContent = 'เลือกวันที่'; return; }
   $('otGo').setAttribute('disabled', '');
   const d = await call('/overtime', { date, ticketId: $('otTicket').value, note: $('otNote').value.trim() }, 'otErr');
   if (!d) { $('otGo')?.removeAttribute('disabled'); return; }
-  closeModal(); toast(`บันทึก OT แล้ว +${num(d.amount)} บาท`);
+  closeModal(); toast('ส่งคำขอ OT แล้ว — รอหัวหน้าทีมอนุมัติ');
   payYm = date.slice(0, 7) > curYm() ? curYm() : date.slice(0, 7);
   ensureOts(true);
+}
+/* หัวหน้าทีม/ผู้ดูแลมอบหมาย OT ให้ช่าง (เช่น เข้าออฟฟิศวันหยุด) · อนุมัติทันที · หัวหน้าทีมเลือกได้เฉพาะช่างในทีมตัวเอง */
+function openOtAssign() {
+  const u = currentUser; if (!isManager(u)) return;
+  const list = techs().filter(t => u.role === 'admin' || (!!u.team && t.team === u.team)), today = new Date().toLocaleDateString('sv');
+  openModal(`<div class="mh"><h3>มอบหมาย OT ให้ช่าง</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0">ครั้งละ ${num(otRate)} บาท · นับยอดทันที และแจ้งช่าง</p>
+    <label class="fl">ช่าง <em>*</em><select id="otaUser"><option value="">— เลือกช่าง —</option>${list.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>
+    <label class="fl">วันที่ทำ OT <em>*</em><input id="otaDate" type="date" value="${today}"></label>
+    <label class="fl">เหตุผล / งานที่ให้ทำ <em>*</em><input id="otaNote" maxlength="300" placeholder="เช่น เข้าออฟฟิศวันหยุด ย้ายเครื่องลูกค้า"></label>
+    <div class="err" id="otErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="otGo" onclick="submitOtAssign()">มอบหมาย OT</button></div>`);
+}
+async function submitOtAssign() {
+  const user = $('otaUser').value, date = $('otaDate').value, note = $('otaNote').value.trim();
+  const err = !user ? 'เลือกช่าง' : !date ? 'เลือกวันที่' : !note ? 'ระบุเหตุผลหรืองานที่ให้ทำ' : '';
+  if (err) { $('otErr').textContent = err; return; }
+  $('otGo').setAttribute('disabled', '');
+  const d = await call('/overtime', { user, date, note }, 'otErr');
+  if (!d) { $('otGo')?.removeAttribute('disabled'); return; }
+  closeModal(); toast(`มอบหมาย OT ให้ ${nameOf(user)} แล้ว`);
+  payYm = date.slice(0, 7) > curYm() ? curYm() : date.slice(0, 7);
+  ensureOts(true);
+}
+async function decideOt(id, status) {
+  if (status === 'approved') { if (await call(`/overtime/${id}/decide`, { status }, '')) { toast('อนุมัติ OT แล้ว'); ensureOts(true); } return; }
+  openModal(`<div class="mh"><h3>ไม่อนุมัติ OT</h3>${xbtn()}</div>
+    <label class="fl">เหตุผล <em>*</em><input id="otRej" maxlength="300" placeholder="เช่น ไม่ตรงกับตารางงานของวันนั้น"></label>
+    <div class="err" id="otErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary danger-btn" onclick="rejectOt('${id}')">ไม่อนุมัติ</button></div>`);
+}
+async function rejectOt(id) {
+  const note = $('otRej').value.trim(); if (!note) { $('otErr').textContent = 'ต้องระบุเหตุผล'; return; }
+  if (!await call(`/overtime/${id}/decide`, { status: 'rejected', note }, 'otErr')) return;
+  closeModal(); toast('ไม่อนุมัติ OT แล้ว'); ensureOts(true);
 }
 function deleteOt(id) {
   confirmDo('ลบ OT นี้?', 'รายการ OT และยอดเงินจะถูกลบ', async () => {
@@ -3214,10 +3252,11 @@ function deleteOt(id) {
 }
 /* รายการ OT ของทีม (หัวหน้าทีม/ผู้ดูแล): ใครทำวันไหน งานอะไร เท่าไร */
 function otTeamList() {
-  const list = ots.slice().sort((a, b) => b.date.localeCompare(a.date) || nameOf(a.user).localeCompare(nameOf(b.user), 'th'));
-  return `<h4 class="sec-h" style="margin:16px 0 6px">OT ของทีม (฿${num(otRate)} ต่อครั้ง)</h4>` + (list.length
-    ? `<div class="tblwrap"><table class="matrix"><thead><tr><th>วันที่</th><th>ช่าง</th><th>งาน</th><th>หมายเหตุ</th><th>บาท</th>${currentUser.role === 'admin' ? '<th></th>' : ''}</tr></thead><tbody>
-    ${list.map(o => `<tr><td>${otDay(o.date)}</td><td><button class="btn link sm" onclick="openTech('${o.user}')">${esc(nameOf(o.user))}</button></td><td>${o.ticketId ? `<button class="btn link sm" onclick="openTicket('${o.ticketId}')">${esc((o.subject || o.ticketId).slice(0, 30))}</button>` : '–'}</td><td>${esc(o.note || '')}</td><td><b>${num(o.amount)}</b></td>${currentUser.role === 'admin' ? `<td><button class="btn link sm" onclick="deleteOt('${o.id}')">ลบ</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`
+  const list = ots.slice().sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || b.date.localeCompare(a.date) || nameOf(a.user).localeCompare(nameOf(b.user), 'th'));
+  const me = currentUser, mayDecide = o => o.status === 'pending' && (me.role === 'admin' || (!!me.team && users[o.user]?.team === me.team));
+  return `<div class="row" style="margin:16px 0 6px;justify-content:space-between;align-items:center"><h4 class="sec-h" style="margin:0">OT ของทีม (฿${num(otRate)} ต่อครั้ง)</h4><button class="btn sm primary" onclick="openOtAssign()">${ic('plus', 15, 2)}มอบหมาย OT ให้ช่าง</button></div>` + (list.length
+    ? `<div class="tblwrap"><table class="matrix"><thead><tr><th>วันที่</th><th>ช่าง</th><th>งาน / เหตุผล</th><th>สถานะ</th><th>บาท</th><th></th></tr></thead><tbody>
+    ${list.map(o => `<tr><td>${otDay(o.date)}</td><td><button class="btn link sm" onclick="openTech('${o.user}')">${esc(nameOf(o.user))}</button></td><td>${o.ticketId ? `<button class="btn link sm" onclick="openTicket('${o.ticketId}')">${esc((o.subject || o.ticketId).slice(0, 30))}</button> ` : ''}${esc(o.note || '')}</td><td>${otTag(o)}${o.status === 'rejected' && o.decisionNote ? `<small> ${esc(o.decisionNote)}</small>` : ''}</td><td><b>${num(o.amount)}</b></td><td>${mayDecide(o) ? `<button class="btn sm primary" onclick="decideOt('${o.id}','approved')">อนุมัติ</button> <button class="btn sm" onclick="decideOt('${o.id}','rejected')">ไม่อนุมัติ</button>` : ''}${me.role === 'admin' ? ` <button class="btn link sm" onclick="deleteOt('${o.id}')">ลบ</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
     : '<p class="hint" style="margin:8px 0;text-align:center">ไม่มี OT ในเดือนนี้</p>');
 }
 /* สรุปเบี้ยเลี้ยงช่างรายเดือน (หัวหน้าทีม/ผู้ดูแล): ช่างทุกคนที่มีงานออกใบรายงานในเดือนนั้น · ส่งออก CSV (UTF-8 มี BOM เปิดใน Excel ภาษาไทยได้) ใช้ทำเงินเดือน */
@@ -3228,7 +3267,7 @@ function downloadPayCsv(detail) {
   const ym = payYm || curYm(), head = detail ? ['วันที่', 'เลขงาน', 'บริษัท', 'ช่าง', 'ประเภท', 'ไปหน้างาน', 'เบี้ยเลี้ยง(บาท)', 'ระยะทาง(กม.)'] : ['ช่าง', 'จำนวนงาน', 'ไปหน้างาน(ครั้ง)', 'เบี้ยเลี้ยง(บาท)', 'OT(ครั้ง)', 'OT(บาท)', 'ระยะทาง(กม.)', 'ใบเบิกที่อนุมัติ/จ่ายแล้ว(บาท)'];
   const rows = detail
     ? [...payRows(ym).flatMap(x => x.jobs.map(t => [new Date(t.report.at).toLocaleDateString('sv'), t.id, custName(t.customer), x.name, isMAJob(t) ? 'MA' : 'แจ้งเหตุ', t.mode === 'remote' ? 'ไม่ใช่ (รีโมท)' : 'ใช่', t.mode !== 'remote' ? (customers[t.customer]?.onsiteFee || 0) : 0, t.report.km || 0])),
-      ...(otsYm === ym ? ots.map(o => [o.date, o.ticketId || '', o.ticketId ? custName(tickets.find(t => t.id === o.ticketId)?.customer) : '', nameOf(o.user), 'OT', '', o.amount, '']) : [])]
+      ...(otsYm === ym ? ots.filter(o => o.status === 'approved').map(o => [o.date, o.ticketId || '', o.ticketId ? custName(tickets.find(t => t.id === o.ticketId)?.customer) : '', nameOf(o.user), 'OT', '', o.amount, '']) : [])]
     : payRows(ym).map(x => [x.name, x.jobs.length, x.visits, x.fee, x.ot.n, x.ot.amt, Math.round(x.km * 10) / 10, claimSum(x.id, ['approved', 'paid'])]);
   const csv = '\uFEFF' + [head, ...rows].map(rw => rw.map(csvCell).join(',')).join('\r\n');
   saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `allowance-${ym}${detail ? '-detail' : ''}.csv`);
