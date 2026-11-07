@@ -59,7 +59,10 @@ if [ "$FRESH" = 1 ] && [ -n "${DUMP:-}" ]; then
   [ -f "$DUMP" ] || { echo "ไม่พบไฟล์ $DUMP"; exit 1; }
   install -m 644 "$DUMP" /tmp/guru-restore.dump
   # --no-owner/--no-privileges: ตัดเจ้าของ/สิทธิ์ของ Supabase ออก แล้วให้สิทธิ์ guru_app ใหม่ด้านล่าง
-  sudo -u postgres pg_restore --no-owner --no-privileges --exit-on-error -d guru_desk /tmp/guru-restore.dump
+  case "$DUMP" in
+    *.sql) sudo -u postgres psql -v ON_ERROR_STOP=1 -q -d guru_desk -f /tmp/guru-restore.dump >/dev/null ;;   # รูปแบบ plain (ใช้เมื่อเวอร์ชัน pg_dump ใหม่กว่า pg_restore ที่เครื่องนี้)
+    *) sudo -u postgres pg_restore --no-owner --no-privileges --exit-on-error -d guru_desk /tmp/guru-restore.dump ;;
+  esac
   rm -f /tmp/guru-restore.dump
 elif [ "$FRESH" = 1 ]; then
   sudo -u postgres psql -v ON_ERROR_STOP=1 -q -d guru_desk -f "$APP_DIR/backend/db/schema.sql"
