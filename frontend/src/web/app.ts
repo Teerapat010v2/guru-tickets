@@ -1640,16 +1640,21 @@ function openCalendar() { openModal(`<div class="mh"><h3>ปฏิทินง�
 /* ปฏิทิน: ดับเบิลคลิกวัน = ฟอร์มสร้างงานเดียวกับปุ่มสร้างงาน (ใส่วันที่ให้แล้ว) */
 function openJobForm(date) { openCreate('', '', date); }
 /* ---------- หน้า "ฉัน": โปรไฟล์ · โหมดสี · ตั้งค่า ---------- */
+let meTab = 'work';   // หน้า ฉัน ของช่าง: งานของฉัน (ยอดเงิน OT ใบเบิก) | ตั้งค่า
+function setMeTab(k) { meTab = k; renderAll(); }
 function renderMe() {
   const u = currentUser;
   const row = (icon, label, fn, sub = '') => `<button class="srow" onclick="${fn}"><i>${ic(icon, 20, 1.8)}</i><span>${label}${sub ? `<small>${sub}</small>` : ''}</span>${ic('right', 16, 2)}</button>`;
   return pageHead('ฉัน')
   + `<div class="me-card">${avatarHtml(u, 76)}<b>${esc(u.name)}</b><small>${ROLE_LABEL[u.role]} · ${u.customer ? esc(custName(u.customer)) : u.team ? teams[u.team] : 'Guru IT Solution'}</small><small>${esc(u.email || '')}</small>
     <button class="btn soft sm" onclick="openProfile()" aria-label="แก้ไขข้อมูลของฉัน" title="แก้ไขข้อมูลของฉัน">${ic('pen', 16, 2)}<span class="lbl">แก้ไขข้อมูลของฉัน</span></button></div>
-  <div class="me-grid"><div class="me-col">
+  ${u.role === 'technician' ? `<div class="tbar me-tabs">${textTabs([['work', 'งานของฉัน'], ['set', 'ตั้งค่า']], meTab, 'setMeTab')}</div>` : ''}
+  <div class="me-grid${u.role === 'technician' ? ' me-tabbed' : ''}" data-tab="${meTab}"><div class="me-col">
+  ${u.role === 'technician' ? '<div data-p="work">' : ''}
   ${u.role === 'technician' ? `<h4 class="sec-h">ยอดเงินและระยะทางของฉัน</h4>${techMonthCard(u.id, false)}` : ''}
   ${u.role === 'technician' ? otCard() : ''}
   ${u.role === 'technician' ? claimCard() : ''}
+  ${u.role === 'technician' ? `<div class="sgroup">${row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`)}${row('clock', 'ประวัติการทำงาน', "goTab('history')", 'แยกตามเดือน')}</div></div>` : ''}
   ${u.role !== 'technician' ? `  <div class="sgroup">
     ${['technician', 'team_leader'].includes(u.role) ? row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`) : ''}
     ${u.role === 'technician' ? row('clock', 'ประวัติการทำงาน', "goTab('history')", 'แยกตามเดือน') : ''}
@@ -1667,10 +1672,8 @@ function renderMe() {
     <div class="theme-pick" role="radiogroup" aria-label="ภาษา">${LANGS.map(([k, l]) => `<button role="radio" aria-checked="${lang === k}" class="${lang === k ? 'on' : ''}" onclick="setLang('${k}')"><span class="sw sw-lang">${k.toUpperCase()}</span>${l}</button>`).join('')}</div>
     <button class="srow" onclick="setDense(${!dense})"><i>${ic(dense ? 'rows' : 'cards', 20, 1.8)}</i><span>มุมมองรายการ<small>${dense ? 'แบบย่อ — แถวเดียว' : 'แบบเต็ม — แสดงรายละเอียด'}</small></span><span class="switch ${dense ? 'on' : ''}" aria-hidden="true"></span></button>
   </div>`, { open: false })}` : ''}
-  </div><div class="me-col">
+  </div><div class="me-col" data-p="set">
   ${u.role === 'technician' ? `  <div class="sgroup">
-    ${['technician', 'team_leader'].includes(u.role) ? row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`) : ''}
-    ${u.role === 'technician' ? row('clock', 'ประวัติการทำงาน', "goTab('history')", 'แยกตามเดือน') : ''}
     ${row('help', 'วิธีใช้งาน', 'openHelp()', 'ขั้นตอนหลักตามบทบาทของคุณ')}
     ${isStaff(u) ? row('tool', 'เครื่องมือ', 'openTools()', 'ลิงก์และไฟล์ไว้ใช้งาน · ส่วนกลางของทีมและส่วนตัว') : ''}
     ${row('note', 'โน้ตส่วนตัว', 'openNotes()', `${store.get(notesKey(), []).length} โน้ต · เห็นเฉพาะคุณ`)}
