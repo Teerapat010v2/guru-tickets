@@ -1177,14 +1177,14 @@ function setPayMonth(delta) {
   payYm = n > curYm() ? curYm() : n;   // ดูอนาคตไม่ได้
   renderAll(); if (sheetStack.length) renderSheet();
 }
-function techMonthCard(id) {
+function techMonthCard(id, showOt = true) {
   ensureOts();
   const ym = payYm || curYm(), m = techMonth(id, ym), ot = otsYm === ym ? otOf(id) : { n: 0, amt: 0 }, [y, mo] = ym.split('-'), label = new Date(+y, +mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' });
   const jobs = m.jobs.slice().sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)).map(t => {
     const fee = t.mode !== 'remote' ? (customers[t.customer]?.onsiteFee || 0) : 0;
     return `<button class="paylist" onclick="openTicket('${t.id}')"><span><b>${esc(t.subject)}</b><small>${new Date(t.report.at).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })} · ${esc(custName(t.customer))}</small></span><span class="paynum">${fee ? num(fee) + ' ฿' : '–'}${t.report.km ? `<small>${num(t.report.km)} กม.</small>` : ''}</span></button>`; }).join('');
   return `<div class="card paycard"><div class="paynav"><button class="ibtn" onclick="setPayMonth(-1)" aria-label="เดือนก่อน">${ic('back', 20, 2)}</button><b>${label}</b><button class="ibtn" onclick="setPayMonth(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 20, 2)}</button></div>
-    <div class="paysum"><div><b>${m.jobs.length}</b><span>งาน</span></div><div><b>${num(m.fee)}</b><span>บาท</span></div><div><b>${num(m.km)}</b><span>กม.</span></div><div><b>${num(ot.amt)}</b><span>OT บาท (${ot.n})</span></div></div>
+    <div class="paysum"><div><b>${m.jobs.length}</b><span>งาน</span></div><div><b>${num(m.fee)}</b><span>บาท</span></div><div><b>${num(m.km)}</b><span>กม.</span></div>${showOt ? `<div><b>${num(ot.amt)}</b><span>OT บาท (${ot.n})</span></div>` : ''}</div>
     ${jobs ? `<div class="paylist-box">${jobs}</div>` : '<p class="hint" style="margin:8px 0 0;text-align:center">ไม่มีงานที่ออกใบรายงานในเดือนนี้</p>'}
     <p class="hint" style="margin:8px 0 0">เบี้ยเลี้ยงนับเฉพาะงานที่ไปหน้างานและออกใบรายงานแล้ว ตามค่า On-site ของแต่ละบริษัท</p></div>`;
 }
@@ -1647,7 +1647,7 @@ function renderMe() {
   + `<div class="me-card">${avatarHtml(u, 76)}<b>${esc(u.name)}</b><small>${ROLE_LABEL[u.role]} · ${u.customer ? esc(custName(u.customer)) : u.team ? teams[u.team] : 'Guru IT Solution'}</small><small>${esc(u.email || '')}</small>
     <button class="btn soft sm" onclick="openProfile()" aria-label="แก้ไขข้อมูลของฉัน" title="แก้ไขข้อมูลของฉัน">${ic('pen', 16, 2)}<span class="lbl">แก้ไขข้อมูลของฉัน</span></button></div>
   <div class="me-grid"><div class="me-col">
-  ${u.role === 'technician' ? `<h4 class="sec-h">ยอดเงินและระยะทางของฉัน</h4>${techMonthCard(u.id)}` : ''}
+  ${u.role === 'technician' ? `<h4 class="sec-h">ยอดเงินและระยะทางของฉัน</h4>${techMonthCard(u.id, false)}` : ''}
   ${u.role === 'technician' ? otCard() : ''}
   ${u.role === 'technician' ? claimCard() : ''}
   ${u.role !== 'technician' ? `  <div class="sgroup">
@@ -3185,9 +3185,9 @@ function otCard() {
   const rows = mine.map(o => `<div class="paylist"><span><b>${otDay(o.date)}${o.ticketId ? ' · ' + esc(o.subject || o.ticketId) : ''}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}<small>${otTag(o)}${o.status === 'rejected' && o.decisionNote ? ' · ' + esc(o.decisionNote) : ''}</small></span><span class="paynum">${num(o.amount)} ฿${o.status === 'pending' ? `<small><button class="btn link sm" onclick="deleteOt('${o.id}')">ยกเลิกคำขอ</button></small>` : ''}</span></div>`).join('');
   return `<h4 class="sec-h">OT (฿${num(otRate)} ต่อครั้ง)</h4><div class="card paycard">
     <button class="btn primary block" onclick="openOtForm()">${ic('clock', 18, 2)}ขอ OT</button>
-    <div class="paysum"><div><b>${s.n}</b><span>ครั้งที่อนุมัติ</span></div><div><b>${num(s.amt)}</b><span>บาท</span></div><div class="${s.pend ? 'hot' : ''}"><b>${s.pend}</b><span>รออนุมัติ</span></div></div>
-    ${rows ? `<div class="paylist-box">${rows}</div>` : '<p class="hint" style="margin:8px 0 0;text-align:center">ยังไม่มี OT ในเดือนนี้</p>'}
-    <p class="hint" style="margin:8px 0 0">กดขอ OT แล้วหัวหน้าทีมจะอนุมัติและแจ้งผลให้ · ถ้าหัวหน้ามอบหมายงาน OT ให้ (เช่น เข้าออฟฟิศวันหยุด) จะขึ้นในรายการนี้และนับยอดทันที · ขอได้วันละ 1 ครั้งต่องาน ย้อนหลังไม่เกิน 60 วัน</p></div>`;
+    <p class="hint" style="margin:10px 0 0;text-align:center"><b>${s.n}</b> ครั้ง · <b>${num(s.amt)}</b> บาท${s.pend ? ` · รออนุมัติ <b>${s.pend}</b>` : ''}</p>
+    ${rows ? `<div class="paylist-box">${rows}</div>` : ''}
+    <p class="hint" style="margin:8px 0 0">หัวหน้าทีมอนุมัติและแจ้งผลให้ · หัวหน้ามอบหมาย OT ให้จะขึ้นที่นี่และนับยอดทันที</p></div>`;
 }
 function openOtForm(ticketId = '') {
   const u = currentUser; if (u.role !== 'technician') return;
