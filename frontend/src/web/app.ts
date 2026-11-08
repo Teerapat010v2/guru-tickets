@@ -640,11 +640,13 @@ function homeLead(u) {
         <div class="lbar"><i style="width:${Math.min(100, n * 25)}%" class="${n >= 3 ? 'hi' : ''}"></i></div></div>`; }).join('')}</div>`, { open: false, count: techs.length }) + '</div>';
 }
 function homeAdmin(u) {
+  ensureOts();   // โหลด OT เดือนนี้ไว้แสดงจำนวนที่รออนุมัติบนทางลัด
   return pageHead('หน้าหลัก', `ผู้ดูแลระบบ · ${u.name}`)
   + '<div class="hm-main">' + tiles([
       { icon: 'team', label: 'ผู้ใช้และสิทธิ์', sub: `${Object.values<any>(users).filter(x => !x.removed).length} คน`, fn: "goTab('users')" },
       { icon: 'building', label: 'ลูกค้า', sub: `${allSites().length} สถานที่`, fn: "goTab('partners')" },
       { icon: 'devices', label: 'อุปกรณ์ลูกค้า', sub: `${assets.length} เครื่อง`, fn: 'openDevices()' },
+      { icon: 'clock', label: 'อนุมัติ OT', sub: otPendingTotal() ? `รออนุมัติ ${otPendingTotal()}` : 'ไม่มีรอ', badge: otPendingTotal() || '', fn: "rpt.view='ot';goTab('reports')" },
       { icon: 'chart', label: 'รายงาน', fn: "rpt.view='summary';goTab('reports')" }]) + workSection(u) + '</div><div class="hm-side">'
   + fold('a-plan', 'ปฏิทินงาน', calHtml(plannedTickets(u)), { count: plannedTickets(u).length, open: true })
   + maMonthFold('a-ma')
@@ -1718,6 +1720,7 @@ function renderMe() {
     ${canSeeMissions(u) ? row('pin', 'ติดตามช่างภาคสนาม', "goTab('mission')") : ''}
     ${row('building', 'บริษัทลูกค้าและสถานที่', "goTab('partners')")}
     ${row('chart', 'สรุปผล', "rpt.view='summary';goTab('reports')")}
+    ${row('clock', 'อนุมัติ OT', "rpt.view='ot';goTab('reports')")}
     ${row('shield', 'บันทึกตรวจสอบ', "rpt.view='audit';goTab('reports')")}
     ${row('trash', 'ถังขยะ', 'openTrash()', 'กู้คืนบริษัทและงานที่ลบ · ลบถาวรเองใน 30 วัน')}</div>` : ''}
   <div class="sgroup"><h4>บัญชี</h4>${row('lock', 'เปลี่ยนรหัสผ่าน', 'openPassword()')}${row('logout', 'ออกจากระบบ', 'logout()')}</div>
@@ -3366,6 +3369,37 @@ function downloadPayCsv(detail) {
   const csv = '\uFEFF' + [head, ...rows].map(rw => rw.map(csvCell).join(',')).join('\r\n');
   saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `allowance-${ym}${detail ? '-detail' : ''}.csv`);
 }
+/* หน้า อนุมัติ OT (แอดมิน/หัวหน้าทีม): คำขอที่รออยู่ขึ้นก่อน อนุมัติ/ไม่อนุมัติได้ทีละรายการหรืออนุมัติทั้งหมด · แอดมินอนุมัติได้ทุกทีม หัวหน้าทีมเฉพาะช่างในทีมตัวเอง */
+const otMayDecide = o => { const me = currentUser; return o.status === 'pending' && (me.role === 'admin' || (!!me.team && users[o.user]?.team === me.team)); };
+const otPendingTotal = () => ots.filter(otMayDecide).length;
+function approveAllOt() {
+  const list = ots.filter(otMayDecide); if (!list.length) return;
+  const tot = list.reduce((a, o) => a + o.amount, 0);
+  confirmDo('อนุมัติ OT ทั้งหมด?', `${list.length} รายการ รวม ${num(tot)} บาท — ช่างแต่ละคนจะได้รับการแจ้งเตือน`, async () => {
+    let ok = 0;
+    for (const o of list) if (await call(`/overtime/${o.id}/decide`, { status: 'approved' }, 'cfErr')) ok++; else break;
+    closeModal(); toast(ok === list.length ? `อนุมัติ OT ${ok} รายการแล้ว` : `อนุมัติได้ ${ok} จาก ${list.length} รายการ`); ensureOts(true);
+  }, undefined, 'อนุมัติทั้งหมด');
+}
+function otView() {
+  ensureOts();
+  const ym = payYm || curYm(), [y, mo] = ym.split('-'), label = new Date(+y, +mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' });
+  const pend = ots.filter(o => o.status === 'pending').sort((a, b) => a.date.localeCompare(b.date) || nameOf(a.user).localeCompare(nameOf(b.user), 'th'));
+  const done = ots.filter(o => o.status !== 'pending').sort((a, b) => b.date.localeCompare(a.date));
+  const sum = (st: string) => ots.filter(o => o.status === st).reduce((a, o) => a + o.amount, 0);
+  const card = (o, act) => `<div class="ot-card"><div class="ot-top"><button class="btn link sm" onclick="openTech('${o.user}')"><b>${esc(nameOf(o.user))}</b></button><span class="ot-amt">${num(o.amount)} ฿</span></div>
+    <div class="ot-meta">${isoToDmy(o.date)}${o.ticketId ? ` · <button class="btn link sm" onclick="openTicket('${o.ticketId}')">${esc((o.subject || o.ticketId).slice(0, 40))}</button>` : ''}${o.source === 'assigned' ? ' · หัวหน้ามอบหมาย' : ''}</div>
+    ${o.note ? `<div class="ot-note">${esc(o.note)}</div>` : ''}
+    ${act ? `<div class="row end" style="margin-top:8px"><button class="btn sm" onclick="decideOt('${o.id}','rejected')">ไม่อนุมัติ</button><button class="btn sm primary" onclick="decideOt('${o.id}','approved')">อนุมัติ</button></div>`
+      : `<div class="ot-meta">${otTag(o)}${o.decidedBy ? ' · โดย ' + esc(nameOf(o.decidedBy)) : ''}${o.status === 'rejected' && o.decisionNote ? ' · ' + esc(o.decisionNote) : ''}</div>`}</div>`;
+  return `<div class="card paycard"><div class="paynav"><button class="ibtn" onclick="setPayMonth(-1)" aria-label="เดือนก่อน">${ic('back', 20, 2)}</button><b>${label}</b><button class="ibtn" onclick="setPayMonth(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 20, 2)}</button></div>
+    <div class="paysum"><div class="${pend.length ? 'hot' : ''}"><b>${pend.length}</b><span>รออนุมัติ</span></div><div><b>${num(sum('approved'))}</b><span>อนุมัติแล้ว ฿</span></div><div><b>${ots.filter(o => o.status === 'rejected').length}</b><span>ไม่ผ่าน</span></div><div><b>${num(otRate)}</b><span>฿ ต่อครั้ง</span></div></div></div>
+    <div class="row" style="margin:16px 0 6px;justify-content:space-between;align-items:center"><h4 class="sec-h" style="margin:0">รออนุมัติ${pend.length ? ` <span class="cnt hot">${pend.length}</span>` : ''}</h4>${ots.some(otMayDecide) ? `<button class="btn sm primary" onclick="approveAllOt()">${ic('check', 15, 2.2)}อนุมัติทั้งหมด</button>` : ''}</div>
+    ${pend.length ? `<div class="ot-list">${pend.map(o => card(o, otMayDecide(o))).join('')}</div>` : '<p class="hint" style="margin:8px 0;text-align:center">ไม่มี OT ที่รออนุมัติในเดือนนี้</p>'}
+    <div class="row" style="margin:18px 0 6px;justify-content:space-between;align-items:center"><h4 class="sec-h" style="margin:0">ผลที่ตัดสินแล้ว</h4><button class="btn sm primary" onclick="openOtAssign()">${ic('plus', 15, 2)}มอบหมาย OT ให้ช่าง</button></div>
+    ${done.length ? `<div class="ot-list">${done.map(o => card(o, false)).join('')}</div>` : '<p class="hint" style="margin:8px 0;text-align:center">ยังไม่มีรายการ</p>'}
+    <p class="hint" style="margin:10px 0 0">ครั้งละ ${num(otRate)} บาท · เมื่ออนุมัติหรือไม่อนุมัติ ช่างจะได้รับการแจ้งเตือนในแอป · ยอดนับเฉพาะรายการที่อนุมัติแล้ว</p>`;
+}
 function payView() {
   ensureClaims(); ensureOts();
   const ym = payYm || curYm(), [y, mo] = ym.split('-'), label = new Date(+y, +mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' }), rows = payRows(ym);
@@ -3381,11 +3415,12 @@ function payView() {
 }
 function renderReports() {
   const u = currentUser;
-  const head = pageHead('สรุปผล',rpt.view === 'audit' ? 'ทุกการกระทำถูกบันทึกและแก้ไขไม่ได้' : rpt.view === 'pay' ? 'ยอดเบี้ยเลี้ยงและระยะทางของช่างรายเดือน' : PERIODS[rpt.period],
+  const head = pageHead('สรุปผล',rpt.view === 'audit' ? 'ทุกการกระทำถูกบันทึกและแก้ไขไม่ได้' : rpt.view === 'pay' ? 'ยอดเบี้ยเลี้ยงและระยะทางของช่างรายเดือน' : rpt.view === 'ot' ? 'อนุมัติ OT ของช่างรายเดือน' : PERIODS[rpt.period],
     rpt.view === 'summary' ? ibtn('print', 'พิมพ์รายงานสรุป', 'openSummaryDoc()') + ibtn('download', 'ดาวน์โหลด CSV', 'downloadCsv()') : '');
-  const tabs = canSeeAudit(u) ? `<div class="tbar">${textTabs([['summary', 'แดชบอร์ด'], ['pay', 'เบี้ยเลี้ยงช่าง'], ['audit', 'บันทึกตรวจสอบ']], rpt.view, 'setRptView')}</div>` : '';
+  const tabs = canSeeAudit(u) ? `<div class="tbar">${textTabs([['summary', 'แดชบอร์ด'], ['pay', 'เบี้ยเลี้ยงช่าง'], ['ot', 'อนุมัติ OT', otPendingTotal() || null], ['audit', 'บันทึกตรวจสอบ']], rpt.view, 'setRptView')}</div>` : '';
   if (rpt.view === 'audit') return head + tabs + auditPanel();
   if (rpt.view === 'pay' && canSeeAudit(u)) return head + tabs + payView();
+  if (rpt.view === 'ot' && canSeeAudit(u)) return head + tabs + otView();
   const rows = reportRows();
   return head + tabs + `
   <div class="rfilter">

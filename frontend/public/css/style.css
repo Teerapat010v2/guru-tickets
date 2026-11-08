@@ -1831,3 +1831,11 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .cf-list{margin:6px 0 4px;padding-left:20px;display:grid;gap:6px;font-size:.9375rem;line-height:1.45}
 .cf-chk{display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:.9375rem;cursor:pointer}
 .cf-chk input{margin-top:3px;width:18px;height:18px;flex:none}
+
+/* หน้า อนุมัติ OT */
+.ot-list{display:grid;gap:8px}
+.ot-card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface)}
+.ot-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.ot-amt{font-weight:600}
+.ot-meta{font-size:.8125rem;color:var(--text-2);margin-top:2px}.ot-note{font-size:.9375rem;margin-top:4px}
+.paysum .hot b{color:var(--danger)}
+@media (min-width:900px){.ot-list{grid-template-columns:repeat(2,1fr)}}
