@@ -559,6 +559,16 @@ function workSection(u) {
 /* งานที่ช่างคนนี้ออกใบรายงานแล้ว (ใหม่สุดก่อน) */
 const historyRows = u => visibleTickets(u).filter(x => x.report && x.report.by === u.id).sort((x, y) => y.report.at - x.report.at);
 const monthKey = d => d.getFullYear() * 12 + d.getMonth();
+/* งานที่ได้รับมอบหมาย: นัดใกล้สุดขึ้นก่อน (เลยกำหนดอยู่บนสุด) · งานที่ยังไม่นัดวันไว้ท้าย เรียงตามความสำคัญ */
+const planKey = x => x.plan?.date ? `${x.plan.date}T${x.plan.from || '00:00'}` : '';
+const byPlanSoon = (a, b) => { const ka = planKey(a), kb = planKey(b); return ka && kb ? (ka < kb ? -1 : ka > kb ? 1 : byPriority(a, b)) : ka ? -1 : kb ? 1 : byPriority(a, b); };
+const planLate = x => !!x.plan?.date && x.plan.date < new Date().toLocaleDateString('sv');
+function planLabel(x) {
+  if (!x.plan?.date) return 'ยังไม่นัดวัน';
+  const today = new Date().toLocaleDateString('sv'), tmr = new Date(Date.now() + 86400000).toLocaleDateString('sv');
+  const tag = x.plan.date === today ? 'วันนี้ · ' : x.plan.date === tmr ? 'พรุ่งนี้ · ' : x.plan.date < today ? 'เลยกำหนด · ' : '';
+  return `${tag}${isoToDmy(x.plan.date)} ${x.plan.from}–${x.plan.to}`;
+}
 function homeTech(u) {
   const mine = visibleTickets(u), today = new Date().toLocaleDateString('sv');
   const m = Object.values(missions).find(x => x.technician === u.id && x.status !== 'completed');
@@ -569,8 +579,8 @@ function homeTech(u) {
   + `<div class="kpis tech-kpis"><div class="kpi"><b>${todo}</b><span>ต้องทำ</span></div><div class="kpi"><b>${todayN}</b><span>นัดวันนี้</span></div><div class="kpi"><b>${doneMonth}</b><span>เสร็จเดือนนี้</span></div></div>`
   + `<button class="mcard" onclick="openDevices()"><i>${ic('devices', 22, 1.8)}</i><div><b>อุปกรณ์ลูกค้า</b><small>${devCompanies(u).length} บริษัท MA ที่คุณรับผิดชอบ</small></div>${ic('right', 18, 2)}</button>`
   + (m ? `<button class="mcard" onclick="goTab('mission')"><i>${ic('pin', 22, 1.8)}</i><div><b>ภารกิจที่กำลังทำ</b><small>${MISSION_LABEL[m.status]}</small></div>${ic('right', 18, 2)}</button>` : '')
-  + (() => { const a = mine.filter(x => x.assignee === u.id && isOpen(x)).sort(byPriority), pl = plannedTickets(u);
-    const panes = [{ k: 'jobs', l: 'งานที่ได้รับมอบหมาย', n: a.length, body: a.length ?`<div class="card">${a.slice(0, 3).map(x => `<button class="trow ${isUnread(x) ? 'tkun' : ''}" onclick="openTicket('${x.id}')"><span class="sdot d-${x.status}" aria-hidden="true"></span>${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small>${TYPE_LABEL[typeOf(x)]} · ${x.mode === 'remote' ? 'รีโมท' : esc(siteLabel(x))} · ${STATUS_LABEL[x.status]}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div><button class="btn sm" onclick="goTab('tickets')">ดูทั้งหมด ›</button>` : empty('ไม่มีงานที่ได้รับมอบหมาย') },
+  + (() => { const a = mine.filter(x => x.assignee === u.id && isOpen(x)).sort(byPlanSoon), pl = plannedTickets(u);
+    const panes = [{ k: 'jobs', l: 'งานที่ได้รับมอบหมาย', n: a.length, body: a.length ?`<div class="card">${a.slice(0, 3).map(x => `<button class="trow ${isUnread(x) ? 'tkun' : ''}" onclick="openTicket('${x.id}')"><span class="sdot d-${x.status}" aria-hidden="true"></span>${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small class="plan-d ${planLate(x) ? 'late' : ''}">${planLabel(x)}</small><small>${TYPE_LABEL[typeOf(x)]} · ${x.mode === 'remote' ? 'รีโมท' : esc(siteLabel(x))} · ${STATUS_LABEL[x.status]}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div><button class="btn sm" onclick="goTab('tickets')">ดูทั้งหมด ›</button>` : empty('ไม่มีงานที่ได้รับมอบหมาย') },
       { k: 'plan', l: 'ปฏิทินงาน', n: pl.length, body: calHtml(pl) }];
     const cur = panes.find(p => p.k === techTab) || panes[0];
     return `<div class="tbar">${textTabs(panes.map(p => [p.k, p.l, p.n]), cur.k, 'setTechTab')}</div>${cur.body}`; })()
@@ -599,7 +609,10 @@ function maMonthFold(key, always = false) {
     const sch = maSchedules.filter(x => x.customerId === c.id && x.active), noSched = maLoaded && !maErr && !sch.length, noTech = sch.some(x => !x.assignee);
     const flags = [!t && 'ยังไม่มีงานเดือนนี้', t && !t.assignee && !['resolved', 'closed'].includes(t.status) && 'ยังไม่มอบหมายช่าง', noTech && !(t && !t.assignee) && 'ตารางยังไม่มีช่างประจำ', noSched && 'ยังไม่ตั้งตารางงาน MA'].filter(Boolean);
     return { c, t, flags, visit: t && isOpen(t) ? t.plan?.date || new Date(t.history[0].at).toLocaleDateString('sv') : null, due: maDue.find(x => x.customerId === c.id)?.next, rank: flags.length ? 0 : ['resolved', 'closed'].includes(t.status) ? 2 : 1 };
-  }).sort((a, b) => a.rank - b.rank || custName(a.c.id).localeCompare(custName(b.c.id), 'th'));
+  }).sort((a, b) => {   // เรียงตามวันที่ต้องไป/ครั้งถัดไป ใกล้สุดก่อน · งานเสร็จแล้วไว้ท้าย · ไม่มีวันที่ต่อท้ายงานที่มีวัน
+    const da = a.visit || a.due || '', db = b.visit || b.due || '', fa = a.rank === 2, fb = b.rank === 2;
+    return Number(fa) - Number(fb) || (da && db ? (da < db ? -1 : da > db ? 1 : 0) : da ? -1 : db ? 1 : 0) || custName(a.c.id).localeCompare(custName(b.c.id), 'th');
+  });
   if (!rows.length) return always ? empty('ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ', 'building') : '';
   const open = rows.filter(r => r.rank < 2).length;
   return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card">${rows.map(({ c, t, flags, visit, due, rank }) => `<button class="trow" onclick="${t && !always ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><div class="tr-m"><b>${always && tickets.some(x => x.customer === c.id && isMAJob(x) && (isOpen(x) || x.status === 'resolved')) ? '<span class="mdot" aria-label="มีงานค้างหรือยังไม่เซ็น"></span>' : ''}${esc(c.name)}</b><small>${t ? STATUS_LABEL[t.status] + (siteLabel(t) !== '-' ? ' · ' + esc(siteLabel(t)) : '') : esc(c.sites[0]?.name || '')}${always && (visit || due) ? ` · ${visit || due.slice(0, 7) === new Date().toLocaleDateString('sv').slice(0, 7) ? 'ต้องไปวันที่' : 'ครั้งถัดไป'} ${fmtD(new Date((visit || due) + 'T00:00'))}` : ''}${flags.length ? `<span class="prio-urgent">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: always || open > 0 });
@@ -793,8 +806,12 @@ async function saveStaff(id) {
   if (err) { $('stErr').textContent = err; return; }
   const me = currentUser, x = id ? users[id] : null;
   const body = { name, email, phone, role: 'customer', customerId: me.customer, siteId: x ? x.siteId || '' : me.siteId || '', approver: false, removed: id ? $('stOff').checked : false, password: pw };
-  if (!await call(id ? `/users/${id}` : '/users', body, 'stErr')) return;
-  closeModal(); toast(id ? 'บันทึกแล้ว' : `เพิ่ม ${name} แล้ว — เข้าสู่ระบบด้วย ${email}`); renderAll();
+  const commit = async errId => {
+    if (!await call(id ? `/users/${id}` : '/users', body, errId)) return;
+    closeModal(); toast(id ? 'บันทึกแล้ว' : `เพิ่ม ${name} แล้ว — เข้าสู่ระบบด้วย ${email}`); renderAll();
+  };
+  if (id && pw) return confirmModal(`ยืนยันตั้งรหัสผ่านใหม่ให้ ${esc(name)}`, [`บัญชี: <b>${esc(email)}</b>`, ...['รหัสผ่านใหม่ใช้ได้ทันที', 'เครื่องที่เจ้าของบัญชีเข้าสู่ระบบไว้จะถูกออกจากระบบ', 'ระบบจะแจ้งเตือนเจ้าของบัญชีและบันทึกประวัติว่าใครเป็นคนตั้ง']], 'ยืนยันและบันทึก', commit);
+  return commit('stErr');
 }
 function openInvite() {
   const url = `${location.origin}${location.pathname}?join=${currentUser.customer}`;
@@ -1107,8 +1124,10 @@ function leaveReset() { resetToken = null; history.replaceState(null, '', locati
 async function doReset() {
   const pw = $('rsPw').value, err = pwErr(pw, true) || (pw !== $('rsPw2').value ? 'รหัสผ่านทั้งสองช่องไม่ตรงกัน' : '');
   if (err) { $('rsErr').textContent = err; return; }
-  try { await api('/reset', { token: resetToken, password: pw }); toast('ตั้งรหัสผ่านใหม่แล้ว — เข้าสู่ระบบด้วยรหัสใหม่ได้เลย'); leaveReset(); }
-  catch (e) { $('rsErr').textContent = e.message; }
+  confirmModal('ยืนยันตั้งรหัสผ่านใหม่', ['รหัสผ่านใหม่ใช้ได้ทันที', 'ทุกเครื่องที่เข้าสู่ระบบไว้จะถูกออกจากระบบ', 'ลิงก์นี้ใช้ได้ครั้งเดียว — หลังยืนยันแล้วใช้ซ้ำไม่ได้'], 'ยืนยันตั้งรหัสผ่านใหม่', async errId => {
+    try { await api('/reset', { token: resetToken, password: pw }); closeModal(); toast('ตั้งรหัสผ่านใหม่แล้ว — เข้าสู่ระบบด้วยรหัสใหม่ได้เลย'); leaveReset(); }
+    catch (e) { $(errId).textContent = e.message; }
+  });
 }
 /* ลงชื่อเข้าใช้ครั้งแรก: กรอกชื่อ รหัสบริษัท อีเมล รหัสผ่าน (รูปไม่บังคับ) ในฟอร์มเดียว
    server ตรวจรหัสบริษัทกับตารางบริษัท รหัสผิดส่งไม่ได้ · บัญชีเปิดใช้เมื่อContact Personกดยอมรับ */
@@ -1273,8 +1292,13 @@ async function saveTech(id, reopen = false) {
   const err = !name ? 'กรุณากรอกชื่อ' : emailErr(email, id) || (!validPhone(phone) ? 'เบอร์โทรไม่ถูกต้อง' : phoneTaken(phone, id) ? 'เบอร์นี้มีในระบบแล้ว' : pwErr(pw, !id));
   if (err) { $('tErr').textContent = err; return; }
   const x = id ? users[id] : { role: 'technician', team: u.team || 'T1' };
-  if (!await call(id ? `/users/${id}` : '/users', { ...userBody({ ...x, name, nick: $('tNick').value.trim(), email, phone, skills }), ...(reopen ? { removed: false } : {}), password: pw, photo: techPhoto ? PHOTOS[techPhoto] : undefined }, 'tErr')) return;
-  closeModal(); toast(id ? 'บันทึกแล้ว' : `เพิ่ม ${name} แล้ว — เข้าสู่ระบบด้วย ${email}`); renderAll();
+  const body = { ...userBody({ ...x, name, nick: $('tNick').value.trim(), email, phone, skills }), ...(reopen ? { removed: false } : {}), password: pw, photo: techPhoto ? PHOTOS[techPhoto] : undefined };
+  const commit = async errId => {
+    if (!await call(id ? `/users/${id}` : '/users', body, errId)) return;
+    closeModal(); toast(id ? 'บันทึกแล้ว' : `เพิ่ม ${name} แล้ว — เข้าสู่ระบบด้วย ${email}`); renderAll();
+  };
+  if (id && pw) return confirmModal(`ยืนยันตั้งรหัสผ่านใหม่ให้ ${esc(name)}`, [`บัญชี: <b>${esc(email)}</b>`, ...['รหัสผ่านใหม่ใช้ได้ทันที', 'เครื่องที่เจ้าของบัญชีเข้าสู่ระบบไว้จะถูกออกจากระบบ', 'ระบบจะแจ้งเตือนเจ้าของบัญชีและบันทึกประวัติว่าใครเป็นคนตั้ง']], 'ยืนยันและบันทึก', commit);
+  return commit('tErr');
 }
 /* ลบ = ปิดบัญชี (เก็บประวัติงานเดิมไว้) และต้องย้ายงาน/โปรเจกต์ที่ค้างก่อน ไม่ให้งานลูกค้าหลุด */
 function removeTech(id) {
@@ -1737,20 +1761,38 @@ async function saveProfile() {
   if (!await call('/me', { name, nick: $('mNick').value.trim(), removePhoto: dropMyPhoto && !techPhoto, phone, email, currentPassword: cur, photo: techPhoto ? PHOTOS[techPhoto] : undefined }, 'mErr')) return;
   closeModal(); toast('บันทึกแล้ว'); renderAll();
 }
-function openPassword() {
+/* หน้ายืนยันก่อนทำจริง (ใช้กับการเปลี่ยน/ตั้งรหัสผ่าน): สรุปสิ่งที่จะเกิด + ติ๊กยืนยัน + ปุ่มยืนยัน
+   fn รับ id ของช่องแสดง error (cfErr) · back = ฟังก์ชันที่เปิดฟอร์มเดิมกลับมา (ไม่ใส่ = ปิดหน้าต่าง) */
+let confirmFn: any = null, confirmBack: any = null;
+function confirmModal(title, lines, okLabel, fn, back = null) {
+  confirmFn = fn; confirmBack = back;
+  openModal(`<div class="mh"><h3>${title}</h3>${xbtn()}</div>
+    <ul class="cf-list">${lines.map(l => `<li>${l}</li>`).join('')}</ul>
+    <label class="cf-chk"><input type="checkbox" id="cfChk" onchange="$('cfGo').disabled=!this.checked"><span>ฉันตรวจสอบแล้วและยืนยันว่าต้องการดำเนินการนี้</span></label>
+    <div class="err" id="cfErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="confirmBack ? confirmBack() : closeModal()">${back ? 'ย้อนกลับไปแก้' : 'ยกเลิก'}</button><button class="btn primary" id="cfGo" disabled onclick="confirmFn('cfErr')">${okLabel}</button></div>`);
+}
+let pwDraft = { cur: '', next: '' };
+function openPassword(keep = false) {
   openModal(`<div class="mh"><h3>เปลี่ยนรหัสผ่าน</h3>${xbtn()}</div>
     <label class="fl">รหัสผ่านปัจจุบัน <em>*</em><input id="pwCur" type="password" autocomplete="current-password" maxlength="200"></label>
     <label class="fl">รหัสผ่านใหม่ <em>*</em><input id="pwNew" type="password" autocomplete="new-password" maxlength="200" placeholder="อย่างน้อย 8 ตัว"></label>
     <label class="fl">พิมพ์รหัสผ่านใหม่อีกครั้ง <em>*</em><input id="pwNew2" type="password" autocomplete="new-password" maxlength="200"></label>
     <div class="err" id="pwErr" role="alert"></div>
-    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="savePassword()">เปลี่ยนรหัสผ่าน</button></div>`);
+    <div class="row end"><button class="btn" onclick="pwDraft={cur:'',next:''};closeModal()">ยกเลิก</button><button class="btn primary" onclick="savePassword()">ถัดไป</button></div>`);
+  if (keep) { $('pwCur').value = pwDraft.cur; $('pwNew').value = pwDraft.next; $('pwNew2').value = pwDraft.next; }
 }
 async function savePassword() {
   const u = currentUser, cur = $('pwCur').value, next = $('pwNew').value;
   const err = !cur ? 'กรุณาใส่รหัสผ่านปัจจุบัน' : pwErr(next, true) || (next !== $('pwNew2').value ? 'รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน' : '');
   if (err) { $('pwErr').textContent = err; return; }
-  if (!await call('/me', { name: u.name, phone: u.phone || '', email: u.email, currentPassword: cur, newPassword: next }, 'pwErr')) return;
-  closeModal(); toast('เปลี่ยนรหัสผ่านแล้ว — เครื่องอื่นที่เข้าไว้จะถูกออกจากระบบ');
+  if (next === cur) { $('pwErr').textContent = 'รหัสผ่านใหม่ต้องไม่ซ้ำรหัสผ่านเดิม'; return; }
+  pwDraft = { cur, next };
+  confirmModal('ยืนยันการเปลี่ยนรหัสผ่าน', [`บัญชี: <b>${esc(u.email)}</b>`, 'รหัสผ่านใหม่ใช้ได้ทันที — ครั้งต่อไปต้องเข้าสู่ระบบด้วยรหัสใหม่', 'เครื่องอื่นที่เข้าสู่ระบบไว้จะถูกออกจากระบบ', 'ระบบจะส่งการแจ้งเตือนว่ามีการเปลี่ยนรหัสผ่าน และบันทึกประวัติไว้'],
+    'ยืนยันเปลี่ยนรหัสผ่าน', async errId => {
+      if (!await call('/me', { name: u.name, phone: u.phone || '', email: u.email, currentPassword: pwDraft.cur, newPassword: pwDraft.next }, errId)) return;
+      pwDraft = { cur: '', next: '' }; closeModal(); toast('เปลี่ยนรหัสผ่านแล้ว — เครื่องอื่นที่เข้าไว้จะถูกออกจากระบบ');
+    }, () => openPassword(true));
 }
 
 /* ---------- Sheet (หน้าซ้อน: งาน / บริษัทลูกค้า) ---------- */
@@ -2354,11 +2396,41 @@ function maskTime(el) { const v = el.value.replace(/\D/g, '').slice(0, 4); el.va
 const hmOk = s => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 function pickDateNative() { const n = $('fDateN') as HTMLInputElement; try { n.showPicker(); } catch { n.focus(); } }
 function dateFromNative(el) { if (el.value) $('fDate').value = isoToDmy(el.value); }
-/* ช่องค้นหาบริษัท: พิมพ์บางส่วนของชื่อแล้วเลือกจากรายการ — fCust เก็บรหัสบริษัท */
-function pickCust(el) {
-  const q = el.value.trim().toLowerCase(), c = Object.values(customers).find(x => x.name.toLowerCase() === q);
-  $('fCust').value = c ? c.id : '';
-  $('fSite').innerHTML = c ? siteOptions(c.id) : '<option value="">เลือกบริษัทก่อน</option>';
+/* ช่องค้นหาบริษัท: พิมพ์แค่ชื่อ (ไม่ต้องพิมพ์ บริษัท/จำกัด/มหาชน) แล้วเลือกจากรายการ — fCust เก็บรหัสบริษัท */
+const custNorm = s => (s || '').toLowerCase().replace(/บริษัท|บจก\.?|บมจ\.?|หจก\.?|จำกัด|\(มหาชน\)|co\.?,?\s*ltd\.?|[\s.,()\-]/g, '');
+let custHi = 0;
+const custMatches = q => {
+  const n = custNorm(q), all = Object.values(customers).sort((a, b) => a.name.localeCompare(b.name, 'th'));
+  return n ? all.filter(c => custNorm(c.name).includes(n)).sort((a, b) => Number(custNorm(b.name).startsWith(n)) - Number(custNorm(a.name).startsWith(n))) : all;
+};
+function custSuggest(el) {
+  $('fCust').value = ''; $('fSite').innerHTML = '<option value="">เลือกบริษัทก่อน</option>';
+  const m = custMatches(el.value).slice(0, 50), list = $('fCustList');
+  custHi = 0;
+  list.innerHTML = m.length ? m.map((c, i) => `<li role="option" data-id="${c.id}" class="${i === 0 ? 'on' : ''}" onmousedown="event.preventDefault();pickCustId('${c.id}')">${esc(c.name)}</li>`).join('') : '<li class="none">ไม่พบบริษัทที่ตรงกัน</li>';
+  list.hidden = false;
+}
+function pickCustId(id) {
+  const c = customers[id]; if (!c) return;
+  $('fCust').value = id; $('fCustQ').value = c.name; $('fSite').innerHTML = siteOptions(id); $('fCustList').hidden = true;
+}
+function custKey(e) {
+  const list = $('fCustList'), items = [...document.querySelectorAll<HTMLElement>('#fCustList li[data-id]')];
+  if (e.key === 'Escape') { list.hidden = true; return; }
+  if (list.hidden && (e.key === 'ArrowDown')) { custSuggest(e.target); return; }
+  if (!items.length) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); custHi = (custHi + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items.forEach((x, i) => x.classList.toggle('on', i === custHi)); items[custHi].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter' && !list.hidden) { e.preventDefault(); pickCustId(items[custHi].dataset.id); }
+}
+function custBlur() {   // พิมพ์จนเหลือบริษัทเดียวแล้วออกจากช่อง = เลือกให้เลย
+  setTimeout(() => {
+    const list = document.getElementById('fCustList'), q = document.getElementById('fCustQ') as HTMLInputElement | null;
+    if (!list || !q) return;
+    list.hidden = true;
+    if (!(document.getElementById('fCust') as HTMLInputElement).value && q.value.trim()) { const m = custMatches(q.value); if (m.length === 1) pickCustId(m[0].id); }
+  }, 120);
 }
 function openCreate(mode = '', cat = '', date = '') {
   const u = currentUser;
@@ -2373,7 +2445,7 @@ function openCreate(mode = '', cat = '', date = '') {
     <div class="fl" id="fCatBox">ประเภท <em>*</em><div class="catpick">${Object.entries(CATEGORIES).map(([k, c]) =>
       `<label><input type="radio" name="cat" value="${k}"><span>${ic(c.icon, 18)}${c.label}</span></label>`).join('')}</div></div>
     <label class="fl"><span id="fSubjL">หัวข้อ <em>*</em></span><input id="fSubj" placeholder="เช่น คอมพิวเตอร์เปิดไม่ติด"></label>
-    <label class="fl">บริษัทลูกค้า <em>*</em><input id="fCustQ" list="fCustList" autocomplete="off" placeholder="พิมพ์ค้นหาชื่อบริษัท" oninput="pickCust(this)" onchange="pickCust(this)" onfocus="this.select()"><datalist id="fCustList">${Object.values(customers).map(c => `<option value="${esc(c.name)}"></option>`).join('')}</datalist><input type="hidden" id="fCust" value=""></label>
+    <div class="fl">บริษัทลูกค้า <em>*</em><div class="combo"><input id="fCustQ" autocomplete="off" role="combobox" aria-controls="fCustList" placeholder="พิมพ์ชื่อบริษัท (ไม่ต้องพิมพ์คำว่า บริษัท)" oninput="custSuggest(this)" onfocus="custSuggest(this)" onkeydown="custKey(event)" onblur="custBlur()"><input type="hidden" id="fCust" value=""><ul class="combo-list" id="fCustList" role="listbox" hidden></ul></div></div>
     <div class="two"><label class="fl">สถานที่ <em>*</em><select id="fSite"><option value="">เลือกบริษัทก่อน</option></select></label>
     <label class="fl" id="fLocBox">ชั้น / ห้อง / จุด<input id="fLoc" placeholder="เช่น ชั้น 2 ห้องบัญชี"></label></div>
     <div class="fl" id="fPrioBox">ความสำคัญ<div class="urg">${['low', 'medium', 'high', 'urgent'].map(p =>
@@ -4009,8 +4081,12 @@ async function saveUser(role, id, reopen = false) {   // reopen: เปิดใ
   if (err) { $('usErr').textContent = err; return; }
   const data = { name, email, phone, role, ...(role === 'customer' ? { customer: cid, siteId: customers[cid].sites[0]?.id, approver: $('usRep').checked } : {}),
     ...(role === 'team_leader' ? { team: users[id]?.team || 'T1' } : {}) };
-  if (!await call(id ? `/users/${id}` : '/users', { ...userBody({ ...users[id], ...data }), ...(reopen ? { removed: false } : {}), password: pw }, 'usErr')) return;
-  closeModal(); toast(`บันทึก ${name} แล้ว — เข้าสู่ระบบด้วย ${email}`); renderAll();
+  const commit = async errId => {
+    if (!await call(id ? `/users/${id}` : '/users', { ...userBody({ ...users[id], ...data }), ...(reopen ? { removed: false } : {}), password: pw }, errId)) return;
+    closeModal(); toast(`บันทึก ${name} แล้ว — เข้าสู่ระบบด้วย ${email}`); renderAll();
+  };
+  if (id && pw) return confirmModal(`ยืนยันตั้งรหัสผ่านใหม่ให้ ${esc(name)}`, [`บัญชี: <b>${esc(email)}</b>`, ...['รหัสผ่านใหม่ใช้ได้ทันที', 'เครื่องที่เจ้าของบัญชีเข้าสู่ระบบไว้จะถูกออกจากระบบ', 'ระบบจะแจ้งเตือนเจ้าของบัญชีและบันทึกประวัติว่าใครเป็นคนตั้ง']], 'ยืนยันและบันทึก', commit);
+  return commit('usErr');
 }
 /* อีเมลซ้ำ: บอกว่าเป็นของใคร แล้วให้ไปแก้ไขบัญชีนั้น หรือเปิดใช้อีกครั้งถ้าถูกปิดไว้ (บัญชีที่ปิดแล้วยังถือครองอีเมลอยู่ แต่ไม่แสดงในรายชื่อ) */
 const emailTakenHtml = (o, reopenCall = '') => `อีเมลนี้เป็นของ ${esc(o.name)} (${esc(ROLE_LABEL[o.role] || o.role)}${o.removed ? ' · ปิดบัญชีไว้' : ' · ใช้งานอยู่'})

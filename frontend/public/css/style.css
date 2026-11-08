@@ -1818,3 +1818,16 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 @media (min-width:900px){.modal-card:has(.create-grid)>.row.end{margin:12px -34px 0;padding:12px 34px 16px}}
 .dpick{display:flex;gap:8px;align-items:center;position:relative}.dpick input[type=text]{flex:1;min-width:0}
 .dpick input[type=date]{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
+
+.combo{position:relative}
+.combo-list{position:absolute;left:0;right:0;top:100%;z-index:6;max-height:220px;overflow:auto;margin:4px 0 0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.combo-list li{padding:9px 10px;border-radius:8px;cursor:pointer;font-weight:400;font-size:.9375rem}
+.combo-list li.on,.combo-list li[data-id]:hover{background:var(--primary-s)}
+.combo-list li.none{color:var(--text-2);cursor:default}
+
+.trow .plan-d{display:block;font-weight:500;color:var(--primary)}.trow .plan-d.late{color:var(--danger,#c0392b)}
+
+/* หน้ายืนยันก่อนเปลี่ยนรหัสผ่าน */
+.cf-list{margin:6px 0 4px;padding-left:20px;display:grid;gap:6px;font-size:.9375rem;line-height:1.45}
+.cf-chk{display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:.9375rem;cursor:pointer}
+.cf-chk input{margin-top:3px;width:18px;height:18px;flex:none}

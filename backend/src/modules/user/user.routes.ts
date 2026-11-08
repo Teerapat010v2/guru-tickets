@@ -8,6 +8,7 @@ import { send, PHOTO_BODY, readJson, sessionToken } from '../../common/http.ts';
 import { currentUser } from '../../common/session.ts';
 import { parsePhotos, savePhotos } from '../photo/photo.service.ts';
 import { setNick } from './user.service.ts';
+import { notifyPasswordChanged } from '../notification/notification.service.ts';
 
 export async function userRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   // บัญชีผู้ใช้: POST /api/users = เพิ่ม · POST /api/users/:id = แก้ไข/ปิดบัญชี
@@ -84,6 +85,7 @@ export async function userRoutes(req: http.IncomingMessage, res: http.ServerResp
         return 'ok';
       });
       if (saved === 'ok' && b.nick !== undefined && !(await setNick(savedId, nick))) return send(res, 503, { error: 'migration_needed' });
+      if (saved === 'ok' && id && password && id !== me.id) await notifyPasswordChanged(pool, id, `${me.name} ตั้งรหัสผ่านใหม่ให้บัญชีของคุณ`);
       const code = { ok: 200, not_found: 404, forbidden: 403 }[saved] ?? 400;
       return send(res, code, saved === 'ok' ? { ok: true } : { error: saved });
     } catch (err) {

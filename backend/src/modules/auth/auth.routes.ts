@@ -8,6 +8,7 @@ import { lockedOut, bump } from '../../common/throttle.ts';
 import { currentUser } from '../../common/session.ts';
 import { parsePhotos, savePhotos } from '../photo/photo.service.ts';
 import { setNick } from '../user/user.service.ts';
+import { notifyPasswordChanged } from '../notification/notification.service.ts';
 
 const resetHits = new Map();   // อีเมล → { n, at } จำกัดขอลิงก์รีเซ็ต 5 ครั้ง/ชั่วโมง
 const failedLogins = new Map();   // อีเมล → { n: จำนวนครั้งที่ใส่รหัสผิด, at: เวลาครั้งล่าสุด }
@@ -81,8 +82,9 @@ export async function authRoutes(req: http.IncomingMessage, res: http.ServerResp
       await c.query('update users set password_hash = $2 where id = $1 and removed = false', [r.user_id, await hashPassword(password)]);
       await c.query('delete from sessions where user_id = $1', [r.user_id]);
       await c.query("insert into audit_log (actor_name, role, action, detail) select name, role, 'รีเซ็ตรหัสผ่านทางอีเมล', null from users where id = $1", [r.user_id]);
-      return true;
+      return r.user_id;
     }); } catch (err) { if (err.code === '42P01') return send(res, 503, { error: 'migration_needed' }); throw err; }
+    if (ok) await notifyPasswordChanged(pool, ok, 'ตั้งรหัสผ่านใหม่ผ่านลิงก์รีเซ็ต');
     return ok ? send(res, 200, { ok: true }) : send(res, 400, { error: 'invalid_reset_token' });
   }
   if (req.method === 'POST' && req.url === '/api/logout') {
@@ -107,6 +109,7 @@ export async function authRoutes(req: http.IncomingMessage, res: http.ServerResp
     if (email.length > 100 || !EMAIL.test(email)) return send(res, 400, { error: 'invalid_email' });
     if (phone && !/^\+?\d{9,15}$/.test(phone)) return send(res, 400, { error: 'invalid_phone' });
     if (next && (next.length < 8 || next.length > 200)) return send(res, 400, { error: 'invalid_new_password' });
+    if (next && next === current) return send(res, 400, { error: 'password_same' });   // รหัสใหม่ต้องไม่ซ้ำรหัสเดิม
     const { rows: [row] } = await pool.query('select email, password_hash from users where id = $1', [me.id]);
     if (email !== row.email || next) {
       const lock = failedLogins.get(row.email);
@@ -130,6 +133,7 @@ export async function authRoutes(req: http.IncomingMessage, res: http.ServerResp
       if (err.code === '23505') return send(res, 409, { error: 'email_taken' });
       throw err;
     }
+    if (next) await notifyPasswordChanged(pool, me.id, 'เปลี่ยนรหัสผ่านด้วยตัวเอง');
     if (b.nick !== undefined && !(await setNick(me.id, nick))) return send(res, 503, { error: 'migration_needed' });
     return send(res, 200, { ok: true });
   }

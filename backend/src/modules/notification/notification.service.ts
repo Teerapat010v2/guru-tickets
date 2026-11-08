@@ -16,6 +16,12 @@ export async function notify(q, toIds, title, body, ticketId = null, go = null, 
   const url = pushUrl ?? (ticketId ? `/?open=${encodeURIComponent(ticketId)}` : '/');
   setTimeout(() => pushToUsers(rows.map(r => r.id), { title, body, url, tag: ticketId || undefined }).catch(err => console.error('push:', err.message)), 1000);
 }
+// แจ้งเจ้าของบัญชีทุกครั้งที่รหัสผ่านถูกเปลี่ยน (เปลี่ยนเอง / รีเซ็ตทางลิงก์ / ผู้ดูแลตั้งให้) — ถ้าไม่ใช่เจ้าตัวทำ จะรู้ทันที
+export async function notifyPasswordChanged(q, userId, how: string) {
+  const at = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Bangkok', hour12: false, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+  try { await notify(q, [userId], 'รหัสผ่านของคุณถูกเปลี่ยนแล้ว', `${how} · ${at} — ถ้าไม่ใช่คุณ แจ้งผู้ดูแลระบบทันที`); }
+  catch (err) { console.error('pwNotice:', err.message); }
+}
 // หัวหน้าทีมและผู้ดูแลที่ยังใช้งานอยู่ (คนกระจายงาน)
 export const dispatchers = async q => (await q.query("select id from users where role in ('team_leader', 'admin') and removed = false")).rows.map(r => r.id);
 export const byRole = async (q, role) => (await q.query('select id from users where role = $1 and removed = false', [role])).rows.map(r => r.id);
