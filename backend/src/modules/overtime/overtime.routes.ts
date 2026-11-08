@@ -12,13 +12,18 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 //   ช่างยื่นขอเอง (source=request → รออนุมัติ) · หัวหน้าทีม/ผู้ดูแลมอบหมายให้ช่าง เช่น เข้าออฟฟิศวันหยุด (source=assigned → อนุมัติทันที แจ้งช่าง)
 //   หัวหน้าทีม/ผู้ดูแลเห็นของช่างทุกคนพร้อมยอด · หัวหน้าทีมมอบหมาย/อนุมัติได้เฉพาะช่างในทีมตัวเอง ผู้ดูแลได้ทุกคน
 // GET /api/overtime?ym=YYYY-MM[&user=รหัส] · POST /api/overtime {date, ticketId?, note?, user? (หัวหน้า/ผู้ดูแลระบุช่าง)}
+//   POST /api/overtime/:id/amount {amount} — หัวหน้า/ผู้ดูแลแก้ยอดเงินของรายการ (ไม่นับที่ไม่ผ่าน) · แจ้งช่างถ้าอนุมัติแล้ว
 //   POST /api/overtime/:id/decide {status: approved|rejected, note} · POST /api/overtime/:id/delete
 //   ลบได้: ผู้ดูแลทุกรายการ · ช่างเจ้าของรายการที่ยังรออนุมัติ · หัวหน้าที่มอบหมายเองภายใน 24 ชม.
 const YMD = /^\d{4}-\d\d-\d\d$/;
 const ST_TH = { approved: 'อนุมัติ', rejected: 'ปฏิเสธ' };
+const AMT_MAX = 100_000;
+// ยอดเงิน OT ที่หัวหน้า/ผู้ดูแลกำหนดเองได้: จำนวนเต็มบาท 0–100,000 · คืน null ถ้าไม่ถูกต้อง
+const parseAmount = (v: unknown): number | null => { const n = Number(v); return v !== '' && v !== null && Number.isInteger(n) && n >= 0 && n <= AMT_MAX ? n : null; };
+const given = (v: unknown) => v !== undefined && v !== null && v !== '';
 
 export async function overtimeRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
-  const m = req.url.match(/^\/api\/overtime(?:\/(O[0-9a-f]{12})\/(delete|decide))?(?:\?([^#]*))?$/);
+  const m = req.url.match(/^\/api\/overtime(?:\/(O[0-9a-f]{12})\/(delete|decide|amount))?(?:\?([^#]*))?$/);
   if (!m) return false;
   const isGet = req.method === 'GET' && !m[1], isPost = req.method === 'POST';
   if (!isGet && !isPost) return false;
@@ -54,23 +59,39 @@ export async function overtimeRoutes(req: http.IncomingMessage, res: http.Server
       if (!note) return send(res, 400, { error: 'invalid_text' });   // มอบหมายต้องบอกเหตุผล เช่น เข้าออฟฟิศวันหยุด
       target = t;
     }
+    const amount = manager && given(b.amount) ? parseAmount(b.amount) : OT_RATE;   // หัวหน้า/ผู้ดูแลกำหนดยอดเองได้ตอนมอบหมาย · ช่างขอเอง = ยอดมาตรฐาน
+    if (amount === null) return send(res, 400, { error: 'invalid_amount' });
     if (tid && !(await visibleTicket(target, tid))) return send(res, 400, { error: 'invalid_ticket' });
     const { rows: dup } = await pool.query("select 1 from overtime_logs where user_id = $1 and worked_on = $2 and coalesce(ticket_id, '') = coalesce($3::text, '') and status <> 'rejected'", [target.id, date, tid]);
     if (dup.length) return send(res, 409, { error: 'duplicate' });
     const id = `O${randomBytes(6).toString('hex')}`, status = manager ? 'approved' : 'pending', source = manager ? 'assigned' : 'request';
     await inTx(async c => {
       await c.query(`insert into overtime_logs (id, user_id, ticket_id, worked_on, amount, note, status, source, created_by, decided_by, decided_at)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, ${manager ? 'now()' : 'null'})`, [id, target.id, tid, date, OT_RATE, note || null, status, source, me.id, manager ? me.id : null]);
-      await audit(c, me, manager ? 'มอบหมาย OT' : 'ขอ OT', `${id} · ${OT_RATE} บาท · ${date}${manager ? ' · ให้ ' + target.name : ''}${tid ? ' · ' + tid : ''}${note ? ' · ' + note : ''}`);
-      if (manager) await notify(c, [target.id], 'ได้รับมอบหมาย OT', `${date} · ${OT_RATE.toLocaleString('en-US')} บาท${note ? ' · ' + note : ''}`);
-      else await notify(c, (await dispatchers(c)).filter(x => x !== me.id), 'มีคำขอ OT รออนุมัติ', `${me.name} · ${date} · ${OT_RATE.toLocaleString('en-US')} บาท${note ? ' · ' + note : ''}`);
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, ${manager ? 'now()' : 'null'})`, [id, target.id, tid, date, amount, note || null, status, source, me.id, manager ? me.id : null]);
+      await audit(c, me, manager ? 'มอบหมาย OT' : 'ขอ OT', `${id} · ${amount} บาท · ${date}${manager ? ' · ให้ ' + target.name : ''}${tid ? ' · ' + tid : ''}${note ? ' · ' + note : ''}`);
+      if (manager) await notify(c, [target.id], 'ได้รับมอบหมาย OT', `${date} · ${amount.toLocaleString('en-US')} บาท${note ? ' · ' + note : ''}`);
+      else await notify(c, (await dispatchers(c)).filter(x => x !== me.id), 'มีคำขอ OT รออนุมัติ', `${me.name} · ${date} · ${amount.toLocaleString('en-US')} บาท${note ? ' · ' + note : ''}`);
     });
-    return send(res, 200, { id, amount: OT_RATE, status });
+    return send(res, 200, { id, amount: amount, status });
   }
 
   const { rows: [x] } = await pool.query(`select o.id, o.user_id, o.status, o.source, o.created_by, o.worked_on::text as worked_on, o.amount::float8 as amount, o.created_at, u.team as team
     from overtime_logs o join users u on u.id = o.user_id where o.id = $1`, [m[1]]);
   if (!x) return send(res, 404, { error: 'not_found' });
+
+  if (m[2] === 'amount') {   // แก้ยอดเงินของรายการ (หัวหน้าเฉพาะช่างในทีมตัวเอง · ผู้ดูแลทุกทีม)
+    if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
+    const b = await readJson(req, 20_000), amt = parseAmount(b.amount);
+    if (amt === null) return send(res, 400, { error: 'invalid_amount' });
+    if (x.status === 'rejected') return send(res, 409, { error: 'invalid_state' });
+    if (!canAssignTech(me, { team: x.team })) return send(res, 403, { error: 'forbidden' });
+    if (amt !== x.amount) await inTx(async c => {
+      await c.query('update overtime_logs set amount = $2 where id = $1', [x.id, amt]);
+      await audit(c, me, 'แก้ยอด OT', `${x.id} · ${x.amount} → ${amt} บาท · ${x.worked_on}`);
+      if (x.status === 'approved') await notify(c, [x.user_id], 'ยอด OT ถูกปรับ', `${x.worked_on} · ${x.amount.toLocaleString('en-US')} → ${amt.toLocaleString('en-US')} บาท`);
+    });
+    return send(res, 200, { ok: true, amount: amt });
+  }
 
   if (m[2] === 'decide') {
     if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
@@ -79,10 +100,13 @@ export async function overtimeRoutes(req: http.IncomingMessage, res: http.Server
     if (status === 'rejected' && !note) return send(res, 400, { error: 'invalid_text' });
     if (x.status !== 'pending') return send(res, 409, { error: 'invalid_state' });
     if (!canAssignTech(me, { team: x.team })) return send(res, 403, { error: 'forbidden' });   // หัวหน้าอนุมัติได้เฉพาะช่างในทีมตัวเอง
+    const fixed = status === 'approved' && given(b.amount) ? parseAmount(b.amount) : null;   // อนุมัติพร้อมปรับยอดได้
+    if (status === 'approved' && given(b.amount) && fixed === null) return send(res, 400, { error: 'invalid_amount' });
+    const amt = fixed ?? x.amount;
     await inTx(async c => {
-      await c.query('update overtime_logs set status = $2, decided_by = $3, decided_at = now(), decision_note = $4 where id = $1', [x.id, status, me.id, note || null]);
-      await audit(c, me, `${ST_TH[status]} OT`, `${x.id} · ${x.amount} บาท · ${x.worked_on}${note ? ' · ' + note : ''}`);
-      await notify(c, [x.user_id], status === 'approved' ? 'OT ได้รับอนุมัติ' : 'OT ไม่ผ่าน', `${x.worked_on} · ${x.amount.toLocaleString('en-US')} บาท${note ? ' · ' + note : ''}`);
+      await c.query('update overtime_logs set status = $2, decided_by = $3, decided_at = now(), decision_note = $4, amount = $5 where id = $1', [x.id, status, me.id, note || null, amt]);
+      await audit(c, me, `${ST_TH[status]} OT`, `${x.id} · ${amt} บาท${amt !== x.amount ? ` (ขอ ${x.amount})` : ''} · ${x.worked_on}${note ? ' · ' + note : ''}`);
+      await notify(c, [x.user_id], status === 'approved' ? 'OT ได้รับอนุมัติ' : 'OT ไม่ผ่าน', `${x.worked_on} · ${amt.toLocaleString('en-US')} บาท${note ? ' · ' + note : ''}`);
     });
     return send(res, 200, { ok: true });
   }

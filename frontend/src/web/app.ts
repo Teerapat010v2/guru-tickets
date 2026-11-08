@@ -1668,10 +1668,25 @@ function openJobForm(date) { openCreate('', '', date); }
 /* ---------- หน้า "ฉัน": โปรไฟล์ · โหมดสี · ตั้งค่า ---------- */
 let meTab = 'work';   // หน้า ฉัน ของช่าง: งานของฉัน (ยอดเงิน OT ใบเบิก) | ตั้งค่า
 function setMeTab(k) { meTab = k; renderAll(); }
+/* ยอดรวมเดือนนี้ของช่าง (เบี้ยเลี้ยง + OT ที่อนุมัติแล้ว) แสดงเล็ก ๆ มุมขวาบนของหน้า ฉัน */
+let myOt = { uid: '', ym: '', amt: 0, busy: false };
+async function ensureMyOt() {
+  const u = currentUser, ym = curYm(); if (!u || u.role !== 'technician') return;
+  if (myOt.busy || (myOt.uid === u.id && myOt.ym === ym)) return;
+  myOt.busy = true;
+  let amt = 0;
+  try { const d = await api(`/overtime?ym=${ym}`); amt = d.items.filter(o => o.user === u.id && o.status === 'approved').reduce((a, o) => a + o.amount, 0); } catch { /* ยังไม่ได้รัน migration OT → นับเป็น 0 */ }
+  myOt = { uid: u.id, ym, amt, busy: false }; renderAll();
+}
+function monthTotalChip(u) {
+  ensureMyOt();
+  const fee = techMonth(u.id, curYm()).fee, ot = myOt.uid === u.id && myOt.ym === curYm() ? myOt.amt : 0;
+  return `<span class="mtot" title="เบี้ยเลี้ยง ${num(fee)} + OT ${num(ot)} บาท" aria-label="ยอดเงินรวมเดือนนี้ ${num(fee + ot)} บาท"><small>เดือนนี้</small><b>฿${num(fee + ot)}</b></span>`;
+}
 function renderMe() {
   const u = currentUser;
   const row = (icon, label, fn, sub = '') => `<button class="srow" onclick="${fn}"><i>${ic(icon, 20, 1.8)}</i><span>${label}${sub ? `<small>${sub}</small>` : ''}</span>${ic('right', 16, 2)}</button>`;
-  return pageHead('ฉัน')
+  return pageHead('ฉัน', '', u.role === 'technician' ? monthTotalChip(u) : '')
   + `<div class="me-card">${avatarHtml(u, 76)}<b>${esc(u.name)}</b><small>${ROLE_LABEL[u.role]} · ${u.customer ? esc(custName(u.customer)) : u.team ? teams[u.team] : 'Guru IT Solution'}</small><small>${esc(u.email || '')}</small>
     <button class="btn soft sm" onclick="openProfile()" aria-label="แก้ไขข้อมูลของฉัน" title="แก้ไขข้อมูลของฉัน">${ic('pen', 16, 2)}<span class="lbl">แก้ไขข้อมูลของฉัน</span></button></div>
   ${u.role === 'technician' ? `<div class="tbar me-tabs">${textTabs([['work', 'งานของฉัน'], ['set', 'ตั้งค่า']], meTab, 'setMeTab')}</div>` : ''}
@@ -3268,7 +3283,7 @@ async function ensureOts(force = false) {
   otBusy = true;
   try { const d = await api(`/overtime?ym=${ym}`); ots = d.items; otRate = d.rate; }
   catch { ots = []; }   // ยังไม่ได้รัน migration 023 → แสดงว่าง
-  finally { otBusy = false; otsYm = ym; }
+  finally { otBusy = false; otsYm = ym; myOt.ym = ''; }   // ยอดรวมเดือนนี้บนหน้า ฉัน โหลดใหม่ด้วย
   renderAll(); if (sheetStack.length) renderSheet();
 }
 /* นับเป็นเงินเฉพาะ OT ที่อนุมัติแล้ว (pending = รออนุมัติ · rejected = ไม่ผ่าน) */
@@ -3311,19 +3326,20 @@ function openOtAssign() {
   const u = currentUser; if (!isManager(u)) return;
   const list = techs().filter(t => u.role === 'admin' || (!!u.team && t.team === u.team)), today = new Date().toLocaleDateString('sv');
   openModal(`<div class="mh"><h3>มอบหมาย OT ให้ช่าง</h3>${xbtn()}</div>
-    <p class="hint" style="margin:0">ครั้งละ ${num(otRate)} บาท · นับยอดทันที และแจ้งช่าง</p>
+    <p class="hint" style="margin:0">ยอดมาตรฐานครั้งละ ${num(otRate)} บาท (ปรับได้) · นับยอดทันที และแจ้งช่าง</p>
     <label class="fl">ช่าง <em>*</em><select id="otaUser"><option value="">— เลือกช่าง —</option>${list.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>
     <label class="fl">วันที่ทำ OT <em>*</em><input id="otaDate" type="date" value="${today}"></label>
+    <label class="fl">ยอดเงิน (บาท)<input id="otaAmt" type="number" inputmode="numeric" min="0" max="100000" step="1" value="${otRate}"></label>
     <label class="fl">เหตุผล / งานที่ให้ทำ <em>*</em><input id="otaNote" maxlength="300" placeholder="เช่น เข้าออฟฟิศวันหยุด ย้ายเครื่องลูกค้า"></label>
     <div class="err" id="otErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="otGo" onclick="submitOtAssign()">มอบหมาย OT</button></div>`);
 }
 async function submitOtAssign() {
-  const user = $('otaUser').value, date = $('otaDate').value, note = $('otaNote').value.trim();
-  const err = !user ? 'เลือกช่าง' : !date ? 'เลือกวันที่' : !note ? 'ระบุเหตุผลหรืองานที่ให้ทำ' : '';
+  const user = $('otaUser').value, date = $('otaDate').value, note = $('otaNote').value.trim(), amt = Number($('otaAmt').value);
+  const err = !user ? 'เลือกช่าง' : !date ? 'เลือกวันที่' : !Number.isInteger(amt) || amt < 0 || amt > 100000 ? 'ยอดเงินต้องเป็นจำนวนเต็มบาท 0–100,000' : !note ? 'ระบุเหตุผลหรืองานที่ให้ทำ' : '';
   if (err) { $('otErr').textContent = err; return; }
   $('otGo').setAttribute('disabled', '');
-  const d = await call('/overtime', { user, date, note }, 'otErr');
+  const d = await call('/overtime', { user, date, note, amount: amt }, 'otErr');
   if (!d) { $('otGo')?.removeAttribute('disabled'); return; }
   closeModal(); toast(`มอบหมาย OT ให้ ${nameOf(user)} แล้ว`);
   payYm = date.slice(0, 7) > curYm() ? curYm() : date.slice(0, 7);
@@ -3370,8 +3386,27 @@ function downloadPayCsv(detail) {
   saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `allowance-${ym}${detail ? '-detail' : ''}.csv`);
 }
 /* หน้า อนุมัติ OT (แอดมิน/หัวหน้าทีม): คำขอที่รออยู่ขึ้นก่อน อนุมัติ/ไม่อนุมัติได้ทีละรายการหรืออนุมัติทั้งหมด · แอดมินอนุมัติได้ทุกทีม หัวหน้าทีมเฉพาะช่างในทีมตัวเอง */
-const otMayDecide = o => { const me = currentUser; return o.status === 'pending' && (me.role === 'admin' || (!!me.team && users[o.user]?.team === me.team)); };
+const otInScope = o => { const me = currentUser; return me.role === 'admin' || (!!me.team && users[o.user]?.team === me.team); };
+const otMayDecide = o => o.status === 'pending' && otInScope(o);
+const otMayEdit = o => o.status !== 'rejected' && otInScope(o);   // แก้ยอดเงินได้ทั้งที่รออนุมัติและที่อนุมัติแล้ว
 const otPendingTotal = () => ots.filter(otMayDecide).length;
+function openOtAmount(id) {
+  const o = ots.find(x => x.id === id); if (!o || !otMayEdit(o)) return;
+  openModal(`<div class="mh"><h3>แก้ยอดเงิน OT</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0">${esc(nameOf(o.user))} · ${isoToDmy(o.date)} · ยอดมาตรฐาน ${num(otRate)} บาท/ครั้ง</p>
+    <label class="fl">ยอดเงิน (บาท) <em>*</em><input id="otAmt" type="number" inputmode="numeric" min="0" max="100000" step="1" value="${o.amount}"></label>
+    <p class="hint" style="margin:6px 0 0">${o.status === 'approved' ? 'อนุมัติแล้ว — ยอดในเงินเดือนเปลี่ยนทันที และช่างจะได้รับแจ้งว่ายอดถูกปรับ' : 'ยังไม่อนุมัติ — ยอดนี้จะใช้เมื่ออนุมัติ'} · บันทึกประวัติไว้ทุกครั้ง</p>
+    <div class="err" id="otErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="otGo" onclick="saveOtAmount('${id}')">บันทึกยอด</button></div>`);
+  focusLater('otAmt');
+}
+async function saveOtAmount(id) {
+  const raw = $('otAmt').value.trim(), n = Number(raw);
+  if (!raw || !Number.isInteger(n) || n < 0 || n > 100000) { $('otErr').textContent = 'ยอดเงินต้องเป็นจำนวนเต็มบาท 0–100,000'; return; }
+  $('otGo').setAttribute('disabled', '');
+  if (!await call(`/overtime/${id}/amount`, { amount: n }, 'otErr')) { $('otGo')?.removeAttribute('disabled'); return; }
+  closeModal(); toast(`ปรับยอด OT เป็น ${num(n)} บาทแล้ว`); ensureOts(true);
+}
 function approveAllOt() {
   const list = ots.filter(otMayDecide); if (!list.length) return;
   const tot = list.reduce((a, o) => a + o.amount, 0);
@@ -3390,8 +3425,8 @@ function otView() {
   const card = (o, act) => `<div class="ot-card"><div class="ot-top"><button class="btn link sm" onclick="openTech('${o.user}')"><b>${esc(nameOf(o.user))}</b></button><span class="ot-amt">${num(o.amount)} ฿</span></div>
     <div class="ot-meta">${isoToDmy(o.date)}${o.ticketId ? ` · <button class="btn link sm" onclick="openTicket('${o.ticketId}')">${esc((o.subject || o.ticketId).slice(0, 40))}</button>` : ''}${o.source === 'assigned' ? ' · หัวหน้ามอบหมาย' : ''}</div>
     ${o.note ? `<div class="ot-note">${esc(o.note)}</div>` : ''}
-    ${act ? `<div class="row end" style="margin-top:8px"><button class="btn sm" onclick="decideOt('${o.id}','rejected')">ไม่อนุมัติ</button><button class="btn sm primary" onclick="decideOt('${o.id}','approved')">อนุมัติ</button></div>`
-      : `<div class="ot-meta">${otTag(o)}${o.decidedBy ? ' · โดย ' + esc(nameOf(o.decidedBy)) : ''}${o.status === 'rejected' && o.decisionNote ? ' · ' + esc(o.decisionNote) : ''}</div>`}</div>`;
+    ${act ? `<div class="row end" style="margin-top:8px"><button class="btn sm" onclick="decideOt('${o.id}','rejected')">ไม่อนุมัติ</button><button class="btn sm" onclick="openOtAmount('${o.id}')">แก้ยอด</button><button class="btn sm primary" onclick="decideOt('${o.id}','approved')">อนุมัติ</button></div>`
+      : `<div class="ot-meta">${otTag(o)}${o.decidedBy ? ' · โดย ' + esc(nameOf(o.decidedBy)) : ''}${o.status === 'rejected' && o.decisionNote ? ' · ' + esc(o.decisionNote) : ''}${otMayEdit(o) ? ` · <button class="btn link sm" onclick="openOtAmount('${o.id}')">แก้ยอด</button>` : ''}</div>`}</div>`;
   return `<div class="card paycard"><div class="paynav"><button class="ibtn" onclick="setPayMonth(-1)" aria-label="เดือนก่อน">${ic('back', 20, 2)}</button><b>${label}</b><button class="ibtn" onclick="setPayMonth(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 20, 2)}</button></div>
     <div class="paysum"><div class="${pend.length ? 'hot' : ''}"><b>${pend.length}</b><span>รออนุมัติ</span></div><div><b>${num(sum('approved'))}</b><span>อนุมัติแล้ว ฿</span></div><div><b>${ots.filter(o => o.status === 'rejected').length}</b><span>ไม่ผ่าน</span></div><div><b>${num(otRate)}</b><span>฿ ต่อครั้ง</span></div></div></div>
     <div class="row" style="margin:16px 0 6px;justify-content:space-between;align-items:center"><h4 class="sec-h" style="margin:0">รออนุมัติ${pend.length ? ` <span class="cnt hot">${pend.length}</span>` : ''}</h4>${ots.some(otMayDecide) ? `<button class="btn sm primary" onclick="approveAllOt()">${ic('check', 15, 2.2)}อนุมัติทั้งหมด</button>` : ''}</div>
