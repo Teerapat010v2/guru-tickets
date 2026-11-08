@@ -3073,6 +3073,52 @@ const dashHtml = rows => { const d = dashGroups(rows), max = Math.max(1, ...d.ma
   return `<div class="tchips dim" role="tablist" aria-label="เลือกข้อมูล">${DASH.map(([k, l]) => `<button role="tab" aria-selected="${rpt.dim === k}" class="${rpt.dim === k ? 'on' : ''}" onclick="setRptDim('${k}')">${l}</button>`).join('')}</div>
   <div class="card dash">${d.length ? d.map(x => `<div class="dbar"><div class="dl"><b>${esc(x.label)}</b><small>${x.n} งาน${x.h ? ' · ' + hrs(x.h) : ''}</small></div><div class="dtrack"><i style="width:${Math.round(x.n / max * 100)}%"></i></div></div>`).join('') : empty('ยังไม่มีข้อมูลในช่วงนี้', 'chart')}</div>`; };
 /* แดชบอร์ดผู้บริหาร: ตัวเลขหลัก · งานที่ต้องดูแล · แนวโน้ม 8 สัปดาห์ · งานเสร็จต่อบริษัท (ใช้ข้อมูลเดิมทั้งหมด) */
+/* แดชบอร์ดหน้ารายงาน (สไตล์ Purple): การ์ดตัวเลขไล่สี 3 ใบ · กราฟแท่งงานใหม่รายเดือนแยกประเภท · โดนัทสัดส่วนงานตามหมวด
+   สีของข้อมูลใช้ชุด categorical ที่ผ่านการตรวจแล้ว (ฟ้า ส้ม เขียวน้ำทะเล เหลือง ชมพู) · การ์ดไล่สีเป็นของตกแต่ง ไม่ได้แทนข้อมูล */
+function purpleDash() {
+  const u = currentUser, DAY_MS = 86400000, now = Date.now(), today = new Date().toLocaleDateString('sv');
+  const all = visibleTickets(u).filter(x => rpt.partner === 'all' || x.customer === rpt.partner);
+  const span = rpt.period === 'all' ? 0 : +rpt.period * DAY_MS, since = span ? now - span : 0;
+  const at = x => x.history[0].at.getTime(), doneAt = x => x.report.at.getTime();
+  const done = all.filter(x => x.report && doneAt(x) >= since);
+  const prevDone = span ? all.filter(x => x.report && doneAt(x) >= since - span && doneAt(x) < since).length : 0;
+  const open = all.filter(isOpen), overdue = open.filter(x => x.plan && x.plan.date < today);
+  const rate = avgRating(done), rated = done.filter(x => x.rating).length;
+  const chg = prevDone ? Math.round((done.length - prevDone) / prevDone * 100) : null;
+  const doneFoot = !span ? 'ทั้งหมดในระบบ' : chg === null ? (done.length ? 'ช่วงก่อนหน้าไม่มีงาน' : 'ยังไม่มีงานเสร็จ') : chg === 0 ? 'เท่ากับช่วงก่อนหน้า' : `${chg > 0 ? 'เพิ่มขึ้น' : 'ลดลง'} ${Math.abs(chg)}% จากช่วงก่อนหน้า`;
+  const card = (cls, title, val, foot, icon) => `<div class="pd-card ${cls}"><div class="pd-ic">${ic(icon, 26, 1.8)}</div><div class="pd-t">${title}</div><div class="pd-v">${val}</div><div class="pd-f">${foot}</div></div>`;
+  // กราฟแท่ง: งานใหม่ 8 เดือนล่าสุด แยกแจ้งเหตุ / MA / ร้องเรียน
+  const TY = [['service', 'แจ้งเหตุ'], ['ma', 'MA'], ['complaint', 'ร้องเรียน']] as const;
+  const months = Array.from({ length: 8 }, (_, i) => { const d = new Date(new Date().getFullYear(), new Date().getMonth() - (7 - i), 1); return { key: d.toLocaleDateString('sv').slice(0, 7), label: d.toLocaleDateString(loc(), { month: 'short' }) }; });
+  const cnt = months.map(m => TY.map(([k]) => all.filter(x => typeOf(x) === k && x.history[0].at.toLocaleDateString('sv').slice(0, 7) === m.key).length));
+  const raw = Math.max(1, ...cnt.flat()), step = raw <= 5 ? 1 : raw <= 10 ? 2 : raw <= 25 ? 5 : raw <= 50 ? 10 : raw <= 100 ? 20 : Math.pow(10, Math.floor(Math.log10(raw))) , top = Math.ceil(raw / step) * step;
+  const W = 640, H = 250, L = 34, R = 8, T = 10, B = 28, pw = W - L - R, ph = H - T - B, gw = pw / months.length, bw = 14, gap = 3;
+  const Y = v => T + ph - v / top * ph;
+  const bar = (x, v, k) => { if (!v) return ''; const h = v / top * ph, r = Math.min(4, h / 2), y = Y(v); return `<path d="M${x},${T + ph}V${y + r}Q${x},${y} ${x + r},${y}H${x + bw - r}Q${x + bw},${y} ${x + bw},${y + r}V${T + ph}Z" class="pd-s${k + 1}"/>`; };
+  const grid = Array.from({ length: top / step + 1 }, (_, i) => i * step).map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="pd-grid"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" class="pd-ax">${v}</text>`).join('');
+  const groups = months.map((m, i) => { const x0 = L + i * gw + (gw - (3 * bw + 2 * gap)) / 2;
+    return `<g>${cnt[i].map((v, k) => bar(x0 + k * (bw + gap), v, k)).join('')}<text x="${L + i * gw + gw / 2}" y="${H - 8}" text-anchor="middle" class="pd-ax">${esc(m.label)}</text>
+      <rect x="${L + i * gw}" y="${T}" width="${gw}" height="${ph}" fill="transparent"><title>${esc(m.label)} · ${TY.map(([, l], k) => `${l} ${cnt[i][k]}`).join(' · ')}</title></rect></g>`; }).join('');
+  const legend = TY.map(([, l], k) => `<span class="pd-lg"><i class="pd-d${k + 1}"></i>${l}</span>`).join('');
+  const totalNew = cnt.flat().reduce((a, b) => a + b, 0);
+  const chart = totalNew ? `<svg viewBox="0 0 ${W} ${H}" class="pd-svg" role="img" aria-label="งานใหม่รายเดือน 8 เดือนล่าสุด แยกตามประเภท">${grid}${groups}</svg>` : empty('ยังไม่มีงานใน 8 เดือนล่าสุด', 'chart');
+  // โดนัท: สัดส่วนงานใหม่ในช่วงที่เลือกตามหมวด (5 หมวดแรก + อื่น ๆ)
+  const inPeriod = all.filter(x => at(x) >= since), byCat: Record<string, number> = {};
+  inPeriod.forEach(x => { const k = x.category && CATEGORIES[x.category] ? x.category : 'other'; byCat[k] = (byCat[k] || 0) + 1; });
+  const sorted = Object.entries(byCat).sort((a, b) => b[1] - a[1]), head = sorted.slice(0, 5), rest = sorted.slice(5).reduce((a, [, n]) => a + n, 0);
+  const slices: [string, number, string][] = [...head.map(([k, n], i) => [CATEGORIES[k]?.label || 'อื่น ๆ', n, `pd-s${i + 1}`] as [string, number, string]), ...(rest ? [['อื่น ๆ', rest, 'pd-sx'] as [string, number, string]] : [])];
+  const tot = inPeriod.length, R2 = 42, C = 2 * Math.PI * R2;
+  let acc = 0;
+  const arcs = slices.map(([l, n, cls]) => { const len = n / tot * C, seg = `<circle r="${R2}" cx="60" cy="60" class="${cls}" fill="none" stroke-width="20" stroke-dasharray="${Math.max(0, len - (slices.length > 1 ? 2 : 0))} ${C}" stroke-dashoffset="${-acc}" transform="rotate(-90 60 60)"><title>${esc(l)} · ${n} งาน (${Math.round(n / tot * 100)}%)</title></circle>`; acc += len; return seg; }).join('');
+  const donut = tot ? `<div class="pd-donut"><svg viewBox="0 0 120 120" role="img" aria-label="สัดส่วนงานตามหมวด">${arcs}<text x="60" y="58" text-anchor="middle" class="pd-big">${tot}</text><text x="60" y="73" text-anchor="middle" class="pd-ax">งาน</text></svg>
+    <ul class="pd-list">${slices.map(([l, n, cls]) => `<li><i class="${cls.replace('pd-s', 'pd-d')}"></i><span>${esc(l)}</span><b>${Math.round(n / tot * 100)}%</b><small>${n}</small></li>`).join('')}</ul></div>` : empty('ยังไม่มีงานในช่วงนี้', 'chart');
+  return `<div class="pd">
+    <div class="pd-cards">${card('c1', 'งานที่เสร็จ', done.length, doneFoot, 'check')}${card('c2', 'งานที่เปิดอยู่', open.length, overdue.length ? `เกินกำหนด ${overdue.length} งาน` : 'ไม่มีงานเกินกำหนด', 'list')}${card('c3', 'ความพึงพอใจลูกค้า', rate ? '★ ' + num(rate) : '–', rated ? `จาก ${rated} คะแนน` : 'ยังไม่มีคะแนน', 'star')}</div>
+    <div class="pd-row">
+      <section class="pd-panel"><div class="pd-ph"><h3>สถิติงานใหม่รายเดือน</h3><div class="pd-legend">${legend}</div></div>${chart}</section>
+      <section class="pd-panel"><div class="pd-ph"><h3>สัดส่วนงานตามหมวด</h3></div>${donut}</section>
+    </div></div>`;
+}
 function execHtml() {
   const u = currentUser, DAY_MS = 86400000, now = Date.now(), today = new Date().toLocaleDateString('sv');
   const since = rpt.period === 'all' ? 0 : now - (+rpt.period) * DAY_MS;
@@ -3462,6 +3508,7 @@ function renderReports() {
     <div class="tchips pr" role="tablist" aria-label="ช่วงเวลา">${Object.entries(PERIODS).map(([k, v]) => `<button role="tab" aria-selected="${rpt.period === k}" class="${rpt.period === k ? 'on' : ''}" onclick="rpt.period='${k}';renderAll()">${v.replace('ล่าสุด', '')}</button>`).join('')}</div>
     <select class="psel" aria-label="บริษัทลูกค้า" onchange="rpt.partner=this.value;renderAll()"><option value="all">ทุกบริษัท</option>${Object.values(customers).map(c => `<option value="${c.id}" ${rpt.partner === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
   </div>
+  ${purpleDash()}
   ${execHtml()}
   ${dashHtml(rows)}
   ${fold('r-list', 'งานที่ทำเสร็จ', rows.length ? `<div class="card">${rows.map(x => `<div class="rrow">

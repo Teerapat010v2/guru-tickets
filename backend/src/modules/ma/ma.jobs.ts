@@ -60,13 +60,16 @@ export async function runReminders() {
   const H4 = 4 * 3600000, now = Date.now();
   const { rows } = await pool.query(`select t.id, t.subject, t.status, t.assignee_id,
       (select min(h.at) from ticket_history h where h.ticket_id = t.id) as created,
-      (select max(h.at) from ticket_history h where h.ticket_id = t.id and h.to_status = 'assigned') as assigned_at
+      (select max(h.at) from ticket_history h where h.ticket_id = t.id and h.to_status = 'assigned') as assigned_at,
+      to_char(t.planned_on, 'YYYY-MM-DD') as planned_on, to_char(t.planned_from, 'HH24:MI') as planned_from
     from tickets t where t.status in ('new', 'assigned') and to_jsonb(t)->>'deleted_at' is null`);
   const sent = (id, title) => pool.query("select 1 from notifications where ticket_id = $1 and title = $2 and at > now() - interval '24 hours' limit 1", [id, title]).then(r => r.rowCount > 0);
   for (const t of rows) {
     if (t.status === 'new' && !t.assignee_id && t.created && now - t.created > H4 && !(await sent(t.id, 'ยังไม่มีช่างรับงาน')))
       await notify(pool, await dispatchers(pool), 'ยังไม่มีช่างรับงาน', t.subject, t.id);
-    if (t.status === 'assigned' && t.assignee_id && t.assigned_at && now - t.assigned_at > H4 && !(await sent(t.id, 'ยังไม่ได้กดเริ่มงาน')))
+    // งานที่นัดไว้ล่วงหน้า: ยังไม่ถึงเวลานัดก็ยังไม่ต้องเตือนให้กดเริ่ม (เวลานัดเป็นเวลาไทย)
+    const startAt = t.planned_on ? Date.parse(`${t.planned_on}T${t.planned_from || '00:00'}:00+07:00`) : null;
+    if (t.status === 'assigned' && t.assignee_id && t.assigned_at && now - t.assigned_at > H4 && !(startAt && now < startAt) && !(await sent(t.id, 'ยังไม่ได้กดเริ่มงาน')))
       await notify(pool, [t.assignee_id], 'ยังไม่ได้กดเริ่มงาน', t.subject, t.id);
   }
 }

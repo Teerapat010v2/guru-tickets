@@ -1843,3 +1843,29 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 /* ยอดรวมเดือนนี้ (หน้า ฉัน ของช่าง) */
 .mtot{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.1;padding:4px 10px;border-radius:12px;background:var(--primary-s);color:var(--primary);align-self:center}
 .mtot small{font-size:.6875rem;opacity:.85}.mtot b{font-size:.9375rem;font-weight:600}
+
+/* ---------- แดชบอร์ดสไตล์ Purple (หน้ารายงาน) ---------- */
+.pd{--pd-1:#2a78d6;--pd-2:#eb6834;--pd-3:#1baf7a;--pd-4:#eda100;--pd-5:#e87ba4;--pd-x:#8a8f98;margin:14px 0 18px}
+:root[data-theme=dark] .pd{--pd-1:#3987e5;--pd-2:#d95926;--pd-3:#199e70;--pd-4:#c98500;--pd-5:#d55181;--pd-x:#7b818b}
+.pd-cards{display:grid;grid-template-columns:1fr;gap:12px}
+.pd-card{position:relative;overflow:hidden;border-radius:14px;padding:18px 20px 16px;color:#fff;min-height:150px;display:flex;flex-direction:column;box-shadow:0 6px 16px rgba(20,30,50,.12)}
+.pd-card::before,.pd-card::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.16);pointer-events:none}
+.pd-card::before{width:190px;height:190px;right:-60px;top:-70px}.pd-card::after{width:150px;height:150px;right:-40px;bottom:-70px;background:rgba(255,255,255,.12)}
+.pd-card.c1{background:linear-gradient(135deg,#ec7b3f,#d93a6a)}.pd-card.c2{background:linear-gradient(135deg,#3d8fe6,#1b57c4)}.pd-card.c3{background:linear-gradient(135deg,#1ea88f,#0c7b78)}
+.pd-ic{position:absolute;right:20px;top:18px;opacity:.95}.pd-t{font-size:1.0625rem;font-weight:500;position:relative}
+.pd-v{font-size:2.25rem;font-weight:600;line-height:1.1;margin:10px 0 auto;position:relative}.pd-f{font-size:.875rem;font-weight:500;position:relative;margin-top:12px}
+.pd-row{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px}
+.pd-panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
+.pd-ph{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.pd-ph h3{margin:0;font-size:1.0625rem;font-weight:500}
+.pd-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8125rem;color:var(--text-2)}.pd-lg{display:inline-flex;align-items:center;gap:6px}
+.pd-lg i,.pd-list i{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.pd-d1{background:var(--pd-1)}.pd-d2{background:var(--pd-2)}.pd-d3{background:var(--pd-3)}.pd-d4{background:var(--pd-4)}.pd-d5{background:var(--pd-5)}.pd-dx{background:var(--pd-x)}
+.pd-s1{fill:var(--pd-1);stroke:var(--pd-1)}.pd-s2{fill:var(--pd-2);stroke:var(--pd-2)}.pd-s3{fill:var(--pd-3);stroke:var(--pd-3)}.pd-s4{fill:var(--pd-4);stroke:var(--pd-4)}.pd-s5{fill:var(--pd-5);stroke:var(--pd-5)}.pd-sx{fill:var(--pd-x);stroke:var(--pd-x)}
+.pd-svg path{stroke:none}.pd-svg{width:100%;height:auto;display:block}
+.pd-grid{stroke:var(--line);stroke-width:1}.pd-ax{fill:var(--text-2);font-size:11px}.pd-big{fill:var(--text);font-size:22px;font-weight:600}
+.pd-donut{display:flex;flex-direction:column;align-items:center;gap:14px}.pd-donut svg{width:min(210px,70%);height:auto}.pd-donut circle{fill:none}
+.pd-list{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:8px}
+.pd-list li{display:grid;grid-template-columns:12px 1fr auto 34px;gap:10px;align-items:center;font-size:.875rem}
+.pd-list b{font-weight:500}.pd-list small{color:var(--text-2);text-align:right}
+@media (min-width:700px){.pd-cards{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:1000px){.pd-row{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
