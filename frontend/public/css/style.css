@@ -1811,3 +1811,10 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .me-tabs{margin:14px 0 4px}
 .me-tabbed{grid-template-columns:minmax(0,1fr)!important;max-width:720px}
 .me-tabbed[data-tab=work] [data-p=set],.me-tabbed[data-tab=set] [data-p=work]{display:none}
+
+/* ฟอร์มสร้างงาน: ปุ่มสร้าง/ยกเลิกติดล่างของกล่อง ไม่ต้องเลื่อนลงไปหา */
+.modal-card:has(.create-grid){padding-bottom:0}
+.modal-card:has(.create-grid)>.row.end{position:sticky;bottom:0;z-index:2;margin:10px -18px 0;padding:10px 18px calc(env(safe-area-inset-bottom,0px) + 12px);background:var(--surface);border-top:1px solid var(--line)}
+@media (min-width:900px){.modal-card:has(.create-grid)>.row.end{margin:12px -34px 0;padding:12px 34px 16px}}
+.dpick{display:flex;gap:8px;align-items:center;position:relative}.dpick input[type=text]{flex:1;min-width:0}
+.dpick input[type=date]{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
