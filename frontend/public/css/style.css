@@ -1869,3 +1869,5 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .pd-list b{font-weight:500}.pd-list small{color:var(--text-2);text-align:right}
 @media (min-width:700px){.pd-cards{grid-template-columns:repeat(3,1fr)}}
 @media (min-width:1000px){.pd-row{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
+
+.dv-now{color:var(--primary);font-weight:600}

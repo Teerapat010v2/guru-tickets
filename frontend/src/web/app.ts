@@ -390,6 +390,7 @@ function actionsFor(u, tk) {
     acts.push({ label: actionLabel(tk, to), short: to === 'resolved' ? 'ทำเสร็จ' : actionLabel(tk, to), fn: `requestTransition('${tk.id}','${to}')`, primary: forward, icon });
   });
   if (u.role === 'technician' && techsOf(tk).includes(u.id)) acts.push({ label: 'แนบสลิปค่าเดินทาง/ค่าน้ำมัน', short: 'แนบสลิป', fn: `openClaimForm('${tk.id}')`, primary: false, icon: 'camera' });
+  if (isStaff(u) && tk.status !== 'closed' && (isManager(u) || techsOf(tk).includes(u.id) || tk.assignee === u.id)) acts.push({ label: 'เพิ่มอุปกรณ์ของลูกค้า', short: 'เพิ่มอุปกรณ์', fn: `openAssetFromTicket('${tk.id}')`, primary: false, icon: 'devices' });
   if (isManager(u)) acts.push({ label: 'ลบงาน', short: 'ลบ', fn: `openTicketDelete('${tk.id}')`, primary: false, icon: 'trash', danger: true });   // ปุ่มลบแสดงตรงๆ ไม่ซ่อนในเมนู (ย้ายเข้าถังขยะ กู้คืนได้ 30 วัน)
   return acts;
 }
@@ -3686,14 +3687,27 @@ let invType = 'all';
 function setInvType(k) { invType = k; invRefresh(); }
 /* อุปกรณ์ลูกค้า: หัวหน้าทีม/ผู้ดูแลเห็นทุกบริษัท · ช่างเห็นเฉพาะบริษัทที่ตัวเองรับผิดชอบงาน MA (server ส่งมาให้เท่านั้น) — เลือกบริษัท → รายการอุปกรณ์ (สแกน QR เพิ่ม/อัปเดตได้) */
 let devCid = null;
-const devCompanies = u => Object.values(customers).filter(c => canSeeCompany(u, c.id)).sort((a, b) => a.name.localeCompare(b.name, 'th'));
+/* รายชื่อบริษัทในหน้า อุปกรณ์ลูกค้า: บริษัทที่กำลังทำงานอยู่ หรือมีนัด (MA/แจ้งเหตุ) วันนี้ขึ้นก่อน ที่เหลือเรียงตามชื่อ */
+function devFocus(u): Record<string, string> {
+  const today = new Date().toLocaleDateString('sv'), f: Record<string, string> = {};
+  for (const t of visibleTickets(u)) {
+    if (!isOpen(t)) continue;
+    const mine = isManager(u) || techsOf(t).includes(u.id) || t.assignee === u.id;
+    if (!mine) continue;
+    if (t.status === 'in_progress') f[t.customer] = 'กำลังทำงานอยู่';
+    else if (t.plan?.date === today && !f[t.customer]) f[t.customer] = isMAJob(t) ? 'นัด MA วันนี้' : 'นัดวันนี้';
+  }
+  return f;
+}
+const devCompanies = u => { const f = devFocus(u), rk = c => f[c.id] === 'กำลังทำงานอยู่' ? 0 : f[c.id] ? 1 : 2;
+  return Object.values(customers).filter(c => canSeeCompany(u, c.id)).sort((a, b) => rk(a) - rk(b) || a.name.localeCompare(b.name, 'th')); };
 function openDevices() {
   const u = currentUser; if (!isStaff(u)) return;
   devCid = null;
-  const list = devCompanies(u);
+  const list = devCompanies(u), focus = devFocus(u);
   openModal(`<div class="mh"><h3>อุปกรณ์ลูกค้า</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 8px">${isManager(u) ? 'ทุกบริษัท' : 'เฉพาะบริษัทที่คุณรับผิดชอบงาน MA'} · เลือกบริษัทเพื่อดูอุปกรณ์ที่สแกนเข้าระบบ</p>
-    ${list.length ? `<div class="card">${list.map(c => { const n = assets.filter(a => a.customer === c.id).length; return `<button class="trow" onclick="openDevicesOf('${c.id}')">${devChip('building')}<div class="tr-m"><b>${esc(c.name)}</b><small>${n ? n + ' เครื่อง' : 'ยังไม่มีอุปกรณ์'}${c.contract === 'ma' ? ' · MA' : ''}</small></div>${ic('right', 16, 2)}</button>`; }).join('')}</div>` : empty('ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ', 'building')}`);
+    ${list.length ? `<div class="card">${list.map(c => { const n = assets.filter(a => a.customer === c.id).length; return `<button class="trow" onclick="openDevicesOf('${c.id}')">${devChip('building')}<div class="tr-m"><b>${esc(c.name)}</b><small>${focus[c.id] ? `<span class="dv-now">${focus[c.id]}</span> · ` : ''}${n ? n + ' เครื่อง' : 'ยังไม่มีอุปกรณ์'}${c.contract === 'ma' ? ' · MA' : ''}</small></div>${ic('right', 16, 2)}</button>`; }).join('')}</div>` : empty('ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ', 'building')}`);
 }
 function openDevicesOf(cid) {
   const c = customers[cid]; if (!c || !canSeeCompany(currentUser, cid)) return;
@@ -3943,6 +3957,13 @@ function openAssetForm(cid, id, pre = null) {
     ${x?.collectKey ? `<div class="card"><b>ตัวเก็บสเปคอัตโนมัติ</b><p class="hint" style="margin:4px 0 6px">คัดลอกคำสั่งนี้ไปรันใน PowerShell บนเครื่องนี้ จะขึ้น QR ให้ช่างสแกนด้วยปุ่มสแกนคิวอาร์ในหน้านี้</p><code class="mono" style="word-break:break-all;font-size:0.75rem">powershell -ExecutionPolicy Bypass -Command "iwr ${location.origin}/asset-collector/collect.ps1 -OutFile $env:TEMP\\collect.ps1; & $env:TEMP\\collect.ps1 -Key ${x.collectKey}"</code>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูลล่าสุด ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>` : ''}
     <div class="err" id="asErr" role="alert"></div>
     <div class="row end">${x && isManager(currentUser) ? `<button class="btn" onclick="openHistoryOf('${x.id}')">${ic('clock', 15, 2)}ประวัติ</button>` : ''}${x ? `<button class="btn ghost-red" onclick="delAsset('${cid}', '${x.id}')">ลบ</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveAsset('${cid}', '${x?.id || ''}')">บันทึก</button></div>`);
+}
+/* เพิ่มอุปกรณ์จากหน้างาน: เปิดฟอร์มของบริษัทและสถานที่ของงานนี้ทันที */
+function openAssetFromTicket(id) {
+  const tk = tickets.find(t => t.id === id); if (!tk) return;
+  devCid = null; openAssetForm(tk.customer, '');
+  const site = document.getElementById('asSite') as HTMLSelectElement | HTMLInputElement | null;
+  if (site && tk.siteId) { try { site.value = tk.siteId; } catch { /* สถานที่ไม่อยู่ในรายการ → ปล่อยเป็นไม่ระบุ */ } }
 }
 async function saveAsset(cid, id) {
   const back = devCid;
