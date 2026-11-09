@@ -3703,7 +3703,7 @@ const devCompanies = u => { const f = devFocus(u), rk = c => f[c.id] === 'กำ
   return Object.values(customers).filter(c => canSeeCompany(u, c.id)).sort((a, b) => rk(a) - rk(b) || a.name.localeCompare(b.name, 'th')); };
 function openDevices() {
   const u = currentUser; if (!isStaff(u)) return;
-  devCid = null;
+  devCid = null; assetSitePre = '';
   const list = devCompanies(u), focus = devFocus(u);
   openModal(`<div class="mh"><h3>อุปกรณ์ลูกค้า</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 8px">${isManager(u) ? 'ทุกบริษัท' : 'เฉพาะบริษัทที่คุณรับผิดชอบงาน MA'} · เลือกบริษัทเพื่อดูอุปกรณ์ที่สแกนเข้าระบบ</p>
@@ -3946,6 +3946,7 @@ function openAssetForm(cid, id, pre = null) {
   scanPre = x ? null : pre;
   const people = Object.values(users).filter(u => u.role === 'customer' && u.customer === cid && !u.removed).map(u => u.name);
   openModal(`<div class="mh"><h3>${x ? 'แก้ไขอุปกรณ์' : 'เพิ่มอุปกรณ์'}</h3>${xbtn()}</div><p class="hint" style="margin:0">${esc(c.name)}</p>
+    ${x || scanPre ? '' : `<button type="button" class="btn block" style="margin-top:8px" onclick="openScan('${cid}')">${ic('camera', 16, 2)}สแกนคิวอาร์เครื่องลูกค้า (เติมสเปคให้อัตโนมัติ)</button><p class="hint" style="margin:6px 0 0;text-align:center">หรือกรอกเองด้านล่าง</p>`}
     <label class="fl">ประเภท<select id="asType">${ASSET_TYPES.map(([k, l]) => `<option value="${k}" ${(x?.type || (ASSET_TYPES.some(t => t[0] === scanKind(scanPre)) ? scanKind(scanPre) : invType !== 'all' ? invType : 'computer')) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="fl">ยี่ห้อ / รุ่น <em>*</em><input id="asName" maxlength="100" value="${esc(x?.name || scanPre?.specs.model || '')}" placeholder="เช่น Dell OptiPlex 3080"></label>
     <div class="two"><label class="fl">ผู้ใช้งาน<input id="asUser" maxlength="100" list="asPeople" value="${esc(x?.usedBy || '')}" placeholder="ใครใช้เครื่องนี้"><datalist id="asPeople">${people.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
@@ -3957,13 +3958,14 @@ function openAssetForm(cid, id, pre = null) {
     ${x?.collectKey ? `<div class="card"><b>ตัวเก็บสเปคอัตโนมัติ</b><p class="hint" style="margin:4px 0 6px">คัดลอกคำสั่งนี้ไปรันใน PowerShell บนเครื่องนี้ จะขึ้น QR ให้ช่างสแกนด้วยปุ่มสแกนคิวอาร์ในหน้านี้</p><code class="mono" style="word-break:break-all;font-size:0.75rem">powershell -ExecutionPolicy Bypass -Command "iwr ${location.origin}/asset-collector/collect.ps1 -OutFile $env:TEMP\\collect.ps1; & $env:TEMP\\collect.ps1 -Key ${x.collectKey}"</code>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูลล่าสุด ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>` : ''}
     <div class="err" id="asErr" role="alert"></div>
     <div class="row end">${x && isManager(currentUser) ? `<button class="btn" onclick="openHistoryOf('${x.id}')">${ic('clock', 15, 2)}ประวัติ</button>` : ''}${x ? `<button class="btn ghost-red" onclick="delAsset('${cid}', '${x.id}')">ลบ</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveAsset('${cid}', '${x?.id || ''}')">บันทึก</button></div>`);
+  const site = document.getElementById('asSite') as HTMLSelectElement | HTMLInputElement | null;
+  if (!x && assetSitePre && site) { try { site.value = assetSitePre; } catch { /* สถานที่ไม่อยู่ในรายการ → ปล่อยเป็นไม่ระบุ */ } }
 }
-/* เพิ่มอุปกรณ์จากหน้างาน: เปิดฟอร์มของบริษัทและสถานที่ของงานนี้ทันที */
+/* เพิ่มอุปกรณ์จากหน้างาน: เปิดฟอร์มของบริษัทและสถานที่ของงานนี้ทันที (ในฟอร์มมีปุ่มสแกนคิวอาร์) */
+let assetSitePre = '';
 function openAssetFromTicket(id) {
   const tk = tickets.find(t => t.id === id); if (!tk) return;
-  devCid = null; openAssetForm(tk.customer, '');
-  const site = document.getElementById('asSite') as HTMLSelectElement | HTMLInputElement | null;
-  if (site && tk.siteId) { try { site.value = tk.siteId; } catch { /* สถานที่ไม่อยู่ในรายการ → ปล่อยเป็นไม่ระบุ */ } }
+  devCid = null; assetSitePre = tk.siteId || ''; openAssetForm(tk.customer, '');
 }
 async function saveAsset(cid, id) {
   const back = devCid;
@@ -3971,7 +3973,7 @@ async function saveAsset(cid, id) {
   if (!body.name) { $('asErr').textContent = 'กรุณากรอกยี่ห้อ / รุ่น'; return; }
   if (!id && scanPre) body.specs = scanPre.specs;
   if (!await call(id ? `/assets/${id}` : '/assets', body, 'asErr')) return;
-  scanPre = null; closeModal(); toast(body.specs ? 'บันทึกอุปกรณ์พร้อมสเปคแล้ว' : 'บันทึกแล้ว'); renderAll(); if (back) openDevicesOf(back);
+  scanPre = null; assetSitePre = ''; closeModal(); toast(body.specs ? 'บันทึกอุปกรณ์พร้อมสเปคแล้ว' : 'บันทึกแล้ว'); renderAll(); if (back) openDevicesOf(back);
 }
 /* ลบแบบกดสองครั้ง: window.confirm ถูกบล็อกในหน้าต่างแอป จึงไม่ใช้ (เหมือน deleteMa) */
 function delAsset(cid, id) {
