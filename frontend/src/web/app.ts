@@ -110,6 +110,7 @@ let homeTab = null;
 let histTab = 'ma';   // แท็บย่อยในประวัติงานของบริษัท: งาน MA · แจ้งเหตุ
 function setHistTab(k) { histTab = k; renderSheet(); }
 let techTab = 'jobs';   // แท็บหน้าหลักช่าง: งานที่ได้รับมอบหมาย · ปฏิทินงาน (แทนการเลื่อนลง)
+let maView = 'co';   // หน้างานหมวด MA: co = รายชื่อบริษัท MA เดือนนี้ · list = รายการงาน (เมื่อเลือกสถานะที่เมนูซ้าย)
 let jobType = 'service';   // ประเภทงานที่ทีมงานเลือกดู (บริการ / ร้องเรียน)
 let query = '', showSearch = false;
 let cmtVis = 'public';
@@ -361,7 +362,7 @@ let tabStack = [];
 function goTab(id, back?) {
   if (id === tab) return;
   if (back) tabStack.pop(); else { tabStack.push(tab); if (tabStack.length > 20) tabStack.shift(); }
-  tab = id; filter = 'all'; homeTab = null; query = ''; showSearch = false; closeSheet(); renderAll(); $('screen').scrollTo(0, 0);
+  tab = id; filter = 'all'; maView = 'co'; homeTab = null; query = ''; showSearch = false; closeSheet(); renderAll(); $('screen').scrollTo(0, 0);
 }
 function goBack() { goTab(tabStack.at(-1) ?? 'home', true); }
 /* โลโก้: หน้าหลักของผู้ใช้ที่เข้าแล้ว หรือกลับหน้าเข้าสู่ระบบถ้ายังไม่เข้า */
@@ -528,7 +529,7 @@ const typeOf = tk => tk.type === 'complaint' ? 'complaint' : isMAJob(tk) ? 'ma' 
 /* ป้ายประเภทงานให้ทีมงานแยกออกทันที: MA (น้ำเงินเข้ม) · แจ้งเหตุ (เทา) · ร้องเรียนมีป้ายของตัวเอง */
 const typeTag = tk => tk.type === 'complaint' ? '' : isMAJob(tk) ? '<span class="tag ma" title="MA = Maintenance Agreement (สัญญาบำรุงรักษา)">MA</span>' : '<span class="tag">แจ้งเหตุ</span>';
 const ofType = (u, arr) => isStaff(u) ? arr.filter(tk => typeOf(tk) === jobType) : arr;
-function setJobType(k) { jobType = k; homeTab = null; filter = 'all'; renderAll(); }
+function setJobType(k) { jobType = k; maView = 'co'; homeTab = null; filter = 'all'; renderAll(); }
 function typeChips(u) {
   const open = k => visibleTickets(u).filter(tk => typeOf(tk) === k && isOpen(tk)).length;
   const items = [['service', TYPE_LABEL.service, 'tool', open('service')], ['ma', TYPE_LABEL.ma, 'clock', open('ma')], ['complaint', TYPE_LABEL.complaint, 'alert', open('complaint')]];
@@ -678,10 +679,11 @@ function renderTickets() {
   if (u.role === 'customer' && filter !== 'all') filter = 'all';   // แท็บ ยังไม่เสร็จ/เสร็จแล้ว ทำหน้าที่เดียวกับตัวเลือกสถานะ จึงไม่แสดงตัวเลือกซ้ำ
   const vis = ofType(u, visibleTickets(u));
   // ช่างในหมวด MA: เห็นเฉพาะบริษัทที่รับผิดชอบ เรียงแบบหน้าหัวหน้าทีม ไม่มีแท็บยังไม่เสร็จ/เสร็จแล้ว
-  if ((u.role === 'technician' || isManager(u)) && jobType === 'ma') return pageHead(title, isManager(u) ? 'บริษัท MA ทั้งหมด' : 'บริษัท MA ที่คุณรับผิดชอบ') + typeChips(u) + maMonthFold('t-ma', true);
+  if ((u.role === 'technician' || isManager(u)) && jobType === 'ma' && maView === 'co') return pageHead(title, isManager(u) ? 'บริษัท MA ทั้งหมด' : 'บริษัท MA ที่คุณรับผิดชอบ') + typeChips(u) + maMonthFold('t-ma', true);
   return pageHead(title, sub, ibtn('search', 'ค้นหา', 'toggleSearch()', showSearch))
   + (showSearch ? `<div class="searchbox">${ic('search', 18)}<input id="q" type="search" placeholder="ค้นหาเลขงาน หัวข้อ สถานที่…" value="${esc(query)}" oninput="query=this.value;$('tlist').innerHTML=ticketListHtml()" aria-label="ค้นหางาน"></div>` : '')
   + (isStaff(u) ? typeChips(u) : '')
+  + (isStaff(u) && jobType === 'ma' ? `<div class="row" style="margin:2px 0 8px;justify-content:flex-start"><button class="btn sm" onclick="maView='co';filter='all';doneTab=false;renderAll()">${ic('back', 15, 2)}รายชื่อบริษัท MA</button></div>` : '')
   // แถบเครื่องมือแถวเดียว: เลือกสถานะ (ดรอปดาวน์พร้อมจำนวน) ซ้าย · เรียงงาน (ปุ่มเดียวสลับ) ขวา — บนคอมสถานะอยู่ที่เมนูซ้ายแทน
   + (() => { const vis = ofType(u, visibleTickets(u)), n = vis.filter(isOpen).length; return `<div class="tbar">${textTabs([['open', 'ยังไม่เสร็จ', n], ['done', 'เสร็จแล้ว', vis.length - n]], doneTab === null ? '' : doneTab ? 'done' : 'open', 'setDoneTab')}</div>`; })()
   + `<div class="tlbar${doneTab || u.role === 'customer' ? ' no-state' : ''}"><label class="statesel ${filter !== 'all' ? 'on' : ''}"><select aria-label="สถานะงาน" onchange="setFilter(this.value)">${filtersFor(u).map(([k, l, fn]) => `<option value="${k}" ${filter === k ? 'selected' : ''}>${l} (${vis.filter(fn).length})</option>`).join('')}</select></label>
@@ -702,6 +704,7 @@ const doneCount = () => ofType(currentUser, visibleTickets(currentUser)).filter(
    (เดิมซ้อนกับแท็บ → "ปิดแล้ว/รอเซ็นรับ" ว่างเปล่า และ "ทั้งหมด" ไม่รวมงานที่เสร็จ ทั้งที่ตัวเลขนับรวม) · ลูกค้าไม่มีตัวกรองสถานะ ใช้แท็บอย่างเดียว */
 function setFilter(k) {
   filter = k;
+  if (jobType === 'ma' && isStaff(currentUser)) maView = 'list';   // หมวด MA ปกติแสดงรายชื่อบริษัท ไม่ใช่รายการงาน → เลือกสถานะแล้วต้องสลับเป็นรายการงาน
   if (currentUser.role !== 'customer') doneTab = k === 'all' ? null : k === 'closed' || k === 'resolved' ? true : false;
   renderAll();
 }
