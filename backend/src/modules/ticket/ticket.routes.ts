@@ -38,7 +38,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       const ma = b.kind === 'ma';
       t = { type, customerId: String(b.customerId ?? ''), location: String(b.location ?? '').trim().slice(0, 100) || null,
         category: ma ? 'other' : String(b.category ?? ''), subject: String(b.subject ?? '').trim(), priority: String(b.priority ?? '') };
-      if (ma && !/^ตรวจเช็ก MA/.test(t.subject)) t.subject = `ตรวจเช็ก MA · ${t.subject}`.replace(/ · $/, '');
+      if (ma && !/^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(t.subject)) t.subject = `IT Maintenance Service · ${t.subject}`.replace(/ · $/, '');
       if (!t.subject || t.subject.length > 120) return send(res, 400, { error: 'invalid_subject' });
       if (!CATEGORIES.includes(t.category)) return send(res, 400, { error: 'invalid_category' });
       if (!PRIORITIES.includes(t.priority)) return send(res, 400, { error: 'invalid_priority' });
@@ -56,7 +56,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         const names = techs.map(x => x.name).join(', ');
         await c.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, 'new', 'assigned', $2, $3)", [id, me.id, `มอบหมายให้ ${names}`]);
         await audit(c, me, `มอบหมาย ${id}`, `→ ${names}`);
-        await notify(c, techs.map(x => x.id).filter(x => x !== me.id), `ได้รับมอบหมาย${/^ตรวจเช็ก MA/.test(t.subject) ? ' MA' : 'งาน'}แล้ว`, t.subject, id);
+        await notify(c, techs.map(x => x.id).filter(x => x !== me.id), `ได้รับมอบหมาย${/^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(t.subject) ? ' MA' : 'งาน'}แล้ว`, t.subject, id);
       });
       return send(res, 200, { id });
     } catch (err) {
@@ -102,7 +102,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       // หัวหน้าทีม/ผู้ดูแลรับงานเองได้ (สร้างงานในปฏิทินให้ตัวเอง) · ที่เหลือต้องเป็นช่าง
       if (Array.isArray(body.techIds) && body.techIds.length > 1) {   // งาน MA ไปหลายคน
         const subj = (await pool.query('select subject from tickets where id = $1', [id])).rows[0]?.subject ?? '';
-        if (!/^ตรวจเช็ก MA/.test(subj)) return send(res, 400, { error: 'invalid_assignee' });
+        if (!/^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(subj)) return send(res, 400, { error: 'invalid_assignee' });
         if (!(await schemaHas('ticket_techs', 'user_id'))) return send(res, 400, { error: 'migration_needed' });
         const list = await validTechs(me, body.techIds, canAssignTech);
         if (!list || list.length < 2) return send(res, 400, { error: 'invalid_assignee' });
@@ -134,7 +134,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
           [id, t.status, t.status === 'new' ? 'assigned' : t.status, me.id, `มอบหมายให้ ${tech.name}`]);
         await audit(c, me, `มอบหมาย ${id}`, `→ ${tech.name}`);
         const { rows: [x] } = await c.query('select t.subject, t.priority, t.location, s.name as site from tickets t left join sites s on s.id = t.site_id where t.id = $1', [id]);
-        if (!self) await notify(c, [tech.id], `ได้รับมอบหมาย${/^ตรวจเช็ก MA/.test(x.subject) ? ' MA' : 'งาน'}แล้ว${x.priority === 'urgent' ? ' · ด่วนมาก' : ''}`,
+        if (!self) await notify(c, [tech.id], `ได้รับมอบหมาย${/^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(x.subject) ? ' MA' : 'งาน'}แล้ว${x.priority === 'urgent' ? ' · ด่วนมาก' : ''}`,
           `${x.subject} · ${x.site ?? '-'}${x.location ? ` · ${x.location}` : ''}`, id);
         return true;
       });
@@ -324,7 +324,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       if (!x.eng) return send(res, 400, { error: 'no_assignee' });
       if (!x.planned_on) return send(res, 400, { error: 'no_plan' });
       const { rows: apprs } = await pool.query("select email from users where customer_id = $1 and role = 'customer' and approver and removed = false and email is not null", [x.customer_id]);
-      const ma = x.subject.startsWith('ตรวจเช็ก MA');
+      const ma = /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(x.subject);
       const side = ma || !x.reporter ? (apprs.length ? apprs.map(r => r.email) : splitEmails(x.cemail)) : [x.reporter];
       const required = [...new Set([...side, x.eng_email].filter(Boolean))];
       if (!required.length) return send(res, 400, { error: 'no_recipient' });

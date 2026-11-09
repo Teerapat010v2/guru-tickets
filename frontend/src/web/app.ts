@@ -524,7 +524,7 @@ function homeCustomer(u) {
 }
 
 /* ---------- ประเภทงานสำหรับทีมงาน: งานบริการ · ร้องเรียน · โปรเจกต์ (ลูกค้าเห็นรายการเดียว ไม่ต้องเลือก) ---------- */
-const isMAJob = tk => /^ตรวจเช็ก MA/.test(tk.subject) || !!tk.report?.checklist;
+const isMAJob = tk => /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(tk.subject) || !!tk.report?.checklist;
 const typeOf = tk => tk.type === 'complaint' ? 'complaint' : isMAJob(tk) ? 'ma' : 'service';
 /* ป้ายประเภทงานให้ทีมงานแยกออกทันที: MA (น้ำเงินเข้ม) · แจ้งเหตุ (เทา) · ร้องเรียนมีป้ายของตัวเอง */
 const typeTag = tk => tk.type === 'complaint' ? '' : isMAJob(tk) ? '<span class="tag ma" title="MA = Maintenance Agreement (สัญญาบำรุงรักษา)">MA</span>' : '<span class="tag">แจ้งเหตุ</span>';
@@ -1255,16 +1255,22 @@ const subTab = {};
 const paneTabs = (key, panes) => { const list = panes.filter(Boolean), cur = list.find(p => p.k === subTab[key]) || list[0];
   return `<div class="tbar tk-tabs">${textTabs(list.map(p => [p.k, p.l, p.n]), cur.k, 'setSubTab')}</div>${cur.body}`; };
 function setSubTab(k) { const id = sheetStack.at(-1)?.id; if (id) subTab[id] = k; renderSheet(); }
+function techDoneRow(x) {
+  return `<div class="rrow">
+      <div class="rr-main" role="button" tabindex="0" onclick="openTicket('${x.id}')"><div class="rr-top"><span class="mono">${x.report ? x.report.no : x.id}</span><span>${x.report ? fmtD(x.report.at) : ''}</span></div>
+        <b>${esc(x.subject)}</b><small>${esc(custName(x.customer))} · ${esc(siteLabel(x))}${x.report ? ' · ' + hrs(x.report.hours) : ''}</small>${x.report ? signBadge(x) : ''} ${x.rating ? starsHtml(x.rating.score, 12) : ''}</div>
+      ${x.report ? `<button class="ibtn" onclick="openReport('${x.id}')" aria-label="ดูใบรายงาน ${x.report.no}" title="ดูใบรายงาน">${ic('doc', 20, 1.8)}</button>` : ''}</div>`;
+}
 function techSheet(id) {
   const x = users[id];
   if (!x || x.role !== 'technician' || x.removed || !canManageTeam(currentUser)) return [id, empty('ไม่พบข้อมูล', 'search')];
-  const s = techStats(id), open = tickets.filter(t => techsOf(t).includes(id) && isOpen(t)).sort(byPriority), pj = projects.filter(p => p.owner === id);
+  const s = techStats(id), open = tickets.filter(t => techsOf(t).includes(id) && isOpen(t)).sort(byPriority), done = tickets.filter(t => techsOf(t).includes(id) && !isOpen(t)).sort((p, q) => String(q.report?.at || q.updated || '').localeCompare(String(p.report?.at || p.updated || ''))), pj = projects.filter(p => p.owner === id);
   return [x.name, `<div class="card profile-card">${avatarHtml(x, 88)}<h3 class="tk-title">${esc(x.name)}</h3><p class="hint">${ROLE_LABEL[x.role]} · ${teams[x.team] || ''}</p>
       ${x.phone ? `<a class="btn sm" href="tel:${esc(x.phone)}">${ic('phone', 15, 2)}${esc(x.phone)}</a>` : ''}</div>
     ${techMonthCard(id)}
     <div class="kpis in-sheet"><div class="kpi"><b>${s.open}</b><span>งานเปิด</span></div><div class="kpi"><b>${s.done}</b><span>งานเสร็จ</span></div>
       <div class="kpi"><b>${s.avg ? '★ ' + num(s.avg) : '–'}</b><span>คะแนน</span></div><div class="kpi"><b>${pj.length}</b><span>โปรเจกต์</span></div></div>
-    ${paneTabs(id, [{ k: 'jobs', l: 'งานที่ทำ', n: open.length, body: open.length ? list(open) : empty('ไม่มีงานค้าง') }, pj.length && { k: 'pj', l: 'โปรเจกต์', n: pj.length, body: `<div class="list">${pj.map(projCard).join('')}</div>` }, { k: 'skill', l: 'ความถนัด', n: null, body: `<div class="card"><div class="badges">${skillTags(x) || '<span class="hint">ยังไม่ระบุ</span>'}</div></div>` }])}
+    ${paneTabs(id, [{ k: 'jobs', l: 'งานที่ทำ', n: open.length, body: open.length ? list(open) : empty('ไม่มีงานค้าง') }, { k: 'done', l: 'เสร็จแล้ว', n: done.length, body: done.length ? `<div class="card">${done.map(techDoneRow).join('')}</div>` : empty('ยังไม่มีงานที่เสร็จ', 'doc') }, pj.length && { k: 'pj', l: 'โปรเจกต์', n: pj.length, body: `<div class="list">${pj.map(projCard).join('')}</div>` }, { k: 'skill', l: 'ความถนัด', n: null, body: `<div class="card"><div class="badges">${skillTags(x) || '<span class="hint">ยังไม่ระบุ</span>'}</div></div>` }])}
     <div class="row"><button class="btn" onclick="openTechForm('${id}')">${ic('pen', 16, 2)}แก้ไข</button><button class="btn ghost-red" onclick="removeTech('${id}')">${ic('trash', 16, 2)}ลบช่าง</button></div>`];
 }
 /* รหัสผ่าน: บัญชีใหม่ต้องตั้งรหัสเริ่มต้น (แจ้งเจ้าของบัญชีเอง) · แก้ไขแล้วเว้นว่าง = ใช้รหัสเดิม */
@@ -1999,7 +2005,8 @@ async function doTransition(id, to, reason) {
 
 /* ---------- ทำเสร็จ → ออกใบรายงาน (แนบรูปหลังซ่อมเป็นหลักฐานได้) ---------- */
 function suggestHours(tk) {
-  return 1;   // เริ่มที่ 1 ชม. ช่างปรับเอง — เวลาที่งานเปิดค้างอยู่ไม่ใช่เวลาทำงานจริง
+  if (isMAJob(tk)) return 8;   // งาน MA: 1 วันทำงาน = 8 ชม. (ช่างปรับเองได้)
+  return 1;   // งานอื่นเริ่มที่ 1 ชม. ช่างปรับเอง — เวลาที่งานเปิดค้างอยู่ไม่ใช่เวลาทำงานจริง
 }
 /* เช็กลิสต์งาน MA ตามใบ Customer Service Report: อุปกรณ์ระบบ + เครื่องผู้ใช้ — เฉพาะลูกค้าสัญญา MA */
 const PC_ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8];   // แถวเครื่องผู้ใช้ตามใบ CSR
@@ -2274,7 +2281,7 @@ function openTicketEdit(id) {
     <p class="hint" style="margin:0">${esc(c.name)}</p>
     <div class="fl">ประเภท<div class="catpick">${Object.entries(CATEGORIES).map(([k, x]) => `<label><input type="radio" name="teCat" value="${k}" ${(tk.category || 'other') === k ? 'checked' : ''}><span>${ic(x.icon, 18)}${x.label}</span></label>`).join('')}</div></div>
     <label class="fl">หัวข้อ <em>*</em><input id="teSubj" maxlength="120" value="${esc(tk.subject)}"></label>
-    <p class="hint" style="margin:-4px 0 8px">งาน MA ใช้หัวข้อที่ขึ้นต้นด้วย "ตรวจเช็ก MA" — ถ้าลบคำนี้ออก ระบบจะไม่ถือเป็นงาน MA</p>
+    <p class="hint" style="margin:-4px 0 8px">งาน MA ใช้หัวข้อที่ขึ้นต้นด้วย "IT Maintenance Service" — ถ้าลบคำนี้ออก ระบบจะไม่ถือเป็นงาน MA</p>
     <div class="two"><label class="fl">สถานที่<select id="teSite">${c.sites.map(s => `<option value="${s.id}" ${tk.siteId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
     <label class="fl">ชั้น / ห้อง / จุด<input id="teLoc" maxlength="100" value="${esc(tk.location)}"></label></div>
     <label class="fl">ความสำคัญ<select id="tePrio">${Object.entries(PRIORITY_LABEL).map(([k, l]) => `<option value="${k}" ${tk.priority === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -2503,7 +2510,7 @@ function updTechSum() {
 function setCreateKind(k) {
   const ma = k === 'ma', pj = k === 'project';
   $('fCatBox').hidden = ma;
-  $('fSubjL').innerHTML = pj ? 'ชื่อโปรเจกต์ <em>*</em>' : ma ? 'หัวข้อ (ไม่ใส่ = ตรวจเช็ก MA ของบริษัท/สถานที่นี้)' : 'หัวข้อ <em>*</em>';
+  $('fSubjL').innerHTML = pj ? 'ชื่อโปรเจกต์ <em>*</em>' : ma ? 'หัวข้อ (ไม่ใส่ก็ได้ — ระบบตั้งเป็น IT Maintenance Service ให้)' : 'หัวข้อ <em>*</em>';
   $('fSubj').placeholder = pj ? 'เช่น ติดตั้งกล้องวงจรปิด 8 จุด' : ma ? 'เช่น ตรวจเช็กประจำเดือน' : 'เช่น คอมพิวเตอร์เปิดไม่ติด';
   $('fTechL').textContent = ma ? 'ช่างที่ไปทำ MA (เลือกได้หลายคน · ไม่เลือก = มอบหมายทีหลัง)' : pj ? 'ผู้รับผิดชอบโปรเจกต์ (ช่าง 1 คน) *' : 'ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)';
   $('fDateL').innerHTML = pj ? 'กำหนดเสร็จ <em>*</em>' : 'วันนัด (ไม่ใส่ก็ได้ — วางแผนทีหลังได้)';
@@ -2534,7 +2541,7 @@ async function submitCreate() {
     return submitProject($('fSubj').value.trim(), document.querySelector<HTMLInputElement>('input[name=cat]:checked')?.value, $('fCust').value, $('fSite').value, dmyToIso($('fDate').value), ids[0], $('fDate').value.trim());
   }
   const u = currentUser, kind = createKind(), cat = document.querySelector<HTMLInputElement>('input[name=cat]:checked')?.value;
-  const subj = $('fSubj').value.trim() || (kind === 'ma' ? `ตรวจเช็ก MA · ${maAuto($('fCust').value, $('fSite').value)}`.slice(0, 120) : '');
+  const subj = $('fSubj').value.trim() || (kind === 'ma' ? `IT Maintenance Service · ${maAuto($('fCust').value, $('fSite').value)}`.slice(0, 120) : '');
   const techIds = [...document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked')].map(x => x.value);
   const customer = $('fCust').value, siteId = $('fSite').value, rawDate = $('fDate').value.trim(), pDate = dmyToIso(rawDate), pFrom = $('fFrom').value.trim(), pTo = $('fTo').value.trim();
   const err = rawDate && !pDate ? 'วันที่ไม่ถูกต้อง (พิมพ์เป็น วว/ดด/ปปปป)' : pDate && (!hmOk(pFrom) || !hmOk(pTo)) ? 'เวลาไม่ถูกต้อง (พิมพ์เป็น ชช:นน เช่น 17:00)' : !customer ? 'กรุณาเลือกบริษัท (พิมพ์ค้นหาแล้วเลือกจากรายการ)' : pDate && pTo <= pFrom ? 'เวลาถึงต้องหลังเวลาเริ่ม' : kind === 'service' && !cat ? 'กรุณาเลือกประเภทปัญหา' : !subj ? 'กรุณากรอกหัวข้อ' : !sitesFor(u, customer).some(s => s.id === siteId) ? 'กรุณาเลือกสถานที่' : '';
@@ -2878,11 +2885,12 @@ function mailDraft(id) {
   if (!r) return null;
   const to = customerRecipients(tk);
   if (!to.length) { toast('ไม่พบอีเมลผู้รับของงานนี้'); return null; }
+  const mt = (v) => String(v).replace(/ตรวจเช็[กค]\s*MA\b/g, 'IT Maintenance Service').replace(/\bMA\b/g, 'IT Maintenance Service').replace(/ตรวจเช็[กค]/g, 'Inspection');  // ในอีเมลไม่ใช้คำย่อ MA
   // เนื้อความสั้น ๆ เท่านั้น: รายละเอียดอยู่ใน PDF ที่แนบ · คำลงท้าย/ลายเซ็นใช้ของ Outlook ของแต่ละคน
   const body = [`Hi ${custName(tk.customer)} team,`, '', 'Our engineer has completed the work below. The service report is attached for your records.', '',
-    `Job: ${tk.subject}`, `Reference: ${tk.id} · ${r.no}`, '', 'What we did', r.summary, '',
-    "Please take a moment to review and sign off in Guru IT Service Desk. If anything still isn't right, just reply to this email and we'll follow up."].join(String.fromCharCode(10));
-  return { to: to.join(','), cc: SUPPORT_CC, subject: `Service Report ${r.no} — ${tk.subject}`, body };
+    `Job: ${mt(tk.subject)}`, `Reference: ${tk.id} · ${r.no}`, '', 'What we did', r.summary, '',
+    "Please take a moment to review and sign off in Guru IT Service Desk. If anything is still not right, just reply to this email and we will follow up."].join(String.fromCharCode(10));
+  return { to: to.join(','), cc: SUPPORT_CC, subject: `Service Report ${r.no} — ${mt(tk.subject)}`, body };
 }
 const mailQuery = d => `to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`;
 function mailtoReport(id) { const d = mailDraft(id); if (d) location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`; }

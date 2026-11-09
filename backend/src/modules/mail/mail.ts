@@ -29,7 +29,9 @@ const checklistHtml = c => !c ? '' : `<h3 style="margin:16px 0 6px">MA Checklist
 const signature = u => !u ? '' : `<p style="margin:18px 0 0;color:#18212d">Best regards,<br>${esc(u.name)}<br>Guru IT Solution Co., Ltd.${u.phone ? `<br>Tel ${esc(u.phone)}` : ''}${u.email ? `<br>${esc(u.email)}` : ''}</p>`;
 const sentFrom = u => (u?.name ? `"${u.name.replace(/["\\]/g, '')}" <${from()}>` : from());
 
-export function reportMail({ no, subject, summary, parts, hours, signName, checklist }, sender) {
+const noAbbr = (v) => String(v).replace(/ตรวจเช็[กค]\s*MA\b/g, 'IT Maintenance Service').replace(/\bMA\b/g, 'IT Maintenance Service').replace(/ตรวจเช็[กค]/g, 'Inspection');  // ในอีเมลไม่ใช้คำย่อ MA
+export function reportMail({ no, subject: rawSubject, summary, parts, hours, signName, checklist }, sender) {
+  const subject = noAbbr(rawSubject);
   const row = (l, v) => `<tr><td style="padding:5px 16px 5px 0;color:#6b7480;vertical-align:top;white-space:nowrap">${l}</td><td style="padding:5px 0;color:#18212d">${v}</td></tr>`;
   const hrs = Number(hours), time = `${hrs} ${hrs === 1 ? 'hour' : 'hours'}`;
   return {
@@ -46,7 +48,7 @@ export function reportMail({ no, subject, summary, parts, hours, signName, check
         ${row('Time spent', time)}
         ${row('Signed off by', esc(signName))}</table>
       ${checklistHtml(checklist)}
-      <p style="margin:20px 0 0">If anything doesn&rsquo;t look right, just reply to this email and we&rsquo;ll follow up.</p>
+      <p style="margin:20px 0 0">If anything does not look right, just reply to this email and we will follow up.</p>
       ${signature(sender)}
       <p style="color:#8a929e;font-size:12px;margin:22px 0 0">Sent by Guru IT Service Desk</p></div>`,
   };
@@ -134,7 +136,7 @@ export async function mailStatus() {
 export interface InviteInfo { ticketId: string; subject: string; customer: string; engineer: string; place: string; mapUrl: string; date: string; from: string; to: string; required: string[]; optional: string[] }
 export function inviteContent(i: InviteInfo, organizer = (from() ?? '').replace(/^.*<([^>]+)>.*$/, '$1')) {
   const [y, m, d] = i.date.split('-').map(Number), dayName = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  const ma = i.subject.startsWith('ตรวจเช็ก MA');
+  const ma = /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(i.subject);
   const intro = ma ? 'Kindly note our engineer will attend your office as per regular IT MA on the following date.' : `Kindly note our engineer will attend your office on the following date for: ${i.subject}.`;
   const when = `${dayName} ${ordinal(d)} ${MONTHS[m - 1]} ${y}   ${i.from}–${i.to}   |   Engineer Name: ${i.engineer}`;
   const lines = ['Dear All,', '', intro, '', when, ...(i.place ? [`Location: ${i.place}`] : []), ...(ma ? [] : [`Job: ${i.subject} (${i.ticketId})`]), '',

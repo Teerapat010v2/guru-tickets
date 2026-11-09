@@ -37,7 +37,7 @@ export async function reportRecipients(q, ticketId) {
       (select u.email from ticket_history h join users u on u.id = h.by_user where h.ticket_id = t.id and h.from_status is null order by h.id limit 1) as reporter
     from tickets t join customers c on c.id = t.customer_id left join reports r on r.ticket_id = t.id where t.id = $1`, [ticketId]);
   if (!t) return [];
-  const isMA = t.cl != null || t.subject.startsWith('ตรวจเช็ก MA');
+  const isMA = t.cl != null || /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(t.subject);
   if (!isMA && t.reporter) return [t.reporter];
   const { rows: reps } = await q.query("select email from users where customer_id = $1 and role = 'customer' and approver and removed = false and email is not null", [t.customer_id]);
   return [...new Set((reps.length ? reps.map(r => r.email) : [t.cemail]).filter(Boolean))];
