@@ -1871,3 +1871,7 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 @media (min-width:1000px){.pd-row{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
 
 .dv-now{color:var(--primary);font-weight:600}
+
+/* จุดแดงมุมขวาบนของปุ่มประเภทงาน (ตอนนี้ใช้กับ MA เมื่อมีงานเปิดอยู่) */
+.tchips button{position:relative}
+.tchips .rdot{position:absolute;top:3px;right:5px;width:10px;height:10px;border-radius:50%;background:var(--danger);box-shadow:0 0 0 2px var(--surface,#fff);pointer-events:none}

@@ -533,7 +533,7 @@ function typeChips(u) {
   const open = k => visibleTickets(u).filter(tk => typeOf(tk) === k && isOpen(tk)).length;
   const items = [['service', TYPE_LABEL.service, 'tool', open('service')], ['ma', TYPE_LABEL.ma, 'clock', open('ma')], ['complaint', TYPE_LABEL.complaint, 'alert', open('complaint')]];
   return `<div class="tchips" role="tablist" aria-label="ประเภทงาน">${items.map(([k, l, icon, n]) =>
-    `<button role="tab" aria-selected="${jobType === k}" class="${jobType === k ? 'on' : ''} ${k === 'complaint' && n ? 'hot' : ''}" onclick="setJobType('${k}')">${ic(icon, 18, 1.9)}${l}${n ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>`;
+    `<button role="tab" aria-selected="${jobType === k}" class="${jobType === k ? 'on' : ''} ${k === 'complaint' && n ? 'hot' : ''}" onclick="setJobType('${k}')">${ic(icon, 18, 1.9)}${l}${n ? ` <b>${n}</b>` : ''}${k === 'ma' && n ? `<i class="rdot" role="img" aria-label="มีงาน MA ${n} งาน"></i>` : ''}</button>`).join('')}</div>`;
 }
 
 /* ---------- หน้าแรก: ทีมงาน (แท็บ = สิ่งที่ต้องทำ) ---------- */
