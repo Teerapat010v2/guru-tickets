@@ -1,7 +1,7 @@
 import type http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { hashPassword, hashToken } from '../../common/auth.ts';
-import { canManageTeam } from '../../common/rules.ts';
+import { canManageTeam, canAssignTech } from '../../common/rules.ts';
 import { EMAIL, ROLES, CATEGORIES } from '../../config.ts';
 import { audit, inTx, pool } from '../../database/pool.ts';
 import { send, PHOTO_BODY, readJson, sessionToken } from '../../common/http.ts';
@@ -58,9 +58,9 @@ export async function userRoutes(req: http.IncomingMessage, res: http.ServerResp
           if (id === me.id || x?.role !== 'customer' || x.customer_id !== me.customer_id || x.approver) return 'forbidden';
         }
         if (id && me.role !== 'admin' && !rep) {
-          // หัวหน้าทีมแก้ได้เฉพาะบัญชีที่เป็นช่างอยู่แล้ว
-          const { rows: [x] } = await c.query('select role from users where id = $1', [id]);
-          if (x?.role !== 'technician') return 'forbidden';
+          // หัวหน้าทีมแก้ได้เฉพาะบัญชีที่เป็นช่าง "ในทีมตัวเอง" (เหมือนการมอบหมายงานและอนุมัติ OT) — ไม่งั้นตั้งรหัสช่างทีมอื่นแล้วย้ายเข้าทีมตัวเองได้
+          const { rows: [x] } = await c.query('select role, team from users where id = $1', [id]);
+          if (x?.role !== 'technician' || !canAssignTech(me, x)) return 'forbidden';
         }
         const hash = password ? await hashPassword(password) : null;
         let uid = id;

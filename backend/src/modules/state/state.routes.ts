@@ -124,7 +124,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     // ข้อมูลติดต่อเต็ม: หัวหน้าทีม/ผู้ดูแลเห็นทุกคน · ช่างเห็นทีมงาน · ลูกค้าเห็นคนในบริษัทตัวเอง · คนอื่นเห็นแค่ชื่อ (ลูกค้าบริษัทอื่นไม่เห็นเลย)
     const users = {};
     for (const u of us.rows) {
-      const full = isManager(me) || (me.role === 'technician' && u.role !== 'customer') || (me.role === 'customer' && u.customer_id === me.customer_id);
+      const full = isManager(me) || (me.role === 'technician' && u.role !== 'customer') || (me.role === 'customer' && u.customer_id === me.customer_id && (!u.removed || !!me.approver));   // บัญชีที่ปิด/รออนุมัติ: เห็นช่องทางติดต่อเฉพาะผู้อนุมัติ
       if (!full && u.role === 'customer' && !seeCust.has(u.customer_id)) continue;
       users[u.id] = full
         ? { id: u.id, name: u.name, role: u.role, team: u.team, phone: u.phone ?? '', email: u.email ?? '', customer: u.customer_id, siteId: u.site_id, approver: u.approver, nick: u.nickname ?? '', line: u.id === me.id && u.line_linked, skills: u.skills, removed: u.removed }

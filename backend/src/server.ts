@@ -42,5 +42,6 @@ http.createServer(async (req, res) => {
     if (err.code === '42703' || err.code === '42P01') return send(res, 503, { error: 'migration_needed' });
     send(res, 500, { error: 'server' });
   }
-}).listen(port, () => console.log(`backend: http://localhost:${port}`));
+// API_HOST=127.0.0.1 บนเซิร์ฟเวอร์ที่มี proxy อยู่หน้า (ไม่ให้ต่อตรงเข้า API ได้จากเครื่องอื่น) · ไม่ตั้ง = ฟังทุกที่อยู่เหมือนเดิม (Docker/Render)
+}).listen(port, process.env.API_HOST || undefined, () => console.log(`backend: http://${process.env.API_HOST || 'localhost'}:${port}`));
 startJobs();

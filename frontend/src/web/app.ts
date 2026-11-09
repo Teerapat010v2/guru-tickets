@@ -508,7 +508,7 @@ function homeCustomer(u) {
   const open = vis.filter(isOpen);
   const toRate = vis.filter(x => canRate(u, x)).slice(0, 1);
   const myProjects = projects.filter(p => canSeeProject(u, p) && pct(p) < 100);
-  return pageHead(`สวัสดี ${/^คุณ/.test(u.name.trim()) ? '' : 'คุณ'}${u.name}`, custName(u.customer), '', { tools: false })
+  return pageHead(`สวัสดี ${/^คุณ/.test(u.name.trim()) ? '' : 'คุณ'}${esc(u.name)}`, custName(u.customer), '', { tools: false })
   + tiles([
       { icon: 'alert', label: 'แจ้งเหตุ', fn: 'openCreate()' },
       { icon: 'chat', label: 'ติดต่อ', fn: 'openContact()' },
@@ -576,7 +576,7 @@ function homeTech(u) {
   const todo = mine.filter(x => ['assigned', 'in_progress'].includes(x.status)).length;
   const todayN = mine.filter(x => x.plan?.date === today && isOpen(x)).length;
   const doneMonth = historyRows(u).filter(x => monthKey(x.report.at) === monthKey(new Date())).length;
-  return pageHead(`สวัสดี ${u.name}`, teams[u.team], '', { tools: false })
+  return pageHead(`สวัสดี ${esc(u.name)}`, teams[u.team], '', { tools: false })
   + `<div class="kpis tech-kpis"><div class="kpi"><b>${todo}</b><span>ต้องทำ</span></div><div class="kpi"><b>${todayN}</b><span>นัดวันนี้</span></div><div class="kpi"><b>${doneMonth}</b><span>เสร็จเดือนนี้</span></div></div>`
   + `<button class="mcard" onclick="openDevices()"><i>${ic('devices', 22, 1.8)}</i><div><b>อุปกรณ์ลูกค้า</b><small>${devCompanies(u).length} บริษัท MA ที่คุณรับผิดชอบ</small></div>${ic('right', 18, 2)}</button>`
   + (m ? `<button class="mcard" onclick="goTab('mission')"><i>${ic('pin', 22, 1.8)}</i><div><b>ภารกิจที่กำลังทำ</b><small>${MISSION_LABEL[m.status]}</small></div>${ic('right', 18, 2)}</button>` : '')

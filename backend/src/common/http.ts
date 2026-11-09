@@ -7,13 +7,14 @@ export const send = (res, code, body, headers = {}) => {
   res.end(JSON.stringify(body));
   return true;
 };
-// IP ของผู้ใช้: ผ่าน Next/Cloudflare (ต่อจาก localhost) ใช้ค่าที่ proxy ส่งมา · ต่อตรงใช้ที่อยู่ของ socket (ไม่เชื่อ header จากภายนอก)
-// TRUST_PROXY=1 (Render หลัง Vercel: socket เป็น IP ของ proxy ทุกคนจะถูกนับเป็นคนเดียว) เชื่อ x-forwarded-for ตัวแรก — ปลอมได้ ใช้เฉพาะช่วงทดลอง
+// IP ของผู้ใช้ (ใช้นับครั้งที่ล็อกอินผิด): เชื่อ header เฉพาะเมื่อคำขอมาจาก proxy ในเครื่องเดียวกัน (Caddy → Next → API = loopback)
+// และอ่านเฉพาะ X-Real-IP ที่ Caddy ตั้งให้จากการตรวจแล้ว (Caddy เชื่อ CF-Connecting-IP เฉพาะคำขอที่มาจากช่วง IP ของ Cloudflare)
+// ต่อตรงเข้า API ได้จากเครื่องอื่น = ใช้ที่อยู่ของ socket เสมอ ไม่เชื่อ header ที่ผู้เรียกใส่เอง (เดิม TRUST_PROXY=1 เชื่อทุกคน → ปลอม IP หลบตัวจำกัดได้)
 export const clientIp = (req: http.IncomingMessage) => {
   const a = req.socket.remoteAddress ?? '';
-  if (process.env.TRUST_PROXY !== '1' && !/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(a)) return a;
-  const f = req.headers['cf-connecting-ip'] ?? req.headers['x-forwarded-for'];
-  return String((Array.isArray(f) ? f[0] : f) ?? a).split(',')[0].trim().slice(0, 64) || a;
+  if (!/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(a)) return a;
+  const h = req.headers['x-real-ip'], v = String((Array.isArray(h) ? h[0] : h) ?? '').trim();
+  return /^[0-9a-fA-F:.]{3,45}$/.test(v) ? v : a;
 };
 // ข้อมูลจากเบราว์เซอร์ไม่น่าเชื่อถือ: จำกัดขนาด (ภาษาไทย 1 ตัว = 3 ไบต์ ข้อความ 2000 ตัวจึงเกิน 4 KB) และถ้า JSON เสียให้ถือว่าว่าง
 // max: ลายเซ็นเป็นรูป PNG แบบ base64 จึงต้องใหญ่กว่าข้อความทั่วไป · คำสั่งที่แนบรูปได้ใช้ PHOTO_BODY
