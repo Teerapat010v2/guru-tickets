@@ -104,7 +104,7 @@ let tab = 'home';
 const TAB_KEY = 'gitsd-tab';
 const readTab = () => { try { return sessionStorage.getItem(TAB_KEY); } catch { return null; } };
 let filter = 'all';
-let doneTab = false;   // false = ยังไม่เสร็จ · true = เสร็จแล้ว (resolved/closed)
+let doneTab: boolean | null = false;   // false = ยังไม่เสร็จ · true = เสร็จแล้ว (resolved/closed) · null = ทุกสถานะ (เลือก "ทั้งหมด" ที่เมนูสถานะ)
 function setDoneTab(v) { doneTab = v === 'done'; filter = 'all'; renderAll(); }
 let homeTab = null;
 let histTab = 'ma';   // แท็บย่อยในประวัติงานของบริษัท: งาน MA · แจ้งเหตุ
@@ -347,7 +347,7 @@ function renderTabbar() {
 /* สถานะงานในแถบซ้าย (คอมพิวเตอร์) — มือถือใช้แท็บด้านบนของหน้างานแทน */
 function sideFilters() {
   const vis = ofType(currentUser, visibleTickets(currentUser));
-  return `<nav class="side-filters" aria-label="สถานะงาน">${filtersFor(currentUser).map(([k, l, f]) => `<button data-k="${k}" class="${filter === k ? 'on' : ''}" onclick="setFilter('${k}')">${l}<b>${vis.filter(f).length}</b></button>`).join('')}</nav>`;
+  return `<nav class="side-filters" aria-label="สถานะงาน">${filtersFor(currentUser).map(([k, l, f]) => `<button data-k="${k}" class="${filter === k && (k !== 'all' || doneTab === null || currentUser.role === 'customer') ? 'on' : ''}" onclick="setFilter('${k}')">${l}<b>${vis.filter(f).length}</b></button>`).join('')}</nav>`;
 }
 function renderFab() {
   const u = currentUser, show = canCreateTicket(u) && ['home', 'tickets'].includes(tab);
@@ -667,7 +667,7 @@ function filtersFor(u) {
 function filteredTickets() {
   const f = filtersFor(currentUser).find(x => x[0] === filter) || filtersFor(currentUser)[0];
   const q = query.trim().toLowerCase();
-  return ofType(currentUser, visibleTickets(currentUser)).filter(x => doneTab ? !isOpen(x) : isOpen(x)).filter(f[2]).filter(x => !q ||
+  return ofType(currentUser, visibleTickets(currentUser)).filter(x => doneTab === null || filter !== 'all' && currentUser.role !== 'customer' ? true : doneTab ? !isOpen(x) : isOpen(x)).filter(f[2]).filter(x => !q ||
     [x.id, x.subject, siteLabel(x), siteOf(x)?.address, custName(x.customer), nameOf(x.assignee), x.report?.no].some(s => String(s ?? '').toLowerCase().includes(q))).sort(sortBy === 'date' ? byDate : byPriority);
 }
 function toggleSearch() { showSearch = !showSearch; if (!showSearch) query = ''; renderAll(); if (showSearch) setTimeout(() => $('q')?.focus(), 30); }
@@ -683,7 +683,7 @@ function renderTickets() {
   + (showSearch ? `<div class="searchbox">${ic('search', 18)}<input id="q" type="search" placeholder="ค้นหาเลขงาน หัวข้อ สถานที่…" value="${esc(query)}" oninput="query=this.value;$('tlist').innerHTML=ticketListHtml()" aria-label="ค้นหางาน"></div>` : '')
   + (isStaff(u) ? typeChips(u) : '')
   // แถบเครื่องมือแถวเดียว: เลือกสถานะ (ดรอปดาวน์พร้อมจำนวน) ซ้าย · เรียงงาน (ปุ่มเดียวสลับ) ขวา — บนคอมสถานะอยู่ที่เมนูซ้ายแทน
-  + (() => { const vis = ofType(u, visibleTickets(u)), n = vis.filter(isOpen).length; return `<div class="tbar">${textTabs([['open', 'ยังไม่เสร็จ', n], ['done', 'เสร็จแล้ว', vis.length - n]], doneTab ? 'done' : 'open', 'setDoneTab')}</div>`; })()
+  + (() => { const vis = ofType(u, visibleTickets(u)), n = vis.filter(isOpen).length; return `<div class="tbar">${textTabs([['open', 'ยังไม่เสร็จ', n], ['done', 'เสร็จแล้ว', vis.length - n]], doneTab === null ? '' : doneTab ? 'done' : 'open', 'setDoneTab')}</div>`; })()
   + `<div class="tlbar${doneTab || u.role === 'customer' ? ' no-state' : ''}"><label class="statesel ${filter !== 'all' ? 'on' : ''}"><select aria-label="สถานะงาน" onchange="setFilter(this.value)">${filtersFor(u).map(([k, l, fn]) => `<option value="${k}" ${filter === k ? 'selected' : ''}>${l} (${vis.filter(fn).length})</option>`).join('')}</select></label>
     <button type="button" class="sortbtn" onclick="setSort('${sortBy === 'date' ? 'priority' : 'date'}')" aria-label="เรียงงานตาม ${sortBy === 'date' ? 'วันที่แจ้ง' : 'ความสำคัญ'} แตะเพื่อสลับ">${ic('swap', 16, 2)}${sortBy === 'date' ? 'วันที่แจ้ง · เก่าสุดก่อน' : 'ความสำคัญ'}</button>${densityBtn()}</div>`
   + `<div id="tlist">${ticketListHtml()}</div>`;
@@ -698,7 +698,13 @@ function ticketListHtml() {
 }
 // จำนวนงานที่เสร็จแล้วในหมวดที่เปิดอยู่ (ไม่นับตัวกรองสถานะ) — ใช้ชี้ไปแท็บเสร็จแล้วเมื่อแท็บยังไม่เสร็จว่าง
 const doneCount = () => ofType(currentUser, visibleTickets(currentUser)).filter(x => !isOpen(x)).length;
-function setFilter(k) { filter = k; renderAll(); }
+/* เลือกสถานะ (เมนูซ้ายบนคอม / ดรอปดาวน์บนมือถือ): ตัวกรองสถานะตัดสินเองว่าจะแสดงงานไหน จึงสลับแท็บ ยังไม่เสร็จ/เสร็จแล้ว ให้ตรงกัน
+   (เดิมซ้อนกับแท็บ → "ปิดแล้ว/รอเซ็นรับ" ว่างเปล่า และ "ทั้งหมด" ไม่รวมงานที่เสร็จ ทั้งที่ตัวเลขนับรวม) · ลูกค้าไม่มีตัวกรองสถานะ ใช้แท็บอย่างเดียว */
+function setFilter(k) {
+  filter = k;
+  if (currentUser.role !== 'customer') doneTab = k === 'all' ? null : k === 'closed' || k === 'resolved' ? true : false;
+  renderAll();
+}
 
 /* ---------- สมัครใช้งานจากลิงก์ชวนของContact Person (?join=รหัสบริษัท) ---------- */
 let joinCid = null, joinInfo = null;
