@@ -1876,11 +1876,11 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .tchips button{position:relative}
 .tchips .rdot{position:absolute;top:3px;right:5px;width:10px;height:10px;border-radius:50%;background:var(--danger);box-shadow:0 0 0 2px var(--surface,#fff);pointer-events:none}
 
-/* คอมพิวเตอร์ (จอใหญ่ + เมาส์): ย่อหน้าจอลง 20% — มือถือ/แท็บเล็ตไม่กระทบ */
+/* คอมพิวเตอร์ (จอใหญ่ + เมาส์): ย่อหน้าจอลง 10% — มือถือ/แท็บเล็ตไม่กระทบ */
 @media (min-width:1025px) and (hover:hover) and (pointer:fine){
-  html{zoom:.8}
+  html{zoom:.9}
   /* zoom ย่อหน่วย vh ด้วย จึงชดเชยให้เต็มจอเหมือนเดิม */
-  .shell{height:125vh;height:125dvh}
-  .modal-card:has(.dm-full){width:125vw;height:125dvh}
-  .dm-full,.dm-full .dm-wrap,.dm-wrap.dm-full{height:125dvh}
+  .shell{height:111.12vh;height:111.12dvh}
+  .modal-card:has(.dm-full){width:111.12vw;height:111.12dvh}
+  .dm-full,.dm-full .dm-wrap,.dm-wrap.dm-full{height:111.12dvh}
 }
