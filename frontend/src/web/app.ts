@@ -2823,7 +2823,7 @@ function helperModal(id, why = '') {
 // หน้าต่างเบราว์เซอร์ในแอป Claude (Electron) ส่งลิงก์ guru-outlook:// ให้ Windows ไม่ได้ — รู้ล่วงหน้าไม่ต้องรอ 12 วินาที
 const EMBEDDED = /Electron|Claude\//.test(navigator.userAgent);
 const EMBEDDED_MSG = 'เบราว์เซอร์ที่ใช้อยู่ตอนนี้ (หน้าต่างในแอป Claude) เปิดโปรแกรมบน Windows ไม่ได้ — เปิดหน้านี้ใน Edge หรือ Chrome แล้วกดอีกครั้ง หรือใช้ Outlook เว็บไปก่อน';
-const HELPER_VERSION = 4;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
+const HELPER_VERSION = 5;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
 const helperKey = () => `gitsd-helper-v-${currentUser?.id}`;
 const helperCached = () => +store.get(helperKey(), 0) >= HELPER_VERSION;
 const helperAck = () => location.origin + '/api/helper/ack';

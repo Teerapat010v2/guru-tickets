@@ -14,7 +14,7 @@ $q = [System.Web.HttpUtility]::ParseQueryString($uri.Query)
 # The web page passes cb=<server>/api/helper/ack and t=<one-time code> in "ping" links and in compose/meeting links. We answer by calling the server
 # back with our version so the page knows the helper is installed and working (no UI). The callback must be an http(s) address ending in
 # /api/helper/ack and the code a 24-char hex string: nothing else is ever requested.
-$HelperVersion = 4
+$HelperVersion = 5
 $cb = $q['cb']; $t = $q['t']
 function Ack {
   if ($cb -match '^https?://[A-Za-z0-9.:\[\]-]+/api/helper/ack$' -and $t -match '^[0-9a-f]{24}$') {
@@ -67,7 +67,8 @@ if ($cc) { $m.CC = $cc.Replace(',', ';') }
 foreach ($p in $paths) { $m.Attachments.Add($p) | Out-Null }
 $m.Display()   # เปิดหน้าต่างก่อน เพื่อให้ Outlook ใส่ลายเซ็นเริ่มต้นของบัญชีนี้ลงในเนื้อความ แล้วค่อยเติมข้อความไว้ก่อนลายเซ็น
 # จัดรูปแบบข้อความเป็น HTML แบบทางการ: ย่อหน้าที่ทุกบรรทัดเป็น "หัวข้อ: ค่า" = กล่องรายละเอียด (หัวข้อตัวหนา มีเส้นสีน้ำเงินด้านซ้าย) · บรรทัดสั้น ๆ ที่ไม่มีเครื่องหมาย = หัวข้อย่อยตัวหนา
-$enc = { param($t) [System.Net.WebUtility]::HtmlEncode($t) }
+# Non-ASCII (Thai) is written as numeric entities so Outlook cannot mangle it through the signature's code page.
+$enc = { param($t) $h = [System.Net.WebUtility]::HtmlEncode($t); $sb = New-Object System.Text.StringBuilder; for ($i = 0; $i -lt $h.Length; $i++) { $c = $h[$i]; if ([int]$c -lt 128) { [void]$sb.Append($c) } elseif ([char]::IsHighSurrogate($c) -and $i + 1 -lt $h.Length) { [void]$sb.Append('&#' + [char]::ConvertToUtf32($c, $h[$i + 1]) + ';'); $i++ } else { [void]$sb.Append('&#' + [int]$c + ';') } }; $sb.ToString() }
 $parts = foreach ($para in (($body -replace "`r", '') -split "`n[ `t]*`n")) {
   $ls = @($para -split "`n")
   if (($ls | Where-Object { $_ -notmatch '^[A-Za-z][A-Za-z ]{1,24}:\s' }).Count -eq 0) {
