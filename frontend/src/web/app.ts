@@ -1592,7 +1592,36 @@ const myEvents = () => (currentUser && isStaff(currentUser) ? store.get(evKey(),
 const REMIND = [[-1, 'ไม่เตือน'], [0, 'ตรงเวลา'], [15, 'ก่อน 15 นาที'], [60, 'ก่อน 1 ชั่วโมง'], [1440, 'ก่อน 1 วัน']];
 const calKey = x => (x.ev ? x.ev.from : x.plan.from);
 const evRow = e => `<button class="trow" onclick="openEvForm('${e.date}', '${e.id}')"><div class="tr-m"><b>${e.from}${e.to ? '–' + e.to : ''} · ${esc(e.title)}</b><small>${e.src === 'outlook' ? 'นำเข้าจาก Outlook' : 'นัดของฉัน'}${e.remind >= 0 ? ' · เตือน' + String(REMIND.find(r => r[0] === e.remind)[1]).replace('ก่อน', 'ก่อน ') : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div>${ic('pen', 16, 2)}</button>`;
+/* มุมมองรายการเลื่อนลง (เหมือน MS Teams): ทุกวันที่มีนัดเรียงต่อกัน หัววันติดบนขณะเลื่อน ชื่อเดือนด้านบนเปลี่ยนตามที่เลื่อนอยู่ · เปิดมาเลื่อนไปที่วันนี้ให้ */
+let calView = store.get('gitsd-calview', matchMedia('(max-width:959px)').matches ? 'agenda' : 'month');
+const calViewBtn = () => `<button class="btn sm ag-sw" onclick="calSetView('${calView === 'agenda' ? 'month' : 'agenda'}')" aria-label="สลับมุมมองปฏิทิน">${calView === 'agenda' ? 'เดือน' : 'รายการ'}</button>`;
+function calSetView(v) { calView = v; store.set('gitsd-calview', v); calRefresh(); }
+function calToday() { const el = document.querySelector('.ag-scroll'); if (!el) { calMonth = null; calSel = null; calRefresh(); return; } agScrollTo(el, true); }
+function agScrollTo(el, smooth) {
+  const t = el.querySelector('.ag-d.today') || [...el.querySelectorAll('.ag-d')].find(d => d.dataset.d >= ymd(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()));
+  if (t) el.scrollTo({ top: t.offsetTop - el.offsetTop - 2, behavior: smooth ? 'smooth' : 'auto' }); agLabel(el);
+}
+function agLabel(el) {
+  const top = el.scrollTop + 4, ds = [...el.querySelectorAll('.ag-d')]; let cur = ds[0];
+  for (const d of ds) { if (d.offsetTop - el.offsetTop <= top + 40) cur = d; else break; }
+  const l = el.parentElement.querySelector('.ag-month'); if (l && cur) l.textContent = cur.dataset.l;
+}
+document.addEventListener('scroll', e => { const t = e.target as HTMLElement; if (t && t.classList && t.classList.contains('ag-scroll')) agLabel(t); }, true);
+new MutationObserver(() => document.querySelectorAll('.ag-scroll:not([data-i])').forEach(el => { el.setAttribute('data-i', '1'); agScrollTo(el, false); })).observe(document.body, { childList: true, subtree: true });
+function agendaInner(pl) {
+  const now = new Date(), today = ymd(now.getFullYear(), now.getMonth(), now.getDate()), canAdd = isStaff(currentUser);
+  const by = {}; pl.forEach(t => (by[t.plan.date] ||= []).push(t)); myEvents().forEach(e => (by[e.date] ||= []).push({ ev: e })); by[today] ||= [];
+  const days = Object.keys(by).sort();
+  const body = days.map(d => {
+    const dt = new Date(d + 'T00:00'), rows = by[d].sort((p, q) => (calKey(p) < calKey(q) ? -1 : 1)).map(x => (x.ev ? evRow(x.ev) : calRow(x))).join('');
+    return `<section class="ag-d${d === today ? ' today' : ''}${d < today ? ' past' : ''}" data-d="${d}" data-l="${dt.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}"><div class="ag-h"><span class="ag-n">${dt.getDate()}</span><span class="ag-w">${dt.toLocaleDateString(loc(), { weekday: 'long' })}${d === today ? ' · วันนี้' : ''}</span></div><div class="ag-r">${rows || '<p class="hint cal-none">ไม่มีนัดในวันนี้</p>'}</div></section>`;
+  }).join('');
+  return `<div class="cal-h"><b class="ag-month">${now.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><span class="cal-r"><button class="btn sm ag-today" onclick="calToday()">วันนี้</button>${calViewBtn()}${canAdd ? `<button class="ibtn" onclick="openEvForm('${today}')" aria-label="เพิ่มนัดของฉัน">${ic('plus', 18, 2)}</button><button class="ibtn cal-imp" onclick="openCalImport()" title="นำเข้านัดจาก Outlook" aria-label="นำเข้านัดจาก Outlook">${ic('download', 18, 2)}</button>` : ''}</span></div>
+    <div class="cal-leg"><span class="ck ck-open">รอทำ</span><span class="ck ck-late">เลยกำหนด</span><span class="ck ck-done">เสร็จแล้ว</span></div>
+    <div class="ag-scroll">${body}</div>`;
+}
 function calInner(pl) {
+  if (calView === 'agenda') return agendaInner(pl);
   const now = new Date(), today = ymd(now.getFullYear(), now.getMonth(), now.getDate()), evs = myEvents(), canAdd = isStaff(currentUser);
   const base = calMonth || new Date(today.slice(0, 7) + '-01T00:00');
   const y = base.getFullYear(), m = base.getMonth(), first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate(), ym = ymd(y, m, 1).slice(0, 7);
@@ -1602,7 +1631,7 @@ function calInner(pl) {
   const cells = [...Array(first).fill('<i></i>'), ...Array.from({ length: days }, (_, i) => { const d = ymd(y, m, i + 1), n = by[d]?.length || 0, ks = (by[d] || []).filter(x => !x.ev).map(calKind), kc = ks.includes('late') ? 'late' : ks.includes('open') ? 'open' : ks.length ? 'done' : 'ev';
     return `<button class="cal-c${n ? ' has' : ''}${d === today ? ' today' : ''}${d === sel ? ' sel' : ''}" onclick="calPick('${d}')"${isManager(currentUser) ? ` ondblclick="openJobForm('${d}')"` : ''} aria-label="${i + 1} ${base.toLocaleDateString(loc(), { month: 'long' })}${n ? ' มีนัด ' + n + ' งาน' : ''}">${i + 1}${n ? `<u class="k-${kc}">${n}</u>` : ''}</button>`; })];
   const rows = sel ? (by[sel] || []).sort((p, q) => (calKey(p) < calKey(q) ? -1 : 1)).map(x => (x.ev ? evRow(x.ev) : calRow(x))).join('') : '';
-  return `<div class="cal-h"><button class="ibtn" onclick="calGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${base.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><span class="cal-r"><button class="ibtn" onclick="calGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button>${canAdd ? `<button class="ibtn cal-imp" onclick="openCalImport()" title="นำเข้านัดจาก Outlook" aria-label="นำเข้านัดจาก Outlook">${ic('download', 18, 2)}</button>` : ''}</span></div>
+  return `<div class="cal-h"><button class="ibtn" onclick="calGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${base.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><span class="cal-r">${calViewBtn()}<button class="ibtn" onclick="calGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button>${canAdd ? `<button class="ibtn cal-imp" onclick="openCalImport()" title="นำเข้านัดจาก Outlook" aria-label="นำเข้านัดจาก Outlook">${ic('download', 18, 2)}</button>` : ''}</span></div>
     <div class="cal-g">${(lang === 'en' ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']).map(w => `<span>${w}</span>`).join('')}${cells.join('')}</div>
     <div class="cal-leg"><span class="ck ck-open">รอทำ</span><span class="ck ck-late">เลยกำหนด</span><span class="ck ck-done">เสร็จแล้ว</span></div>
     ${sel ? `<div class="cal-day"><b>${new Date(sel + 'T00:00').toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' })}</b>${rows || '<p class="hint cal-none">ไม่มีนัดในวันนี้</p>'}${canAdd ? `<button class="btn sm" onclick="openEvForm('${sel}')">${ic('plus', 15, 2)}เพิ่มนัดของฉัน</button>` : ''}${isManager(currentUser) ? `<button class="btn sm" onclick="openJobForm('${sel}')">${ic('plus', 15, 2)}สร้างงาน</button>` : ''}</div>` : `<div class="hint cal-none">เดือนนี้ไม่มีนัดหมาย${canAdd ? ' — แตะวันที่เพื่อเพิ่มนัด' : ''}</div>`}`;
