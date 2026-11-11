@@ -1911,10 +1911,10 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
   .shell .tile i,.shell .tcard .tc-ic,.shell .mcard>i,.shell .dev-ic{background:transparent}
 }
 
-/* หน้า ฉัน (จอคอม): คงรูปแบบเดิม จัดปุ่มให้เป็นระเบียบ — ปุ่มโหมดสี/ภาษาแบ่งช่องเท่ากันเต็มแถว ตรงกับแถวเมนูด้านบน */
+/* หน้า ฉัน (จอคอม): คงรูปแบบเดิม จัดปุ่มให้เป็นระเบียบ — ปุ่มโหมดสี/ภาษาขนาดพอดี ขอบซ้ายตรงกับแถวเมนู */
 @media (min-width:960px){
-  .shell .pg-me .theme-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:6px 16px 16px}
-  .shell .pg-me .theme-pick button{min-width:0;width:100%;justify-content:flex-start;padding:6px 14px 6px 10px}
+  .shell .pg-me .theme-pick{display:flex;flex-wrap:wrap;gap:10px;padding:6px 16px 16px}
+  .shell .pg-me .theme-pick button{width:auto;min-width:112px;flex:0 0 auto;justify-content:center;padding:6px 16px 6px 10px}
   .shell .pg-me .me-card .btn{flex:none;white-space:nowrap}
   .shell .pg-me .sgroup .srow{padding-left:20px;padding-right:20px}
   .shell .pg-me .theme-pick{padding-left:20px;padding-right:20px}
