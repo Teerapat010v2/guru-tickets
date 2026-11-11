@@ -1236,8 +1236,8 @@ function monthReportHtml(id, ym) {
   return `${paperHead('รายงานการปฏิบัติงานประจำเดือน', 'Monthly Work Report', `<div class="p-no"><b>ประจำเดือน:</b> ${esc(monthLabel(ym))}</div>`)}
     <table class="p-grid"><tr><th>ชื่อพนักงาน</th><td>${esc(nameOf(id))}</td></tr></table>
     <h2>1. สรุปผลการปฏิบัติงาน</h2>
-    <table class="p-grid mr-sum"><tr><th>จำนวนงาน</th><td>${jobs.length} งาน</td><th>หน้างาน / รีโมท</th><td>${m.visits} / ${nRemote}</td><th>ชั่วโมงรวม</th><td>${num(sumH)} ชม.</td></tr>
-      <tr><th>เบี้ยเลี้ยง</th><td>${num(m.fee)} บาท</td><th>OT ที่อนุมัติ</th><td>${ot ? `${num(ot.amt)} บาท (${ot.n})` : '-'}</td><th>รวมเป็นเงิน</th><td><b>${num(total)} บาท</b></td></tr></table>
+    <div class="mr-kpi"><div><span>จำนวนงาน</span><b>${jobs.length} งาน</b></div><div><span>หน้างาน / รีโมท</span><b>${m.visits} / ${nRemote}</b></div><div><span>ชั่วโมงรวม</span><b>${num(sumH)} ชม.</b></div>
+      <div><span>เบี้ยเลี้ยง</span><b>${num(m.fee)} บาท</b></div><div><span>OT ที่อนุมัติ</span><b>${ot ? `${num(ot.amt)} บาท (${ot.n})` : '-'}</b></div><div class="tot"><span>รวมเป็นเงิน</span><b>${num(total)} บาท</b></div></div>
     <h2>2. สรุปแยกตามบริษัทลูกค้า</h2>
     <table class="p-table mr-co"><colgroup><col><col style="width:12%"><col style="width:16%"><col style="width:22%"></colgroup><thead><tr><th>บริษัท</th><th class="c">งาน</th><th class="c">ชั่วโมง</th><th class="c">เบี้ยเลี้ยง (บาท)</th></tr></thead><tbody>
       ${rows.map((g: any) => `<tr><td>${esc(g.name)}</td><td class="c">${g.n}</td><td class="c">${num(g.h)}</td><td class="c">${num(g.fee)}</td></tr>`).join('')}</tbody></table>
