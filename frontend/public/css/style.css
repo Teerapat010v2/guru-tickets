@@ -1924,3 +1924,10 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 @media (min-width:960px){
   .shell .page.pg-me{max-width:960px;margin-left:auto;margin-right:auto}
 }
+
+/* รายงานประจำเดือนของช่าง: คอลัมน์วันที่/เลขงานไม่ตกบรรทัด ความกว้างคอลัมน์คงที่ ข้อความยาวตัดคำในช่องของตัวเอง */
+.p-table.mr-jobs,.p-table.mr-co{table-layout:fixed}
+.p-table.mr-jobs td,.p-table.mr-co td{overflow-wrap:anywhere;word-break:normal;vertical-align:top}
+.p-table .nw{white-space:nowrap;overflow-wrap:normal}
+.p-table.mr-jobs th,.p-table.mr-co th{white-space:nowrap}
+.p-table.mr-jobs td.c,.p-table.mr-co td.c{text-align:center}
