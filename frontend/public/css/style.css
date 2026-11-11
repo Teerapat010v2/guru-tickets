@@ -1911,13 +1911,11 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
   .shell .tile i,.shell .tcard .tc-ic,.shell .mcard>i,.shell .dev-ic{background:transparent}
 }
 
-/* หน้า ฉัน (จอคอม): แคบลงให้พอดีสายตา กึ่งกลาง; "ตั้งค่า" แสดงเป็นหมวดเปิดเสมอเหมือน "จัดการ" ไม่ต้องกดพับ */
+/* หน้า ฉัน (จอคอม): คงรูปแบบเดิม จัดปุ่มให้เป็นระเบียบ — ปุ่มโหมดสี/ภาษาแบ่งช่องเท่ากันเต็มแถว ตรงกับแถวเมนูด้านบน */
 @media (min-width:960px){
-  .shell .pg-me{max-width:1120px;margin-left:auto;margin-right:auto}
-  .shell .pg-me .me-grid{gap:24px}
-  .shell .pg-me .fold[data-fold="me-disp"]{margin-top:16px}
-  .shell .pg-me .fold[data-fold="me-disp"] .fold-b{display:block;padding-top:0}
-  .shell .pg-me .fold[data-fold="me-disp"] .fold-ic{display:none}
-  .shell .pg-me .fold[data-fold="me-disp"] .fold-btn{pointer-events:none;min-height:0;padding:0 4px 8px}
-  .shell .pg-me .fold[data-fold="me-disp"] .fold-t{font-size:.8125rem;font-weight:500;color:var(--text-2)}
+  .shell .pg-me .theme-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:6px 16px 16px}
+  .shell .pg-me .theme-pick button{min-width:0;width:100%;justify-content:flex-start;padding:6px 14px 6px 10px}
+  .shell .pg-me .me-card .btn{flex:none;white-space:nowrap}
+  .shell .pg-me .sgroup .srow{padding-left:20px;padding-right:20px}
+  .shell .pg-me .theme-pick{padding-left:20px;padding-right:20px}
 }
