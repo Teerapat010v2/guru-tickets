@@ -1891,13 +1891,16 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .tcard .tc-f .sp{flex:1 1 0;min-width:0}
 .tcard .tc-f .btn{margin-left:auto}
 
-/* จอคอม: จำกัดความกว้างเนื้อหาและจัดกึ่งกลางพื้นที่หลัก ไม่ให้ยืดกว้างจนมีที่ว่างขาด ๆ เกิน (ทุกบทบาท) */
+/* จอคอม: ให้เนื้อหาใช้พื้นที่เต็มและกระจายเป็นคอลัมน์/การ์ด ไม่กระจุกอยู่ตรงกลางหรือชิดซ้าย (ทุกบทบาท) */
 @media (min-width:1200px){
-  .shell .pg-home,.shell .pg-home:has(.hm-side){max-width:1240px;margin-left:auto;margin-right:auto}
-  .shell .page{max-width:1160px;margin-left:auto;margin-right:auto}
-  .shell .pg-home:has(.hm-side){grid-template-columns:minmax(0,1fr) 360px;gap:0 28px}
-}
-@media (min-width:1700px){
-  .shell .pg-home,.shell .pg-home:has(.hm-side){max-width:1360px}
-  .shell .page{max-width:1280px}
+  .shell .page,.shell .pg-home,.shell .pg-home:has(.hm-side){max-width:1760px;margin:0;padding-left:36px;padding-right:36px}
+  .shell .pg-home:has(.hm-side){grid-template-columns:minmax(0,1fr) 400px;gap:0 36px}
+  /* รายการการ์ด (งาน ทีมช่าง โปรเจกต์) เรียงเป็นกริดเต็มความกว้าง */
+  .shell .page .list:not(.dense){grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px}
+  /* แถบไอคอนด้านบนหน้าหลัก: กระจายเต็มแถวเป็นการ์ด */
+  .shell .pg-home .tiles{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .shell .pg-home .tiles .tile{background:var(--card);border-radius:14px;padding:12px 14px;min-height:64px}
+  /* หน้า ฉัน: ใช้สองคอลัมน์เต็มความกว้าง ไม่บีบตั้งค่าเป็นแถบแคบ */
+  .shell .pg-me .me-grid{max-width:none}
+  .shell .fold[data-fold="me-disp"],.shell .pg-me .sgroup{max-width:none;margin-left:0;margin-right:0}
 }
