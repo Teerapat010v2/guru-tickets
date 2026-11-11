@@ -1244,9 +1244,9 @@ function monthReportHtml(id, ym) {
     <table class="p-table"><thead><tr><th>บริษัท</th><th class="c">งาน</th><th class="c">ชั่วโมง</th><th class="c">เบี้ยเลี้ยง (บาท)</th></tr></thead><tbody>
       ${rows.map((g: any) => `<tr><td>${esc(g.name)}</td><td class="c">${g.n}</td><td class="c">${num(g.h)}</td><td class="c">${num(g.fee)}</td></tr>`).join('')}</tbody></table>
     <h2>3. รายการงานที่ปฏิบัติ</h2>
-    <table class="p-table"><thead><tr><th>วันที่</th><th>เลขงาน / ใบรายงาน</th><th>บริษัท · ประเภท</th><th>สิ่งที่ปฏิบัติ</th><th class="c">ชม.</th><th class="c">เบี้ยเลี้ยง</th></tr></thead><tbody>
+    <table class="p-table"><thead><tr><th>วันที่</th><th>เลขงาน / ใบรายงาน</th><th>บริษัท</th><th>สิ่งที่ปฏิบัติ</th><th class="c">ชม.</th><th class="c">เบี้ยเลี้ยง</th></tr></thead><tbody>
       ${jobs.map(t => `<tr><td>${esc(d2(t.report.at))}</td><td>${t.id}<br><small>${esc(t.report.no)}</small></td>
-        <td>${esc(custName(t.customer))}<br><small>${isMAJob(t) ? 'IT Maintenance Service' : 'แจ้งเหตุ'} · ${t.mode === 'remote' ? 'รีโมท' : 'หน้างาน'}</small></td>
+        <td>${esc(custName(t.customer))}</td>
         <td>${esc(t.report.summary || '-')}</td><td class="c">${num(+t.report.hours || 0)}</td><td class="c">${feeOf(t) ? num(feeOf(t)) : '-'}</td></tr>`).join('')}</tbody></table>
     <p class="p-note">หมายเหตุ: เบี้ยเลี้ยงนับเฉพาะงานที่ไปหน้างานและออกใบรายงานแล้ว ตามอัตรา On-site ของแต่ละบริษัท · งานที่ปฏิบัติร่วมกันหลายคนนับชั่วโมงและเบี้ยเลี้ยงให้ช่างแต่ละคนเต็มจำนวน · นับตามวันที่ออกใบรายงาน</p>
     <div class="p-signs"><div class="p-sign"><div class="p-sigbox"></div><b>${esc(nameOf(id))}</b><small>ผู้จัดทำรายงาน (เจ้าหน้าที่เทคนิค)</small></div>
