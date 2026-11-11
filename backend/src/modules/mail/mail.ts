@@ -36,19 +36,19 @@ export function reportMail({ no, subject: rawSubject, summary, parts, hours, sig
   const hrs = Number(hours), time = `${hrs} ${hrs === 1 ? 'hour' : 'hours'}`;
   return {
     subject: `Service Report ${no} — ${subject}`,
-    html: `<div style="font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#18212d;max-width:600px;font-size:14px;line-height:1.55">
-      <p style="margin:0 0 14px">Hi,</p>
-      <p style="margin:0 0 16px">The work below has been completed and signed off. Here is a summary for your records.</p>
-      <div style="border-left:3px solid #1456c9;padding:2px 0 2px 14px;margin:0 0 18px">
+    html: `<div style="font-family:Calibri,Segoe UI,Arial,sans-serif;color:#1f2937;max-width:620px;font-size:15px;line-height:1.55">
+      <p style="margin:0 0 14px">Dear Valued Customer,</p>
+      <p style="margin:0 0 16px">Thank you for choosing Guru IT Solution. The service below has been completed and signed off. A summary is provided for your records.</p>
+      <div style="border-left:3px solid #0f2a5c;padding:2px 0 2px 14px;margin:0 0 18px">
         <div style="font-size:12px;color:#6b7480;letter-spacing:.4px">SERVICE REPORT ${esc(no)}</div>
-        <div style="font-size:17px;font-weight:600;margin-top:2px">${esc(subject)}</div></div>
+        <div style="font-family:Cambria,Georgia,serif;font-size:18px;font-weight:700;color:#0f2a5c;margin-top:2px">${esc(subject)}</div></div>
       <table style="border-collapse:collapse;font-size:14px">
         ${row('Work done', esc(summary).replace(/\n/g, '<br>'))}
         ${parts ? row('Parts used', esc(parts)) : ''}
         ${row('Time spent', time)}
         ${row('Signed off by', esc(signName))}</table>
       ${checklistHtml(checklist)}
-      <p style="margin:20px 0 0">If anything does not look right, just reply to this email and we will follow up.</p>
+      <p style="margin:20px 0 0">Should you have any questions, please reply to this email and we will follow up.</p>
       ${signature(sender)}
       <p style="color:#8a929e;font-size:12px;margin:22px 0 0">Sent by Guru IT Service Desk</p></div>`,
   };

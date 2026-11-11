@@ -14,7 +14,7 @@ $q = [System.Web.HttpUtility]::ParseQueryString($uri.Query)
 # The web page passes cb=<server>/api/helper/ack and t=<one-time code> in "ping" links and in compose/meeting links. We answer by calling the server
 # back with our version so the page knows the helper is installed and working (no UI). The callback must be an http(s) address ending in
 # /api/helper/ack and the code a 24-char hex string: nothing else is ever requested.
-$HelperVersion = 5
+$HelperVersion = 6
 $cb = $q['cb']; $t = $q['t']
 function Ack {
   if ($cb -match '^https?://[A-Za-z0-9.:\[\]-]+/api/helper/ack$' -and $t -match '^[0-9a-f]{24}$') {
@@ -72,9 +72,9 @@ $enc = { param($t) $h = [System.Net.WebUtility]::HtmlEncode($t); $sb = New-Objec
 $parts = foreach ($para in (($body -replace "`r", '') -split "`n[ `t]*`n")) {
   $ls = @($para -split "`n")
   if (($ls | Where-Object { $_ -notmatch '^[A-Za-z][A-Za-z ]{1,24}:\s' }).Count -eq 0) {
-    '<div style="margin:0 0 16px;padding:3px 0 3px 12px;border-left:3px solid #1456c9">' + (($ls | ForEach-Object { $i = $_.IndexOf(':'); '<b>' + (& $enc $_.Substring(0, $i + 1)) + '</b>' + (& $enc $_.Substring($i + 1)) }) -join '<br>') + '</div>'
+    '<div style="margin:0 0 16px;padding:3px 0 3px 12px;border-left:3px solid #0f2a5c">' + (($ls | ForEach-Object { $i = $_.IndexOf(':'); '<b>' + (& $enc $_.Substring(0, $i + 1)) + '</b>' + (& $enc $_.Substring($i + 1)) }) -join '<br>') + '</div>'
   } elseif ($ls[0].Length -le 24 -and $ls[0] -notmatch '[,.:]') {
-    '<p style="margin:0 0 4px;font-weight:bold;color:#1456c9;letter-spacing:.3px">' + (& $enc $ls[0]) + '</p>' + $(if ($ls.Count -gt 1) { '<p style="margin:0 0 16px">' + ((& $enc ($ls[1..($ls.Count - 1)] -join "`n")) -replace "`n", '<br>') + '</p>' } else { '' })
+    '<p style="margin:0 0 4px;font-family:Cambria,Georgia,serif;font-size:12pt;font-weight:bold;color:#0f2a5c">' + (& $enc $ls[0]) + '</p>' + $(if ($ls.Count -gt 1) { '<p style="margin:0 0 16px">' + ((& $enc ($ls[1..($ls.Count - 1)] -join "`n")) -replace "`n", '<br>') + '</p>' } else { '' })
   } else {
     '<p style="margin:0 0 16px">' + ((& $enc $para) -replace "`n", '<br>') + '</p>'
   }

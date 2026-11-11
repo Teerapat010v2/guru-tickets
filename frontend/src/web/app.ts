@@ -2691,8 +2691,8 @@ const pdfBlob = buf => new Blob([buf], { type: 'application/pdf' });
 function bodyHtml(text: string) {
   const parts = text.split(/\n[ \t]*\n/).map(para => {
     const ls = para.split('\n');
-    if (ls.every(l => /^[A-Za-z][A-Za-z ]{1,24}:\s/.test(l))) return `<div style="margin:0 0 16px;padding:3px 0 3px 12px;border-left:3px solid #1456c9">${ls.map(l => { const i = l.indexOf(':'); return `<b>${esc(l.slice(0, i + 1))}</b>${esc(l.slice(i + 1))}`; }).join('<br>')}</div>`;
-    if (ls[0].length <= 24 && !/[,.:]/.test(ls[0])) return `<p style="margin:0 0 4px;font-weight:bold;color:#1456c9;letter-spacing:.3px">${esc(ls[0])}</p>${ls.length > 1 ? `<p style="margin:0 0 16px">${ls.slice(1).map(esc).join('<br>')}</p>` : ''}`;
+    if (ls.every(l => /^[A-Za-z][A-Za-z ]{1,24}:\s/.test(l))) return `<div style="margin:0 0 16px;padding:3px 0 3px 12px;border-left:3px solid #0f2a5c">${ls.map(l => { const i = l.indexOf(':'); return `<b>${esc(l.slice(0, i + 1))}</b>${esc(l.slice(i + 1))}`; }).join('<br>')}</div>`;
+    if (ls[0].length <= 24 && !/[,.:]/.test(ls[0])) return `<p style="margin:0 0 4px;font-family:Cambria,Georgia,serif;font-size:12pt;font-weight:bold;color:#0f2a5c">${esc(ls[0])}</p>${ls.length > 1 ? `<p style="margin:0 0 16px">${ls.slice(1).map(esc).join('<br>')}</p>` : ''}`;
     return `<p style="margin:0 0 16px">${ls.map(esc).join('<br>')}</p>`;
   });
   return `<div style="font-family:Calibri,'Segoe UI',sans-serif;font-size:11pt;line-height:1.5;color:#1f2937">${parts.join('')}</div>`;
@@ -2823,7 +2823,7 @@ function helperModal(id, why = '') {
 // หน้าต่างเบราว์เซอร์ในแอป Claude (Electron) ส่งลิงก์ guru-outlook:// ให้ Windows ไม่ได้ — รู้ล่วงหน้าไม่ต้องรอ 12 วินาที
 const EMBEDDED = /Electron|Claude\//.test(navigator.userAgent);
 const EMBEDDED_MSG = 'เบราว์เซอร์ที่ใช้อยู่ตอนนี้ (หน้าต่างในแอป Claude) เปิดโปรแกรมบน Windows ไม่ได้ — เปิดหน้านี้ใน Edge หรือ Chrome แล้วกดอีกครั้ง หรือใช้ Outlook เว็บไปก่อน';
-const HELPER_VERSION = 5;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
+const HELPER_VERSION = 6;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
 const helperKey = () => `gitsd-helper-v-${currentUser?.id}`;
 const helperCached = () => +store.get(helperKey(), 0) >= HELPER_VERSION;
 const helperAck = () => location.origin + '/api/helper/ack';
@@ -2886,10 +2886,34 @@ function mailDraft(id) {
   const to = customerRecipients(tk);
   if (!to.length) { toast('ไม่พบอีเมลผู้รับของงานนี้'); return null; }
   const mt = (v) => String(v).replace(/ตรวจเช็[กค]\s*MA\b/g, 'IT Maintenance Service').replace(/\bMA\b/g, 'IT Maintenance Service').replace(/ตรวจเช็[กค]/g, 'Inspection');  // ในอีเมลไม่ใช้คำย่อ MA
-  // เนื้อความสั้น ๆ เท่านั้น: รายละเอียดอยู่ใน PDF ที่แนบ · คำลงท้าย/ลายเซ็นใช้ของ Outlook ของแต่ละคน
-  const body = [`Hi ${custName(tk.customer)} team,`, '', 'Our engineer has completed the work below. The service report is attached for your records.', '',
-    `Job: ${mt(tk.subject)}`, `Reference: ${tk.id} · ${r.no}`, '', 'What we did', r.summary, '',
-    "Please take a moment to review and sign off in Guru IT Service Desk. If anything is still not right, just reply to this email and we will follow up."].join(String.fromCharCode(10));
+  // เนื้อความแบบทางการ สั้นกระชับ: รายละเอียดอยู่ใน PDF ที่แนบ · คำลงท้าย/ลายเซ็นใช้ของ Outlook ของแต่ละคน
+  // ข้อมูล "สิ่งที่ทำ" ดึงจากฟอร์มที่ช่างติ๊ก (checklist): อุปกรณ์ที่ติ๊ก, จำนวนเครื่องผู้ใช้ + งานที่ทำ, หมายเหตุ
+  const c = r.checklist, L = String.fromCharCode(10);
+  const pd = tk.plan ? tk.plan.date.split('-').map(Number) : null, rd = new Date(r.at);
+  const [yy, mm, dd] = pd || [rd.getFullYear(), rd.getMonth() + 1, rd.getDate()];
+  const when = `${EN_DAYS[new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay()]}, ${dd} ${EN_MONTHS[mm - 1]} ${yy}${tk.plan ? ` (${tk.plan.from}–${tk.plan.to})` : ''}`;
+  const hrs = Number(r.hours) || 0;
+  const done: string[] = [], remarks: string[] = [];
+  if (c) {
+    const hw = (c.hw || []).filter(x => x.ok);
+    if (hw.length) done.push(`Equipment inspected: ${hw.map(x => x.item).join(', ')}`);
+    const pcs = c.pc || [], n = pcs.length;
+    if (n) {
+      const ops = [['disk', 'disk cleanup'], ['win', 'Windows updates'], ['virus', 'virus scan']].map(([k, l]) => [l, pcs.filter(x => x[k]).length]).filter(o => o[1] > 0)
+        .map(([l, k]) => k === n ? l : `${l} ${k} of ${n}`);
+      done.push(`User computers serviced: ${n}${ops.length ? ` (${ops.join(', ')})` : ''}`);
+    }
+    (c.hw || []).filter(x => x.note).forEach(x => remarks.push(`${x.item}: ${x.note}`));
+    if (c.notes) remarks.push(c.notes);
+    if (r.summary && r.summary !== c.notes) remarks.push(r.summary);
+  } else if (r.summary) done.push(r.summary);
+  const body = [`Dear ${custName(tk.customer)} Team,`, '',
+    `Thank you for choosing Guru IT Solution. Our engineer, ${nameOf(r.by)}, completed the following service on ${when}: ${mt(tk.subject)}.`, '',
+    ...(done.length ? ['Work performed', ...done, ''] : []),
+    ...(remarks.length ? ['Remarks', ...remarks, ''] : []),
+    'The service report is attached. Please review and sign off in Guru IT Service Desk.', '',
+    `Reference: ${tk.id} · ${r.no} · ${hrs} ${hrs === 1 ? 'hour' : 'hours'}`, '',
+    'Should you have any questions, please reply to this email and we will follow up.'].join(L);
   return { to: to.join(','), cc: SUPPORT_CC, subject: `Service Report ${r.no} — ${mt(tk.subject)}`, body };
 }
 const mailQuery = d => `to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`;
