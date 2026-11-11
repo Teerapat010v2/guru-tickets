@@ -1977,3 +1977,19 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
   .modal-card{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 30px)}
   .modal-card:has(.create-grid){padding-bottom:0}
 }
+
+/* หน้า ฉัน ของช่าง: กระชับ — ตัดข้อความอธิบายยาว ๆ ในการ์ดยอดเงิน/OT/ใบเบิก ลดระยะขอบ ลดความสูงปุ่มและรายการ */
+.pg-me .paycard{padding:10px 12px;border-radius:14px}
+.pg-me .paycard .hint{display:none}
+.pg-me .paycard .paynav{margin-bottom:6px}
+.pg-me .paycard .paynav .ibtn{width:36px;height:36px}
+.pg-me .paysum{gap:6px}
+.pg-me .paysum div{padding:5px 4px;border-radius:10px}
+.pg-me .paysum b{font-size:1.0625rem}
+.pg-me .paysum span{font-size:.6875rem}
+.pg-me .paylist-box{margin-top:6px;max-height:150px}
+.pg-me .paylist{padding:5px 2px}
+.pg-me .paycard>.btn.block{min-height:38px;font-size:.875rem;padding:0 12px}
+.pg-me .sec-h{margin:10px 4px 4px}
+.pg-me .sgroup .srow{min-height:46px;padding-top:8px;padding-bottom:8px}
+.pg-me .me-col>.sgroup{margin-top:10px}
