@@ -2011,3 +2011,24 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .ag-r .trow.k-open{box-shadow:inset 3px 0 0 var(--k-open)}.ag-r .trow.k-late{box-shadow:inset 3px 0 0 var(--k-late)}.ag-r .trow.k-done{box-shadow:inset 3px 0 0 var(--k-done)}
 .ag-r .cal-none{text-align:left;margin:2px 0 8px}
 @media (max-width:959px){.ag-scroll{max-height:calc(100dvh - 260px);min-height:300px}}
+
+/* agenda: กระชับขึ้น */
+.calwrap .cal-h{margin-bottom:4px}
+.cal-h .ag-month{font-size:.9375rem}
+.cal-h .ag-today,.cal-h .ag-sw{min-height:28px;padding:0 10px;font-size:.75rem}
+.cal-h .ibtn{width:30px;height:30px}
+.calwrap .cal-leg{margin:0;gap:10px;font-size:.6875rem}
+.calwrap .cal-leg .ck{padding:0;background:none}
+.ag-scroll{margin-top:4px}
+.ag-h{padding:5px 2px;gap:8px}
+.ag-n{width:26px;height:26px;font-size:.8125rem}
+.ag-w{font-size:.75rem}
+.ag-r{padding:0 0 6px 34px}
+.ag-r .trow{padding:6px 10px;margin-top:4px;border-radius:10px;min-height:0;gap:8px}
+.ag-r .trow .tr-m b{font-size:.8125rem;line-height:1.3}
+.ag-r .trow .tr-m small{font-size:.6875rem;line-height:1.3;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-r .trow .ck{font-size:.625rem;padding:1px 6px}
+.ag-r .trow svg{width:14px;height:14px}
+.ag-r .cal-none{margin:0 0 4px;font-size:.75rem}
+.ag-d.past:not(:has(.trow)){display:none}
+@media (max-width:959px){.ag-scroll{max-height:calc(100dvh - 210px);min-height:260px}}
