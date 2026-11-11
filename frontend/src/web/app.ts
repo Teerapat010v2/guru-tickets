@@ -1229,27 +1229,26 @@ function monthReportHtml(id, ym) {
   const feeOf = t => (t.mode !== 'remote' ? (customers[t.customer]?.onsiteFee || 0) : 0);
   const sumH = jobs.reduce((a, t) => a + (+t.report.hours || 0), 0), nMA = jobs.filter(isMAJob).length, nRemote = jobs.length - m.visits;
   const byCo: Record<string, any> = {};
-  jobs.forEach(t => { const g = byCo[t.customer] ||= { name: custName(t.customer), n: 0, h: 0, fee: 0, km: 0 }; g.n++; g.h += +t.report.hours || 0; g.fee += feeOf(t); g.km += t.report.km || 0; });
+  jobs.forEach(t => { const g = byCo[t.customer] ||= { name: custName(t.customer), n: 0, h: 0, fee: 0 }; g.n++; g.h += +t.report.hours || 0; g.fee += feeOf(t); });
   const rows = Object.values(byCo).sort((a: any, b: any) => b.n - a.n);
   const d2 = d => new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
   const total = m.fee + (ot ? ot.amt : 0);
   return `${paperHead('รายงานการปฏิบัติงานประจำเดือน', 'Monthly Work Report', `<div class="p-no"><b>ประจำเดือน:</b> ${esc(monthLabel(ym))}</div>`)}
-    <table class="p-grid"><tr><th>ชื่อพนักงาน</th><td>${esc(nameOf(id))}</td><th>ตำแหน่ง</th><td>เจ้าหน้าที่เทคนิค (Technician)</td></tr>
-      <tr><th>ทีม</th><td>${esc(teams[u?.team] || '-')}</td><th>วันที่ออกรายงาน</th><td>${esc(d2(new Date()))}</td></tr></table>
+    <table class="p-grid"><tr><th>ชื่อพนักงาน</th><td>${esc(nameOf(id))}</td></tr></table>
     <h2>1. สรุปผลการปฏิบัติงาน</h2>
     <table class="p-grid"><tr><th>จำนวนงานทั้งหมด</th><td>${jobs.length} งาน (IT Maintenance Service ${nMA} · แจ้งเหตุ ${jobs.length - nMA})</td><th>รูปแบบการให้บริการ</th><td>ไปหน้างาน ${m.visits} ครั้ง · รีโมท ${nRemote} ครั้ง</td></tr>
-      <tr><th>ชั่วโมงทำงานรวม</th><td>${num(sumH)} ชั่วโมง</td><th>ระยะทางรวม</th><td>${num(m.km)} กม.</td></tr>
-      <tr><th>เบี้ยเลี้ยง On-site</th><td>${num(m.fee)} บาท</td><th>ค่าล่วงเวลา (OT) ที่อนุมัติแล้ว</th><td>${ot ? `${num(ot.amt)} บาท (${ot.n} ครั้ง)` : 'ไม่มีข้อมูล'}</td></tr>
+      <tr><th>ชั่วโมงทำงานรวม</th><td>${num(sumH)} ชั่วโมง</td><th>เบี้ยเลี้ยง On-site</th><td>${num(m.fee)} บาท</td></tr>
+      <tr><th>ค่าล่วงเวลา (OT) ที่อนุมัติแล้ว</th><td colspan="3">${ot ? `${num(ot.amt)} บาท (${ot.n} ครั้ง)` : 'ไม่มีข้อมูล'}</td></tr>
       <tr><th>รวมเป็นเงิน</th><td colspan="3"><b>${num(total)} บาท</b></td></tr></table>
     <h2>2. สรุปแยกตามบริษัทลูกค้า</h2>
-    <table class="p-table"><thead><tr><th>บริษัท</th><th class="c">งาน</th><th class="c">ชั่วโมง</th><th class="c">กม.</th><th class="c">เบี้ยเลี้ยง (บาท)</th></tr></thead><tbody>
-      ${rows.map((g: any) => `<tr><td>${esc(g.name)}</td><td class="c">${g.n}</td><td class="c">${num(g.h)}</td><td class="c">${num(g.km)}</td><td class="c">${num(g.fee)}</td></tr>`).join('')}</tbody></table>
+    <table class="p-table"><thead><tr><th>บริษัท</th><th class="c">งาน</th><th class="c">ชั่วโมง</th><th class="c">เบี้ยเลี้ยง (บาท)</th></tr></thead><tbody>
+      ${rows.map((g: any) => `<tr><td>${esc(g.name)}</td><td class="c">${g.n}</td><td class="c">${num(g.h)}</td><td class="c">${num(g.fee)}</td></tr>`).join('')}</tbody></table>
     <h2>3. รายการงานที่ปฏิบัติ</h2>
-    <table class="p-table"><thead><tr><th>วันที่</th><th>เลขงาน / ใบรายงาน</th><th>บริษัท · สถานที่ · ประเภท</th><th>สิ่งที่ปฏิบัติ</th><th class="c">ชม.</th><th class="c">กม.</th><th class="c">เบี้ยเลี้ยง</th></tr></thead><tbody>
+    <table class="p-table"><thead><tr><th>วันที่</th><th>เลขงาน / ใบรายงาน</th><th>บริษัท · ประเภท</th><th>สิ่งที่ปฏิบัติ</th><th class="c">ชม.</th><th class="c">เบี้ยเลี้ยง</th></tr></thead><tbody>
       ${jobs.map(t => `<tr><td>${esc(d2(t.report.at))}</td><td>${t.id}<br><small>${esc(t.report.no)}</small></td>
-        <td>${esc(custName(t.customer))}<br><small>${esc(siteLabel(t))} · ${isMAJob(t) ? 'IT Maintenance Service' : 'แจ้งเหตุ'} · ${t.mode === 'remote' ? 'รีโมท' : 'หน้างาน'}</small></td>
-        <td>${esc(t.report.summary || '-')}</td><td class="c">${num(+t.report.hours || 0)}</td><td class="c">${t.report.km ? num(t.report.km) : '-'}</td><td class="c">${feeOf(t) ? num(feeOf(t)) : '-'}</td></tr>`).join('')}</tbody></table>
-    <p class="p-note">หมายเหตุ: เบี้ยเลี้ยงนับเฉพาะงานที่ไปหน้างานและออกใบรายงานแล้ว ตามอัตรา On-site ของแต่ละบริษัท · งานที่ปฏิบัติร่วมกันหลายคนนับชั่วโมง ระยะทาง และเบี้ยเลี้ยงให้ช่างแต่ละคนเต็มจำนวน · นับตามวันที่ออกใบรายงาน</p>
+        <td>${esc(custName(t.customer))}<br><small>${isMAJob(t) ? 'IT Maintenance Service' : 'แจ้งเหตุ'} · ${t.mode === 'remote' ? 'รีโมท' : 'หน้างาน'}</small></td>
+        <td>${esc(t.report.summary || '-')}</td><td class="c">${num(+t.report.hours || 0)}</td><td class="c">${feeOf(t) ? num(feeOf(t)) : '-'}</td></tr>`).join('')}</tbody></table>
+    <p class="p-note">หมายเหตุ: เบี้ยเลี้ยงนับเฉพาะงานที่ไปหน้างานและออกใบรายงานแล้ว ตามอัตรา On-site ของแต่ละบริษัท · งานที่ปฏิบัติร่วมกันหลายคนนับชั่วโมงและเบี้ยเลี้ยงให้ช่างแต่ละคนเต็มจำนวน · นับตามวันที่ออกใบรายงาน</p>
     <div class="p-signs"><div class="p-sign"><div class="p-sigbox"></div><b>${esc(nameOf(id))}</b><small>ผู้จัดทำรายงาน (เจ้าหน้าที่เทคนิค)</small></div>
       <div class="p-sign"><div class="p-sigbox"></div><b>&nbsp;</b><small>ผู้อนุมัติ (หัวหน้าทีม / ผู้ดูแลระบบ)</small></div></div>
     <footer class="p-foot">เอกสารนี้สร้างโดยระบบ Guru IT Service Desk · ${esc(fmtS(new Date()))}</footer>`;
