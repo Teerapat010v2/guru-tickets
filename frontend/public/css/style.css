@@ -1919,3 +1919,8 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
   .shell .pg-me .sgroup .srow{padding-left:20px;padding-right:20px}
   .shell .pg-me .theme-pick{padding-left:20px;padding-right:20px}
 }
+
+/* หน้า ฉัน (จอคอม): ไม่ให้ยาวแนวนอนเกินไป — กว้างพอดีอ่านง่าย กึ่งกลาง */
+@media (min-width:960px){
+  .shell .page.pg-me{max-width:960px;margin-left:auto;margin-right:auto}
+}
