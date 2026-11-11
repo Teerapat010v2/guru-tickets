@@ -1967,3 +1967,13 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .paper:has(.mr-kpi) .mr-kpi>div{padding:3px 8px}
 .paper:has(.mr-kpi) .p-signs{margin-top:16px}
 .paper:has(.mr-kpi) .p-sigbox{height:52px}
+
+/* มือถือ: เว้นที่ใต้เนื้อหาให้พ้นแถบโฮม/ท่าทางของเครื่อง (safe-area) — ปุ่มล่างสุดของหน้าและของหน้าต่างด้านข้างจะไม่ถูกบัง */
+@media (max-width:959px){
+  .scroll{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+  .sheet-body{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  .stick-act{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+  .fab{bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
+  .modal-card{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 30px)}
+  .modal-card:has(.create-grid){padding-bottom:0}
+}
