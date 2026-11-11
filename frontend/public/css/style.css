@@ -1910,3 +1910,14 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
   .shell .tile:hover,.shell .tiles.compact .tile:hover{background:var(--card-2)}
   .shell .tile i,.shell .tcard .tc-ic,.shell .mcard>i,.shell .dev-ic{background:transparent}
 }
+
+/* หน้า ฉัน (จอคอม): แคบลงให้พอดีสายตา กึ่งกลาง; "ตั้งค่า" แสดงเป็นหมวดเปิดเสมอเหมือน "จัดการ" ไม่ต้องกดพับ */
+@media (min-width:960px){
+  .shell .pg-me{max-width:1120px;margin-left:auto;margin-right:auto}
+  .shell .pg-me .me-grid{gap:24px}
+  .shell .pg-me .fold[data-fold="me-disp"]{margin-top:16px}
+  .shell .pg-me .fold[data-fold="me-disp"] .fold-b{display:block;padding-top:0}
+  .shell .pg-me .fold[data-fold="me-disp"] .fold-ic{display:none}
+  .shell .pg-me .fold[data-fold="me-disp"] .fold-btn{pointer-events:none;min-height:0;padding:0 4px 8px}
+  .shell .pg-me .fold[data-fold="me-disp"] .fold-t{font-size:.8125rem;font-weight:500;color:var(--text-2)}
+}
