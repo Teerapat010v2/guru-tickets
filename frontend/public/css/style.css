@@ -1890,3 +1890,14 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .tcard .tc-f>*,.tcard .tc-f .tag{flex:none;min-width:max-content;max-width:100%;overflow:visible;text-overflow:clip}
 .tcard .tc-f .sp{flex:1 1 0;min-width:0}
 .tcard .tc-f .btn{margin-left:auto}
+
+/* จอคอม: จำกัดความกว้างเนื้อหาและจัดกึ่งกลางพื้นที่หลัก ไม่ให้ยืดกว้างจนมีที่ว่างขาด ๆ เกิน (ทุกบทบาท) */
+@media (min-width:1200px){
+  .shell .pg-home,.shell .pg-home:has(.hm-side){max-width:1240px;margin-left:auto;margin-right:auto}
+  .shell .page{max-width:1160px;margin-left:auto;margin-right:auto}
+  .shell .pg-home:has(.hm-side){grid-template-columns:minmax(0,1fr) 360px;gap:0 28px}
+}
+@media (min-width:1700px){
+  .shell .pg-home,.shell .pg-home:has(.hm-side){max-width:1360px}
+  .shell .page{max-width:1280px}
+}
