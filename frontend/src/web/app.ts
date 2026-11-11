@@ -2932,7 +2932,6 @@ function mailDraft(id) {
   const pd = tk.plan ? tk.plan.date.split('-').map(Number) : null, rd = new Date(r.at);
   const [yy, mm, dd] = pd || [rd.getFullYear(), rd.getMonth() + 1, rd.getDate()];
   const when = `${EN_DAYS[new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay()]}, ${dd} ${EN_MONTHS[mm - 1]} ${yy}${tk.plan ? ` (${tk.plan.from}–${tk.plan.to})` : ''}`;
-  const hrs = Number(r.hours) || 0;
   const done: string[] = [], remarks: string[] = [];
   if (c) {
     const hw = (c.hw || []).filter(x => x.ok);
@@ -2951,8 +2950,6 @@ function mailDraft(id) {
     `Thank you for choosing Guru IT Solution. Our engineer, ${nameOf(r.by)}, completed the following service on ${when}: ${mt(tk.subject)}.`, '',
     ...(done.length ? ['Work performed', ...done, ''] : []),
     ...(remarks.length ? ['Remarks', ...remarks, ''] : []),
-    'The service report is attached. Please review and sign off in Guru IT Service Desk.', '',
-    `Reference: ${tk.id} · ${r.no} · ${hrs} ${hrs === 1 ? 'hour' : 'hours'}`, '',
     'Should you have any questions, please reply to this email and we will follow up.'].join(L);
   return { to: to.join(','), cc: SUPPORT_CC, subject: `Service Report ${r.no} — ${mt(tk.subject)}`, body };
 }
