@@ -1944,3 +1944,14 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .mr-kpi span{color:#4B5563;white-space:nowrap}
 .mr-kpi b{font-weight:600;text-align:right;white-space:nowrap}
 .mr-kpi .tot{background:#F5F7FA}
+
+/* รายงานประจำเดือน: จอแคบ (มือถือ/หน้าต่างเล็ก) — สรุปผล 2 คอลัมน์ ตารางไม่ล้น */
+@media (max-width:720px){
+  .mr-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mr-kpi>div{border-right:1px solid #DDE2E8!important;border-bottom:1px solid #DDE2E8!important}
+  .mr-kpi>div:nth-child(2n){border-right:0!important}.mr-kpi>div:nth-last-child(-n+2){border-bottom:0!important}
+  .mr-kpi span,.mr-kpi b{white-space:normal}
+  .p-table.mr-jobs col:nth-child(1){width:21%}.p-table.mr-jobs col:nth-child(2){width:27%}.p-table.mr-jobs col:nth-child(4){width:9%}.p-table.mr-jobs col:nth-child(5){width:15%}
+  .p-table.mr-jobs th,.p-table.mr-co th{white-space:normal}
+  .p-table.mr-jobs .nw{white-space:normal}
+}
