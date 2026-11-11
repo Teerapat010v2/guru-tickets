@@ -1936,3 +1936,11 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .p-grid.mr-sum{margin-top:8px}
 .p-grid.mr-sum th,.p-grid.mr-sum td{padding:4px 8px;width:auto;white-space:nowrap}
 .p-grid.mr-sum th{width:1%}
+
+/* สรุปผลรายงานประจำเดือน: กริด 3 คอลัมน์ ป้ายซ้าย ค่าขวา — ไม่ใช้ตาราง จึงไม่เพี้ยน/ล้นกรอบ */
+.mr-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #DDE2E8;margin-top:6px}
+.mr-kpi>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 10px;border-right:1px solid #DDE2E8;border-bottom:1px solid #DDE2E8;min-width:0}
+.mr-kpi>div:nth-child(3n){border-right:0}.mr-kpi>div:nth-child(n+4){border-bottom:0}
+.mr-kpi span{color:#4B5563;white-space:nowrap}
+.mr-kpi b{font-weight:600;text-align:right;white-space:nowrap}
+.mr-kpi .tot{background:#F5F7FA}
