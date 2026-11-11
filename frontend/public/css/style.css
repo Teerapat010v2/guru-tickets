@@ -1993,3 +1993,21 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .pg-me .sec-h{margin:10px 4px 4px}
 .pg-me .sgroup .srow{min-height:46px;padding-top:8px;padding-bottom:8px}
 .pg-me .me-col>.sgroup{margin-top:10px}
+
+/* ปฏิทินมุมมองรายการเลื่อนลง (agenda) แบบ MS Teams */
+.cal-h .ag-month{font-size:1rem;font-weight:600;text-align:left}
+.calwrap .cal-h:has(.ag-month){display:flex;gap:8px}
+.cal-h .ag-today,.cal-h .ag-sw{min-height:32px;padding:0 12px;border-radius:999px;font-size:.8125rem}
+.ag-scroll{max-height:62vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin-top:8px;border-top:1px solid var(--line)}
+.ag-d{border-bottom:1px solid var(--line)}
+.ag-h{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:8px 2px;background:var(--card)}
+.ag-n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.9375rem}
+.ag-w{font-size:.8125rem;font-weight:600;color:var(--text-2)}
+.ag-d.today .ag-n{background:var(--primary);color:#fff}
+.ag-d.today .ag-w{color:var(--primary)}
+.ag-d.past .ag-n,.ag-d.past .ag-w{opacity:.65}
+.ag-r{padding:0 0 10px 42px}
+.ag-r .trow{background:var(--card-2);border-radius:14px;padding:10px 12px;margin-top:6px;border:0}
+.ag-r .trow.k-open{box-shadow:inset 3px 0 0 var(--k-open)}.ag-r .trow.k-late{box-shadow:inset 3px 0 0 var(--k-late)}.ag-r .trow.k-done{box-shadow:inset 3px 0 0 var(--k-done)}
+.ag-r .cal-none{text-align:left;margin:2px 0 8px}
+@media (max-width:959px){.ag-scroll{max-height:calc(100dvh - 260px);min-height:300px}}
