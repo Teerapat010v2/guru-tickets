@@ -576,7 +576,7 @@ function homeTech(u) {
   const m = Object.values(missions).find(x => x.technician === u.id && x.status !== 'completed');
   const todo = mine.filter(x => ['assigned', 'in_progress'].includes(x.status)).length;
   const todayN = mine.filter(x => x.plan?.date === today && isOpen(x)).length;
-  const doneMonth = historyRows(u).filter(x => monthKey(x.report.at) === monthKey(new Date())).length;
+  const doneMonth = techMonth(u.id, curYm()).jobs.length;   // นับแบบเดียวกับหน้า ฉัน (รวมงานที่ไปด้วยกันแต่ช่างอีกคนเป็นคนออกใบรายงาน)
   return pageHead(`สวัสดี ${esc(u.name)}`, teams[u.team], '', { tools: false })
   + `<div class="kpis tech-kpis"><div class="kpi"><b>${todo}</b><span>ต้องทำ</span></div><div class="kpi"><b>${todayN}</b><span>นัดวันนี้</span></div><div class="kpi"><b>${doneMonth}</b><span>เสร็จเดือนนี้</span></div></div>`
   + `<button class="mcard" onclick="openDevices()"><i>${ic('devices', 22, 1.8)}</i><div><b>อุปกรณ์ลูกค้า</b><small>${devCompanies(u).length} บริษัท MA ที่คุณรับผิดชอบ</small></div>${ic('right', 18, 2)}</button>`
