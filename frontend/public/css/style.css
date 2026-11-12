@@ -2046,3 +2046,22 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .lc-d{margin:4px 0;white-space:pre-wrap;font-size:.9375rem}
 .lc-c .row.end{margin-top:8px}
 .lc-hint{margin:2px 4px 8px}
+
+/* LINE: การ์ดรอยืนยัน */
+.lc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:12px;align-items:start}
+.lc-c{background:var(--card,#fff);border:1px solid var(--line,#e3e8ef);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 3px rgba(16,24,40,.06)}
+.lc-top{display:flex;align-items:center;gap:10px}
+.lc-av{flex:none;width:38px;height:38px;border-radius:50%;background:#06c755;color:#fff;font-weight:700;display:grid;place-items:center}
+.lc-who{min-width:0;flex:1;display:flex;flex-direction:column}
+.lc-who b{font-size:.9375rem}
+.lc-who small{color:var(--muted,#667085);font-size:.8125rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lc-ph{flex:none;font-size:.8125rem;color:var(--muted,#667085)}
+.lc-c .lc-s{margin:0;font-size:1.0625rem;line-height:1.35}
+.lc-c .lc-d{margin:0;padding:10px 12px;background:rgba(127,127,127,.09);border-radius:10px;white-space:pre-wrap;font-size:.9375rem}
+.lc-ai{margin:0;font-size:.8125rem;color:var(--muted,#667085)}
+.lc-ai b{color:var(--primary,#1456c9);margin-right:4px}
+.lc-pick{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;font-weight:600}
+.lc-pick em{font-weight:400;font-style:normal;color:#0d7a4f}
+.lc-pick select{font-weight:400;font-size:1rem}
+.lc-act{display:flex;gap:8px;justify-content:flex-end}
+.lc-act .btn.primary{flex:1;max-width:60%;justify-content:center}
