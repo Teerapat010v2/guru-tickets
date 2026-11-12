@@ -49,7 +49,7 @@ export async function authRoutes(req: http.IncomingMessage, res: http.ServerResp
       "insert into sessions (token_hash, user_id, expires_at) values ($1, $2, now() + make_interval(hours => $3))",
       [hashToken(token), u.id, SESSION_HOURS]);
     return send(res, 200, { id: u.id, name: u.name, role: u.role },
-      { 'set-cookie': cookie(token, SESSION_HOURS * 3600) });
+      { 'set-cookie': cookie(token, 365 * 86400) });
   }
   // ลืมรหัสผ่าน: ตอบเหมือนกันเสมอ (ไม่บอกว่าอีเมลมีในระบบ) · โทเคนใช้ครั้งเดียว หมดอายุ 30 นาที เก็บเฉพาะแฮช
   // ต้องรัน migrations/005 ก่อน และตั้ง SMTP + APP_URL ใน .env ไม่งั้นลิงก์ไม่ถูกส่ง (ดู backend/README.md)

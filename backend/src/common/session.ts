@@ -3,6 +3,7 @@ import { isManager } from './rules.ts';
 import { pool } from '../database/pool.ts';
 import { schemaHas } from './schema.ts';
 import { sessionToken } from './http.ts';
+import { SESSION_HOURS } from '../config.ts';
 
 export const scopeOf = u => (isManager(u) ? 'all' : u.role);
 
@@ -14,6 +15,8 @@ export async function currentUser(req) {
     `select u.id, u.name, u.role, u.team, u.customer_id, u.approver from sessions s
      join users u on u.id = s.user_id
      where s.token_hash = $1 and s.expires_at > now() and u.removed = false`, [hashToken(t)]);
+  // ต่ออายุแบบเลื่อนไปข้างหน้า: ใช้งานอยู่ = ไม่หลุด (อัปเดตอย่างมากวันละครั้งต่อ session)
+  if (u) pool.query("update sessions set expires_at = now() + make_interval(hours => $2) where token_hash = $1 and expires_at < now() + make_interval(hours => $2 - 24)", [hashToken(t), SESSION_HOURS]).catch(() => {});
   return u ?? null;
 }
 
