@@ -73,6 +73,8 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const { rows: tks } = await tksP;
     const ids = tks.map(t => t.id);
     const TT: Record<string, string[]> = {};
+    const LN: Record<string, string | null> = {};   // งานที่บอท LINE ส่งเข้ามา (แท็บ LINE ของหัวหน้าทีม/ผู้ดูแล)
+    for (const r of (await tolerant(pool.query('select ticket_id, display_name from line_cases where ticket_id = any($1)', [ids]), none as any)).rows ?? []) LN[r.ticket_id] = r.display_name;
     if (await coP) for (const r of (await pool.query('select ticket_id, user_id from ticket_techs where ticket_id = any($1) order by user_id', [ids])).rows) (TT[r.ticket_id] ??= []).push(r.user_id);
     const [us, joinsR] = await Promise.all([usP, joinsP]);
     const joins = joinsR.rows;
@@ -100,7 +102,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       const r = R[t.id], history = (H[t.id] ?? []).map(h => ({ from: h.from_status, to: h.to_status, by: h.by_user, at: h.at, reason: h.reason }));
       return {
         id: t.id, type: t.type, customer: t.customer_id, siteId: t.site_id, location: t.location ?? '', subject: t.subject, mode: t.work_mode ?? 'onsite',
-        category: t.category, priority: t.priority, status: t.status, assignee: me.role === 'technician' && TT[t.id]?.includes(me.id) ? me.id : t.assignee_id, techs: TT[t.id] ?? (t.assignee_id ? [t.assignee_id] : []), version: t.version,
+        category: t.category, priority: t.priority, status: t.status, assignee: me.role === 'technician' && TT[t.id]?.includes(me.id) ? me.id : t.assignee_id, techs: TT[t.id] ?? (t.assignee_id ? [t.assignee_id] : []), version: t.version, line: t.id in LN ? { name: LN[t.id] } : null,
         plan: t.planned_on ? { date: t.planned_on.toLocaleDateString('sv-SE'), from: t.planned_from.slice(0, 5), to: t.planned_to.slice(0, 5) } : null, missionId: null, photos: P[`${t.id}:t`] ?? [],
         history, comments: (C[t.id] ?? []).map(c => ({ by: c.by_user, vis: c.vis, text: c.text, at: c.at, photos: P[`${t.id}:c${c.id}`] ?? [] })),
         worklogs: (W[t.id] ?? []).map(w => ({ by: w.by_user, text: w.text, at: w.at, photos: w.photo_ids })),

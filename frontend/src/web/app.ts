@@ -314,7 +314,7 @@ function tabsFor(u) {
   if (u.role === 'customer') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งานของฉัน', icon: 'list' }, me];
   const projectsTab = { id: 'projects', label: 'โปรเจกต์', icon: 'folder' };
   if (u.role === 'technician') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'mission', label: 'ภารกิจ', icon: 'pin' }, projectsTab, me];
-  return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, projectsTab, { id: 'team', label: 'ทีมช่าง', icon: 'team' }, me];
+  return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'LINE', icon: 'chat' }, projectsTab, { id: 'team', label: 'ทีมช่าง', icon: 'team' }, me];
 }
 /* หน้าที่เข้าถึงได้แต่ไม่อยู่ในเมนูหลัก (เปิดจากทางลัดหน้าหลัก / หน้า "ฉัน") */
 function screensFor(u) {
@@ -330,6 +330,7 @@ function screensFor(u) {
 function tabBadge(u, id) {
   const vis = visibleTickets(u);
   if (id === 'home' && u.role === 'customer') return vis.filter(x => canSignOff(u, x)).length + pendingJoins(u).length;
+  if (id === 'line') return isManager(u) ? lineBadge() : 0;
   if (id !== 'tickets') return 0;
   if (isManager(u)) return vis.filter(x => x.status === 'new').length;
   if (u.role === 'technician') return vis.filter(x => x.status === 'assigned').length;
@@ -1075,7 +1076,7 @@ function setNotifTab(k) { notifTab = k; openNotifs(); }
 function openNotif(id) {
   const n = notifs.find(x => x.id === id && x.to === currentUser?.id); if (!n) return;
   n.read = true; api('/notifications/read', { id }).catch(() => {}); closeModal();
-  if (n.go === 'linecases') { closeModal(); renderAll(); openLineCases(); return; } if (n.go?.startsWith('dm:')) { closeModal(); openDm(n.go.slice(3)); } else if (n.go) goTab(n.go); else renderAll();
+  if (n.go === 'linecases') { closeModal(); lineView = 'new'; goTab('line'); return; } if (n.go?.startsWith('dm:')) { closeModal(); openDm(n.go.slice(3)); } else if (n.go) goTab(n.go); else renderAll();
   if (n.ticketId) openTicket(n.ticketId);
 }
 // อ่านเฉพาะแท็บที่เปิดอยู่ (แชทหรืองาน) — ทีละรายการ เพราะ server อ่านได้ทีละ id หรือทั้งหมด
@@ -1753,17 +1754,70 @@ function lcLoad() {
   api('/line-cases').then(r => { const ch = r.length !== lineCases.length; lineCases = r; if (ch && !modalOpen()) renderAll(); }).catch(() => {});
 }
 const modalOpen = () => !!$('modal')?.classList.contains('open');
-const lcCard = () => { lcLoad(); return lineCases.length ? `<button class="mcard" onclick="openLineCases()"><i>${ic('chat', 22, 1.8)}</i><div><b>เรื่องจาก LINE รอยืนยัน</b><small>${lineCases.length} เรื่อง · เลือกบริษัทเพื่อเปิดงาน</small></div>${ic('right', 18, 2)}</button>` : ''; };
+const lcCard = () => { lcLoad(); return lineCases.length ? `<button class="mcard" onclick="lineView='new';goTab('line')"><i>${ic('chat', 22, 1.8)}</i><div><b>เรื่องจาก LINE รอยืนยัน</b><small>${lineCases.length} เรื่อง · เลือกบริษัทเพื่อเปิดงาน</small></div>${ic('right', 18, 2)}</button>` : ''; };
 const lcGuess = c => { const t = String(c.companyText || '').replace(/\s+/g, '').toLowerCase(); if (c.customerId) return c.customerId; if (t.length < 3) return ''; return Object.values<any>(customers).find(x => { const n = String(x.name || '').replace(/\s+/g, '').toLowerCase(); return n.includes(t) || t.includes(n); })?.id || ''; };
-async function openLineCases() {
-  try { lineCases = await api('/line-cases'); lcAt = Date.now(); } catch (e) { toast(e.message); return; }
-  const opts = Object.values<any>(customers).sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));
-  openModal(`<div class="mh"><h3>เรื่องจาก LINE รอยืนยัน</h3>${xbtn()}</div>` + (lineCases.length ? lineCases.map(c => `<div class="card" style="padding:12px;margin-bottom:10px">
+const lcCardsHtml = () => { const opts = Object.values<any>(customers).sort((a, b) => String(a.name).localeCompare(String(b.name), 'th')); return lineCases.map(c => `<div class="card lc-c">
     <b>${esc(c.subject)}</b>
-    <p class="hint" style="margin:4px 0">${esc(c.displayName || '-')} · ที่แจ้งว่าเป็น: <b>${esc(c.companyText || 'ไม่ได้บอก')}</b>${c.photos ? ` · รูป ${c.photos}` : ''}</p>
-    ${c.detail ? `<p style="margin:4px 0;white-space:pre-wrap">${esc(c.detail)}</p>` : ''}${c.aiNote ? `<p class="hint" style="margin:4px 0">เอไอสรุป: ${esc(c.aiNote)}</p>` : ''}
+    <p class="hint">${esc(c.displayName || '-')} · ที่แจ้งว่าเป็น: <b>${esc(c.companyText || 'ไม่ได้บอก')}</b>${c.photos ? ` · รูป ${c.photos}` : ''}</p>
+    ${c.detail ? `<p class="lc-d">${esc(c.detail)}</p>` : ''}${c.aiNote ? `<p class="hint">เอไอสรุป: ${esc(c.aiNote)}</p>` : ''}
     <label class="fl">บริษัท<select id="lc-${c.id}"><option value="">— เลือกบริษัท —</option>${opts.map(o => `<option value="${o.id}" ${o.id === lcGuess(c) ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>
-    <div class="row end" style="margin-top:8px"><button class="btn ghost-red" onclick="lcAct('${c.id}','reject')">ไม่ใช่งาน</button><button class="btn primary" onclick="lcAct('${c.id}','confirm')">เปิดงาน</button></div></div>`).join('') : '<p class="hint">ไม่มีเรื่องรอยืนยัน</p>'));
+    <div class="row end"><button class="btn ghost-red" onclick="lcAct('${c.id}','reject')">ไม่ใช่งาน</button><button class="btn primary" onclick="lcAct('${c.id}','confirm')">เปิดงาน</button></div></div>`).join(''); };
+async function openLineCases() { lineView = 'new'; goTab('line'); }
+
+/* ---------- แท็บ LINE (หัวหน้าทีม/ผู้ดูแล): งานที่บอท LINE ส่งเข้ามา — รอยืนยัน · งานค้าง · ประวัติและรายงานรายบริษัท (พิมพ์/ส่งอีเมลลูกค้า) · ไม่มีเรื่องเงิน (ส่วนใหญ่เป็นงานรีโมท) ---------- */
+let lineView = 'new', lineCo = '', lineYm = '';
+const lineTickets = () => tickets.filter(t => t.line);
+const lineBadge = () => lineCases.length + lineTickets().filter(t => t.status === 'new').length;
+const setLineView = k => { lineView = k; renderAll(); };
+const lineJobs = (cid, ym) => lineTickets().filter(t => t.customer === cid && t.report && ymOf(t.report.at) === ym).sort((a, b) => +new Date(a.report.at) - +new Date(b.report.at));
+function renderLine() {
+  lcLoad();
+  const lt = lineTickets(), act = lt.filter(isOpen), unas = act.filter(t => t.status === 'new').length;
+  const cos: Record<string, any> = {}; lt.forEach(t => { const g = cos[t.customer] ||= { id: t.customer, n: 0, done: 0, last: 0 }; g.n++; if (t.report) { g.done++; g.last = Math.max(g.last, +new Date(t.report.at)); } });
+  const body = lineView === 'new' ? (lineCases.length ? lcCardsHtml() : empty('ไม่มีเรื่องรอยืนยัน — เมื่อบอทส่งเรื่องจากลูกค้าใหม่ จะขึ้นที่นี่', 'check'))
+    : lineView === 'active' ? (act.length ? list(act.slice().sort((a, b) => Number(b.status === 'new') - Number(a.status === 'new') || byPriority(a, b)), { quick: true }) : empty('ไม่มีงานค้างจาก LINE', 'check'))
+    : (Object.keys(cos).length ? `<div class="card">${Object.values(cos).sort((a: any, b: any) => b.last - a.last).map((g: any) => `<button class="trow" onclick="openLineCo('${g.id}')"><div class="tr-m"><b>${esc(custName(g.id))}</b><small>${g.n} งาน · เสร็จแล้ว ${g.done}${g.last ? ' · ล่าสุด ' + esc(fmtD(new Date(g.last))) : ''}</small></div>${ic('doc', 18, 2)}</button>`).join('')}</div>` : empty('ยังไม่มีงานจาก LINE', 'inbox'));
+  return pageHead('งานจาก LINE', 'ลูกค้าแจ้งผ่านบอท · เก็บประวัติงานรายบริษัท')
+    + `<div class="tbar">${textTabs([['new', 'รอยืนยัน', lineCases.length], ['active', 'งานค้าง', act.length], ['hist', 'ประวัติ / รายงาน', null]], lineView, 'setLineView')}</div>`
+    + (lineView === 'active' && unas ? `<p class="hint lc-hint">${unas} งานยังไม่มอบหมาย — เปิดงานแล้วกดมอบหมายช่าง</p>` : '') + body;
+}
+const lineMonth = ym => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }); };
+function openLineCo(cid, ym = '') {
+  lineCo = cid; lineYm = ym || lineYm || curYm();
+  const js = lineJobs(cid, lineYm), h = js.reduce((a, t) => a + (+t.report.hours || 0), 0);
+  openModal(`<div class="mh"><h3>${esc(custName(cid))}</h3>${xbtn()}</div>
+    <div class="cal-h"><button class="ibtn" onclick="lineCoGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${esc(lineMonth(lineYm))}</b><span class="cal-r"><button class="ibtn" onclick="lineCoGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button></span></div>
+    <p class="hint">${js.length} งาน · ${num(h)} ชม.</p>
+    ${js.length ? `<div class="card">${js.map(t => `<button class="trow" onclick="closeModal();openTicket('${t.id}')"><div class="tr-m"><b>${esc(fmtD(t.report.at))} · ${esc(t.subject)}</b><small>${esc(t.report.summary || '-')} · ${esc(nameOf(t.report.by))}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>` : '<p class="hint">เดือนนี้ไม่มีงานที่เสร็จ</p>'}
+    <div class="row end"><button class="btn" onclick="printLineCo()" ${js.length ? '' : 'disabled'}>${ic('print', 16, 2)}พิมพ์ / PDF</button><button class="btn primary" onclick="mailLineCo()" ${js.length ? '' : 'disabled'}>${ic('send', 16, 2)}ส่งอีเมลลูกค้า</button></div>`);
+}
+function lineCoGo(d) { const [y, m] = lineYm.split('-').map(Number), n = new Date(y, m - 1 + d, 1).toLocaleDateString('sv').slice(0, 7); openLineCo(lineCo, n > curYm() ? curYm() : n); }
+function lineCoHtml(cid, ym) {
+  const js = lineJobs(cid, ym), h = js.reduce((a, t) => a + (+t.report.hours || 0), 0), d2 = d => new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+  return `${paperHead('รายงานสรุปการให้บริการ', 'Service Summary Report', `<div class="p-no"><b>ประจำเดือน:</b> ${esc(lineMonth(ym))}</div>`)}
+    <table class="p-grid"><tr><th>บริษัท</th><td>${esc(custName(cid))}</td></tr></table>
+    <h2>1. สรุป</h2>
+    <div class="mr-kpi"><div><span>จำนวนงาน</span><b>${js.length} งาน</b></div><div><span>เวลาที่ให้บริการรวม</span><b>${num(h)} ชม.</b></div></div>
+    <h2>2. รายการงานที่ให้บริการ</h2>
+    <table class="p-table mr-jobs"><colgroup><col style="width:15%"><col style="width:30%"><col><col style="width:16%"></colgroup><thead><tr><th>วันที่</th><th>เรื่อง</th><th>สิ่งที่ปฏิบัติ</th><th>ผู้ดำเนินการ</th></tr></thead><tbody>
+      ${js.map(t => `<tr><td class="nw">${esc(d2(t.report.at))}</td><td>${esc(t.subject)}</td><td>${esc(t.report.summary || '-')}</td><td>${esc(nameOf(t.report.by))}</td></tr>`).join('')}</tbody></table>
+    <footer class="p-foot">เอกสารนี้สร้างโดยระบบ Guru IT Service Desk · ${esc(fmtS(new Date()))}</footer>`;
+}
+function printLineCo() { closeModal(); openDoc(`สรุปการให้บริการ ${lineMonth(lineYm)} · ${custName(lineCo)}`, lineCoHtml(lineCo, lineYm)); }
+function lineCoMail(cid, ym) {
+  const js = lineJobs(cid, ym), h = js.reduce((a, t) => a + (+t.report.hours || 0), 0), L = String.fromCharCode(10), [y, m] = ym.split('-').map(Number);
+  const to = Object.values<any>(users).filter(u => u.customer === cid && u.approver && u.email && !u.removed).map(u => u.email), rec = to.length ? to : splitEmails(customers[cid]?.email);
+  if (!rec.length) { toast('ไม่พบอีเมลผู้รับของบริษัทนี้'); return null; }
+  const mon = `${EN_MONTHS[m - 1]} ${y}`, dd = d => { const x = new Date(d); return `${x.getDate()} ${EN_MONTHS[x.getMonth()]} ${x.getFullYear()}`; };
+  const body = [`Dear ${custName(cid)} Team,`, '', `Thank you for choosing Guru IT Solution. Please find below the summary of the support services provided to your company in ${mon}.`, '',
+    'Summary', `Total requests: ${js.length}`, `Total support time: ${num(h)} hours`, '', 'Work log', ...js.map(t => `${dd(t.report.at)} - ${t.subject}${t.report.summary ? `: ${t.report.summary}` : ''}`), '',
+    'Should you have any questions, please reply to this email and we will follow up.'].join(L);
+  return { to: rec.join(','), cc: SUPPORT_CC, subject: `Service Summary - ${mon}`, body };
+}
+function mailLineCo() {
+  const d = lineCoMail(lineCo, lineYm); if (!d) return;
+  if (/Windows/.test(navigator.userAgent) && !isPhone()) { closeModal(); launchHelper(`guru-outlook://compose?${mailQuery(d)}`, () => toast('เปิดร่างอีเมลใน Outlook แล้ว'), () => { location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`; }); return; }
+  closeModal(); location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`;
 }
 async function lcAct(id, act) {
   const cid = act === 'confirm' ? ($('lc-' + id) as HTMLSelectElement)?.value : '';
@@ -1772,7 +1826,6 @@ async function lcAct(id, act) {
   catch (e) { toast(e.message); return; }
   renderAll(); closeModal(); lcAt = 0;
   if (act === 'confirm' && lcLast) openTicket(lcLast);   // เปิดหน้างานให้แอดมินกดมอบหมายช่างต่อทันที
-  else if (lineCases.length > 1) openLineCases();
 }
 let lcLast = '';
 function openCalendar() { openModal(`<div class="mh"><h3>ปฏิทินงาน</h3>${xbtn()}</div>${calHtml(plannedTickets(currentUser))}`); }
@@ -4453,7 +4506,7 @@ function renderAll() {
   $('shell').className = `shell role-${u.role}`;
   renderTabbar();
   const home = { customer: homeCustomer, technician: homeTech, team_leader: homeLead, admin: homeAdmin }[u.role];
-  const screens = { home: () => home(u), tickets: renderTickets, mission: renderMission, partners: renderPartners, reports: renderReports, users: renderUsers, me: renderMe, projects: renderProjects, team: renderTeam, history: renderHistory };
+  const screens = { home: () => home(u), tickets: renderTickets, mission: renderMission, partners: renderPartners, reports: renderReports, users: renderUsers, me: renderMe, projects: renderProjects, line: renderLine, team: renderTeam, history: renderHistory };
   $('screen').innerHTML = `<div class="page pg-${tab}">${screens[tab]()}</div>`;
   renderFab();
   if (sheetStack.length) renderSheet();
