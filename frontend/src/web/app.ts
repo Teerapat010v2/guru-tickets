@@ -1756,12 +1756,13 @@ function lcLoad() {
 const modalOpen = () => !!$('modal')?.classList.contains('open');
 const lcCard = () => { lcLoad(); return lineCases.length ? `<button class="mcard" onclick="lineView='new';goTab('line')"><i>${ic('chat', 22, 1.8)}</i><div><b>เรื่องจาก LINE รอยืนยัน</b><small>${lineCases.length} เรื่อง · เลือกบริษัทเพื่อเปิดงาน</small></div>${ic('right', 18, 2)}</button>` : ''; };
 const lcGuess = c => { const t = String(c.companyText || '').replace(/\s+/g, '').toLowerCase(); if (c.customerId) return c.customerId; if (t.length < 3) return ''; return Object.values<any>(customers).find(x => { const n = String(x.name || '').replace(/\s+/g, '').toLowerCase(); return n.includes(t) || t.includes(n); })?.id || ''; };
-const lcCardsHtml = () => { const opts = Object.values<any>(customers).sort((a, b) => String(a.name).localeCompare(String(b.name), 'th')); return lineCases.map(c => `<div class="card lc-c">
-    <b>${esc(c.subject)}</b>
-    <p class="hint">${esc(c.displayName || '-')} · ที่แจ้งว่าเป็น: <b>${esc(c.companyText || 'ไม่ได้บอก')}</b>${c.photos ? ` · รูป ${c.photos}` : ''}</p>
-    ${c.detail ? `<p class="lc-d">${esc(c.detail)}</p>` : ''}${c.aiNote ? `<p class="hint">เอไอสรุป: ${esc(c.aiNote)}</p>` : ''}
-    <label class="fl">บริษัท<select id="lc-${c.id}"><option value="">— เลือกบริษัท —</option>${opts.map(o => `<option value="${o.id}" ${o.id === lcGuess(c) ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>
-    <div class="row end"><button class="btn ghost-red" onclick="lcAct('${c.id}','reject')">ไม่ใช่งาน</button><button class="btn primary" onclick="lcAct('${c.id}','confirm')">เปิดงาน</button></div></div>`).join(''); };
+const lcCardsHtml = () => { const opts = Object.values<any>(customers).sort((a, b) => String(a.name).localeCompare(String(b.name), 'th')); return `<div class="lc-grid">` + lineCases.map(c => { const g = lcGuess(c), when = c.createdAt || c.at || c.created_at; return `<div class="lc-c">
+    <div class="lc-top"><span class="lc-av">${esc(String(c.displayName || '?').trim().slice(0, 1).toUpperCase())}</span><div class="lc-who"><b>${esc(c.displayName || 'ไม่ทราบชื่อ')}</b><small>${c.companyText ? 'แจ้งว่าเป็น “' + esc(c.companyText) + '”' : 'ไม่ได้บอกบริษัท'}${when ? ' · ' + esc(fmtD(when)) : ''}</small></div>${c.photos ? `<span class="lc-ph">รูป ${c.photos}</span>` : ''}</div>
+    <h4 class="lc-s">${esc(c.subject)}</h4>
+    ${c.detail && c.detail !== c.subject ? `<p class="lc-d">${esc(c.detail)}</p>` : ''}
+    ${c.aiNote ? `<p class="lc-ai"><b>เอไอสรุป</b> ${esc(c.aiNote)}</p>` : ''}
+    <label class="lc-pick"><span>เลือกบริษัทลูกค้า${g ? ' <em>· เดาให้จากชื่อที่แจ้ง</em>' : ''}</span><select id="lc-${c.id}"><option value="">— เลือกบริษัท —</option>${opts.map(o => `<option value="${o.id}" ${o.id === g ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>
+    <div class="lc-act"><button class="btn ghost-red" onclick="lcAct('${c.id}','reject')">ไม่ใช่งาน</button><button class="btn primary" onclick="lcAct('${c.id}','confirm')">${ic('check', 16, 2.2)}เปิดงาน</button></div></div>`; }).join('') + `</div>`; };
 async function openLineCases() { lineView = 'new'; goTab('line'); }
 
 /* ---------- แท็บ LINE (หัวหน้าทีม/ผู้ดูแล): งานที่บอท LINE ส่งเข้ามา — รอยืนยัน · งานค้าง · ประวัติและรายงานรายบริษัท (พิมพ์/ส่งอีเมลลูกค้า) · ไม่มีเรื่องเงิน (ส่วนใหญ่เป็นงานรีโมท) ---------- */
