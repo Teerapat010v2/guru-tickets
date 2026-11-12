@@ -33,6 +33,20 @@ async function openFor(c, cs, customerId, by) {
 
 export async function botRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   const url = req.url ?? '';
+  // ส่งต่อ webhook ของ LINE ไปยังบอท (LINE_BOT_URL ใน .env เช่น http://192.168.78.60:8090/callback): ใช้แทน ngrok · ส่งตัวข้อความดิบและลายเซ็นต่อไปตามเดิม บอทตรวจลายเซ็นเอง
+  if (req.method === 'POST' && url === '/api/line-bot/callback') {
+    const target = process.env.LINE_BOT_URL;
+    if (!target) return send(res, 503, { error: 'bot_not_configured' });
+    const sig = req.headers['x-line-signature'];
+    if (!sig || Array.isArray(sig)) return send(res, 401, { error: 'bad_signature' });
+    const chunks: Buffer[] = []; let size = 0;
+    for await (const c of req) { size += c.length; if (size > 200_000) return send(res, 413, { error: 'too_large' }); chunks.push(c); }
+    try {
+      const r = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': sig }, body: Buffer.concat(chunks), signal: AbortSignal.timeout(8000) });
+      res.writeHead(r.status, { 'content-type': r.headers.get('content-type') ?? 'text/plain', 'cache-control': 'no-store' });
+      res.end(await r.text()); return true;
+    } catch (err) { console.error('line-bot forward:', (err as Error).message); return send(res, 502, { error: 'bot_unreachable' }); }
+  }
   if (url.startsWith('/api/bot/')) {
     const ip = clientIp(req), f = fails.get(ip);
     if (f && f.n >= 10 && Date.now() - f.at < 600000) return send(res, 429, { error: 'too_many_attempts' });
