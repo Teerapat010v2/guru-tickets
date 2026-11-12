@@ -2039,3 +2039,10 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .tchips button.on{color:var(--primary);font-weight:600}
 .tchips button.on::after{content:'';position:absolute;left:12px;right:12px;bottom:2px;height:2.5px;border-radius:2px;background:var(--primary)}
 .tchips button.on.hot b,.tchips button.on b{color:inherit}
+
+/* แท็บ LINE */
+.lc-c{padding:12px;margin-bottom:10px}
+.lc-c .hint{margin:4px 0}
+.lc-d{margin:4px 0;white-space:pre-wrap;font-size:.9375rem}
+.lc-c .row.end{margin-top:8px}
+.lc-hint{margin:2px 4px 8px}
