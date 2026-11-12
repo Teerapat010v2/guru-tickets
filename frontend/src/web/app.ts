@@ -637,7 +637,7 @@ function homeLead(u) {
   + (() => { const pl = plannedTickets(u), np = visibleTickets(u).filter(t => !t.plan && isOpen(t)).sort(byPriority);   // งานเปิดที่ยังไม่มีวันนัด: ไม่อยู่ในปฏิทิน
     return fold('l-plan', 'ปฏิทินงาน', calHtml(pl), { count: pl.length, open: true })
       + fold('l-noplan', 'ยังไม่มีวันนัด', np.length ? `<div class="card">${np.slice(0, 10).map(x => `<button class="trow ${isUnread(x) ? 'tkun' : ''}" onclick="openTicket('${x.id}')"><span class="sdot d-${x.status}" aria-hidden="true"></span><div class="tr-m"><b>${esc(x.subject)}</b><small>${TYPE_LABEL[typeOf(x)]} · ${esc(custName(x.customer))} · ${x.assignee ? esc(shortOf(x.assignee)) : 'ยังไม่มอบหมาย'}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>` : '<p class="hint" style="margin:0">ทุกงานที่เปิดอยู่มีวันนัดแล้ว</p>', { count: np.length, open: np.length > 0 }); })()
-  + maMonthFold('l-ma')
+  + lcCard() + maMonthFold('l-ma')
   + fold('l-load', 'ภาระงานของช่าง', `<div class="card">${techs.map(x => {
       const mine = tickets.filter(t => techsOf(t).includes(x.id) && isOpen(t)), n = mine.length;
       return `<div class="load"><div class="lname"><b>${esc(x.name)}</b><small>${n} งานเปิด${mine.some(t => t.priority === 'urgent') ? ' · <em class="prio-urgent">มีงานด่วน</em>' : ''}</small></div>
@@ -653,6 +653,7 @@ function homeAdmin(u) {
       { icon: 'clock', label: 'อนุมัติ OT', sub: otPendingTotal() ? `รออนุมัติ ${otPendingTotal()}` : 'ไม่มีรอ', badge: otPendingTotal() || '', fn: "rpt.view='ot';goTab('reports')" },
       { icon: 'chart', label: 'รายงาน', fn: "rpt.view='summary';goTab('reports')" }]) + workSection(u) + '</div><div class="hm-side">'
   + fold('a-plan', 'ปฏิทินงาน', calHtml(plannedTickets(u)), { count: plannedTickets(u).length, open: true })
+  + lcCard()
   + maMonthFold('a-ma')
   + '</div>';
 }
@@ -1074,7 +1075,7 @@ function setNotifTab(k) { notifTab = k; openNotifs(); }
 function openNotif(id) {
   const n = notifs.find(x => x.id === id && x.to === currentUser?.id); if (!n) return;
   n.read = true; api('/notifications/read', { id }).catch(() => {}); closeModal();
-  if (n.go?.startsWith('dm:')) { closeModal(); openDm(n.go.slice(3)); } else if (n.go) goTab(n.go); else renderAll();
+  if (n.go === 'linecases') { closeModal(); renderAll(); openLineCases(); return; } if (n.go?.startsWith('dm:')) { closeModal(); openDm(n.go.slice(3)); } else if (n.go) goTab(n.go); else renderAll();
   if (n.ticketId) openTicket(n.ticketId);
 }
 // อ่านเฉพาะแท็บที่เปิดอยู่ (แชทหรืองาน) — ทีละรายการ เพราะ server อ่านได้ทีละ id หรือทั้งหมด
@@ -1743,6 +1744,34 @@ function checkReminders() {
   if (changed) store.set(firedKey(), fired);
 }
 setInterval(checkReminders, 30000);
+
+/* เรื่องจากบอท LINE ที่รอยืนยันบริษัท (หัวหน้าทีม/ผู้ดูแล): เลือกบริษัทให้ แล้วระบบเปิดงานและจำ LINE คนนี้ไว้ให้ครั้งต่อไป · ชื่อบริษัทที่ลูกค้าพิมพ์เป็นแค่คำบอกเล่า ต้องให้ทีมยืนยันเอง */
+let lineCases: any[] = [], lcAt = 0;
+function lcLoad() {
+  if (!currentUser || !isManager(currentUser) || Date.now() - lcAt < 20000) return;
+  lcAt = Date.now();
+  api('/line-cases').then(r => { const ch = r.length !== lineCases.length; lineCases = r; if (ch && !modalOpen()) renderAll(); }).catch(() => {});
+}
+const modalOpen = () => !!$('modal')?.classList.contains('open');
+const lcCard = () => { lcLoad(); return lineCases.length ? `<button class="mcard" onclick="openLineCases()"><i>${ic('chat', 22, 1.8)}</i><div><b>เรื่องจาก LINE รอยืนยัน</b><small>${lineCases.length} เรื่อง · เลือกบริษัทเพื่อเปิดงาน</small></div>${ic('right', 18, 2)}</button>` : ''; };
+const lcGuess = c => { const t = String(c.companyText || '').replace(/\s+/g, '').toLowerCase(); if (c.customerId) return c.customerId; if (t.length < 3) return ''; return Object.values<any>(customers).find(x => { const n = String(x.name || '').replace(/\s+/g, '').toLowerCase(); return n.includes(t) || t.includes(n); })?.id || ''; };
+async function openLineCases() {
+  try { lineCases = await api('/line-cases'); lcAt = Date.now(); } catch (e) { toast(e.message); return; }
+  const opts = Object.values<any>(customers).sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));
+  openModal(`<div class="mh"><h3>เรื่องจาก LINE รอยืนยัน</h3>${xbtn()}</div>` + (lineCases.length ? lineCases.map(c => `<div class="card" style="padding:12px;margin-bottom:10px">
+    <b>${esc(c.subject)}</b>
+    <p class="hint" style="margin:4px 0">${esc(c.displayName || '-')} · ที่แจ้งว่าเป็น: <b>${esc(c.companyText || 'ไม่ได้บอก')}</b>${c.photos ? ` · รูป ${c.photos}` : ''}</p>
+    ${c.detail ? `<p style="margin:4px 0;white-space:pre-wrap">${esc(c.detail)}</p>` : ''}${c.aiNote ? `<p class="hint" style="margin:4px 0">เอไอสรุป: ${esc(c.aiNote)}</p>` : ''}
+    <label class="fl">บริษัท<select id="lc-${c.id}"><option value="">— เลือกบริษัท —</option>${opts.map(o => `<option value="${o.id}" ${o.id === lcGuess(c) ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>
+    <div class="row end" style="margin-top:8px"><button class="btn ghost-red" onclick="lcAct('${c.id}','reject')">ไม่ใช่งาน</button><button class="btn primary" onclick="lcAct('${c.id}','confirm')">เปิดงาน</button></div></div>`).join('') : '<p class="hint">ไม่มีเรื่องรอยืนยัน</p>'));
+}
+async function lcAct(id, act) {
+  const cid = act === 'confirm' ? ($('lc-' + id) as HTMLSelectElement)?.value : '';
+  if (act === 'confirm' && !cid) { toast('เลือกบริษัทก่อน'); return; }
+  try { const r = await api(`/line-cases/${id}/${act}`, act === 'confirm' ? { customerId: cid } : {}); await loadState(); toast(act === 'confirm' ? `เปิดงาน ${r.ticketId} แล้ว` : 'ปฏิเสธแล้ว'); }
+  catch (e) { toast(e.message); return; }
+  renderAll(); closeModal(); lcAt = 0; if (lineCases.length > 1) openLineCases();
+}
 function openCalendar() { openModal(`<div class="mh"><h3>ปฏิทินงาน</h3>${xbtn()}</div>${calHtml(plannedTickets(currentUser))}`); }
 /* หัวหน้าทีม/ผู้ดูแลสร้างงานจากปฏิทิน: ประเภท MA หรืออื่นๆ · ผู้รับผิดชอบเป็นตัวเองหรือช่าง · วันเวลาเป็นนัดทันที
    shortcut: ทำเป็นลำดับ (สร้างงาน → มอบหมาย → วางวัน) ถ้าขั้นหลังล้ม งานที่สร้างแล้วยังอยู่ ให้แก้ในหน้างาน */
