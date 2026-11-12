@@ -1768,10 +1768,13 @@ async function openLineCases() {
 async function lcAct(id, act) {
   const cid = act === 'confirm' ? ($('lc-' + id) as HTMLSelectElement)?.value : '';
   if (act === 'confirm' && !cid) { toast('เลือกบริษัทก่อน'); return; }
-  try { const r = await api(`/line-cases/${id}/${act}`, act === 'confirm' ? { customerId: cid } : {}); await loadState(); toast(act === 'confirm' ? `เปิดงาน ${r.ticketId} แล้ว` : 'ปฏิเสธแล้ว'); }
+  try { const r = await api(`/line-cases/${id}/${act}`, act === 'confirm' ? { customerId: cid } : {}); lcLast = act === 'confirm' ? r.ticketId : ''; await loadState(); toast(act === 'confirm' ? `เปิดงาน ${r.ticketId} แล้ว` : 'ปฏิเสธแล้ว'); }
   catch (e) { toast(e.message); return; }
-  renderAll(); closeModal(); lcAt = 0; if (lineCases.length > 1) openLineCases();
+  renderAll(); closeModal(); lcAt = 0;
+  if (act === 'confirm' && lcLast) openTicket(lcLast);   // เปิดหน้างานให้แอดมินกดมอบหมายช่างต่อทันที
+  else if (lineCases.length > 1) openLineCases();
 }
+let lcLast = '';
 function openCalendar() { openModal(`<div class="mh"><h3>ปฏิทินงาน</h3>${xbtn()}</div>${calHtml(plannedTickets(currentUser))}`); }
 /* หัวหน้าทีม/ผู้ดูแลสร้างงานจากปฏิทิน: ประเภท MA หรืออื่นๆ · ผู้รับผิดชอบเป็นตัวเองหรือช่าง · วันเวลาเป็นนัดทันที
    shortcut: ทำเป็นลำดับ (สร้างงาน → มอบหมาย → วางวัน) ถ้าขั้นหลังล้ม งานที่สร้างแล้วยังอยู่ ให้แก้ในหน้างาน */
