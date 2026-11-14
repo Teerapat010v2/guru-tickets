@@ -2065,3 +2065,5 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .lc-pick select{font-weight:400;font-size:1rem}
 .lc-act{display:flex;gap:8px;justify-content:flex-end}
 .lc-act .btn.primary{flex:1;max-width:60%;justify-content:center}
+
+.csr-sg.typed.th{font-style:normal;letter-spacing:0!important}
