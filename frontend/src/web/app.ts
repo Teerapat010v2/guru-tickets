@@ -3038,7 +3038,7 @@ function mailDraft(id) {
   if (!r) return null;
   const to = customerRecipients(tk);
   if (!to.length) { toast('ไม่พบอีเมลผู้รับของงานนี้'); return null; }
-  const mt = (v) => String(v).replace(/ตรวจเช็[กค]\s*MA\b/g, 'IT Maintenance Service').replace(/\bMA\b/g, 'IT Maintenance Service').replace(/ตรวจเช็[กค]/g, 'Inspection');  // ในอีเมลไม่ใช้คำย่อ MA
+  const mt = (v) => String(v).split(' · ')[0].replace(/ตรวจเช็[กค]\s*MA\b/g, 'IT Maintenance Service').replace(/\bMA\b/g, 'IT Maintenance Service').replace(/ตรวจเช็[กค]/g, 'Inspection');  // ในอีเมลไม่ใช้คำย่อ MA
   // เนื้อความแบบทางการ สั้นกระชับ: รายละเอียดอยู่ใน PDF ที่แนบ · คำลงท้าย/ลายเซ็นใช้ของ Outlook ของแต่ละคน
   // ข้อมูล "สิ่งที่ทำ" ดึงจากฟอร์มที่ช่างติ๊ก (checklist): อุปกรณ์ที่ติ๊ก, จำนวนเครื่องผู้ใช้ + งานที่ทำ, หมายเหตุ
   const c = r.checklist, L = String.fromCharCode(10);
@@ -3062,7 +3062,6 @@ function mailDraft(id) {
   const body = [`Dear ${custName(tk.customer)} Team,`, '',
     `Thank you for choosing Guru IT Solution. Our engineer, ${nameOf(r.by)}, completed the following service on ${when}: ${mt(tk.subject)}.`, '',
     ...(done.length ? ['Work performed', ...done, ''] : []),
-    ...(remarks.length ? ['Remarks', ...remarks, ''] : []),
     'Should you have any questions, please reply to this email and we will follow up.'].join(L);
   return { to: to.join(','), cc: SUPPORT_CC, subject: `Service Report ${r.no} — ${mt(tk.subject)}`, body };
 }
