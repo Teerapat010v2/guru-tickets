@@ -3184,7 +3184,7 @@ function csrDoc(tk, l = 'en') {
       <div class="csr-co"><b>Guru IT Solution Co.,Ltd.</b><br>206/120 Metro Park Sathorn-Kanlapaphruek Village,<br>Bang Wa, Phasi Charoen, Bangkok 10160, Thailand<br>Phone: 02 114 7328 Ext. 101<br>Email: Helpdesk1@guru-itsolution.com<br>Web: www.guru-itsolution.com</div></header>
     <div class="csr-bar blue">${L.title}</div>
     <div class="csr-meta"><span><b>${L.rno}:</b> ${esc(r.no)}</span><span><b>${L.job}:</b> ${tk.id}</span></div>
-    <div class="csr-info"><div><div><b>${L.date} :</b> ${date}</div><div><b>${L.cname} :</b> ${esc(enCust(tk.customer))}</div></div><div><div><b>${L.caddr} :</b><br>${esc(s?.name === 'ที่ตั้งหลัก' ? 'Head Office' : (s?.name || '-'))}<br>${esc(s?.address || '')}</div></div></div>
+    <div class="csr-info"><div><div><b>${L.date} :</b> ${date}</div><div><b>${L.cname} :</b> ${esc(enCust(tk.customer))}</div></div><div><div><b>${L.caddr} :</b><br>${s?.name && s.name !== 'ที่ตั้งหลัก' ? esc(s.name) + '<br>' : ''}${esc(s?.address || '-')}</div></div></div>
     <div class="csr-bar orange"></div>
     <table class="csr-t csr-hw"><tr><th colspan="6" class="csr-h">${L.hw}</th></tr>
       <tr class="csr-sub"><th>${L.hardware}</th><th>${L.check}</th><th>${L.note}</th><th>${L.hardware}</th><th>${L.check}</th><th>${L.note}</th></tr>
@@ -3208,7 +3208,7 @@ function reportHtml(tk, l?) {
   return paperHead('IT Maintenance Report', 'Service Report', `<div class="p-no">เลขที่ <b>${r.no}</b></div><div class="p-no">วันที่ ${fmtD(r.at)}</div>`)
   + `<table class="p-grid">
       <tr><th>ชื่อลูกค้า</th><td colspan="3"><b>${esc(custName(tk.customer))}</b></td></tr>
-      <tr><th>สถานที่ปฏิบัติงาน</th><td colspan="3">${esc(s?.name || '-')}${tk.location ? ` · ${esc(tk.location)}` : ''}<br><small>${esc(s?.address || '')}</small></td></tr>
+      <tr><th>สถานที่ปฏิบัติงาน</th><td colspan="3">${[s?.name && s.name !== 'ที่ตั้งหลัก' ? s.name : '', tk.location].filter(Boolean).map(esc).join(' · ') || '-'}<br><small>${esc(s?.address || '')}</small></td></tr>
       <tr><th>ผู้ติดต่อ</th><td>${esc(s?.contact || '-')}</td><th>โทรศัพท์</th><td>${esc(s?.phone || '-')}</td></tr>
       <tr><th>เลขที่งาน</th><td class="mono">${tk.id}</td><th>วันที่ได้รับแจ้ง</th><td>${fmt(tk.history[0].at)}</td></tr>
       <tr><th>ประเภทงาน</th><td>${(CATEGORIES[tk.category] || CATEGORIES.other).label}</td><th>ระดับความสำคัญ</th><td>${PRIORITY_LABEL[tk.priority]}</td></tr>
@@ -3724,7 +3724,7 @@ function openSummaryDoc() {
   <h2>รายละเอียดการปฏิบัติงาน</h2>
   <table class="p-table"><thead><tr><th>#</th><th>วันที่</th><th>เลขที่รายงาน</th>${p ? '' : '<th>ลูกค้า</th>'}<th>สถานที่</th><th>งาน / ผลการดำเนินงาน</th><th>ผู้ปฏิบัติงาน</th><th>ชม.</th><th>ลงนาม</th><th>คะแนน</th></tr></thead>
     <tbody>${rows.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${fmtD(x.report.at)}</td><td class="mono">${x.report.no}<br><small>${x.id}</small></td>${p ? '' : `<td>${esc(custName(x.customer))}</td>`}
-      <td>${esc(siteLabel(x))}</td><td><b>${esc(x.subject)}</b><br><small>${esc(x.report.summary)}</small></td><td>${esc(nameOf(x.report.by))}</td><td class="c">${x.report.hours}</td>
+      <td>${esc(siteLabel(x).replace(/^ที่ตั้งหลัก$/, '-'))}</td><td><b>${esc(x.subject)}</b><br><small>${esc(x.report.summary)}</small></td><td>${esc(nameOf(x.report.by))}</td><td class="c">${x.report.hours}</td>
       <td>${x.report.signoff ? `✓ ${esc(x.report.signoff.name)}` : DOC_SIGN[signState(x)]}</td><td class="c">${x.rating ? `${x.rating.score}/5` : '-'}</td></tr>`).join('') || `<tr><td colspan="10" class="c">ไม่มีข้อมูลในช่วงนี้</td></tr>`}</tbody></table>
   <footer class="p-foot">เอกสารฉบับนี้จัดทำโดยระบบ Guru IT Service Desk · ใบรายงานแต่ละฉบับพร้อมลายมือชื่อผู้รับบริการสามารถเรียกดูได้ในระบบ · วันที่จัดพิมพ์ ${fmtS(new Date())}</footer>`;
   openDoc('รายงานสรุปผลการให้บริการ', html, `<button class="btn sm" onclick="downloadCsv()">${ic('download', 15, 2)}CSV</button>`);
