@@ -2784,7 +2784,18 @@ function formalEN(root) {
 }
 /* ฟอนต์ Prompt โหลดแบบ lazy: fonts.ready ไม่รอฟอนต์ที่ยังไม่เคยถูกเรียก → ต้องสั่งโหลดทุกน้ำหนักก่อนวาด ไม่งั้นวัดความกว้างด้วยฟอนต์สำรองแล้วตัวอักษรเบียดกัน */
 /* html2canvas จัดวางตัวอักษรในสำเนาเอกสาร (iframe) ที่ฟอนต์ยังไม่โหลด → ใช้ฟอนต์สำรองที่แคบกว่าวัดตำแหน่ง แต่วาดด้วย Prompt ที่กว้างกว่า = ไทย/อังกฤษเบียดทับกัน → ต้องรอให้สำเนาโหลดฟอนต์ครบก่อนจัดวาง */
-const cloneFonts = async (doc: Document) => { try { await Promise.all([400, 500, 600, 700].flatMap(w => ['Thai ก', 'Latin Aa'].map(t => doc.fonts.load(`${w} 16px Prompt`, t)))); await doc.fonts.ready; await new Promise(r => setTimeout(r, 150)); } catch {} };
+let pdfFontCss: Promise<string> | null = null;
+const getPdfFontCss = () => pdfFontCss ||= (async () => {
+  const css = await (await fetch('css/prompt.css')).text(), urls = [...new Set([...css.matchAll(/url\(([^)]+)\)/g)].map(m => m[1]))];
+  let out = css;
+  for (const u of urls) {
+    const buf = new Uint8Array(await (await fetch('css/' + u)).arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+    out = out.split(`url(${u})`).join(`url(data:font/woff2;base64,${btoa(bin)})`);
+  }
+  return out;
+})().catch(e => { pdfFontCss = null; throw e; });
+const cloneFonts = async (doc: Document) => { try { const st = doc.createElement('style'); st.textContent = await getPdfFontCss(); doc.head.appendChild(st);
+  await Promise.all([400, 500, 600, 700].flatMap(w => ['Thai ก', 'Latin Aa'].map(t => doc.fonts.load(`${w} 16px Prompt`, t)))); await doc.fonts.ready; await new Promise(r => setTimeout(r, 100)); } catch {} };
 const loadFonts = async () => { try { await Promise.all([400, 500, 600, 700].flatMap(w => ['Thai ก', 'Latin Aa'].map(t => document.fonts.load(`${w} 16px Prompt`, t)))); await document.fonts.ready; } catch {} };
 async function htmlToPdf(html: string): Promise<ArrayBuffer> {
   if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
