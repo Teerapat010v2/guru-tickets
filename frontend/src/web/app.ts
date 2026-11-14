@@ -2881,7 +2881,7 @@ function prefetchMailPdf(id: string): Promise<ArrayBuffer> {
   return mailPdfBusy[k] ||= reportPdf(tk, 'en').then(buf => (mailPdfCache[k] = buf)).finally(() => { delete mailPdfBusy[k]; });
 }
 /* มือถือ: การแชร์/mailto ไม่ผ่านลายเซ็นของ Outlook (ลายเซ็นใส่ให้เฉพาะ Outlook บนคอมตอนเปิดร่าง) → ต่อท้ายลายเซ็นข้อความล้วนให้เอง */
-const phoneSig = () => ['', 'Best Regards,', currentUser ? enUser(currentUser.id) : '', 'Guru IT Solution Co., Ltd.', '206/120 Metro Park Sathorn-Kanlapaphruek Village, Bang Wa, Phasi Charoen, Bangkok 10160', 'Tel: 02 114 7328 Ext. 101', 'Email: Helpdesk1@guru-itsolution.com', 'Web: www.guru-itsolution.com'].filter((x, i) => i < 2 || x).join('\n');
+const phoneSig = () => ['', 'Best Regards,', 'Guru IT Solution Co., Ltd.', '206/120 Metro Park Sathorn-Kanlapaphruek Village, Bang Wa, Phasi Charoen, Bangkok 10160', 'Tel: 02 114 7328 Ext. 101', 'Email: Helpdesk1@guru-itsolution.com', 'Web: www.guru-itsolution.com'].filter((x, i) => i < 2 || x).join('\n');
 function shareMailNow(id: string) {   // เรียกตรงจากการแตะปุ่มเท่านั้น: ห้ามมี await ก่อน navigator.share
   const tk = tickets.find(x => x.id === id), d = mailDraft(id), buf = tk?.report && mailPdfCache[mailKey(tk)];
   if (!d || !buf) return mailPhoneReady(id);
@@ -3066,7 +3066,7 @@ function mailDraft(id) {
     if (r.summary && r.summary !== c.notes) remarks.push(r.summary);
   } else if (r.summary) done.push(r.summary);
   const body = [`Dear ${enCust(tk.customer)} Team,`, '',
-    `Thank you for choosing Guru IT Solution. Our engineer, ${enUser(r.by)}, completed the following service on ${when}: ${mt(tk.subject)}.`, '',
+    `Thank you for choosing Guru IT Solution. Our engineer completed the following service on ${when}: ${mt(tk.subject)}.`, '',
     ...(done.length ? ['Work performed', ...done, ''] : []),
     'Should you have any questions, please reply to this email and we will follow up.'].join(L);
   return { to: to.join(','), cc: SUPPORT_CC, subject: `Service Report ${r.no} — ${mt(tk.subject)}`, body };
