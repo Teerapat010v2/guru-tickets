@@ -2898,10 +2898,11 @@ function prefetchMailPdf(id: string): Promise<ArrayBuffer> {
 }
 /* มือถือ: การแชร์/mailto ไม่ผ่านลายเซ็นของ Outlook (ลายเซ็นใส่ให้เฉพาะ Outlook บนคอมตอนเปิดร่าง) → ต่อท้ายลายเซ็นข้อความล้วนให้เอง */
 const phoneSig = () => ['', 'Best Regards,', 'Guru IT Solution Co., Ltd.', '206/120 Metro Park Sathorn-Kanlapaphruek Village, Bang Wa, Phasi Charoen, Bangkok 10160', 'Tel: 02 114 7328 Ext. 101', 'Email: Helpdesk1@guru-itsolution.com', 'Web: www.guru-itsolution.com'].filter((x, i) => i < 2 || x).join('\n');
+const pdfName = (tk, stamp = false) => `Service-Report_${tk.report.no}_${(enCust(tk.customer).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28) || 'Customer')}${stamp ? '_' + new Date().toTimeString().slice(0, 5).replace(':', '') + String(Date.now() % 100).padStart(2, '0') : ''}.pdf`;
 function shareMailNow(id: string) {   // เรียกตรงจากการแตะปุ่มเท่านั้น: ห้ามมี await ก่อน navigator.share
   const tk = tickets.find(x => x.id === id), d = mailDraft(id), buf = tk?.report && mailPdfCache[mailKey(tk)];
   if (!d || !buf) return mailPhoneReady(id);
-  const name = `${tk.report.no}-EN.pdf`, list = [new File([buf], name, { type: 'application/pdf' })];
+  const name = pdfName(tk), list = [new File([buf], name, { type: 'application/pdf' })];
   if (!navigator.share || !navigator.canShare?.({ files: list })) { saveBlob(pdfBlob(buf), name); mailtoReport(id); toast('แนบไฟล์ PDF ที่ดาวน์โหลดในอีเมล'); return markMailed(id); }
   return navigator.share({ files: list, title: d.subject, text: `${d.body}\n${phoneSig()}\n\nถึง: ${d.to}${d.cc ? `\nสำเนา: ${d.cc}` : ''}` })
     .then(() => markMailed(id))
@@ -2921,7 +2922,7 @@ async function mailPhoneReady(id: string, note = '') {
     <p class="hint" style="text-align:center"><a class="lnk" onclick="mailDownloadPdf('${id}')">ดาวน์โหลด PDF</a> · <a class="lnk" onclick="sendPlain('${id}')">ส่งโดยไม่แนบไฟล์</a></p>`);
 }
 function copyMailTo(id: string) { const d = mailDraft(id); if (d) navigator.clipboard?.writeText(d.to).then(() => toast('คัดลอกอีเมลผู้รับแล้ว'), () => toast('คัดลอกไม่ได้ — จดผู้รับจากหน้าจอ')); }
-function mailDownloadPdf(id: string) { const tk = tickets.find(x => x.id === id), buf = tk?.report && mailPdfCache[mailKey(tk)]; if (buf) { saveBlob(pdfBlob(buf), `${tk.report.no}-EN.pdf`); toast('ดาวน์โหลด PDF แล้ว'); } }
+function mailDownloadPdf(id: string) { const tk = tickets.find(x => x.id === id), buf = tk?.report && mailPdfCache[mailKey(tk)]; if (buf) { saveBlob(pdfBlob(buf), pdfName(tk)); toast('ดาวน์โหลด PDF แล้ว'); } }
 async function sendConfirmMail(id, web = false) {
   const tk = tickets.find(x => x.id === id), d = mailDraft(id);
   if (!d) return;
@@ -2930,10 +2931,10 @@ async function sendConfirmMail(id, web = false) {
   try {
     const no = tk.report.no, stamp = Date.now().toString(36);
     // แนบไฟล์เดียวเป็นภาษาอังกฤษ
-    const files = [{ name: `${no}-EN.pdf`, buf: await reportPdf(tk, 'en') }];
+    const files = [{ name: pdfName(tk), buf: await reportPdf(tk, 'en') }];
     if (web) { files.forEach(f => saveBlob(pdfBlob(f.buf), f.name)); outlookWebReport(id); toast('ลากไฟล์ PDF ที่ดาวน์โหลดแนบในอีเมล'); return markMailed(id); }
     if (/Windows/.test(navigator.userAgent)) {
-      const names = [`${no}-EN-${stamp}.pdf`];
+      const names = [pdfName(tk, true)];
       saveBlob(pdfBlob(files[0].buf), names[0]);
       // เปิดได้ (ตัวช่วยตอบ / หน้าเสียโฟกัส) → ถือว่าทำขั้นตอนแล้ว · ไม่ตอบใน 12 วินาที → เสนอทางแก้ และยังไม่ปลดล็อก
       launchHelper(`guru-outlook://compose?to=${encodeURIComponent(d.to)}&cc=${encodeURIComponent(d.cc)}&subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}&file=${names[0]}`, () => markMailed(id), (why) => helperModal(id, why));
@@ -3194,7 +3195,7 @@ const CSR_L = {
 function csrDoc(tk, l = 'en') {
   const L = CSR_L.en;   // ใบรายงาน MA ใช้ป้ายภาษาอังกฤษทั้งสองฉบับ
   const r = tk.report, c = r.checklist, s = siteOf(tk), so = r.signoff;
-  const hwCell = h => { if (!h) return '<td></td><td></td><td></td>'; const x = c.hw.find(y => y.item === h); return `<td>${h}.</td><td class="c">${box(x?.ok)}</td><td>${esc(x?.note || '')}</td>`; };
+  const hwCell = h => { if (!h) return '<td></td><td></td><td></td>'; const x = c.hw.find(y => y.item === h); return `<td>${h}</td><td class="c">${box(x?.ok)}</td><td>${esc(x?.note || '')}</td>`; };
   const d = r.at, date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getFullYear()).slice(2)}`;
   const pc = Array.from({ length: PC_ROWS.length }, (_, i) => c.pc?.[i] || null);
   return `<div class="csr">
@@ -3213,7 +3214,7 @@ function csrDoc(tk, l = 'en') {
     </table>
     <p class="csr-note"><b>${L.notes} :</b> ${esc(c.notes || '')}</p>
     <p class="csr-note"><b>${L.done} :</b> ${esc(r.summary)} · ${num(r.hours)} hrs · ${esc(r.no)} / ${tk.id}</p>
-    <div class="csr-sign"><div><div class="csr-sh">${L.eng}</div><div class="csr-sg typed">${esc(enUser(r.by))}</div><div class="csr-sn" aria-hidden="true">&nbsp;</div><div class="csr-sd">${fmtD(r.at)}</div></div>
+    <div class="csr-sign"><div><div class="csr-sh">${L.eng}</div><div class="csr-sg typed${/[\u0E00-\u0E7F]/.test(enUser(r.by)) ? ' th' : ''}">${esc(enUser(r.by))}</div><div class="csr-sn" aria-hidden="true">&nbsp;</div><div class="csr-sd">${fmtD(r.at)}</div></div>
       <div><div class="csr-sh">${L.contact}</div><div class="csr-sg">${so ? `<img src="${so.sig}" alt="">` : ''}</div><div class="csr-sn">( ${so ? esc(so.name) : L.sig} )</div>${so ? `<div class="csr-sd">${fmtD(so.at)}</div>` : ''}</div></div>
     <footer class="csr-foot">${L.foot} · ${fmtS(new Date())}</footer>
     ${r.photos?.length ? `<div class="p-newpage"><h2>${L.photos}</h2><div class="p-photos">${r.photos.filter(p => PHOTOS[p]).map(p => `<img src="${PHOTOS[p]}" alt="">`).join('')}</div></div>` : ''}
