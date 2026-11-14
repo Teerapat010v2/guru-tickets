@@ -2801,7 +2801,8 @@ async function htmlToPdf(html: string): Promise<ArrayBuffer> {
   if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
   if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
   const stage = document.createElement('div');
-  stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;text-rendering:geometricPrecision;-webkit-font-smoothing:antialiased;font-kerning:normal';   // Windows/จอซูม 125–150%: เปิดตำแหน่งตัวอักษรแบบเศษพิกเซล ไม่งั้น html2canvas วัดช่องไฟแคบกว่าที่วาด = ตัวเบียดทับ
+  stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;text-rendering:geometricPrecision;-webkit-font-smoothing:antialiased;font-kerning:normal;letter-spacing:.01px';   // letter-spacing≠0 → html2canvas วาดทีละตัวด้วยความกว้างจริงของฟอนต์ ไม่ยึดตำแหน่งคำจากการจัดวางของเบราว์เซอร์ (ที่ปัดเศษแล้วเบียด) — ทดสอบจำลองจอซูม 150% แล้วช่องไฟถูกต้อง
+  //    // Windows/จอซูม 125–150%: เปิดตำแหน่งตัวอักษรแบบเศษพิกเซล ไม่งั้น html2canvas วัดช่องไฟแคบกว่าที่วาด = ตัวเบียดทับ
   stage.innerHTML = `<article class="paper" style="box-shadow:none;margin:0;max-width:none;padding:28px 32px">${html}</article>`;
   document.body.appendChild(stage);
   try {
@@ -2830,7 +2831,8 @@ async function reportPdf(tk, l = 'th') {
   locOverride = l === 'en' ? 'en-GB' : 'th-TH';
   let html; try { html = reportHtml(tk, l); } finally { locOverride = null; }
   const stage = document.createElement('div');
-  stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;text-rendering:geometricPrecision;-webkit-font-smoothing:antialiased;font-kerning:normal';   // Windows/จอซูม 125–150%: เปิดตำแหน่งตัวอักษรแบบเศษพิกเซล ไม่งั้น html2canvas วัดช่องไฟแคบกว่าที่วาด = ตัวเบียดทับ
+  stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;text-rendering:geometricPrecision;-webkit-font-smoothing:antialiased;font-kerning:normal;letter-spacing:.01px';   // letter-spacing≠0 → html2canvas วาดทีละตัวด้วยความกว้างจริงของฟอนต์ ไม่ยึดตำแหน่งคำจากการจัดวางของเบราว์เซอร์ (ที่ปัดเศษแล้วเบียด) — ทดสอบจำลองจอซูม 150% แล้วช่องไฟถูกต้อง
+  //    // Windows/จอซูม 125–150%: เปิดตำแหน่งตัวอักษรแบบเศษพิกเซล ไม่งั้น html2canvas วัดช่องไฟแคบกว่าที่วาด = ตัวเบียดทับ
   stage.innerHTML = `<article class="paper" style="box-shadow:none;margin:0;max-width:none;padding:28px 32px">${html}</article>`;
   document.body.appendChild(stage);
   try {
