@@ -21,7 +21,7 @@ const fails = new Map<string, { n: number; at: number }>();   // ใส่โท
 const CATS = ['printer', 'install', 'other'], PRIOS = ['urgent', 'high', 'medium', 'low'];
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 const caseId = () => 'LC-' + randomBytes(5).toString('hex');
-const CASE_COLS = "id, line_user_id as \"lineUserId\", display_name as \"displayName\", company_text as \"companyText\", customer_id as \"customerId\", subject, detail, category, priority, ai_note as \"aiNote\", group_name as "groupName", jsonb_array_length(photos) as photos, status, ticket_id as \"ticketId\", created_at as at";
+const CASE_COLS = "id, line_user_id as \"lineUserId\", display_name as \"displayName\", company_text as \"companyText\", customer_id as \"customerId\", subject, detail, category, priority, ai_note as \"aiNote\", group_name as \"groupName\", jsonb_array_length(photos) as photos, status, ticket_id as \"ticketId\", created_at as at";
 
 /* เทียบชื่อกลุ่ม/ชื่อที่ลูกค้าพิมพ์ กับชื่อบริษัทในระบบ (ไทย + อังกฤษ): ตัดช่องว่าง เครื่องหมาย และคำนำ/ท้ายชื่อนิติบุคคลออกก่อน
    ได้ผู้ถูกเสนอเพียงรายเดียวเท่านั้น (ถ้าคลุมเครือ = ไม่เดา) · ใช้เป็น "ข้อเสนอ" ให้ทีมกดยืนยัน ไม่ผูกอัตโนมัติ เพราะใครก็ตั้งชื่อกลุ่มให้เหมือนบริษัทอื่นได้ */
