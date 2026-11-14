@@ -3214,7 +3214,7 @@ function csrDoc(tk, l = 'en') {
     </table>
     <p class="csr-note"><b>${L.notes} :</b> ${esc(c.notes || '')}</p>
     <p class="csr-note"><b>${L.done} :</b> ${esc(r.summary)} · ${num(r.hours)} hrs · ${esc(r.no)} / ${tk.id}</p>
-    <div class="csr-sign"><div><div class="csr-sh">${L.eng}</div><div class="csr-sg typed${/[\u0E00-\u0E7F]/.test(enUser(r.by)) ? ' thname' : ''}">${esc(enUser(r.by))}</div><div class="csr-sn" aria-hidden="true">&nbsp;</div><div class="csr-sd">${fmtD(r.at)}</div></div>
+    <div class="csr-sign"><div><div class="csr-sh">${L.eng}</div><div class="csr-sg typed${/[\u0E00-\u0E7F]/.test(enUser(r.by)) ? ' thname' : ''}">${esc(enUser(r.by)).split(' ').join('<i style="display:inline-block;width:.9em"></i>')}</div><div class="csr-sn" aria-hidden="true">&nbsp;</div><div class="csr-sd">${fmtD(r.at)}</div></div>
       <div><div class="csr-sh">${L.contact}</div><div class="csr-sg">${so ? `<img src="${so.sig}" alt="">` : ''}</div><div class="csr-sn">( ${so ? esc(so.name) : L.sig} )</div>${so ? `<div class="csr-sd">${fmtD(so.at)}</div>` : ''}</div></div>
     <footer class="csr-foot">${L.foot} · ${fmtS(new Date())}</footer>
     ${r.photos?.length ? `<div class="p-newpage"><h2>${L.photos}</h2><div class="p-photos">${r.photos.filter(p => PHOTOS[p]).map(p => `<img src="${PHOTOS[p]}" alt="">`).join('')}</div></div>` : ''}
