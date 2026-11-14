@@ -21,7 +21,25 @@ const fails = new Map<string, { n: number; at: number }>();   // ใส่โท
 const CATS = ['printer', 'install', 'other'], PRIOS = ['urgent', 'high', 'medium', 'low'];
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 const caseId = () => 'LC-' + randomBytes(5).toString('hex');
-const CASE_COLS = "id, line_user_id as \"lineUserId\", display_name as \"displayName\", company_text as \"companyText\", customer_id as \"customerId\", subject, detail, category, priority, ai_note as \"aiNote\", jsonb_array_length(photos) as photos, status, ticket_id as \"ticketId\", created_at as at";
+const CASE_COLS = "id, line_user_id as \"lineUserId\", display_name as \"displayName\", company_text as \"companyText\", customer_id as \"customerId\", subject, detail, category, priority, ai_note as \"aiNote\", group_name as "groupName", jsonb_array_length(photos) as photos, status, ticket_id as \"ticketId\", created_at as at";
+
+/* เทียบชื่อกลุ่ม/ชื่อที่ลูกค้าพิมพ์ กับชื่อบริษัทในระบบ (ไทย + อังกฤษ): ตัดช่องว่าง เครื่องหมาย และคำนำ/ท้ายชื่อนิติบุคคลออกก่อน
+   ได้ผู้ถูกเสนอเพียงรายเดียวเท่านั้น (ถ้าคลุมเครือ = ไม่เดา) · ใช้เป็น "ข้อเสนอ" ให้ทีมกดยืนยัน ไม่ผูกอัตโนมัติ เพราะใครก็ตั้งชื่อกลุ่มให้เหมือนบริษัทอื่นได้ */
+const normCo = (v: unknown) => String(v ?? '').toLowerCase()
+  .replace(/\(มหาชน\)|บริษัท|ห้างหุ้นส่วนจำกัด|หจก\.?|จำกัด|บจก\.?|มูลนิธิ|public company|company limited|co\.?,? ?ltd\.?|limited|corporation|corp\.?|\bltd\.?|\bco\.?\b|\binc\.?/g, '')
+  .replace(/[\s.,()\-_'"“”‘’/&]+/g, '');
+async function matchCompany(text: unknown): Promise<string | null> {
+  const t = normCo(text); if (t.length < 3) return null;
+  const { rows } = await pool.query("select id, name, to_jsonb(c)->>'eng_name' as eng from customers c where to_jsonb(c)->>'deleted_at' is null");
+  const exact = new Set<string>(), part = new Set<string>();
+  for (const r of rows) for (const n of [normCo(r.name), normCo(r.eng)]) {
+    if (n.length < 3) continue;
+    if (n === t) exact.add(r.id); else if (t.length >= 4 && n.length >= 4 && (n.includes(t) || t.includes(n))) part.add(r.id);
+  }
+  if (exact.size === 1) return [...exact][0];
+  if (!exact.size && part.size === 1) return [...part][0];
+  return null;
+}
 
 async function openFor(c, cs, customerId, by) {
   const tid = await openTicketTx(by, { type: 'service', customerId, siteId: null, location: null, subject: cs.subject, category: cs.category, priority: cs.priority },
@@ -60,20 +78,22 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       const b = await readJson(req, PHOTO_BODY), lineUserId = clip(b.lineUserId, 64), subject = clip(b.subject, 140);
       if (!lineUserId || subject.length < 3) return send(res, 400, { error: 'invalid_case' });
       const cs = { id: caseId(), line_user_id: lineUserId, display_name: clip(b.displayName, 80) || null, company_text: clip(b.companyText, 120) || null, subject, detail: clip(b.detail, 4000) || null,
-        category: CATS.includes(b.category) ? b.category : 'other', priority: PRIOS.includes(b.priority) ? b.priority : 'medium', ai_note: clip(b.aiNote, 1000) || null, photos: parsePhotos(b.photos) ?? [] };
+        group_id: clip(b.groupId, 64) || null, group_name: clip(b.groupName, 150) || null, category: CATS.includes(b.category) ? b.category : 'other', priority: PRIOS.includes(b.priority) ? b.priority : 'medium', ai_note: clip(b.aiNote, 1000) || null, photos: parsePhotos(b.photos) ?? [] };
       // ไม่ส่ง customerId มาก็ได้ — ใช้เป็น "ข้อเสนอ" ให้ทีมเห็นเท่านั้น ยังไม่เชื่อจนกว่าทีมยืนยัน
-      const suggested = (await pool.query("select id from customers c where id = $1 and to_jsonb(c)->>'deleted_at' is null", [clip(b.customerId, 40)])).rows[0]?.id ?? null;
+      const given = (await pool.query("select id from customers c where id = $1 and to_jsonb(c)->>'deleted_at' is null", [clip(b.customerId, 40)])).rows[0]?.id ?? null;
+      const suggested = (cs.group_id || cs.group_name ? await matchCompany(cs.group_name) : null) ?? given ?? (await matchCompany(cs.company_text));
       const out = await inTx(async c => {
-        const known = (await c.query("select lc.customer_id from line_contacts lc join customers x on x.id = lc.customer_id where lc.line_user_id = $1 and to_jsonb(x)->>'deleted_at' is null", [lineUserId])).rows[0]?.customer_id;
+        const knownGroup = cs.group_id ? (await c.query("select g.customer_id from line_groups g join customers x on x.id = g.customer_id where g.group_id = $1 and to_jsonb(x)->>'deleted_at' is null", [cs.group_id])).rows[0]?.customer_id : null;
+        const known = knownGroup ?? (cs.group_id ? null : (await c.query("select lc.customer_id from line_contacts lc join customers x on x.id = lc.customer_id where lc.line_user_id = $1 and to_jsonb(x)->>'deleted_at' is null", [lineUserId])).rows[0]?.customer_id);
         if (known) {
           const tid = await openFor(c, cs, known, BOT);
-          await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, status, ticket_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'created',$11)",
-            [cs.id, lineUserId, cs.display_name, cs.company_text, known, subject, cs.detail, cs.category, cs.priority, cs.ai_note, tid]);
+          await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, status, ticket_id, group_id, group_name) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'created',$11,$12,$13)",
+            [cs.id, lineUserId, cs.display_name, cs.company_text, known, subject, cs.detail, cs.category, cs.priority, cs.ai_note, tid, cs.group_id, cs.group_name]);
           return tid ? { status: 'created', caseId: cs.id, ticketId: tid } : { status: 'error' };
         }
-        await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, photos) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
-          [cs.id, lineUserId, cs.display_name, cs.company_text, suggested, subject, cs.detail, cs.category, cs.priority, cs.ai_note, JSON.stringify(cs.photos)]);
-        await notify(c, await dispatchers(c), 'มีเรื่องจาก LINE รอยืนยันบริษัท', `${subject} · ${cs.company_text ?? cs.display_name ?? '-'}`, null, 'linecases');
+        await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, photos, group_id, group_name) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+          [cs.id, lineUserId, cs.display_name, cs.company_text, suggested, subject, cs.detail, cs.category, cs.priority, cs.ai_note, JSON.stringify(cs.photos), cs.group_id, cs.group_name]);
+        await notify(c, await dispatchers(c), 'มีเรื่องจาก LINE รอยืนยันบริษัท', `${subject} · ${cs.group_name ?? cs.company_text ?? cs.display_name ?? '-'}`, null, 'linecases');
         return { status: 'pending', caseId: cs.id };
       });
       return send(res, out.status === 'error' ? 400 : 200, out);
@@ -111,6 +131,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
         const tid = await openFor(c, cs, cid, BOT);
         if (!tid) return { code: 400, body: { error: 'invalid_case' } };
         await c.query("update line_cases set status = 'created', customer_id = $2, ticket_id = $3, decided_by = $4, decided_at = now() where id = $1", [cs.id, cid, tid, me.id]);
+        if (cs.group_id) await c.query("insert into line_groups (group_id, group_name, customer_id, created_by) values ($1,$2,$3,$4) on conflict (group_id) do update set customer_id = excluded.customer_id, group_name = excluded.group_name", [cs.group_id, cs.group_name, cid, me.id]);
         // จำว่า LINE คนนี้เป็นของบริษัทนี้ — ครั้งต่อไปเปิดงานให้ทันที
         await c.query("insert into line_contacts (line_user_id, customer_id, display_name, created_by) values ($1,$2,$3,$4) on conflict (line_user_id) do update set customer_id = excluded.customer_id, display_name = excluded.display_name, created_by = excluded.created_by", [cs.line_user_id, cid, cs.display_name, me.id]);
         await audit(c, me, `ยืนยันเคส LINE ${cs.id} → ${tid}`, cs.subject);
