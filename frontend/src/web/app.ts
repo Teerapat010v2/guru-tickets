@@ -2783,6 +2783,8 @@ function formalEN(root) {
   for (const n of nodes) { const v = n.nodeValue.trim(); for (const [re, to] of FORMAL_EN as [RegExp, string][]) if (re.test(v)) { n.nodeValue = n.nodeValue.replace(v, v.replace(re, to)); break; } }
 }
 /* ฟอนต์ Prompt โหลดแบบ lazy: fonts.ready ไม่รอฟอนต์ที่ยังไม่เคยถูกเรียก → ต้องสั่งโหลดทุกน้ำหนักก่อนวาด ไม่งั้นวัดความกว้างด้วยฟอนต์สำรองแล้วตัวอักษรเบียดกัน */
+/* html2canvas จัดวางตัวอักษรในสำเนาเอกสาร (iframe) ที่ฟอนต์ยังไม่โหลด → ใช้ฟอนต์สำรองที่แคบกว่าวัดตำแหน่ง แต่วาดด้วย Prompt ที่กว้างกว่า = ไทย/อังกฤษเบียดทับกัน → ต้องรอให้สำเนาโหลดฟอนต์ครบก่อนจัดวาง */
+const cloneFonts = async (doc: Document) => { try { await Promise.all([400, 500, 600, 700].flatMap(w => ['Thai ก', 'Latin Aa'].map(t => doc.fonts.load(`${w} 16px Prompt`, t)))); await doc.fonts.ready; await new Promise(r => setTimeout(r, 150)); } catch {} };
 const loadFonts = async () => { try { await Promise.all([400, 500, 600, 700].flatMap(w => ['Thai ก', 'Latin Aa'].map(t => document.fonts.load(`${w} 16px Prompt`, t)))); await document.fonts.ready; } catch {} };
 async function htmlToPdf(html: string): Promise<ArrayBuffer> {
   if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
@@ -2799,7 +2801,7 @@ async function htmlToPdf(html: string): Promise<ArrayBuffer> {
       const top = el.offsetTop, bot = top + el.offsetHeight;
       if (Math.floor(top / pageCss) !== Math.floor((bot - 1) / pageCss) && el.offsetHeight < pageCss) el.style.marginTop = `${pageCss - (top % pageCss)}px`;
     });
-    const cv = await html2canvas(stage, { scale: 2, backgroundColor: '#fff', useCORS: true });
+    const cv = await html2canvas(stage, { scale: 2, backgroundColor: '#fff', useCORS: true, onclone: cloneFonts });
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), W = 190, H = 277, pxMm = cv.width / W, slice = Math.floor(H * pxMm);
     for (let y = 0, p = 0; y < cv.height; y += slice, p++) {
       const part = document.createElement('canvas'); part.width = cv.width; part.height = Math.min(slice, cv.height - y);
@@ -2826,7 +2828,7 @@ async function reportPdf(tk, l = 'th') {
     // รูปประกอบ (หน้าถัดไปในใบรายงาน MA) ต้องขึ้นต้นที่หน้าใหม่ ไม่ใช่ต่อท้ายหน้าแรกแล้วถูกตัดกลางรูป
     const pageCss = 277 * 794 / 190, nb = stage.querySelector<HTMLElement>('.p-newpage');
     if (nb) nb.style.marginTop = `${(pageCss - (nb.offsetTop % pageCss)) % pageCss}px`;
-    const cv = await html2canvas(stage, { scale: 2, backgroundColor: '#fff', useCORS: true });
+    const cv = await html2canvas(stage, { scale: 2, backgroundColor: '#fff', useCORS: true, onclone: cloneFonts });
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), W = 190, H = 277, pxMm = cv.width / W, slice = Math.floor(H * pxMm);
     for (let y = 0, p = 0; y < cv.height; y += slice, p++) {
       const part = document.createElement('canvas'); part.width = cv.width; part.height = Math.min(slice, cv.height - y);
