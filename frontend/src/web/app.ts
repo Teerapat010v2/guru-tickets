@@ -14,6 +14,8 @@ function ago(d) {
   if (s < 86400) return `${Math.floor(s / 3600)} ชม.ที่แล้ว`;
   return fmtD(d);
 }
+const enUser = id => users[id]?.engName || users[id]?.name || id;
+const enCust = id => customers[id]?.engName || custName(id);
 const nameOf = id => users[id]?.name || (id === 'system' ? 'ระบบ' : id);
 const shortOf = id => nameOf(id);   // แสดงชื่อจริงทุกที่ (ไม่ใช้ชื่อเล่น)
 const mapUrl = addr => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`;
@@ -2779,6 +2781,8 @@ function formalEN(root) {
   for (let n = w.nextNode(); n; n = w.nextNode()) nodes.push(n);
   for (const n of nodes) { const v = n.nodeValue.trim(); for (const [re, to] of FORMAL_EN as [RegExp, string][]) if (re.test(v)) { n.nodeValue = n.nodeValue.replace(v, v.replace(re, to)); break; } }
 }
+/* ฟอนต์ Prompt โหลดแบบ lazy: fonts.ready ไม่รอฟอนต์ที่ยังไม่เคยถูกเรียก → ต้องสั่งโหลดทุกน้ำหนักก่อนวาด ไม่งั้นวัดความกว้างด้วยฟอนต์สำรองแล้วตัวอักษรเบียดกัน */
+const loadFonts = async () => { try { await Promise.all([400, 500, 600, 700].flatMap(w => ['Thai ก', 'Latin Aa'].map(t => document.fonts.load(`${w} 16px Prompt`, t)))); await document.fonts.ready; } catch {} };
 async function htmlToPdf(html: string): Promise<ArrayBuffer> {
   if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
   if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
@@ -2787,7 +2791,7 @@ async function htmlToPdf(html: string): Promise<ArrayBuffer> {
   stage.innerHTML = `<article class="paper" style="box-shadow:none;margin:0;max-width:none;padding:28px 32px">${html}</article>`;
   document.body.appendChild(stage);
   try {
-    await document.fonts.ready;
+    await loadFonts();
     // ไม่ให้การ์ด/หัวข้อ (.keep) คร่อมรอยตัดหน้า: ถ้าจะคร่อมให้ดันลงหน้าถัดไป
     const pageCss = 277 * 794 / 190;
     stage.querySelectorAll<HTMLElement>('.keep').forEach(el => {
@@ -2817,7 +2821,7 @@ async function reportPdf(tk, l = 'th') {
   document.body.appendChild(stage);
   try {
     if (l === 'en') { translateTree(stage, true); formalEN(stage); }
-    await document.fonts.ready;
+    await loadFonts();
     // รูปประกอบ (หน้าถัดไปในใบรายงาน MA) ต้องขึ้นต้นที่หน้าใหม่ ไม่ใช่ต่อท้ายหน้าแรกแล้วถูกตัดกลางรูป
     const pageCss = 277 * 794 / 190, nb = stage.querySelector<HTMLElement>('.p-newpage');
     if (nb) nb.style.marginTop = `${(pageCss - (nb.offsetTop % pageCss)) % pageCss}px`;
@@ -3059,8 +3063,8 @@ function mailDraft(id) {
     if (c.notes) remarks.push(c.notes);
     if (r.summary && r.summary !== c.notes) remarks.push(r.summary);
   } else if (r.summary) done.push(r.summary);
-  const body = [`Dear ${custName(tk.customer)} Team,`, '',
-    `Thank you for choosing Guru IT Solution. Our engineer, ${nameOf(r.by)}, completed the following service on ${when}: ${mt(tk.subject)}.`, '',
+  const body = [`Dear ${enCust(tk.customer)} Team,`, '',
+    `Thank you for choosing Guru IT Solution. Our engineer, ${enUser(r.by)}, completed the following service on ${when}: ${mt(tk.subject)}.`, '',
     ...(done.length ? ['Work performed', ...done, ''] : []),
     'Should you have any questions, please reply to this email and we will follow up.'].join(L);
   return { to: to.join(','), cc: SUPPORT_CC, subject: `Service Report ${r.no} — ${mt(tk.subject)}`, body };
@@ -3180,7 +3184,7 @@ function csrDoc(tk, l = 'en') {
       <div class="csr-co"><b>Guru IT Solution Co.,Ltd.</b><br>206/120 Metro Park Sathorn-Kanlapaphruek Village,<br>Bang Wa, Phasi Charoen, Bangkok 10160, Thailand<br>Phone: 02 114 7328 Ext. 101<br>Email: Helpdesk1@guru-itsolution.com<br>Web: www.guru-itsolution.com</div></header>
     <div class="csr-bar blue">${L.title}</div>
     <div class="csr-meta"><span><b>${L.rno}:</b> ${esc(r.no)}</span><span><b>${L.job}:</b> ${tk.id}</span></div>
-    <div class="csr-info"><div><div><b>${L.date} :</b> ${date}</div><div><b>${L.cname} :</b> ${esc(custName(tk.customer))}</div></div><div><div><b>${L.caddr} :</b><br>${esc(s?.name || '-')}<br>${esc(s?.address || '')}</div></div></div>
+    <div class="csr-info"><div><div><b>${L.date} :</b> ${date}</div><div><b>${L.cname} :</b> ${esc(enCust(tk.customer))}</div></div><div><div><b>${L.caddr} :</b><br>${esc(s?.name === 'ที่ตั้งหลัก' ? 'Head Office' : (s?.name || '-'))}<br>${esc(s?.address || '')}</div></div></div>
     <div class="csr-bar orange"></div>
     <table class="csr-t csr-hw"><tr><th colspan="6" class="csr-h">${L.hw}</th></tr>
       <tr class="csr-sub"><th>${L.hardware}</th><th>${L.check}</th><th>${L.note}</th><th>${L.hardware}</th><th>${L.check}</th><th>${L.note}</th></tr>
@@ -3191,7 +3195,7 @@ function csrDoc(tk, l = 'en') {
     </table>
     <p class="csr-note"><b>${L.notes} :</b> ${esc(c.notes || '')}</p>
     <p class="csr-note"><b>${L.done} :</b> ${esc(r.summary)} · ${num(r.hours)} hrs · ${esc(r.no)} / ${tk.id}</p>
-    <div class="csr-sign"><div><div class="csr-sh">${L.eng}</div><div class="csr-sg typed">${esc(nameOf(r.by))}</div><div class="csr-sn" aria-hidden="true">&nbsp;</div><div class="csr-sd">${fmtD(r.at)}</div></div>
+    <div class="csr-sign"><div><div class="csr-sh">${L.eng}</div><div class="csr-sg typed">${esc(enUser(r.by))}</div><div class="csr-sn" aria-hidden="true">&nbsp;</div><div class="csr-sd">${fmtD(r.at)}</div></div>
       <div><div class="csr-sh">${L.contact}</div><div class="csr-sg">${so ? `<img src="${so.sig}" alt="">` : ''}</div><div class="csr-sn">( ${so ? esc(so.name) : L.sig} )</div>${so ? `<div class="csr-sd">${fmtD(so.at)}</div>` : ''}</div></div>
     <footer class="csr-foot">${L.foot} · ${fmtS(new Date())}</footer>
     ${r.photos?.length ? `<div class="p-newpage"><h2>${L.photos}</h2><div class="p-photos">${r.photos.filter(p => PHOTOS[p]).map(p => `<img src="${PHOTOS[p]}" alt="">`).join('')}</div></div>` : ''}
