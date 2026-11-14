@@ -544,22 +544,23 @@ function typeChips(u) {
 function workTabs(u) {
   const vis = ofType(u, visibleTickets(u)).slice().sort(byPriority);
   const f = (k, l, pred) => { const arr = vis.filter(pred); return { k, l, arr }; };
+  const dn = () => { const a = f('done', 'เสร็จแล้ว', x => x.status === 'closed'); a.arr = a.arr.slice().sort((x, y) => +new Date(y.report?.at || y.history?.at(-1)?.at || 0) - +new Date(x.report?.at || x.history?.at(-1)?.at || 0)); return a; };
   if (u.role === 'technician') return [
     f('todo', 'ต้องทำ', x => ['assigned', 'in_progress'].includes(x.status)),
     f('sign', 'รอเซ็นรับ', x => x.status === 'resolved'),
-    f('pending', 'พักงาน', x => x.status === 'pending')];
+    f('pending', 'พักงาน', x => x.status === 'pending'), dn()];
   return [
     f('new', 'รอมอบหมาย', x => x.status === 'new'),
     f('active', 'กำลังทำ', x => ['assigned', 'in_progress'].includes(x.status)),
     f('pending', 'พักงาน', x => x.status === 'pending'),
-    f('sign', 'รอเซ็นรับ', x => x.status === 'resolved')];
+    f('sign', 'รอเซ็นรับ', x => x.status === 'resolved'), dn()];
 }
 function setHomeTab(k) { homeTab = k; renderAll(); }
 function workSection(u) {
   const tabsData = workTabs(u);
   const cur = tabsData.find(t => t.k === homeTab) || tabsData.find(t => t.arr.length) || tabsData[0];
   return `${isStaff(u) ? typeChips(u) : ''}<div class="tbar">${textTabs(tabsData.map(t => [t.k, t.l, t.arr.length]), cur.k, 'setHomeTab')}</div>
-    ${cur.arr.length ? list(cur.arr, { quick: true }) : empty('ไม่มีงานในหมวดนี้ตอนนี้')}`;
+    ${cur.arr.length ? list(cur.k === 'done' ? cur.arr.slice(0, 40) : cur.arr, { quick: true }) : empty('ไม่มีงานในหมวดนี้ตอนนี้')}${cur.k === 'done' && cur.arr.length > 40 ? `<p class="hint" style="text-align:center">แสดง 40 งานล่าสุด จากทั้งหมด ${cur.arr.length} งาน — ดูทั้งหมดที่แท็บ งาน</p>` : ''}`;
 }
 /* งานที่ช่างคนนี้ออกใบรายงานแล้ว (ใหม่สุดก่อน) */
 const historyRows = u => visibleTickets(u).filter(x => x.report && x.report.by === u.id).sort((x, y) => y.report.at - x.report.at);
