@@ -2194,7 +2194,7 @@ function lineCard(tk) {
       <div class="lc2-who"><b data-notr>${esc(who)}</b><small>แจ้งทาง LINE${l.group ? ` · กลุ่ม <span data-notr>${esc(l.group)}</span>` : ''}${l.byBot ? ' · <em>บอทแก้ให้</em>' : ''}</small></div>
       <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" ${l.chat ? '' : `onclick="openLineChat(${esc(JSON.stringify(l.group || l.name || ''))})"`}>${ic('chat', 16, 2)}เปิดแชท LINE</a>
       ${isManager(currentUser) ? `<button class="ibtn" onclick="openLineCustomer('${tk.id}')" title="เปลี่ยนบริษัทลูกค้า" aria-label="เปลี่ยนบริษัทลูกค้า">${ic('building', 18, 2)}</button>` : ''}</div>
-    ${l.chat ? '' : `<p class="lc2-tip">${ic('info', 14, 2)}<span>ยังไม่ได้ผูกห้องแชท: กด "เปิดแชท LINE" ค้นหาชื่อ เปิดห้องของคนนี้ แล้ว <button class="lnk" onclick="openLineChatLink('${tk.id}')">วางลิงก์ห้องแชท</button> ครั้งต่อไปกดแล้วเข้าห้องเลย</span></p>`}
+    ${l.chat ? '' : `<p class="lc2-tip">${ic('info', 14, 2)}<span>ยังไม่ผูกห้องแชท · <button class="lnk" onclick="openLineChatLink('${tk.id}')">วางลิงก์ห้องแชท</button> ครั้งเดียว ครั้งต่อไปกดแล้วเข้าห้องเลย</span></p>`}
     ${extra.map(([h, v]) => `<div class="lc2-x"><small>${h}</small><p data-notr>${esc(v)}</p></div>`).join('')}
   </div>`;
 }
