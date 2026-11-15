@@ -121,15 +121,19 @@ async function fillCompany(caseId: string, said: string, quiet = false) {
 /* หัวข้อที่บอทตั้งแบบไม่บอกปัญหา (เช่น "บอทส่งต่อให้ทีม") → ใช้ข้อความลูกค้าบรรทัดแรกแทน */
 const GENERIC_SUBJ = /บอท|ส่งต่อให้ทีม|_task$|^admin|^task$/i;
 const goodSubject = (subj, detail) => { const d = String(detail ?? '').trim().split('\n')[0]; return (!subj || GENERIC_SUBJ.test(subj)) && d.length >= 2 ? clip(d, 140) : clip(subj, 140); };
-/* บทสนทนาเดียวกัน = คนเดิม/กลุ่มเดิม ทักมาภายใน 10 นาที และงานยังไม่ปิด (ไม่ว่าเรื่องมาจากบอทหรือ .20 เก็บเอง) */
+/* บทสนทนาเดียวกัน = คนเดิม/กลุ่มเดิม และงานยังไม่เสร็จ: ทุกข้อความใหม่ต่อเข้างานเดิมจนกว่าจะเสร็จงาน (หลักฐานการคุยระหว่างลูกค้าและช่าง)
+   งานเสร็จ/ปิดแล้ว → ข้อความถัดไปเปิดงานใหม่ · เรื่องที่ยังไม่มีงาน (รอยืนยันแบบเดิม) นับเฉพาะ 10 นาทีล่าสุด */
 async function recentCase(uid, gid) {
   return (await pool.query(`select lc.id, lc.ticket_id, lc.detail, t.subject from line_cases lc left join tickets t on t.id = lc.ticket_id
-    where lc.line_user_id = $1 and coalesce(lc.group_id, '') = coalesce($2, '') and lc.status <> 'rejected' and lc.created_at > now() - interval '10 minutes'
-      and (t.id is null or t.status not in ('resolved', 'closed')) order by lc.created_at desc limit 1`, [uid, gid])).rows[0];
+    where lc.line_user_id = $1 and coalesce(lc.group_id, '') = coalesce($2, '') and lc.status <> 'rejected'
+      and ((t.id is not null and t.status not in ('resolved', 'closed') and to_jsonb(t)->>'deleted_at' is null) or (t.id is null and lc.created_at > now() - interval '10 minutes'))
+    order by lc.created_at desc limit 1`, [uid, gid])).rows[0];
 }
 /* ต่อข้อความลงเรื่องเดิม (ข้ามถ้าข้อความนี้มีอยู่แล้ว เช่น บอทส่งข้อความเดียวกับที่ .20 เก็บไปแล้ว) */
 async function appendToCase(rc, text) {
-  const t = String(text ?? '').trim(); if (!t || String(rc.detail ?? '').includes(t)) return false;
+  const t = String(text ?? '').trim(); if (!t) return false;
+  const last = String(rc.detail ?? '').split('\n').slice(-3);   // กันซ้ำเฉพาะข้อความเดียวกับ 3 บรรทัดล่าสุด (บอทกับ .20 ส่งข้อความเดียวกัน)
+  if (last.includes(t) || (t.length > 20 && String(rc.detail ?? '').includes(t))) return false;
   await pool.query("update line_cases set detail = left(coalesce(detail, '') || E'\n' || $2, 4000) where id = $1", [rc.id, t]);
   if (rc.ticket_id) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [rc.ticket_id, BOT.id, t]);
   return true;
@@ -169,9 +173,10 @@ async function lineName(path) {
 async function captureEvent(e) {
   if (e.type !== 'message' || !e.source?.userId) return;
   const m = e.message ?? {}, text = m.type === 'text' ? String(m.text ?? '').trim() : MEDIA_TH[m.type] ? `[${MEDIA_TH[m.type]}]` : '';
-  if (!text || (m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text)))) return;
+  if (!text) return;
   const uid = clip(e.source.userId, 64), gid = e.source.type === 'group' ? clip(e.source.groupId, 64) : e.source.type === 'room' ? clip(e.source.roomId, 64) : null;
   const rc = await recentCase(uid, gid);
+  if (!rc && m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text))) return;   // ทักทาย/ขอบคุณล้วน ๆ ไม่เปิดงานใหม่ (แต่ถ้ามีงานค้างอยู่ เก็บเข้างานเป็นหลักฐาน)
   if (rc) {   // บทสนทนาเดียวกัน: ต่อท้ายงานเดิม (ถ้าบอทส่งข้อความนี้มาแล้วจะไม่ซ้ำ) · ข้อความอาจเป็นคำตอบว่าเป็นบริษัทไหน
     await appendToCase(rc, text);
     if (m.type === 'text') await fillCompany(rc.id, text, true);
