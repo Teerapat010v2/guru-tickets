@@ -2182,11 +2182,20 @@ let lineChatBase = '';
 /* ตัวช่วย "Guru LINE Chat Helper" (ส่วนขยายเบราว์เซอร์) อ่าน #guru_q=ชื่อ แล้วพิมพ์ค้นหาในหน้าแชท LINE ให้เอง */
 const lineChatUrl = (q = '') => (lineChatBase || 'https://chat.line.biz/') + (q ? `#guru_q=${encodeURIComponent(q)}` : '');
 function openLineHelper() { closeModal(); toolsSetup(); }
-function openLineChat(name) {
-  if (!name) return;
-  const done = () => toast(`คัดลอกชื่อ "${name}" แล้ว — วาง (Ctrl+V) ในช่องค้นหาของหน้าแชท LINE`, 6000);
-  const fallback = () => { const t = document.createElement('textarea'); t.value = name; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch { toast(`ชื่อลูกค้า: ${name}`, 8000); } t.remove(); };
-  try { navigator.clipboard ? navigator.clipboard.writeText(name).then(done, fallback) : fallback(); } catch { fallback(); }
+/* คัดลอกชื่อก่อน แล้วค่อยเปิดแท็บแชท LINE: ถ้าเปิดแท็บก่อน หน้านี้จะเสียโฟกัสและเบราว์เซอร์ไม่ยอมให้คัดลอก */
+function copyNow(text) {
+  const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch { /* เบราว์เซอร์ไม่รองรับ */ }
+  t.remove(); return ok;
+}
+function openLineChat(ev, name, url) {
+  ev?.preventDefault();
+  const ok = name ? copyNow(name) : false;
+  if (name && !ok) navigator.clipboard?.writeText(name).catch(() => {});   // สำรอง (ยังโฟกัสอยู่ เพราะยังไม่เปิดแท็บใหม่)
+  window.open(url, '_blank', 'noopener');
+  if (name) toast(ok ? `คัดลอกชื่อ "${name}" แล้ว — วาง (Ctrl+V) ในช่องค้นหาของหน้าแชท LINE` : `ชื่อลูกค้า: ${name} — พิมพ์ในช่องค้นหาของหน้าแชท LINE`, 8000);
+  return false;
 }
 function lineCard(tk) {
   const l = tk.line; if (!l || !isStaff(currentUser)) return '';
@@ -2196,7 +2205,7 @@ function lineCard(tk) {
   return claim + `<div class="card lc2">
     <div class="lc2-top"><span class="lc2-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</span>
       <div class="lc2-who"><b data-notr>${esc(who)}</b><small>แจ้งทาง LINE${l.group ? ` · กลุ่ม <span data-notr>${esc(l.group)}</span>` : ''}${l.byBot ? ' · <em>บอทแก้ให้</em>' : ''}</small></div>
-      <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" onclick="openLineChat(${esc(JSON.stringify(l.name || l.group || ''))})">${ic('chat', 16, 2)}เปิดแชท LINE</a>
+      <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" onclick="return openLineChat(event, ${esc(JSON.stringify(l.name || l.group || ''))}, this.href)">${ic('chat', 16, 2)}เปิดแชท LINE</a>
       ${l.chat ? '' : `<button class="ibtn" onclick="openLineChatLink('${tk.id}')" title="ผูกห้องแชท LINE (ครั้งต่อไปกดแล้วเข้าห้องเลย)" aria-label="ผูกห้องแชท LINE">${ic('link', 18, 2)}</button>`}
       ${isManager(currentUser) ? `<button class="ibtn" onclick="openLineCustomer('${tk.id}')" title="เปลี่ยนบริษัทลูกค้า" aria-label="เปลี่ยนบริษัทลูกค้า">${ic('building', 18, 2)}</button>` : ''}</div>
     ${extra.map(([h, v]) => `<div class="lc2-x"><small>${h}</small><p data-notr>${esc(v)}</p></div>`).join('')}
