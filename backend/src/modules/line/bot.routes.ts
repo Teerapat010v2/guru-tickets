@@ -153,6 +153,17 @@ function retitle(caseId: string) {
   })().catch(err => console.error('ai title:', (err as Error).message)).finally(() => titling.delete(caseId));
 }
 
+/* ตอนเซิร์ฟเวอร์เริ่ม: งาน LINE ที่ยังไม่เสร็จและหัวข้อยังเป็นข้อความลูกค้าดิบ ๆ → ให้เอไอตั้งหัวข้อใหม่ (ทีละงาน) */
+setTimeout(() => {
+  if (!process.env.OLLAMA_URL) return;
+  (async () => {
+    const { rows } = await pool.query(`select lc.id from line_cases lc join tickets t on t.id = lc.ticket_id
+      where t.status not in ('resolved', 'closed') and to_jsonb(t)->>'deleted_at' is null and t.subject = lc.subject
+        and lc.subject = left(split_part(coalesce(lc.detail, ''), E'\n', 1), 140) order by lc.created_at desc limit 30`);
+    for (const r of rows) { retitle(r.id); while (titling.size) await new Promise(res => setTimeout(res, 1000)); }
+  })().catch(err => console.error('ai title (startup):', (err as Error).message));
+}, 15000);
+
 /* เรียงคิวงานของลูกค้าคนเดียวกัน (ข้อความจาก .20 กับเรื่องจากบอทมาพร้อมกัน) กันเปิดงานซ้ำ */
 const locks = new Map<string, Promise<unknown>>();
 function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
