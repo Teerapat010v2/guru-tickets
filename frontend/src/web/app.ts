@@ -1815,10 +1815,10 @@ const lineStatsHtml = () => {
 const ltCard = t => { const l = t.line, who = l.name || 'ลูกค้า LINE', snip = l.solution ? String(l.solution).split('\n').filter(Boolean).slice(0, 2).join(' · ') : '';
   const claim = currentUser.role === 'technician' && lineUnclaimed(t) ? `<button class="btn primary sm lt-claim" onclick="event.stopPropagation();claimLine('${t.id}')">${ic('check', 15, 2)}รับงานนี้</button>` : '';
   return `<div class="lt-c" role="button" tabindex="0" onclick="openTicket('${t.id}')"><div class="lt-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</div><div class="lt-m">
-    <div class="lt-top"><b>${esc(t.subject)}</b><span class="pill p-${t.status}">${STATUS_LABEL[t.status]}</span></div>
+    <div class="lt-top"><b>${esc(t.subject)}</b><span class="lt-st-b s-${t.status}">${STATUS_LABEL[t.status]}</span></div>
     <div class="lt-s">${ic('user', 13, 2)}${esc(who)}<span>·</span>${ic('building', 13, 2)}${esc(custName(t.customer))}${l.group ? `<span>·</span>กลุ่ม ${esc(l.group)}` : ''}</div>
     ${snip ? `<div class="lt-sol">${ic('check', 13, 2.2)}${esc(snip)}</div>` : l.msg ? `<div class="lt-msg">${esc(String(l.msg).split('\n')[0].slice(0, 120))}</div>` : ''}
-    <div class="lt-f"><span class="lt-tag ${l.byBot ? 'bot' : 'team'}">${l.byBot ? 'บอทแก้ให้' : 'ทีมดูแล'}</span><span>${esc(fmt(new Date(t.history[0].at)))}</span><span class="mono">${t.id}</span>${t.assignee ? `<span>${ic('user', 12, 2)}${esc(nameOf(t.assignee))}</span>` : ''}${claim}</div></div></div>`; };
+    <div class="lt-f"><span class="lt-tag ${l.byBot ? 'bot' : 'team'}">${ic(l.byBot ? 'check' : 'team', 14, 2)}${l.byBot ? 'บอทแก้ให้' : 'ทีมดูแล'}</span><span>${ic('clock', 13, 2)}${esc(fmt(new Date(t.history[0].at)))}</span><span class="mono">${t.id}</span>${t.assignee ? `<span>${ic('user', 12, 2)}${esc(nameOf(t.assignee))}</span>` : ''}${claim}</div></div></div>`; };
 const lineTechCard = () => { const n = tickets.filter(lineUnclaimed).length;
   return `<button class="mcard${n ? ' lt-attn' : ''}" onclick="lineView='all';goTab('line')"><i>${ic('chat', 22, 1.8)}</i><div><b>งานจาก LINE ${n ? 'รอคนรับ' : ''}</b><small>${n ? `${n} งาน · ใครว่างกดรับได้เลย` : 'ยังไม่มีงานรอคนรับ · ดูงาน LINE ของฉัน'}</small></div>${ic('right', 18, 2)}</button>`; };
 async function claimLine(id) {
