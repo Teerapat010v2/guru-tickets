@@ -2067,3 +2067,4 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .lc-act .btn.primary{flex:1;max-width:60%;justify-content:center}
 
 .csr-sg.typed.thname{font-style:normal;letter-spacing:0!important}
+.lc-h{margin:12px 0 4px;font-size:13px;color:var(--muted);font-weight:600}.lc-h+.rsum{white-space:pre-wrap}
