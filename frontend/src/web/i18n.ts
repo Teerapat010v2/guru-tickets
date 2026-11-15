@@ -820,6 +820,7 @@ RULES.unshift(
   [/^รับงาน (T-\d+) \?$/g, 'Take job $1?'], [/^รับงาน (T-\d+) แล้ว$/g, 'Took job $1'],
   [/^ทริกเก็ต LINE (\d+) งาน$/g, '$1 LINE tickets'], [/(\d+) เรื่อง · เลือกบริษัทเพื่อเปิดงาน/g, '$1 requests · choose a company to open a job'],
   [/(\d+) งาน · เสร็จแล้ว (\d+)/g, '$1 jobs · $2 done'],
+  [/^คัดลอกชื่อ "(.+)" แล้ว — คลิกช่องค้นหาในหน้าแชท LINE แล้วกด Ctrl\+V$/g, 'Copied "$1" — click the search box on the LINE chat page and press Ctrl+V'],
   [/^ชื่อลูกค้า: (.+) — พิมพ์ในช่องค้นหาของหน้าแชท LINE$/g, 'Customer name: $1 — type it into the search box of the LINE chat page'],
   [/^คัดลอกชื่อ "(.+)" แล้ว — วาง \(Ctrl\+V\) ในช่องค้นหาของหน้าแชท LINE$/g, 'Copied "$1" — paste it (Ctrl+V) into the search box of the LINE chat page'],
   [/^คัดลอกชื่อ "(.+)" แล้ว — ถ้าติดตั้งตัวช่วยไว้ ระบบจะค้นหาให้เอง$/g, 'Copied "$1" — with the helper installed it is searched automatically'], [/^กลุ่ม (.+)$/g, 'Group $1'],

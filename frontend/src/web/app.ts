@@ -2192,16 +2192,23 @@ function copyNow(text) {
   let ok = false; try { ok = document.execCommand('copy'); } catch { /* เบราว์เซอร์ไม่รองรับ */ }
   t.remove(); return ok;
 }
-/* กดเปิดแชท: คัดลอกชื่อทันที แล้วแจ้งให้เห็นชัด ๆ ในหน้านี้ก่อน (ข้อความแจ้งเล็ก ๆ จะไม่เห็นเพราะสายตาไปอยู่ที่แท็บ LINE) → กดปุ่มเพื่อเปิดหน้าแชท */
+/* กดเปิดแชท: คัดลอกชื่อก่อน (ต้องทำก่อนเปิดแท็บใหม่ ไม่งั้นหน้านี้เสียโฟกัสและคัดลอกไม่ได้) → เปิดหน้าแชท LINE ทันที
+   → เด้งแจ้งเตือนของระบบ (มุมจอ เห็นได้แม้อยู่แท็บ LINE) ถ้าเครื่องอนุญาตแจ้งเตือน · ไม่อนุญาต = แถบแจ้งในหน้านี้ */
 function openLineChat(ev, name, url) {
   ev?.preventDefault();
-  if (!name) { window.open(url, '_blank', 'noopener'); return false; }
-  const ok = copyNow(name);
-  if (!ok) navigator.clipboard?.writeText(name).catch(() => {});
-  openModal(`<div class="mh"><h3>${ok ? 'คัดลอกชื่อแล้ว' : 'ชื่อลูกค้า'}</h3>${xbtn()}</div>
-    <div class="cp-ok">${ic(ok ? 'check' : 'info', 28, 2.4)}<div><b data-notr>${esc(name)}</b><span>${ok ? 'อยู่ในคลิปบอร์ดแล้ว' : 'คัดลอกอัตโนมัติไม่ได้ — พิมพ์ชื่อนี้เอง'}</span></div></div>
-    <ol class="lh-steps"><li>กด <b>เปิดหน้าแชท LINE</b> ด้านล่าง</li><li>คลิกช่อง <b>ค้นหา</b> แล้วกด <b>Ctrl+V</b> วางชื่อได้เลย</li><li>เลือกห้องของลูกค้าคนนี้</li></ol>
-    <div class="row end"><button class="btn" onclick="closeModal()">ปิด</button><a class="btn primary lc2-chat" href="${esc(url)}" target="_blank" rel="noopener" onclick="closeModal()">${ic('chat', 16, 2)}เปิดหน้าแชท LINE</a></div>`);
+  const ok = name ? copyNow(name) : false;
+  if (name && !ok) navigator.clipboard?.writeText(name).catch(() => {});
+  window.open(url, '_blank', 'noopener');
+  if (!name) return false;
+  const title = ok ? `คัดลอกชื่อ "${name}" แล้ว` : `ชื่อลูกค้า: ${name}`, body = ok ? 'คลิกช่องค้นหาในหน้าแชท LINE แล้วกด Ctrl+V' : 'พิมพ์ชื่อนี้ในช่องค้นหาของหน้าแชท LINE';
+  let shown = false;
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      navigator.serviceWorker?.getRegistration().then(r => r ? r.showNotification(title, { body, tag: 'guru-line-copy', silent: true }) : new Notification(title, { body, tag: 'guru-line-copy', silent: true })).catch(() => new Notification(title, { body }));
+      shown = true;
+    }
+  } catch { /* เบราว์เซอร์ไม่รองรับ */ }
+  toast(`${title} — ${body}`, shown ? 5000 : 10000);
   return false;
 }
 function lineCard(tk) {
