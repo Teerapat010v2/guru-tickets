@@ -2279,3 +2279,6 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .facts dt{color:var(--text-2)}
 .facts dd{font-weight:500}
 small,.hint{line-height:1.5}
+/* แถบหัวข้อประเภทงาน (แจ้งเหตุ / MA / ร้องเรียน): ขนาดและความหนาเท่าเมนูซ้าย */
+@media (min-width:960px){.tchips button{font-size:0.9375rem}}
+.tchips button,.tchips button.on{font-weight:600}
