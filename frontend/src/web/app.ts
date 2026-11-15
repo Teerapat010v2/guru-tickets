@@ -2178,7 +2178,12 @@ function composerHtml(tk) {
 /* งานที่มาจาก LINE: ใครแจ้ง จากบริษัท/กลุ่มไหน พิมพ์ว่าอะไร ใครตอบ (บอท/ทีม) และแก้อย่างไร */
 /* งานจาก LINE: แถบสั้น ๆ ใครแจ้ง + ปุ่มเปิดแชท LINE คุยต่อ · รายละเอียดเพิ่มเติมแสดงเฉพาะที่ไม่ซ้ำกับหัวข้อ */
 let lineChatBase = '';
-const lineChatUrl = l => { const b = lineChatBase || 'https://chat.line.biz/', id = l.gid || l.uid; return /\/U[0-9a-f]{32}\/?$/i.test(b) && id ? `${b.replace(/\/$/, '')}/chat/${encodeURIComponent(id)}` : b; };
+/* LINE ไม่มีลิงก์เข้าห้องแชทด้วยรหัสผู้ใช้ (ห้องแชทใช้รหัสภายในของ LINE) → เปิดหน้าแชทของบัญชี OA แล้วคัดลอกชื่อลูกค้าไว้ให้วางค้นหา */
+const lineChatUrl = () => lineChatBase || 'https://chat.line.biz/';
+function openLineChat(name) {
+  try { navigator.clipboard?.writeText(name); } catch { /* เบราว์เซอร์ไม่ให้คัดลอก */ }
+  if (name) toast(`คัดลอกชื่อ "${name}" แล้ว — วางในช่องค้นหาของหน้าแชท LINE`);
+}
 function lineCard(tk) {
   const l = tk.line; if (!l || !isStaff(currentUser)) return '';
   const who = l.name || 'ลูกค้า LINE', same = v => !v || String(v).trim() === String(tk.subject).trim();
@@ -2187,7 +2192,7 @@ function lineCard(tk) {
   return claim + `<div class="card lc2">
     <div class="lc2-top"><span class="lc2-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</span>
       <div class="lc2-who"><b data-notr>${esc(who)}</b><small>แจ้งทาง LINE${l.group ? ` · กลุ่ม <span data-notr>${esc(l.group)}</span>` : ''}${l.byBot ? ' · <em>บอทแก้ให้</em>' : ''}</small></div>
-      <a class="btn primary sm lc2-chat" href="${esc(lineChatUrl(l))}" target="_blank" rel="noopener">${ic('chat', 16, 2)}เปิดแชท LINE</a>
+      <a class="btn primary sm lc2-chat" href="${esc(lineChatUrl())}" target="_blank" rel="noopener" onclick="openLineChat(${esc(JSON.stringify(l.group || l.name || ''))})">${ic('chat', 16, 2)}เปิดแชท LINE</a>
       ${isManager(currentUser) ? `<button class="ibtn" onclick="openLineCustomer('${tk.id}')" title="เปลี่ยนบริษัทลูกค้า" aria-label="เปลี่ยนบริษัทลูกค้า">${ic('building', 18, 2)}</button>` : ''}</div>
     ${extra.map(([h, v]) => `<div class="lc2-x"><small>${h}</small><p data-notr>${esc(v)}</p></div>`).join('')}
   </div>`;

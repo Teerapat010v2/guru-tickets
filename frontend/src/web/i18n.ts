@@ -819,7 +819,8 @@ RULES.unshift(
   [/(\d+) งาน · ใครว่างกดรับได้เลย/g, '$1 jobs · whoever is free can take one'],
   [/^รับงาน (T-\d+) \?$/g, 'Take job $1?'], [/^รับงาน (T-\d+) แล้ว$/g, 'Took job $1'],
   [/^ทริกเก็ต LINE (\d+) งาน$/g, '$1 LINE tickets'], [/(\d+) เรื่อง · เลือกบริษัทเพื่อเปิดงาน/g, '$1 requests · choose a company to open a job'],
-  [/(\d+) งาน · เสร็จแล้ว (\d+)/g, '$1 jobs · $2 done'], [/^กลุ่ม (.+)$/g, 'Group $1'],
+  [/(\d+) งาน · เสร็จแล้ว (\d+)/g, '$1 jobs · $2 done'],
+  [/^คัดลอกชื่อ "(.+)" แล้ว — วางในช่องค้นหาของหน้าแชท LINE$/g, 'Copied "$1" — paste it into the search box of the LINE chat page'], [/^กลุ่ม (.+)$/g, 'Group $1'],
   [/^(.+) รับงานจาก LINE แล้ว$/g, '$1 took a LINE job'], [/^(.+) รับงานเอง \(LINE\)$/g, '$1 took the job (LINE)'],
   [/^แจ้งผ่าน LINE: (.*)$/gm, 'Reported via LINE: $1'], [/^วิธีแก้: (.*)$/gm, 'Fix: $1'], [/^สรุปจากเอไอ: (.*)$/gm, 'AI summary: $1'],
 );
