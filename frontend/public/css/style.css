@@ -2211,3 +2211,14 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .lt-s2 b{font-size:1.75rem;line-height:1.1;font-weight:700}
 .lt-s2.g{--c:var(--lg)}.lt-s2.o{--c:var(--lo)}.lt-s2.r{--c:var(--danger)}.lt-s2.r b{color:var(--danger)}.lt-s2.n{--c:var(--text-3)}
 @media (max-width:640px){.lt-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.lt-s2:nth-child(3){border-left:0}.lt-s2:nth-child(n+3){border-top:1px solid var(--line)}.lt-s2{padding:12px 14px}}
+/* หน้า ทริกเก็ต LINE: ไม่ยืดเต็มจอกว้าง */
+.lt-strip{max-width:760px}
+.lt-s2{padding:12px 18px}
+.ls-nav{max-width:520px;padding:6px}
+.ls-kpis{display:flex;flex-wrap:wrap;gap:8px;max-width:none}
+.ls-k{flex:none;padding:7px 14px;border-radius:99px}
+.ls-k b{font-size:1.05rem}
+.ls-warn{display:inline-flex;max-width:760px}
+.ls-list{max-width:760px}
+.ls-bar{max-width:260px}
+.lt-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),480px))}
