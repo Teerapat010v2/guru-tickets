@@ -70,10 +70,13 @@ async function intake(cs, given = null) {
   const out = await inTx(async c => {
     const knownGroup = cs.group_id ? (await c.query("select g.customer_id from line_groups g join customers x on x.id = g.customer_id where g.group_id = $1 and to_jsonb(x)->>'deleted_at' is null", [cs.group_id])).rows[0]?.customer_id : null;
     const known = knownGroup ?? (cs.group_id ? null : (await c.query("select lc.customer_id from line_contacts lc join customers x on x.id = lc.customer_id where lc.line_user_id = $1 and to_jsonb(x)->>'deleted_at' is null", [cs.line_user_id])).rows[0]?.customer_id);
-    if (known) {
-      const tid = await openFor(c, cs, known, BOT);
+    /* เปิดงานทันทีทุกเรื่อง (ไม่ต้องรอทีมยืนยัน): รู้จักบัญชี/กลุ่มแล้ว = บริษัทนั้น · ไม่รู้จัก = บริษัทที่เดาจากชื่อกลุ่ม/ชื่อที่แจ้ง หรือบริษัทพัก "ยังไม่ระบุบริษัท"
+       บริษัทที่เดาไม่ถูกจำไว้ (ทีมกด "เปลี่ยนบริษัทลูกค้า" เพื่อยืนยันและจำ) */
+    const target = known ?? suggested ?? ((await c.query("select 1 from customers where id = 'C-LINE-UNKNOWN'")).rowCount ? 'C-LINE-UNKNOWN' : null);
+    if (target) {
+      const tid = await openFor(c, cs, target, BOT);
       await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, status, ticket_id, group_id, group_name, by_bot, solution, src) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'created',$11,$12,$13,$14,$15,$16)",
-        [cs.id, cs.line_user_id, cs.display_name, cs.company_text, known, cs.subject, cs.detail, cs.category, cs.priority, cs.ai_note, tid, cs.group_id, cs.group_name, cs.by_bot, cs.solution, cs.src ?? 'bot']);
+        [cs.id, cs.line_user_id, cs.display_name, cs.company_text, target, cs.subject, cs.detail, cs.category, cs.priority, cs.ai_note, tid, cs.group_id, cs.group_name, cs.by_bot, cs.solution, cs.src ?? 'bot']);
       return tid ? { status: 'created', caseId: cs.id, ticketId: tid } : { status: 'error' };
     }
     await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, photos, group_id, group_name, by_bot, solution, src) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",
