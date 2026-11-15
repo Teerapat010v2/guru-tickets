@@ -94,7 +94,7 @@ let mailGateOn = false, partners = [], assets = [];   // assets = อินเ�
 async function loadState() {
   const s: any = await api('/state');
   clearData();
-  dmUnread = s.dmUnread || 0; mailGateOn = !!s.mailGate; partners = s.partners ?? []; assets = s.assets ?? []; maDue = s.maDue ?? []; maCust = s.maCust ?? [];   // เปิดเมื่อรัน migration 008 แล้ว
+  dmUnread = s.dmUnread || 0; mailGateOn = !!s.mailGate; lineChatBase = s.lineChat || ''; partners = s.partners ?? []; assets = s.assets ?? []; maDue = s.maDue ?? []; maCust = s.maCust ?? [];   // เปิดเมื่อรัน migration 008 แล้ว
   Object.assign(users, s.users);
   Object.assign(customers, s.customers);
   tickets = s.tickets;

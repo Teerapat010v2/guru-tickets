@@ -75,8 +75,8 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const ids = tks.map(t => t.id);
     const TT: Record<string, string[]> = {};
     const LN: Record<string, any> = {};   // งานที่บอท LINE ส่งเข้ามา (แท็บ LINE ของหัวหน้าทีม/ผู้ดูแล)
-    for (const r of (await tolerant(pool.query('select ticket_id, display_name, group_name, company_text, by_bot, solution, detail, ai_note, created_at from line_cases where ticket_id = any($1)', [ids]), none as any)).rows ?? [])
-      LN[r.ticket_id] = me.role === 'customer' ? { name: r.display_name } : { name: r.display_name, group: r.group_name, claimed: r.company_text, byBot: !!r.by_bot, solution: r.solution, msg: r.detail, ai: r.ai_note, at: r.created_at };
+    for (const r of (await tolerant(pool.query('select ticket_id, line_user_id, group_id, display_name, group_name, company_text, by_bot, solution, detail, ai_note, created_at from line_cases where ticket_id = any($1)', [ids]), none as any)).rows ?? [])
+      LN[r.ticket_id] = me.role === 'customer' ? { name: r.display_name } : { name: r.display_name, uid: r.line_user_id, gid: r.group_id, group: r.group_name, claimed: r.company_text, byBot: !!r.by_bot, solution: r.solution, msg: r.detail, ai: r.ai_note, at: r.created_at };
     if (await coP) for (const r of (await pool.query('select ticket_id, user_id from ticket_techs where ticket_id = any($1) order by user_id', [ids])).rows) (TT[r.ticket_id] ??= []).push(r.user_id);
     const [us, joinsR] = await Promise.all([usP, joinsP]);
     const joins = joinsR.rows;
@@ -152,7 +152,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const maDue = (await maDueP).rows
       .map(r => ({ customerId: r.customer_id, next: r.last_ym === ym && !['resolved', 'closed'].includes(r.cur_status) ? dueDateThisMonth(now, r.day_of_month) : nextDueDate(now, r.day_of_month, r.last_ym) }));
     const dmUnread = staff && (await schemaHas('dm_messages', 'text')) ? (await pool.query('select count(*)::int as n from dm_messages where to_user = $1 and read_at is null', [me.id])).rows[0].n : 0;
-    return send(res, 200, { dmUnread, me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners, assets, maDue, maCust: me.role === 'technician' ? await maCustP : [] });
+    return send(res, 200, { dmUnread, me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners, assets, maDue, lineChat: me.role === 'customer' ? null : (process.env.LINE_OA_CHAT || 'https://chat.line.biz/'), maCust: me.role === 'technician' ? await maCustP : [] });
   }
   return false;
 }

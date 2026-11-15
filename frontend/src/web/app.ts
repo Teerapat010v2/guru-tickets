@@ -2176,18 +2176,21 @@ function composerHtml(tk) {
     <div class="crow">${voiceBtn('newCmt')}${photoBtn('cmt')}<span class="sp"></span><button class="btn primary sm" onclick="addComment('${tk.id}')">${ic('send', 16, 2)}ส่ง</button></div></div>`;
 }
 /* งานที่มาจาก LINE: ใครแจ้ง จากบริษัท/กลุ่มไหน พิมพ์ว่าอะไร ใครตอบ (บอท/ทีม) และแก้อย่างไร */
+/* งานจาก LINE: แถบสั้น ๆ ใครแจ้ง + ปุ่มเปิดแชท LINE คุยต่อ · รายละเอียดเพิ่มเติมแสดงเฉพาะที่ไม่ซ้ำกับหัวข้อ */
+let lineChatBase = '';
+const lineChatUrl = l => { const b = lineChatBase || 'https://chat.line.biz/', id = l.gid || l.uid; return /\/U[0-9a-f]{32}\/?$/i.test(b) && id ? `${b.replace(/\/$/, '')}/chat/${encodeURIComponent(id)}` : b; };
 function lineCard(tk) {
   const l = tk.line; if (!l || !isStaff(currentUser)) return '';
-  const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
+  const who = l.name || 'ลูกค้า LINE', same = v => !v || String(v).trim() === String(tk.subject).trim();
   const claim = lineCanJoin(currentUser, tk) ? `<button class="btn primary block" onclick="claimLine('${tk.id}')">${ic('check', 18, 2)}${lineUnclaimed(tk) ? 'รับงานนี้' : 'ร่วมทำงานนี้'}</button>` : '';
-  const chg = isManager(currentUser) ? `<div class="row end" style="margin-top:10px"><button class="btn sm" onclick="openLineCustomer('${tk.id}')">${ic('building', 15, 2)}เปลี่ยนบริษัทลูกค้า</button></div>` : '';
-  return claim + fold('d-line', `แจ้งผ่าน LINE <span class="pill ${l.byBot ? 'p-closed' : 'p-new'}">${l.byBot ? 'บอทแก้ให้' : 'ทีมดูแล'}</span>`, `<div class="card"><dl class="facts">
-    ${row('ผู้แจ้ง', esc(l.name || '-'))}${row('จากบริษัท', esc(custName(tk.customer)))}${row('กลุ่ม LINE', l.group ? esc(l.group) : '')}${row('ลูกค้าบอกว่าเป็น', l.claimed && l.claimed !== custName(tk.customer) ? esc(l.claimed) : '')}${row('แจ้งเมื่อ', l.at ? fmt(new Date(l.at)) : '')}
-    ${row('ปัญหา', esc(tk.subject))}</dl>
-    ${l.msg ? `<h4 class="lc-h">ข้อความจากลูกค้า</h4><p class="rsum" data-notr>${esc(l.msg)}</p>` : ''}
-    ${l.ai ? `<h4 class="lc-h">เอไอสรุป</h4><p class="rsum" data-notr>${esc(l.ai)}</p>` : ''}
-    ${l.solution ? `<h4 class="lc-h">${l.byBot ? 'สิ่งที่บอทตอบ / วิธีแก้' : 'วิธีแก้'}</h4><p class="rsum" data-notr>${esc(l.solution)}</p>` : ''}${chg}
-  </div>`);
+  const extra = [!same(l.msg) && ['ข้อความจากลูกค้า', l.msg], l.ai && ['เอไอสรุป', l.ai], l.solution && [l.byBot ? 'บอทตอบ / วิธีแก้' : 'วิธีแก้', l.solution]].filter(Boolean) as any[];
+  return claim + `<div class="card lc2">
+    <div class="lc2-top"><span class="lc2-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</span>
+      <div class="lc2-who"><b data-notr>${esc(who)}</b><small>แจ้งทาง LINE${l.group ? ` · กลุ่ม <span data-notr>${esc(l.group)}</span>` : ''}${l.byBot ? ' · <em>บอทแก้ให้</em>' : ''}</small></div>
+      <a class="btn primary sm lc2-chat" href="${esc(lineChatUrl(l))}" target="_blank" rel="noopener">${ic('chat', 16, 2)}เปิดแชท LINE</a>
+      ${isManager(currentUser) ? `<button class="ibtn" onclick="openLineCustomer('${tk.id}')" title="เปลี่ยนบริษัทลูกค้า" aria-label="เปลี่ยนบริษัทลูกค้า">${ic('building', 18, 2)}</button>` : ''}</div>
+    ${extra.map(([h, v]) => `<div class="lc2-x"><small>${h}</small><p data-notr>${esc(v)}</p></div>`).join('')}
+  </div>`;
 }
 function openLineCustomer(id) {
   const tk = tickets.find(x => x.id === id); if (!tk?.line || !isManager(currentUser)) return;
