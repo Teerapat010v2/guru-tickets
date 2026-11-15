@@ -2183,3 +2183,21 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .ls-av,:root[data-theme=dark] .ls-av{background:none!important;width:auto;height:auto}
 .ls-arrow{background:none}
 .ls-arrow:hover:not(:disabled){background:none;color:var(--primary)}
+/* ป้ายบนการ์ดทริกเก็ต LINE: สถานะเป็นป้ายสีอ่อน · บอท/ทีมเป็นข้อความพร้อมไอคอน */
+.lt-tabs .ttabs button,.lt-tabs .ttabs button[data-k]{color:var(--text-2)}
+.lt-tabs .ttabs button.on{color:var(--primary)}
+.lt-tabs .ttabs sup{font-size:.7rem;font-weight:600;background:var(--card-2);color:var(--text-2);border-radius:99px;padding:1px 7px;margin-left:2px;vertical-align:1px}
+.lt-tabs .ttabs button.on sup{background:var(--primary-s);color:var(--primary)}
+.lt-st-b{flex:none;font-size:.75rem;font-weight:600;line-height:1;padding:6px 10px;border-radius:8px;white-space:nowrap;background:var(--sb,var(--card-2));color:var(--sc,var(--text-2))}
+.lt-st-b.s-new{--sb:#fdece7;--sc:#c4320f}
+.lt-st-b.s-assigned,.lt-st-b.s-in_progress{--sb:#e7f0fc;--sc:#0552a8}
+.lt-st-b.s-pending,.lt-st-b.s-resolved{--sb:#fdf0dd;--sc:#b45309}
+.lt-st-b.s-closed{--sb:#e4f5ec;--sc:#14804a}
+:root[data-theme=dark] .lt-st-b.s-new{--sb:rgba(255,122,89,.15);--sc:#ff9a80}
+:root[data-theme=dark] .lt-st-b.s-assigned,:root[data-theme=dark] .lt-st-b.s-in_progress{--sb:rgba(106,174,255,.15);--sc:#8cc0ff}
+:root[data-theme=dark] .lt-st-b.s-pending,:root[data-theme=dark] .lt-st-b.s-resolved{--sb:rgba(240,176,87,.15);--sc:#f0b057}
+:root[data-theme=dark] .lt-st-b.s-closed{--sb:rgba(76,201,138,.15);--sc:#4cc98a}
+.lt-tag,.lt-tag.bot,.lt-tag.team{display:inline-flex;align-items:center;gap:5px;background:none!important;padding:0;border-radius:0;font-size:.8125rem;font-weight:600}
+.lt-tag.bot{color:var(--lg)}.lt-tag.team{color:var(--lo)}
+.lt-f{gap:4px 16px;padding-top:2px}
+.lt-f>span svg{opacity:.75}
