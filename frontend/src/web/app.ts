@@ -1781,10 +1781,21 @@ function renderLine() {
   const cos: Record<string, any> = {}; lt.forEach(t => { const g = cos[t.customer] ||= { id: t.customer, n: 0, done: 0, last: 0 }; g.n++; if (t.report) { g.done++; g.last = Math.max(g.last, +new Date(t.report.at)); } });
   const body = lineView === 'new' ? (lineCases.length ? lcCardsHtml() : empty('ไม่มีเรื่องรอยืนยัน — เมื่อบอทส่งเรื่องจากลูกค้าใหม่ จะขึ้นที่นี่', 'check'))
     : lineView === 'active' ? (act.length ? list(act.slice().sort((a, b) => Number(b.status === 'new') - Number(a.status === 'new') || byPriority(a, b)), { quick: true }) : empty('ไม่มีงานค้างจาก LINE', 'check'))
+    : lineView === 'sum' ? lineSumHtml()
     : (Object.keys(cos).length ? `<div class="card">${Object.values(cos).sort((a: any, b: any) => b.last - a.last).map((g: any) => `<button class="trow" onclick="openLineCo('${g.id}')"><div class="tr-m"><b>${esc(custName(g.id))}</b><small>${g.n} งาน · เสร็จแล้ว ${g.done}${g.last ? ' · ล่าสุด ' + esc(fmtD(new Date(g.last))) : ''}</small></div>${ic('doc', 18, 2)}</button>`).join('')}</div>` : empty('ยังไม่มีงานจาก LINE', 'inbox'));
   return pageHead('งานจาก LINE', 'ลูกค้าแจ้งผ่านบอท · เก็บประวัติงานรายบริษัท')
-    + `<div class="tbar">${textTabs([['new', 'รอยืนยัน', lineCases.length], ['active', 'งานค้าง', act.length], ['hist', 'ประวัติ / รายงาน', null]], lineView, 'setLineView')}</div>`
+    + `<div class="tbar">${textTabs([['new', 'รอยืนยัน', lineCases.length], ['active', 'งานค้าง', act.length], ['sum', 'สรุปรายเดือน', null], ['hist', 'ประวัติ / รายงาน', null]], lineView, 'setLineView')}</div>`
     + (lineView === 'active' && unas ? `<p class="hint lc-hint">${unas} งานยังไม่มอบหมาย — เปิดงานแล้วกดมอบหมายช่าง</p>` : '') + body;
+}
+let lineSumYm = '';
+const lineSumGo = d => { const [y, m] = (lineSumYm || curYm()).split('-').map(Number), n = new Date(y, m - 1 + d, 1).toLocaleDateString('sv').slice(0, 7); lineSumYm = n > curYm() ? curYm() : n; renderAll(); };
+function lineSumHtml() {
+  const ym = lineSumYm || curYm(), rows: Record<string, any> = {};
+  lineTickets().filter(t => ymOf(t.history[0].at) === ym).forEach(t => { const g = rows[t.customer] ||= { id: t.customer, n: 0, done: 0, last: 0 }; g.n++; if (!isOpen(t)) g.done++; g.last = Math.max(g.last, +new Date(t.history[0].at)); });
+  const list = Object.values(rows).sort((a: any, b: any) => b.n - a.n), total = list.reduce((a: number, g: any) => a + g.n, 0);
+  return `<div class="cal-h"><button class="ibtn" onclick="lineSumGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${esc(lineMonth(ym))}</b><span class="cal-r"><button class="ibtn" onclick="lineSumGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button></span></div>`
+    + `<p class="hint">รวม ${total} ครั้ง จาก ${list.length} บริษัท${lineCases.length ? ` · ยังมี ${lineCases.length} เรื่องรอยืนยันบริษัท (ยังไม่นับ)` : ''}</p>`
+    + (list.length ? `<div class="card">${list.map((g: any) => `<button class="trow" onclick="openLineCo('${g.id}','${ym}')"><div class="tr-m"><b>${esc(custName(g.id))}</b><small>ขอความช่วยเหลือ ${g.n} ครั้ง · เสร็จแล้ว ${g.done} · ล่าสุด ${esc(fmtD(new Date(g.last)))}</small></div><b>${g.n}</b></button>`).join('')}</div>` : empty('เดือนนี้ยังไม่มีเรื่องจาก LINE', 'inbox'));
 }
 const lineMonth = ym => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }); };
 function openLineCo(cid, ym = '') {
