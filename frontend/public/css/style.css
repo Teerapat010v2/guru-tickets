@@ -2231,3 +2231,22 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .lt-tabs .ttabs button.on sup{color:var(--primary)}
 .chk{display:flex;gap:8px;align-items:flex-start;margin:8px 0 2px;font-size:.9rem;cursor:pointer}
 .chk input{margin-top:3px;width:16px;height:16px;flex:none}
+/* ทริกเก็ต LINE แบบดูง่าย: ปุ่มตัวเลขกรอง + รายการเป็นแถว */
+.lr-seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:900px;margin:4px 0 14px}
+.lr-seg button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 16px;cursor:pointer}
+.lr-seg b{font-size:1.6rem;line-height:1.1}
+.lr-seg span{font-size:.85rem;color:var(--text-2)}
+.lr-seg .r b{color:#c4320f}.lr-seg .b b{color:var(--primary)}.lr-seg .g b{color:#14804a}
+.lr-seg button.on{border-color:var(--primary);background:var(--primary-s)}
+.lr-list{max-width:900px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.lr{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;padding:14px 16px;cursor:pointer}
+.lr+.lr{border-top:1px solid var(--line)}
+.lr:hover{background:var(--card-2)}
+.lr-bar{flex:none;width:4px;align-self:stretch;border-radius:4px;background:var(--sc,var(--line))}
+.lr-bar.s-new{--sc:#c4320f}.lr-bar.s-assigned,.lr-bar.s-in_progress{--sc:#0668d3}.lr-bar.s-pending,.lr-bar.s-resolved{--sc:#b45309}.lr-bar.s-closed{--sc:#14804a}
+.lr-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.lr-m b{font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lr-m small,.lr-r small{color:var(--text-2);font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lr-r{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:45%}
+.lr em{font-style:normal;font-weight:600}.lr-bot{color:#14804a}.lr-un{color:#c4320f}
+@media (max-width:640px){.lr-seg{grid-template-columns:repeat(2,minmax(0,1fr))}.lr{padding:12px}.lr-r{max-width:40%}}
