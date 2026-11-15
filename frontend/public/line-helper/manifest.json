@@ -1,9 +1,28 @@
 {
   "manifest_version": 3,
   "name": "Guru LINE Chat Helper",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "เปิดแชท LINE จาก Guru Service Desk แล้วค้นหาชื่อลูกค้าให้อัตโนมัติ",
   "content_scripts": [
-    { "matches": ["https://chat.line.biz/*"], "js": ["content.js"], "run_at": "document_idle" }
+    {
+      "matches": [
+        "https://chat.line.biz/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://guru-tickets.com/*",
+        "https://192.168.78.20/*",
+        "https://192.168.78.222/*"
+      ],
+      "js": [
+        "mark.js"
+      ],
+      "run_at": "document_start"
+    }
   ]
 }
