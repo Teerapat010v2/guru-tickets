@@ -7,6 +7,7 @@ import { isManager } from '../../common/rules.ts';
 import { parsePhotos } from '../photo/photo.service.ts';
 import { openTicketTx } from '../ticket/ticket.service.ts';
 import { notify, dispatchers } from '../notification/notification.service.ts';
+import { bumpRev } from '../../common/rev.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -118,6 +119,14 @@ async function fillCompany(caseId: string, said: string, quiet = false) {
   return { matched: true, customer: x.name };
 }
 
+/* เรียงคิวงานของลูกค้าคนเดียวกัน (ข้อความจาก .20 กับเรื่องจากบอทมาพร้อมกัน) กันเปิดงานซ้ำ */
+const locks = new Map<string, Promise<unknown>>();
+function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const prev = locks.get(key) ?? Promise.resolve(), run = prev.catch(() => {}).then(fn);
+  const tail = run.catch(() => {}); locks.set(key, tail); tail.then(() => { if (locks.get(key) === tail) locks.delete(key); });
+  return run;
+}
+const convKey = (uid, gid) => `${uid}|${gid ?? ''}`;
 /* หัวข้อที่บอทตั้งแบบไม่บอกปัญหา (เช่น "บอทส่งต่อให้ทีม") → ใช้ข้อความลูกค้าบรรทัดแรกแทน */
 const GENERIC_SUBJ = /บอท|ส่งต่อให้ทีม|_task$|^admin|^task$/i;
 const goodSubject = (subj, detail) => { const d = String(detail ?? '').trim().split('\n')[0]; return (!subj || GENERIC_SUBJ.test(subj)) && d.length >= 2 ? clip(d, 140) : clip(subj, 140); };
@@ -192,7 +201,11 @@ async function captureEvent(e) {
 const captureLater = (raw: Buffer) => {
   if (process.env.LINE_CAPTURE === '0') return;
   let evs: any[] = []; try { evs = JSON.parse(raw.toString()).events ?? []; } catch { return; }
-  if (evs.length) setTimeout(() => { (async () => { for (const e of evs) await captureEvent(e); })().catch(err => console.error('line capture:', (err as Error).message)); }, 20000);
+  // เก็บทันที (เรียลไทม์) · เรียงคิวต่อบทสนทนา · เสร็จแล้วเพิ่มเลขแก้ไขให้หน้าเว็บที่เปิดอยู่โหลดแชทใหม่ภายในไม่กี่วินาที
+  for (const e of evs) {
+    const src = e.source ?? {}, key = convKey(src.userId, src.groupId ?? src.roomId ?? null);
+    withLock(key, () => captureEvent(e)).then(() => bumpRev(), err => console.error('line capture:', (err as Error).message));
+  }
 };
 
 export async function botRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
@@ -237,6 +250,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       const given = (await pool.query("select id from customers c where id = $1 and to_jsonb(c)->>'deleted_at' is null", [clip(b.customerId, 40)])).rows[0]?.id ?? null;
       cs.subject = goodSubject(cs.subject, cs.detail);
       // บทสนทนาเดียวกัน (คนเดิมทักภายใน 10 นาที งานยังไม่ปิด): รวมเข้างานเดิม ไม่เปิดใบใหม่
+      const result = await withLock(convKey(lineUserId, cs.group_id), async () => {
       const rc = await recentCase(lineUserId, cs.group_id);
       if (rc) {
         await appendToCase(rc, cs.detail);
@@ -250,10 +264,12 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
         }
         const fc = cs.company_text ? await fillCompany(rc.id, cs.company_text, true) : await fillCompany(rc.id, cs.detail ?? '', true);
         const { rows: [now] } = await pool.query("select customer_id from tickets where id = $1", [rc.ticket_id]);
-        return send(res, 200, { status: 'created', caseId: rc.id, ticketId: rc.ticket_id ?? undefined, merged: true, needCompany: now?.customer_id === 'C-LINE-UNKNOWN', company: fc });
+        return { code: 200, body: { status: 'created', caseId: rc.id, ticketId: rc.ticket_id ?? undefined, merged: true, needCompany: now?.customer_id === 'C-LINE-UNKNOWN', company: fc } };
       }
       const out = await intake(cs, given);
-      return send(res, out.status === 'error' ? 400 : 200, out);
+      return { code: out.status === 'error' ? 400 : 200, body: out };
+      });
+      return send(res, result.code, result.body);
     }
     // ลูกค้าตอบว่ามาจากบริษัทไหน (บอทถามเมื่อได้ needCompany) → ใส่บริษัทในงาน
     const ca = /^\/api\/bot\/cases\/(LC-[0-9a-f]{10})\/company$/.exec(url);
