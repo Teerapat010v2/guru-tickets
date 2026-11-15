@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Guru LINE Chat Helper",
+  "version": "1.0.0",
+  "description": "เปิดแชท LINE จาก Guru Service Desk แล้วค้นหาชื่อลูกค้าให้อัตโนมัติ",
+  "content_scripts": [
+    { "matches": ["https://chat.line.biz/*"], "js": ["content.js"], "run_at": "document_idle" }
+  ]
+}

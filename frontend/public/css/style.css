@@ -2298,3 +2298,6 @@ small,.hint{line-height:1.5}
 .lt-s2+.lt-s2{border-left-color:var(--line)}
 .ls-k{border-radius:99px}
 .ai-note,.ls-warn{border-radius:12px}
+.lh-steps{margin:0 0 12px;padding-left:20px;display:flex;flex-direction:column;gap:10px}
+.lh-steps li{line-height:1.5}
+.ai-note .lnk,.hint .lnk{background:none;border:0;padding:0;font:inherit;color:var(--primary);text-decoration:underline;cursor:pointer}
