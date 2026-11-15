@@ -43,9 +43,15 @@ async function matchCompany(text: unknown): Promise<string | null> {
 
 async function openFor(c, cs, customerId, by) {
   const tid = await openTicketTx(by, { type: 'service', customerId, siteId: null, location: null, subject: cs.subject, category: cs.category, priority: cs.priority },
-    [cs.detail, cs.ai_note ? `สรุปจากเอไอ: ${cs.ai_note}` : '', `แจ้งผ่าน LINE: ${cs.display_name ?? '-'}`].filter(Boolean).join('\n\n'), cs.photos ?? [], undefined, false);
+    [cs.detail, cs.ai_note ? `สรุปจากเอไอ: ${cs.ai_note}` : '', `แจ้งผ่าน LINE: ${cs.display_name ?? '-'}`].filter(Boolean).join('\n\n'), cs.photos ?? [], undefined, !!cs.by_bot);
   // งานจาก LINE ส่วนใหญ่เป็นงานรีโมท: ตั้งเป็นรีโมทไว้ก่อน = ไม่คิดเบี้ยเลี้ยง On-site (ใช้เก็บประวัติงานที่ทำให้ลูกค้า) · แอดมินเปลี่ยนเป็นไปหน้างานได้ภายหลังถ้าต้องไป
   if (tid) await pool.query("update tickets set work_mode = 'remote' where id = $1", [tid]);
+  // บอทแก้ให้ลูกค้าแล้ว: บันทึกปัญหา + วิธีแก้ในทริกเก็ต แล้วปิดงาน (ยังนับเป็นหนึ่งครั้งที่ลูกค้าขอความช่วยเหลือ)
+  if (tid && cs.by_bot) {
+    await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, by.id, `แก้ไขโดยบอท LINE\nวิธีแก้: ${cs.solution || 'บอทตอบวิธีแก้เบื้องต้นให้ลูกค้าแล้ว'}`]);
+    await pool.query("update tickets set status = 'closed', version = version + 1 where id = $1", [tid]);
+    await pool.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,'new','closed',$2,'แก้โดยบอท LINE')", [tid, by.id]);
+  }
   return tid;
 }
 
@@ -78,7 +84,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       const b = await readJson(req, PHOTO_BODY), lineUserId = clip(b.lineUserId, 64), subject = clip(b.subject, 140);
       if (!lineUserId || subject.length < 3) return send(res, 400, { error: 'invalid_case' });
       const cs = { id: caseId(), line_user_id: lineUserId, display_name: clip(b.displayName, 80) || null, company_text: clip(b.companyText, 120) || null, subject, detail: clip(b.detail, 4000) || null,
-        group_id: clip(b.groupId, 64) || null, group_name: clip(b.groupName, 150) || null, category: CATS.includes(b.category) ? b.category : 'other', priority: PRIOS.includes(b.priority) ? b.priority : 'medium', ai_note: clip(b.aiNote, 1000) || null, photos: parsePhotos(b.photos) ?? [] };
+        group_id: clip(b.groupId, 64) || null, group_name: clip(b.groupName, 150) || null, category: CATS.includes(b.category) ? b.category : 'other', priority: PRIOS.includes(b.priority) ? b.priority : 'medium', ai_note: clip(b.aiNote, 1000) || null, by_bot: b.botSolved === true, solution: clip(b.solution, 4000) || null, photos: parsePhotos(b.photos) ?? [] };
       // ไม่ส่ง customerId มาก็ได้ — ใช้เป็น "ข้อเสนอ" ให้ทีมเห็นเท่านั้น ยังไม่เชื่อจนกว่าทีมยืนยัน
       const given = (await pool.query("select id from customers c where id = $1 and to_jsonb(c)->>'deleted_at' is null", [clip(b.customerId, 40)])).rows[0]?.id ?? null;
       const suggested = (cs.group_id || cs.group_name ? await matchCompany(cs.group_name) : null) ?? given ?? (await matchCompany(cs.company_text));
@@ -87,12 +93,12 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
         const known = knownGroup ?? (cs.group_id ? null : (await c.query("select lc.customer_id from line_contacts lc join customers x on x.id = lc.customer_id where lc.line_user_id = $1 and to_jsonb(x)->>'deleted_at' is null", [lineUserId])).rows[0]?.customer_id);
         if (known) {
           const tid = await openFor(c, cs, known, BOT);
-          await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, status, ticket_id, group_id, group_name) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'created',$11,$12,$13)",
-            [cs.id, lineUserId, cs.display_name, cs.company_text, known, subject, cs.detail, cs.category, cs.priority, cs.ai_note, tid, cs.group_id, cs.group_name]);
+          await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, status, ticket_id, group_id, group_name, by_bot, solution) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'created',$11,$12,$13,$14,$15)",
+            [cs.id, lineUserId, cs.display_name, cs.company_text, known, subject, cs.detail, cs.category, cs.priority, cs.ai_note, tid, cs.group_id, cs.group_name, cs.by_bot, cs.solution]);
           return tid ? { status: 'created', caseId: cs.id, ticketId: tid } : { status: 'error' };
         }
-        await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, photos, group_id, group_name) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
-          [cs.id, lineUserId, cs.display_name, cs.company_text, suggested, subject, cs.detail, cs.category, cs.priority, cs.ai_note, JSON.stringify(cs.photos), cs.group_id, cs.group_name]);
+        await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, photos, group_id, group_name, by_bot, solution) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)",
+          [cs.id, lineUserId, cs.display_name, cs.company_text, suggested, subject, cs.detail, cs.category, cs.priority, cs.ai_note, JSON.stringify(cs.photos), cs.group_id, cs.group_name, cs.by_bot, cs.solution]);
         await notify(c, await dispatchers(c), 'มีเรื่องจาก LINE รอยืนยันบริษัท', `${subject} · ${cs.group_name ?? cs.company_text ?? cs.display_name ?? '-'}`, null, 'linecases');
         return { status: 'pending', caseId: cs.id };
       });
