@@ -1990,7 +1990,7 @@ function renderMe() {
   ${fold('me-disp', 'ตั้งค่า', `<div class="sgroup">
     ${row('bell', 'ตั้งค่าการแจ้งเตือน', 'openPushSettings()', !('Notification' in window) ? 'เบราว์เซอร์นี้แจ้งเตือนได้เฉพาะในแอป' : Notification.permission === 'granted' ? 'เด้งเตือนบนเครื่องนี้: เปิดอยู่' : 'แตะเพื่อเปิดเด้งเตือนบนเครื่องนี้')}
     ${isManager(u) ? row('send', 'อีเมลของระบบ', 'mailStatusCheck()', 'แตะเพื่อตรวจ — ถ้าพร้อม ระบบส่งคำเชิญนัดหมายเองอัตโนมัติ') : ''}
-    ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('send', 'ตัวช่วย Outlook', 'helperSetup()', helperCached() ? 'ติดตั้งแล้ว — แตะเพื่อตรวจ/อัปเดต (รุ่น ' + HELPER_VERSION + ')' : 'แตะเพื่อตรวจ และติดตั้งให้อัตโนมัติถ้ายังไม่มี') : ''}
+    ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('tool', 'ตัวช่วย Guru (Outlook + แชท LINE)', 'toolsSetup()', toolsStatus()) : ''}
     <div class="srow static"><i>${ic('palette', 20, 1.8)}</i><span>โหมดสี</span></div>
     <div class="theme-pick" role="radiogroup" aria-label="โหมดสี">${THEMES.map(([k, l, i]) => `<button role="radio" aria-checked="${theme === k}" class="${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><span class="sw sw-${k}">${ic(i, 20, 1.8)}</span>${l}</button>`).join('')}</div>
     <div class="srow static"><i>${ic('globe', 20, 1.8)}</i><span>ภาษา</span></div>
@@ -2006,7 +2006,7 @@ function renderMe() {
   ${fold('me-disp', 'ตั้งค่า', `<div class="sgroup">
     ${row('bell', 'ตั้งค่าการแจ้งเตือน', 'openPushSettings()', !('Notification' in window) ? 'เบราว์เซอร์นี้แจ้งเตือนได้เฉพาะในแอป' : Notification.permission === 'granted' ? 'เด้งเตือนบนเครื่องนี้: เปิดอยู่' : 'แตะเพื่อเปิดเด้งเตือนบนเครื่องนี้')}
     ${isManager(u) ? row('send', 'อีเมลของระบบ', 'mailStatusCheck()', 'แตะเพื่อตรวจ — ถ้าพร้อม ระบบส่งคำเชิญนัดหมายเองอัตโนมัติ') : ''}
-    ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('send', 'ตัวช่วย Outlook', 'helperSetup()', helperCached() ? 'ติดตั้งแล้ว — แตะเพื่อตรวจ/อัปเดต (รุ่น ' + HELPER_VERSION + ')' : 'แตะเพื่อตรวจ และติดตั้งให้อัตโนมัติถ้ายังไม่มี') : ''}
+    ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('tool', 'ตัวช่วย Guru (Outlook + แชท LINE)', 'toolsSetup()', toolsStatus()) : ''}
     <div class="srow static"><i>${ic('palette', 20, 1.8)}</i><span>โหมดสี</span></div>
     <div class="theme-pick" role="radiogroup" aria-label="โหมดสี">${THEMES.map(([k, l, i]) => `<button role="radio" aria-checked="${theme === k}" class="${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><span class="sw sw-${k}">${ic(i, 20, 1.8)}</span>${l}</button>`).join('')}</div>
     <div class="srow static"><i>${ic('globe', 20, 1.8)}</i><span>ภาษา</span></div>
@@ -2182,22 +2182,12 @@ let lineChatBase = '';
 /* LINE ไม่มีลิงก์เข้าห้องแชทด้วยรหัสผู้ใช้ (ห้องแชทใช้รหัสภายในของ LINE) → เปิดหน้าแชทของบัญชี OA แล้วคัดลอกชื่อลูกค้าไว้ให้วางค้นหา */
 /* ตัวช่วย "Guru LINE Chat Helper" (ส่วนขยายเบราว์เซอร์) อ่าน #guru_q=ชื่อ แล้วพิมพ์ค้นหาในหน้าแชท LINE ให้เอง */
 const lineChatUrl = (q = '') => (lineChatBase || 'https://chat.line.biz/') + (q ? `#guru_q=${encodeURIComponent(q)}` : '');
-function openLineHelper() {
-  openModal(`<div class="mh"><h3>ตัวช่วยค้นหาแชท LINE อัตโนมัติ</h3>${xbtn()}</div>
-    <p class="hint" style="margin:0 0 12px">ติดตั้งครั้งเดียวต่อเครื่อง (Edge หรือ Chrome บนคอมพิวเตอร์) แล้วปุ่ม "เปิดแชท LINE" จะพิมพ์ชื่อลูกค้าในช่องค้นหาของหน้าแชท LINE ให้เอง</p>
-    <ol class="lh-steps">
-      <li><a class="btn primary sm" href="/line-helper/guru-line-helper.zip" download>${ic('download', 16, 2)}ดาวน์โหลดตัวช่วย</a> แล้วแตกไฟล์ zip (คลิกขวา → แตกไฟล์ทั้งหมด)</li>
-      <li>เปิด <b>edge://extensions</b> (Chrome: <b>chrome://extensions</b>) ในแถบที่อยู่</li>
-      <li>เปิดสวิตช์ <b>โหมดนักพัฒนา (Developer mode)</b></li>
-      <li>กด <b>โหลดแบบคลายแพ็ก (Load unpacked)</b> แล้วเลือกโฟลเดอร์ <b>guru-line-helper</b></li>
-      <li>กลับมากด "เปิดแชท LINE" ในงาน ระบบจะค้นหาชื่อให้เอง</li>
-    </ol>
-    <p class="hint">ตัวช่วยทำงานเฉพาะหน้า chat.line.biz และไม่ส่งข้อมูลไปที่อื่น · ใช้บนมือถือไม่ได้</p>
-    <div class="row end"><button class="btn" onclick="closeModal()">ปิด</button></div>`);
-}
+function openLineHelper() { closeModal(); toolsSetup(); }
 function openLineChat(name) {
   try { navigator.clipboard?.writeText(name); } catch { /* เบราว์เซอร์ไม่ให้คัดลอก */ }
-  if (name) toast(`คัดลอกชื่อ "${name}" แล้ว — ถ้าติดตั้งตัวช่วยไว้ ระบบจะค้นหาให้เอง`);
+  if (!name) return;
+  if (lineHelperOn()) toast(`กำลังค้นหา "${name}" ในหน้าแชท LINE…`);
+  else toast(`คัดลอกชื่อ "${name}" แล้ว — ติดตั้ง "ตัวช่วย Guru" (หน้า ฉัน) เพื่อให้ค้นหาให้เองทันที`, 6000);
 }
 function lineCard(tk) {
   const l = tk.line; if (!l || !isStaff(currentUser)) return '';
@@ -3227,6 +3217,50 @@ async function helperSetup() {
   let v = null; try { v = await helperCheck(); } catch { /* ออฟไลน์ */ }
   if (v != null && v >= HELPER_VERSION) return toast(`ตัวช่วย Outlook ติดตั้งแล้ว (รุ่น ${v}) ใช้งานได้`, 4000);
   installHelper();
+}
+/* ตัวช่วย Guru ไฟล์เดียว: ตรวจก่อนว่าเครื่องนี้มีตัวช่วยอะไรแล้ว → ดาวน์โหลดตัวติดตั้งไฟล์เดียวที่ติดตั้งเฉพาะส่วนที่ยังขาด (รันซ้ำได้)
+   · ตัวช่วย Outlook: ติดตั้งเองทั้งหมด (HKCU ไม่ต้องใช้สิทธิ์ผู้ดูแล) · ตัวช่วยแชท LINE (ส่วนขยายเบราว์เซอร์): ตัวติดตั้งวางไฟล์ เปิดหน้าส่วนขยาย และคัดลอกที่อยู่โฟลเดอร์ไว้ให้
+     เบราว์เซอร์ไม่ยอมให้โปรแกรมติดตั้งส่วนขยายนอกสโตร์เองบนเครื่องที่ไม่ได้อยู่ในโดเมน จึงต้องกด "โหลดแบบคลายแพ็ก" เองหนึ่งครั้ง */
+const lineHelperOn = () => !!document.documentElement.dataset.guruLineHelper;
+const toolsStatus = () => { const o = helperCached(), l = lineHelperOn(); return o && l ? 'ติดตั้งครบแล้ว — แตะเพื่อตรวจ/อัปเดต' : `ยังขาด: ${[!o && 'Outlook', !l && 'แชท LINE'].filter(Boolean).join(', ')} — แตะเพื่อติดตั้ง (ไฟล์เดียว)`; };
+async function toolsSetup() {
+  if (EMBEDDED) return toast('เบราว์เซอร์นี้ (แอป Claude) ติดตั้งตัวช่วยไม่ได้ — เปิด Guru ใน Edge หรือ Chrome', 6000);
+  if (!/Windows/.test(navigator.userAgent) || isPhone()) return toast('ตัวช่วย Guru ใช้กับคอมพิวเตอร์ Windows (Edge / Chrome) เท่านั้น', 5000);
+  toast('กำลังตรวจตัวช่วยบนเครื่องนี้…', 4000);
+  let v = null; try { v = await helperCheck(); } catch { /* ออฟไลน์ */ }
+  const needO = !(v != null && v >= HELPER_VERSION), needL = !lineHelperOn();
+  if (!needO && !needL) return toast(`ตัวช่วย Guru ติดตั้งครบแล้ว (Outlook รุ่น ${v} · แชท LINE)`, 4000);
+  try {
+    const get = u => fetch(u, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(u); return r; });
+    const chunk = async u => b64(new Uint8Array(await (await get(u)).arrayBuffer())).match(/.{1,3000}/g).map(c => `set "B=%B%${c}"`).join('\r\n');
+    const write = (dst, chunks) => `set "B="\r\n${chunks}\r\npowershell -NoProfile -ExecutionPolicy Bypass -Command "[IO.File]::WriteAllBytes('${dst}', [Convert]::FromBase64String($env:B))"`;
+    const parts = ['@echo off', 'rem Guru IT helpers: installs only what this PC is missing (no admin rights needed). Safe to run again.', 'set "D=%LOCALAPPDATA%\\GuruITSM"', 'mkdir "%D%" 2>nul'];
+    let t = null;
+    if (needO) {
+      t = (await api('/helper/nonce')).t;
+      const tpl = (await (await get('outlook-helper/install.template.cmd')).text()).split(/\r?\n/).filter(l => l && !/^@echo off|^echo Guru Outlook|^timeout|^set "D=|^mkdir "%D%"/.test(l)).join('\r\n');
+      const ping = `powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "%D%\\outlook.ps1" "guru-outlook://ping?cb=${encodeURIComponent(helperAck())}&t=${t}"`;
+      parts.push('echo [1] Installing the Outlook helper...', tpl.replace('__CHUNKS__', await chunk('outlook-helper/outlook.ps1')).replace('__PING__', ping));
+    }
+    if (needL) {
+      parts.push('echo [2] Preparing the LINE chat helper...', 'set "L=%D%\\line-helper"', 'mkdir "%L%" 2>nul');
+      for (const f of ['manifest.json', 'content.js', 'mark.js']) parts.push(write(`%L%\\${f}`, await chunk(`line-helper/${f}`)));
+      parts.push('<nul set /p="%L%" | clip', 'start "" msedge "edge://extensions" 2>nul || start "" chrome "chrome://extensions"',
+        'echo.', 'echo LINE chat helper: in the Extensions page turn on "Developer mode", click "Load unpacked"', 'echo and paste this folder (already copied - press Ctrl+V):  %L%', 'echo Then go back to the Guru web page and press F5.');
+    }
+    parts.push('echo.', 'echo Done. You can close this window.', 'pause >nul');
+    saveBlob(new Blob([parts.join('\r\n') + '\r\n'], { type: 'application/octet-stream' }), 'install-guru-tools.cmd');
+    openModal(`<div class="mh"><h3>ติดตั้งตัวช่วย Guru</h3>${xbtn()}</div>
+      <p class="hint">ดาวน์โหลดไฟล์ <b>install-guru-tools.cmd</b> แล้ว — เปิดไฟล์นั้นหนึ่งครั้ง (ถ้า Windows ถาม ให้กด "เรียกใช้" / "More info → Run anyway")</p>
+      ${needO ? `<p class="hint" id="tsO" role="status">ตัวช่วย Outlook: กำลังรอการติดตั้ง…</p>` : '<p class="hint">ตัวช่วย Outlook: ติดตั้งแล้ว ✓</p>'}
+      ${needL ? `<div class="tsL"><b>ตัวช่วยแชท LINE (ทำเองครั้งเดียว ประมาณ 30 วินาที)</b><ol class="lh-steps">
+        <li>ตัวติดตั้งจะเปิดหน้า <b>ส่วนขยาย (Extensions)</b> ของ Edge ให้เอง</li>
+        <li>เปิดสวิตช์ <b>โหมดนักพัฒนา (Developer mode)</b></li>
+        <li>กด <b>โหลดแบบคลายแพ็ก (Load unpacked)</b> แล้วกด <b>Ctrl+V</b> ในช่องที่อยู่โฟลเดอร์ (ตัวติดตั้งคัดลอกไว้ให้แล้ว) → เลือกโฟลเดอร์</li>
+        <li>กลับมาหน้านี้แล้วกด <button class="btn sm" onclick="location.reload()">${ic('undo', 14, 2)}รีเฟรช</button> ระบบจะตรวจอีกครั้ง</li></ol></div>` : '<p class="hint">ตัวช่วยแชท LINE: ติดตั้งแล้ว ✓</p>'}
+      <div class="row end"><button class="btn" onclick="closeModal()">ปิด</button></div>`);
+    if (t != null) { const ov = await helperWait(t, 180000, 1500); if ($('tsO')) $('tsO').textContent = ov == null ? 'ตัวช่วย Outlook: ยังไม่พบการติดตั้ง — เปิดไฟล์ที่ดาวน์โหลดแล้วลองใหม่' : `ตัวช่วย Outlook: ติดตั้งแล้ว ✓ (รุ่น ${ov})`; if (ov != null) store.set(helperKey(), ov); }
+  } catch { toast('ดาวน์โหลดตัวติดตั้งไม่สำเร็จ ลองใหม่อีกครั้ง'); }
 }
 function useOutlookWeb(id) { const l = modalLock; modalLock = false; closeModal(); modalLock = l; sendConfirmMail(id, true); }
 const SUPPORT_CC = 'Support@guru-itsolution.com';   // ทุกเมลใบรายงานส่งสำเนาให้ฝ่ายสนับสนุน
