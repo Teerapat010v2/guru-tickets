@@ -166,8 +166,16 @@ setTimeout(() => {
 
 /* เรียงคิวงานของลูกค้าคนเดียวกัน (ข้อความจาก .20 กับเรื่องจากบอทมาพร้อมกัน) กันเปิดงานซ้ำ */
 const locks = new Map<string, Promise<unknown>>();
+/* ล็อกในฐานข้อมูล (pg_advisory_lock) ด้วย: กันได้แม้มีหลายโปรเซส/เซิร์ฟเวอร์รีสตาร์ทระหว่างทาง */
+async function dbLocked<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const c = await pool.connect();
+  try {
+    await c.query('select pg_advisory_lock(hashtext($1))', [`line:${key}`]);
+    try { return await fn(); } finally { await c.query('select pg_advisory_unlock(hashtext($1))', [`line:${key}`]).catch(() => {}); }
+  } finally { c.release(); }
+}
 function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
-  const prev = locks.get(key) ?? Promise.resolve(), run = prev.catch(() => {}).then(fn);
+  const prev = locks.get(key) ?? Promise.resolve(), run = prev.catch(() => {}).then(() => dbLocked(key, fn));
   const tail = run.catch(() => {}); locks.set(key, tail); tail.then(() => { if (locks.get(key) === tail) locks.delete(key); });
   return run;
 }
@@ -456,3 +464,6 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
   }
   return false;
 }
+
+// สำหรับชุดทดสอบเท่านั้น (ไม่เปลี่ยนการทำงาน)
+export const __test = { captureEvent, intake, matchCompany, recentCase, fillCompany, aiTitle, goodSubject, withLock, convKey };
