@@ -2123,3 +2123,54 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .ai-note{display:flex;gap:10px;align-items:flex-start;background:var(--card-2);border-radius:12px;padding:12px 14px;color:var(--text-2);font-size:.875rem}
 .ai-note svg{flex:none;margin-top:2px}
 .ai-p .row.end{align-items:center;gap:12px}
+/* ทริกเก็ต LINE: แต่งสถิติ แท็บ และสรุปรายเดือน */
+.lt-tabs .ttabs button{display:inline-flex;align-items:center;gap:6px}
+.lt-tabs .ttabs button svg{opacity:.8}
+.lt-stats{gap:12px}
+.lt-st{display:flex;align-items:center;gap:14px;padding:16px 18px;border-left:4px solid var(--acc,var(--primary));grid-template-columns:none;grid-template-areas:none;transition:transform .15s,box-shadow .15s;--acc:var(--primary)}
+.lt-st:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.lt-st i{width:46px;height:46px;border-radius:14px;flex:none}
+.lt-st>div{display:flex;flex-direction:column;min-width:0}
+.lt-st b{font-size:1.9rem;line-height:1.05;justify-self:auto}
+.lt-st small{margin-top:2px;font-size:.85rem}
+.lt-st.g{--acc:var(--ok)}.lt-st.o{--acc:var(--warn)}.lt-st.r{--acc:var(--danger)}.lt-st.n{--acc:var(--line)}
+.ls-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;margin-bottom:12px}
+.ls-arrow{width:38px;height:38px;border-radius:10px;border:0;background:var(--card-2);color:var(--text);display:grid;place-items:center;cursor:pointer}
+.ls-arrow:hover:not(:disabled){background:var(--primary-s);color:var(--primary)}
+.ls-arrow:disabled{opacity:.35;cursor:default}
+.ls-mo{display:flex;align-items:center;gap:8px;color:var(--primary)}
+.ls-mo b{color:var(--text);font-size:1.05rem}
+.ls-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.ls-k{display:flex;align-items:center;gap:8px;background:var(--card-2);border-radius:12px;padding:10px 12px;min-width:0;color:var(--c)}
+.ls-k b{font-size:1.25rem;color:var(--text)}
+.ls-k span{color:var(--text-2);font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ls-k.b{--c:var(--primary)}.ls-k.v{--c:#7a5af8}.ls-k.g{--c:var(--ok)}.ls-k.o{--c:var(--warn)}
+.ls-warn{display:flex;align-items:center;gap:8px;background:var(--warn-s);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:.875rem;margin-bottom:12px}
+.ls-list{display:flex;flex-direction:column;gap:8px}
+.ls-row{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.ls-row:hover{border-color:var(--primary);box-shadow:0 4px 14px -6px rgba(6,104,211,.35)}
+.ls-row>svg{flex:none;color:var(--text-3)}
+.ls-rank{flex:none;width:22px;text-align:center;font-weight:700;color:var(--text-3)}
+.ls-av{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:hsl(var(--h) 60% 42%);background:hsl(var(--h) 70% 94%)}
+:root[data-theme=dark] .ls-av{color:hsl(var(--h) 70% 70%);background:hsl(var(--h) 40% 20%)}
+.ls-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ls-m b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ls-sub{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--text-2);font-size:.82rem}
+.ls-sub span{display:inline-flex;align-items:center;gap:4px}
+.ls-bar{height:6px;border-radius:99px;background:var(--card-2);overflow:hidden;max-width:420px}
+.ls-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary),#38a1ff)}
+.ls-n{flex:none;display:flex;flex-direction:column;align-items:center;min-width:54px;background:var(--primary-s);color:var(--primary);border-radius:12px;padding:6px 10px}
+.ls-n b{font-size:1.35rem;line-height:1.1}
+.ls-n small{font-size:.72rem}
+@media (max-width:640px){.ls-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ls-rank{display:none}.ls-row{gap:10px;padding:12px}.ls-row>svg{display:none}}
+/* สีเขียว/ส้มของหน้า ทริกเก็ต LINE (ธีมหลักใช้ --ok/--warn เป็นน้ำเงิน/แดง จึงกำหนดเฉพาะที่นี่) */
+.lt-stats,.ls-kpis,.lt-list,.ls-list,.ai-p,.sheet-inner{--lg:#14804a;--lgs:#e4f5ec;--lo:#b45309;--los:#fdf0dd}
+:root[data-theme=dark] :is(.lt-stats,.ls-kpis,.lt-list,.ls-list,.ai-p,.sheet-inner){--lg:#4cc98a;--lgs:rgba(76,201,138,.14);--lo:#f0b057;--los:rgba(240,176,87,.14)}
+.lt-st.g{--acc:var(--lg)}.lt-st.g i{background:var(--lgs);color:var(--lg)}
+.lt-st.o{--acc:var(--lo)}.lt-st.o i{background:var(--los);color:var(--lo)}
+.ls-k.g{--c:var(--lg)}.ls-k.o{--c:var(--lo)}
+.lt-tag.bot{background:var(--lgs);color:var(--lg)}.lt-tag.team{background:var(--los);color:var(--lo)}
+.lt-sol{background:var(--lgs);color:var(--lg)}
+.ai-dot.on{background:var(--lg);box-shadow:0 0 0 4px var(--lgs)}.ai-sw.on{background:var(--lg)}.ai-rec{color:var(--lg);background:var(--lgs)}
+.lt-st{background:var(--card)}
+.ls-k{background:var(--card);border:1px solid var(--line)}
