@@ -133,6 +133,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       return send(res, 200, { ...(await botSettings()), lastAt: last?.at ?? null, today: last?.day ?? 0 });
     }
     if (req.method === 'PUT' || req.method === 'POST') {
+      if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });   // เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ
       const b = await readJson(req);
       if (!MODES.includes(b.mode)) return send(res, 400, { error: 'invalid_mode' });
       const enabled = b.enabled !== false, greet = clip(b.greetText, 500) || null;

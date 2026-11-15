@@ -316,7 +316,7 @@ function tabsFor(u) {
   if (u.role === 'customer') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งานของฉัน', icon: 'list' }, me];
   const projectsTab = { id: 'projects', label: 'โปรเจกต์', icon: 'folder' };
   if (u.role === 'technician') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'mission', label: 'ภารกิจ', icon: 'pin' }, projectsTab, me];
-  return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'LINE', icon: 'chat' }, projectsTab, { id: 'team', label: 'ทีมช่าง', icon: 'team' }, me];
+  return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'ทริกเก็ต', icon: 'chat' }, projectsTab, { id: 'team', label: 'ทีมช่าง', icon: 'team' }, me];
 }
 /* หน้าที่เข้าถึงได้แต่ไม่อยู่ในเมนูหลัก (เปิดจากทางลัดหน้าหลัก / หน้า "ฉัน") */
 function screensFor(u) {
@@ -1800,11 +1800,11 @@ function renderLine() {
     : lineView === 'new' ? (lineCases.length ? lcCardsHtml() : empty('ไม่มีเรื่องรอยืนยัน — เมื่อบอทส่งเรื่องจากลูกค้าใหม่ จะขึ้นที่นี่', 'check'))
     : lineView === 'active' ? (act.length ? list(act.slice().sort((a, b) => Number(b.status === 'new') - Number(a.status === 'new') || byPriority(a, b)), { quick: true }) : empty('ไม่มีงานค้างจาก LINE', 'check'))
     : lineView === 'sum' ? lineSumHtml()
-    : lineView === 'ai' ? aiPanelHtml()
+    : lineView === 'ai' && currentUser.role === 'admin' ? aiPanelHtml()
     : (Object.keys(cos).length ? `<div class="card">${Object.values(cos).sort((a: any, b: any) => b.last - a.last).map((g: any) => `<button class="trow" onclick="openLineCo('${g.id}')"><div class="tr-m"><b>${esc(custName(g.id))}</b><small>${g.n} งาน · เสร็จแล้ว ${g.done}${g.last ? ' · ล่าสุด ' + esc(fmtD(new Date(g.last))) : ''}</small></div>${ic('doc', 18, 2)}</button>`).join('')}</div>` : empty('ยังไม่มีงานจาก LINE', 'inbox'));
   return pageHead('ทริกเก็ตจาก LINE', 'ทุกเรื่องที่ลูกค้าแจ้งผ่านบอท · ใครแจ้ง จากบริษัทไหน แก้อย่างไร')
     + lineStatsHtml()
-    + `<div class="tbar">${textTabs([['all', 'ทั้งหมด', null], ['new', 'รอยืนยัน', lineCases.length], ['active', 'งานค้าง', act.length], ['sum', 'สรุปรายเดือน', null], ['ai', 'ตั้งค่าเอไอ', null], ['hist', 'ประวัติ / รายงาน', null]], lineView, 'setLineView')}</div>`
+    + `<div class="tbar">${textTabs([['all', 'ทั้งหมด', null], ['new', 'รอยืนยัน', lineCases.length], ['active', 'งานค้าง', act.length], ['sum', 'สรุปรายเดือน', null], ...(currentUser.role === 'admin' ? [['ai', 'ตั้งค่าเอไอ', null]] : []), ['hist', 'ประวัติ / รายงาน', null]], lineView, 'setLineView')}</div>`
     + (lineView === 'active' && unas ? `<p class="hint lc-hint">${unas} งานยังไม่มอบหมาย — เปิดงานแล้วกดมอบหมายช่าง</p>` : '') + body;
 }
 const lineStatsHtml = () => {
