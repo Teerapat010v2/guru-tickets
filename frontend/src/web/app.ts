@@ -1770,23 +1770,39 @@ const lcCardsHtml = () => { const opts = Object.values<any>(customers).sort((a, 
 async function openLineCases() { lineView = 'new'; goTab('line'); }
 
 /* ---------- แท็บ LINE (หัวหน้าทีม/ผู้ดูแล): งานที่บอท LINE ส่งเข้ามา — รอยืนยัน · งานค้าง · ประวัติและรายงานรายบริษัท (พิมพ์/ส่งอีเมลลูกค้า) · ไม่มีเรื่องเงิน (ส่วนใหญ่เป็นงานรีโมท) ---------- */
-let lineView = 'new', lineCo = '', lineYm = '';
+let lineView = 'all', lineFilter = 'all', lineCo = '', lineYm = '';
 const lineTickets = () => tickets.filter(t => t.line);
 const lineBadge = () => lineCases.length + lineTickets().filter(t => t.status === 'new').length;
 const setLineView = k => { lineView = k; renderAll(); };
+const setLineFilter = k => { lineFilter = k; renderAll(); };
 const lineJobs = (cid, ym) => lineTickets().filter(t => t.customer === cid && t.report && ymOf(t.report.at) === ym).sort((a, b) => +new Date(a.report.at) - +new Date(b.report.at));
 function renderLine() {
   lcLoad();
   const lt = lineTickets(), act = lt.filter(isOpen), unas = act.filter(t => t.status === 'new').length;
   const cos: Record<string, any> = {}; lt.forEach(t => { const g = cos[t.customer] ||= { id: t.customer, n: 0, done: 0, last: 0 }; g.n++; if (t.report) { g.done++; g.last = Math.max(g.last, +new Date(t.report.at)); } });
-  const body = lineView === 'new' ? (lineCases.length ? lcCardsHtml() : empty('ไม่มีเรื่องรอยืนยัน — เมื่อบอทส่งเรื่องจากลูกค้าใหม่ จะขึ้นที่นี่', 'check'))
+  const all = lt.filter(t => lineFilter === 'all' || (lineFilter === 'bot') === !!t.line.byBot).sort((a, b) => +new Date(b.history[0].at) - +new Date(a.history[0].at));
+  const chips = `<div class="lt-chips">${[['all', 'ทั้งหมด', lt.length], ['bot', 'บอทแก้ให้', lt.filter(t => t.line.byBot).length], ['team', 'ทีมดูแล', lt.filter(t => !t.line.byBot).length]].map(([k, l, n]) => `<button class="${lineFilter === k ? 'on' : ''}" onclick="setLineFilter('${k}')">${l} <small>${n}</small></button>`).join('')}</div>`;
+  const body = lineView === 'all' ? chips + (all.length ? `<div class="lt-list">${all.slice(0, 60).map(ltCard).join('')}</div>${all.length > 60 ? '<p class="hint">แสดง 60 งานล่าสุด · ดูย้อนหลังที่แท็บ "สรุปรายเดือน"</p>' : ''}` : empty('ยังไม่มีงานจาก LINE', 'inbox'))
+    : lineView === 'new' ? (lineCases.length ? lcCardsHtml() : empty('ไม่มีเรื่องรอยืนยัน — เมื่อบอทส่งเรื่องจากลูกค้าใหม่ จะขึ้นที่นี่', 'check'))
     : lineView === 'active' ? (act.length ? list(act.slice().sort((a, b) => Number(b.status === 'new') - Number(a.status === 'new') || byPriority(a, b)), { quick: true }) : empty('ไม่มีงานค้างจาก LINE', 'check'))
     : lineView === 'sum' ? lineSumHtml()
     : (Object.keys(cos).length ? `<div class="card">${Object.values(cos).sort((a: any, b: any) => b.last - a.last).map((g: any) => `<button class="trow" onclick="openLineCo('${g.id}')"><div class="tr-m"><b>${esc(custName(g.id))}</b><small>${g.n} งาน · เสร็จแล้ว ${g.done}${g.last ? ' · ล่าสุด ' + esc(fmtD(new Date(g.last))) : ''}</small></div>${ic('doc', 18, 2)}</button>`).join('')}</div>` : empty('ยังไม่มีงานจาก LINE', 'inbox'));
-  return pageHead('งานจาก LINE', 'ลูกค้าแจ้งผ่านบอท · เก็บประวัติงานรายบริษัท')
-    + `<div class="tbar">${textTabs([['new', 'รอยืนยัน', lineCases.length], ['active', 'งานค้าง', act.length], ['sum', 'สรุปรายเดือน', null], ['hist', 'ประวัติ / รายงาน', null]], lineView, 'setLineView')}</div>`
+  return pageHead('ทริกเก็ตจาก LINE', 'ทุกเรื่องที่ลูกค้าแจ้งผ่านบอท · ใครแจ้ง จากบริษัทไหน แก้อย่างไร')
+    + lineStatsHtml()
+    + `<div class="tbar">${textTabs([['all', 'ทั้งหมด', null], ['new', 'รอยืนยัน', lineCases.length], ['active', 'งานค้าง', act.length], ['sum', 'สรุปรายเดือน', null], ['hist', 'ประวัติ / รายงาน', null]], lineView, 'setLineView')}</div>`
     + (lineView === 'active' && unas ? `<p class="hint lc-hint">${unas} งานยังไม่มอบหมาย — เปิดงานแล้วกดมอบหมายช่าง</p>` : '') + body;
 }
+const lineStatsHtml = () => {
+  const ym = curYm(), lt = lineTickets(), mo = lt.filter(t => ymOf(t.history[0].at) === ym), bot = mo.filter(t => t.line.byBot).length;
+  const tile = (n, l, c, i) => `<div class="lt-st ${c}"><i>${ic(i, 18, 2)}</i><b>${n}</b><small>${l}</small></div>`;
+  return `<div class="lt-stats">${tile(mo.length, 'เดือนนี้ทั้งหมด', 'b', 'chat')}${tile(bot, 'บอทแก้ให้', 'g', 'check')}${tile(mo.length - bot, 'ทีมดูแล', 'o', 'user')}${tile(lineCases.length, 'รอยืนยันบริษัท', lineCases.length ? 'r' : 'n', 'clock')}</div>`;
+};
+const ltCard = t => { const l = t.line, who = l.name || 'ลูกค้า LINE', snip = l.solution ? String(l.solution).split('\n').filter(Boolean).slice(0, 2).join(' · ') : '';
+  return `<button class="lt-c" onclick="openTicket('${t.id}')"><div class="lt-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</div><div class="lt-m">
+    <div class="lt-top"><b>${esc(t.subject)}</b><span class="pill p-${t.status}">${STATUS_LABEL[t.status]}</span></div>
+    <div class="lt-s">${ic('user', 13, 2)}${esc(who)}<span>·</span>${ic('building', 13, 2)}${esc(custName(t.customer))}${l.group ? `<span>·</span>กลุ่ม ${esc(l.group)}` : ''}</div>
+    ${snip ? `<div class="lt-sol">${ic('check', 13, 2.2)}${esc(snip)}</div>` : l.msg ? `<div class="lt-msg">${esc(String(l.msg).split('\n')[0].slice(0, 120))}</div>` : ''}
+    <div class="lt-f"><span class="lt-tag ${l.byBot ? 'bot' : 'team'}">${l.byBot ? 'บอทแก้ให้' : 'ทีมดูแล'}</span><span>${esc(fmt(new Date(t.history[0].at)))}</span><span class="mono">${t.id}</span></div></div></button>`; };
 let lineSumYm = '';
 const lineSumGo = d => { const [y, m] = (lineSumYm || curYm()).split('-').map(Number), n = new Date(y, m - 1 + d, 1).toLocaleDateString('sv').slice(0, 7); lineSumYm = n > curYm() ? curYm() : n; renderAll(); };
 function lineSumHtml() {
