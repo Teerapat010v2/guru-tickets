@@ -2222,3 +2222,7 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .ls-list{max-width:760px}
 .ls-bar{max-width:260px}
 .lt-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),480px))}
+/* เมนูซ้าย: ทุกเมนูตัวหนาเท่ากัน (ไม่ใช่แค่เมนูที่เลือก) */
+.tab,.tab.on{font-weight:600}
+.tab{color:var(--text)}
+.tab.on{color:var(--primary)}
