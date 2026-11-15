@@ -2229,3 +2229,5 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 /* แท็บหน้า ทริกเก็ต LINE: ตัวเลขไม่มีพื้นหลัง (เหมือนแท็บหน้าอื่น) */
 .lt-tabs .ttabs sup,.lt-tabs .ttabs button.on sup{background:none;padding:0;margin-left:1px;font-size:.72rem;font-weight:600;vertical-align:super;color:var(--text-3)}
 .lt-tabs .ttabs button.on sup{color:var(--primary)}
+.chk{display:flex;gap:8px;align-items:flex-start;margin:8px 0 2px;font-size:.9rem;cursor:pointer}
+.chk input{margin-top:3px;width:16px;height:16px;flex:none}
