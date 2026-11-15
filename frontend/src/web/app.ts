@@ -2204,7 +2204,8 @@ function openLineChat(ev, name, url) {
   let shown = false;
   try {
     if ('Notification' in window && Notification.permission === 'granted') {
-      navigator.serviceWorker?.getRegistration().then(r => r ? r.showNotification(title, { body, tag: 'guru-line-copy', silent: true }) : new Notification(title, { body, tag: 'guru-line-copy', silent: true })).catch(() => new Notification(title, { body }));
+      const plain = () => { new Notification(title, { body, tag: 'guru-line-copy', silent: true }); };
+      navigator.serviceWorker?.getRegistration().then(r => { if (r) r.showNotification(title, { body, tag: 'guru-line-copy', silent: true }); else plain(); }).catch(plain);
       shown = true;
     }
   } catch { /* เบราว์เซอร์ไม่รองรับ */ }
