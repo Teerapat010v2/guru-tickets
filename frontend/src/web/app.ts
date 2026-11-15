@@ -2192,12 +2192,16 @@ function copyNow(text) {
   let ok = false; try { ok = document.execCommand('copy'); } catch { /* เบราว์เซอร์ไม่รองรับ */ }
   t.remove(); return ok;
 }
+/* กดเปิดแชท: คัดลอกชื่อทันที แล้วแจ้งให้เห็นชัด ๆ ในหน้านี้ก่อน (ข้อความแจ้งเล็ก ๆ จะไม่เห็นเพราะสายตาไปอยู่ที่แท็บ LINE) → กดปุ่มเพื่อเปิดหน้าแชท */
 function openLineChat(ev, name, url) {
   ev?.preventDefault();
-  const ok = name ? copyNow(name) : false;
-  if (name && !ok) navigator.clipboard?.writeText(name).catch(() => {});   // สำรอง (ยังโฟกัสอยู่ เพราะยังไม่เปิดแท็บใหม่)
-  window.open(url, '_blank', 'noopener');
-  if (name) toast(ok ? `คัดลอกชื่อ "${name}" แล้ว — วาง (Ctrl+V) ในช่องค้นหาของหน้าแชท LINE` : `ชื่อลูกค้า: ${name} — พิมพ์ในช่องค้นหาของหน้าแชท LINE`, 8000);
+  if (!name) { window.open(url, '_blank', 'noopener'); return false; }
+  const ok = copyNow(name);
+  if (!ok) navigator.clipboard?.writeText(name).catch(() => {});
+  openModal(`<div class="mh"><h3>${ok ? 'คัดลอกชื่อแล้ว' : 'ชื่อลูกค้า'}</h3>${xbtn()}</div>
+    <div class="cp-ok">${ic(ok ? 'check' : 'info', 28, 2.4)}<div><b data-notr>${esc(name)}</b><span>${ok ? 'อยู่ในคลิปบอร์ดแล้ว' : 'คัดลอกอัตโนมัติไม่ได้ — พิมพ์ชื่อนี้เอง'}</span></div></div>
+    <ol class="lh-steps"><li>กด <b>เปิดหน้าแชท LINE</b> ด้านล่าง</li><li>คลิกช่อง <b>ค้นหา</b> แล้วกด <b>Ctrl+V</b> วางชื่อได้เลย</li><li>เลือกห้องของลูกค้าคนนี้</li></ol>
+    <div class="row end"><button class="btn" onclick="closeModal()">ปิด</button><a class="btn primary lc2-chat" href="${esc(url)}" target="_blank" rel="noopener" onclick="closeModal()">${ic('chat', 16, 2)}เปิดหน้าแชท LINE</a></div>`);
   return false;
 }
 function lineCard(tk) {
