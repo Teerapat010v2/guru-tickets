@@ -774,6 +774,47 @@ RULES.unshift(
   [/(\d[\d,.]*) ?กม\./g, '$1 km'], [/(\d[\d,.]*) ?บาท/g, '$1 THB'],
 );
 
+/* หน้า ทริกเก็ต LINE / แผงควบคุมเอไอ / รับงาน LINE */
+Object.assign(EN, {
+  'ทริกเก็ต': 'Tickets', 'ทริกเก็ตจาก LINE': 'LINE tickets', 'ทุกเรื่องที่ลูกค้าแจ้งผ่านบอท · ใครแจ้ง จากบริษัทไหน แก้อย่างไร': 'Every request customers send through the bot · who, which company, how it was solved',
+  'เดือนนี้ทั้งหมด': 'This month', 'บอทแก้ให้': 'Solved by bot', 'ทีมดูแล': 'Handled by team', 'รอยืนยันบริษัท': 'Company to confirm',
+  'งานค้าง': 'Open', 'สรุปรายเดือน': 'Monthly summary', 'ตั้งค่าเอไอ': 'AI settings', 'ประวัติ / รายงาน': 'History / reports',
+  'รับงานนี้': 'Take this job', 'ลูกค้า LINE': 'LINE customer', 'ครั้งที่ขอความช่วยเหลือ': 'requests', 'ยังค้าง': 'open', 'ครั้ง': 'times',
+  'เดือนนี้ยังไม่มีเรื่องจาก LINE': 'No LINE requests this month', 'ยังไม่มีงานจาก LINE': 'No LINE jobs yet', 'ไม่มีงานค้างจาก LINE': 'No open LINE jobs',
+  'ไม่มีเรื่องรอยืนยัน — เมื่อบอทส่งเรื่องจากลูกค้าใหม่ จะขึ้นที่นี่': 'Nothing to confirm — requests from new customers appear here',
+  'เอไอ LINE กำลังทำงาน': 'LINE AI is on', 'เอไอ LINE ปิดอยู่': 'LINE AI is off', 'ยังไม่มีเรื่องเข้ามา': 'No requests yet', 'โหมดการตอบลูกค้า': 'How the AI replies to customers',
+  'เก็บข้อมูลอย่างเดียว': 'Collect only', 'ดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทริกเก็ต ไม่ตอบลูกค้าเลย': 'Turns the sender, company and message into a ticket. Never replies to the customer',
+  'ตอบแค่ทักทาย / รับเรื่อง': 'Greeting / acknowledge only', 'ตอบสั้น ๆ ว่า "รับเรื่องแล้ว ทีมงานจะติดต่อกลับ" ไม่ให้คำแนะนำ': 'Replies briefly "We got your request, our team will contact you". No advice',
+  'ตอบปกติ': 'Normal replies', 'ตอบคำถามทั่วไปได้ แต่ไม่แก้ปัญหาเอง ทุกเรื่องส่งให้ทีม': 'Answers general questions but does not solve problems. Everything goes to the team',
+  'จัดการได้ทุกอย่าง': 'Full control', 'แก้ปัญหาเบื้องต้นตามคู่มือ และปิดเรื่องเองได้ (บันทึกวิธีแก้ในทริกเก็ต)': 'Solves basic problems from the playbook and can close them (the fix is saved in the ticket)',
+  'แนะนำตอนนี้': 'Recommended now', 'ข้อความตอบรับ': 'Acknowledgement message', 'รับเรื่องแล้วครับ ทีมงานจะติดต่อกลับโดยเร็ว': 'We got your request. Our team will contact you shortly',
+  'ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทริกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · โหมดที่ไม่ใช่ "จัดการได้ทุกอย่าง" ระบบจะไม่ยอมให้บอทปิดงานเอง แม้บอทจะส่งมา': 'In every mode the AI still turns the sender, company and message into a ticket that admins and technicians can see and take · Outside "Full control" the system never lets the bot close a job, even if the bot asks',
+  'บันทึกการตั้งค่าเอไอแล้ว': 'AI settings saved', 'เปิด/ปิดเอไอ': 'Turn AI on/off', 'กำลังโหลด…': 'Loading…',
+  'แจ้งผ่าน LINE': 'Reported via LINE', 'ผู้แจ้ง': 'Reported by', 'จากบริษัท': 'Company', 'กลุ่ม LINE': 'LINE group', 'ลูกค้าบอกว่าเป็น': 'Customer said', 'แจ้งเมื่อ': 'Reported', 'ปัญหา': 'Problem',
+  'ข้อความจากลูกค้า': 'Customer message', 'เอไอสรุป': 'AI summary', 'สิ่งที่บอทตอบ / วิธีแก้': 'Bot reply / fix', 'วิธีแก้': 'Fix',
+  'งานจาก LINE': 'LINE jobs', 'งานจาก LINE รอคนรับ': 'LINE jobs waiting', 'ยังไม่มีงานรอคนรับ · ดูงาน LINE ของฉัน': 'No jobs waiting · see my LINE jobs',
+  'ลูกค้าแจ้งผ่านบอท · ใครว่างกดรับงานได้เลย': 'Customers report through the bot · whoever is free can take a job', 'ลูกค้าแจ้งผ่านบอท · เก็บประวัติงานรายบริษัท': 'Customers report through the bot · job history by company',
+  'รอคนรับ': 'Waiting', 'ไม่มีงานรอคนรับ': 'No jobs waiting', 'ยังไม่มีงาน LINE ที่คุณรับไว้': 'You have not taken any LINE jobs', 'ยังไม่มีงาน LINE ที่เสร็จ': 'No finished LINE jobs',
+  'ใบรายงาน': 'Reports', 'ทริกเก็ต LINE': 'LINE tickets', 'ยังไม่มีทริกเก็ต LINE ที่รับไว้': 'No LINE tickets taken yet',
+  'แสดง 60 งานล่าสุด · ดูย้อนหลังที่แท็บ "สรุปรายเดือน"': 'Showing the latest 60 jobs · see older ones in "Monthly summary"',
+  'เรื่องจาก LINE รอยืนยัน': 'LINE requests to confirm', 'แจ้งว่าเป็น “': 'Says they are “', 'กลุ่ม “': 'Group “', 'ไม่ได้บอกบริษัท': 'Company not given',
+  'เลือกบริษัทลูกค้า': 'Choose customer company', 'เลือกบริษัท': 'Choose company', 'เทียบจากชื่อกลุ่ม/ชื่อที่แจ้ง (ชื่อไทย-อังกฤษ)': 'Matched from the group / given name (Thai and English)',
+  'เปิดงาน': 'Open job', 'ไม่ใช่งาน': 'Not a job', 'ไม่ทราบชื่อ': 'Unknown name',
+  'มีเรื่องจาก LINE รอยืนยันบริษัท': 'New LINE request — confirm the company', 'แก้โดยบอท LINE': 'Solved by the LINE bot', 'แก้ไขโดยบอท LINE': 'Solved by the LINE bot',
+});
+RULES.unshift(
+  [/ยังมี (\d+) เรื่องรอยืนยันบริษัท — ยังไม่นับในสรุปนี้/g, '$1 requests still need a company — not counted here'],
+  [/^เสร็จ (\d+)\/(\d+)$/g, 'Done $1/$2'], [/^บอทแก้ (\d+)$/g, 'Bot solved $1'], [/^ล่าสุด (.+)$/g, 'Latest $1'],
+  [/เรื่องล่าสุด (.+) · 24 ชม\. ล่าสุด (\d+) เรื่อง/g, 'Latest request $1 · $2 in the last 24 h'],
+  [/^แก้ล่าสุด (.+) โดย (.+)$/g, 'Last changed $1 by $2'], [/^แก้ล่าสุด (.+)$/g, 'Last changed $1'],
+  [/(\d+) งาน · ใครว่างกดรับได้เลย/g, '$1 jobs · whoever is free can take one'],
+  [/^รับงาน (T-\d+) \?$/g, 'Take job $1?'], [/^รับงาน (T-\d+) แล้ว$/g, 'Took job $1'],
+  [/^ทริกเก็ต LINE (\d+) งาน$/g, '$1 LINE tickets'], [/(\d+) เรื่อง · เลือกบริษัทเพื่อเปิดงาน/g, '$1 requests · choose a company to open a job'],
+  [/(\d+) งาน · เสร็จแล้ว (\d+)/g, '$1 jobs · $2 done'], [/^กลุ่ม (.+)$/g, 'Group $1'],
+  [/^(.+) รับงานจาก LINE แล้ว$/g, '$1 took a LINE job'], [/^(.+) รับงานเอง \(LINE\)$/g, '$1 took the job (LINE)'],
+  [/^แจ้งผ่าน LINE: (.*)$/gm, 'Reported via LINE: $1'], [/^วิธีแก้: (.*)$/gm, 'Fix: $1'], [/^สรุปจากเอไอ: (.*)$/gm, 'AI summary: $1'],
+);
+
 /* คีย์ยาวก่อน เพื่อไม่ให้คำสั้นไปตัดคำยาว */
 const EN_KEYS = Object.keys(EN).filter(k => !WHOLE_ONLY.has(k)).sort((a, b) => b.length - a.length);
 const EN_RE = new RegExp(EN_KEYS.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');

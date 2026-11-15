@@ -1887,7 +1887,7 @@ function renderLineTech() {
     + `<div class="tbar">${textTabs([['all', 'รอคนรับ', free.length], ['mine', 'งานของฉัน', open.length], ['done', 'เสร็จแล้ว', done.length]], v, 'setLineView')}</div>`
     + (v === 'all' ? lst(free, 'ไม่มีงานรอคนรับ') : v === 'mine' ? lst(open, 'ยังไม่มีงาน LINE ที่คุณรับไว้') : lst(done.slice(0, 60), 'ยังไม่มีงาน LINE ที่เสร็จ'));
 }
-const lineMonth = ym => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }); };
+const lineMonth = ym => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' }); };
 function openLineCo(cid, ym = '') {
   lineCo = cid; lineYm = ym || lineYm || curYm();
   const js = lineJobs(cid, lineYm), h = js.reduce((a, t) => a + (+t.report.hours || 0), 0);
