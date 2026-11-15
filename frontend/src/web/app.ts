@@ -1809,8 +1809,8 @@ function renderLine() {
 }
 const lineStatsHtml = () => {
   const ym = curYm(), lt = lineTickets(), mo = lt.filter(t => ymOf(t.history[0].at) === ym), bot = mo.filter(t => t.line.byBot).length;
-  const tile = (n, l, c, i) => `<div class="lt-st ${c}"><i>${ic(i, 22, 2)}</i><div><b>${n}</b><small>${l}</small></div></div>`;
-  return `<div class="lt-stats">${tile(mo.length, 'เดือนนี้ทั้งหมด', 'b', 'chat')}${tile(bot, 'บอทแก้ให้', 'g', 'check')}${tile(mo.length - bot, 'ทีมดูแล', 'o', 'user')}${tile(lineCases.length, 'รอยืนยันบริษัท', lineCases.length ? 'r' : 'n', 'clock')}</div>`;
+  const tile = (n, l, c, i) => `<div class="lt-s2 ${c}"><span>${ic(i, 15, 2.2)}${l}</span><b>${n}</b></div>`;
+  return `<div class="lt-strip">${tile(mo.length, 'เดือนนี้ทั้งหมด', 'b', 'chat')}${tile(bot, 'บอทแก้ให้', 'g', 'check')}${tile(mo.length - bot, 'ทีมดูแล', 'o', 'user')}${tile(lineCases.length, 'รอยืนยันบริษัท', lineCases.length ? 'r' : 'n', 'clock')}</div>`;
 };
 const ltCard = t => { const l = t.line, who = l.name || 'ลูกค้า LINE', snip = l.solution ? String(l.solution).split('\n').filter(Boolean).slice(0, 2).join(' · ') : '';
   const claim = currentUser.role === 'technician' && lineUnclaimed(t) ? `<button class="btn primary sm lt-claim" onclick="event.stopPropagation();claimLine('${t.id}')">${ic('check', 15, 2)}รับงานนี้</button>` : '';
