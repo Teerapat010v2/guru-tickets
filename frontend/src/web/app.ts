@@ -613,7 +613,7 @@ function renderHistory() {
   + tabs + (months.length ? months.map((g, i) => fold('h-' + g.k, g.d.toLocaleDateString(loc(), { month: 'long', year: 'numeric' }),
       `<div class="card">${g.rows.map(x => `<div class="rrow">
         <div class="rr-main" role="button" tabindex="0" onclick="openTicket('${x.id}')"><div class="rr-top"><span>${fmtD(x.report.at)}</span><span>${hrs(x.report.hours)}</span></div>
-          <b>${esc(x.subject)}</b><p class="rr-sum">${esc(x.report.summary)}</p><small>${esc(custName(x.customer))} · ${esc(siteLabel(x))}${x.report.km != null ? ` · ${num(x.report.km)} กม.` : ''}</small>${signBadge(x)}</div>
+          <b>${esc(x.subject)}</b><p class="rr-sum" data-notr>${esc(x.report.summary)}</p><small>${esc(custName(x.customer))} · ${esc(siteLabel(x))}${x.report.km != null ? ` · ${num(x.report.km)} กม.` : ''}</small>${signBadge(x)}</div>
         <button class="ibtn" onclick="openReport('${x.id}')" aria-label="ดูใบรายงาน ${x.report.no}" title="ดูใบรายงาน">${ic('doc', 20, 1.8)}</button></div>`).join('')}</div>`,
       { count: g.rows.length, open: i === 0 })).join('')
     : empty('ยังไม่มีงานที่ทำเสร็จ — งานที่ออกใบรายงานแล้วจะมาอยู่ที่นี่', 'clock'));
@@ -1815,9 +1815,9 @@ const lineStatsHtml = () => {
 const ltCard = t => { const l = t.line, who = l.name || 'ลูกค้า LINE', snip = l.solution ? String(l.solution).split('\n').filter(Boolean).slice(0, 2).join(' · ') : '';
   const claim = currentUser.role === 'technician' && lineUnclaimed(t) ? `<button class="btn primary sm lt-claim" onclick="event.stopPropagation();claimLine('${t.id}')">${ic('check', 15, 2)}รับงานนี้</button>` : '';
   return `<div class="lt-c" role="button" tabindex="0" onclick="openTicket('${t.id}')"><div class="lt-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</div><div class="lt-m">
-    <div class="lt-top"><b>${esc(t.subject)}</b><span class="lt-st-b s-${t.status}">${STATUS_LABEL[t.status]}</span></div>
+    <div class="lt-top"><b data-notr>${esc(t.subject)}</b><span class="lt-st-b s-${t.status}">${STATUS_LABEL[t.status]}</span></div>
     <div class="lt-s">${ic('user', 13, 2)}${esc(who)}<span>·</span>${ic('building', 13, 2)}${esc(custName(t.customer))}${l.group ? `<span>·</span>กลุ่ม ${esc(l.group)}` : ''}</div>
-    ${snip ? `<div class="lt-sol">${ic('check', 13, 2.2)}${esc(snip)}</div>` : l.msg ? `<div class="lt-msg">${esc(String(l.msg).split('\n')[0].slice(0, 120))}</div>` : ''}
+    ${snip ? `<div class="lt-sol">${ic('check', 13, 2.2)}<span data-notr>${esc(snip)}</span></div>` : l.msg ? `<div class="lt-msg" data-notr>${esc(String(l.msg).split('\n')[0].slice(0, 120))}</div>` : ''}
     <div class="lt-f"><span class="lt-tag ${l.byBot ? 'bot' : 'team'}">${ic(l.byBot ? 'check' : 'team', 14, 2)}${l.byBot ? 'บอทแก้ให้' : 'ทีมดูแล'}</span><span>${ic('clock', 13, 2)}${esc(fmt(new Date(t.history[0].at)))}</span><span class="mono">${t.id}</span>${t.assignee ? `<span>${ic('user', 12, 2)}${esc(nameOf(t.assignee))}</span>` : ''}${claim}</div></div></div>`; };
 const lineTechCard = () => { const n = tickets.filter(lineUnclaimed).length;
   return `<button class="mcard${n ? ' lt-attn' : ''}" onclick="lineView='all';goTab('line')"><i>${ic('chat', 22, 1.8)}</i><div><b>งานจาก LINE ${n ? 'รอคนรับ' : ''}</b><small>${n ? `${n} งาน · ใครว่างกดรับได้เลย` : 'ยังไม่มีงานรอคนรับ · ดูงาน LINE ของฉัน'}</small></div>${ic('right', 18, 2)}</button>`; };
@@ -2145,7 +2145,7 @@ function reportCard(tk) {
     ${mailBtn}
     <div class="badges">${signBadge(tk)}</div>
     ${gallery(r.photos)}
-    <p class="rsum">${esc(r.summary)}</p>
+    <p class="rsum" data-notr>${esc(r.summary)}</p>
     <div class="rmeta"><span>${ic('user', 13, 2)}${esc(nameOf(r.by))}</span><span>${ic('clock', 13, 2)}${hrs(r.hours)}</span>${r.parts ? `<span>${ic('tool', 13, 2)}${esc(r.parts)}</span>` : ''}</div>
     ${r.signoff ? `<div class="signed"><img src="${r.signoff.sig}" alt="ลายเซ็น"><div><b>${esc(r.signoff.name)}</b><small>${esc(r.signoff.position || '')}${r.signoff.position ? ' · ' : ''}${fmt(r.signoff.at)} · ${r.signoff.via === 'onsite' ? 'เซ็นหน้างาน' : 'เซ็นผ่านแอป'}</small></div></div>` : ''}
     ${s === 'nosign' ? `<div class="locked">${ic('alert', 18)}<div>ปิดงานโดยไม่มีลายเซ็น: ${esc(r.closedNoSign || '-')}</div></div>` : ''}
@@ -2174,9 +2174,9 @@ function lineCard(tk) {
   return claim + fold('d-line', `แจ้งผ่าน LINE <span class="pill ${l.byBot ? 'p-closed' : 'p-new'}">${l.byBot ? 'บอทแก้ให้' : 'ทีมดูแล'}</span>`, `<div class="card"><dl class="facts">
     ${row('ผู้แจ้ง', esc(l.name || '-'))}${row('จากบริษัท', esc(custName(tk.customer)))}${row('กลุ่ม LINE', l.group ? esc(l.group) : '')}${row('ลูกค้าบอกว่าเป็น', l.claimed && l.claimed !== custName(tk.customer) ? esc(l.claimed) : '')}${row('แจ้งเมื่อ', l.at ? fmt(new Date(l.at)) : '')}
     ${row('ปัญหา', esc(tk.subject))}</dl>
-    ${l.msg ? `<h4 class="lc-h">ข้อความจากลูกค้า</h4><p class="rsum">${esc(l.msg)}</p>` : ''}
-    ${l.ai ? `<h4 class="lc-h">เอไอสรุป</h4><p class="rsum">${esc(l.ai)}</p>` : ''}
-    ${l.solution ? `<h4 class="lc-h">${l.byBot ? 'สิ่งที่บอทตอบ / วิธีแก้' : 'วิธีแก้'}</h4><p class="rsum">${esc(l.solution)}</p>` : ''}
+    ${l.msg ? `<h4 class="lc-h">ข้อความจากลูกค้า</h4><p class="rsum" data-notr>${esc(l.msg)}</p>` : ''}
+    ${l.ai ? `<h4 class="lc-h">เอไอสรุป</h4><p class="rsum" data-notr>${esc(l.ai)}</p>` : ''}
+    ${l.solution ? `<h4 class="lc-h">${l.byBot ? 'สิ่งที่บอทตอบ / วิธีแก้' : 'วิธีแก้'}</h4><p class="rsum" data-notr>${esc(l.solution)}</p>` : ''}
   </div>`);
 }
 function ticketSheet(id) {
@@ -2191,7 +2191,7 @@ function ticketSheet(id) {
   const msgs = seen.map(c => {
     const mine = c.by === u.id, staff = users[c.by] ? isStaff(users[c.by]) : false;
     return `<div class="bubble ${mine ? 'me' : ''} ${c.vis === 'internal' ? 'internal' : ''}">
-      <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}${esc(nameOf(c.by))} · ${c.at.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}</div>${gallery(c.photos)}${c.text ? `<div class="btxt">${esc(c.text)}</div>` : ''}</div>`;
+      <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}${esc(nameOf(c.by))} · ${c.at.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}</div>${gallery(c.photos)}${c.text ? `<div class="btxt" data-notr>${esc(c.text)}</div>` : ''}</div>`;
   }).join('') || '<div class="hint">ยังไม่มีข้อความ</div>';
   const convo = `<div class="card"><div class="thread">${msgs}</div>${composerHtml(tk)}</div>`;
   const timeline = `<div class="timeline">${tk.history.slice().reverse().map(h => `<div><b>${h.from ? STATUS_LABEL[h.from] + ' → ' : ''}${STATUS_LABEL[h.to]}</b> <span>โดย ${esc(nameOf(h.by))}</span><br><span class="mono">${fmt(h.at)}</span>${h.reason ? `<div class="reason">${esc(h.reason)}</div>` : ''}</div>`).join('')}</div>`;

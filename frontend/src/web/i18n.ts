@@ -800,7 +800,7 @@ Object.assign(EN, {
   'เรื่องจาก LINE รอยืนยัน': 'LINE requests to confirm', 'แจ้งว่าเป็น “': 'Says they are “', 'กลุ่ม “': 'Group “', 'ไม่ได้บอกบริษัท': 'Company not given',
   'เลือกบริษัทลูกค้า': 'Choose customer company', 'เลือกบริษัท': 'Choose company', 'เทียบจากชื่อกลุ่ม/ชื่อที่แจ้ง (ชื่อไทย-อังกฤษ)': 'Matched from the group / given name (Thai and English)',
   'เปิดงาน': 'Open job', 'ไม่ใช่งาน': 'Not a job', 'ไม่ทราบชื่อ': 'Unknown name',
-  'มีเรื่องจาก LINE รอยืนยันบริษัท': 'New LINE request — confirm the company', 'แก้โดยบอท LINE': 'Solved by the LINE bot', 'แก้ไขโดยบอท LINE': 'Solved by the LINE bot',
+  'มีเรื่องจาก LINE รอยืนยันบริษัท': 'New LINE request — confirm the company', 'เบี้ยเลี้ยง': 'Allowance', 'รีโมท — ไม่มีเบี้ยเลี้ยง On-site': 'Remote — no on-site allowance', 'ยังไม่นัดวัน': 'No date set', 'แก้โดยบอท LINE': 'Solved by the LINE bot', 'แก้ไขโดยบอท LINE': 'Solved by the LINE bot',
 });
 RULES.unshift(
   [/ยังมี (\d+) เรื่องรอยืนยันบริษัท — ยังไม่นับในสรุปนี้/g, '$1 requests still need a company — not counted here'],
@@ -826,6 +826,8 @@ console.assert(toEN('บันทึก') === 'Save' && toEN('T-1001 · แจ�
 /* แปลข้อความและป้ายกำกับที่วาดไว้แล้ว — เรียกซ้ำได้ เพราะข้อความที่แปลแล้วไม่มีคำไทยเหลือ */
 const TR_ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
 const hasThai = s => /[฀-๿]/.test(s);
+/* ข้อความที่ผู้ใช้/ลูกค้าพิมพ์เอง (อยู่ใน data-notr) ไม่แปล — กันคำในประโยคถูกแทนทีละคำจนอ่านไม่รู้เรื่อง */
+const noTr = n => !!(n.nodeType === 3 ? n.parentElement : n)?.closest?.('[data-notr]');
 function translateTree(root, force?) {
   if ((lang !== 'en' && !force) || !root) return;
   if (root.nodeType === 1) {
@@ -835,7 +837,7 @@ function translateTree(root, force?) {
   }
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const todo = [];
-  for (let n = root.nodeType === 3 ? root : w.nextNode(); n; n = w.nextNode()) if (hasThai(n.nodeValue)) todo.push(n);
+  for (let n = root.nodeType === 3 ? root : w.nextNode(); n; n = w.nextNode()) if (hasThai(n.nodeValue) && !noTr(n)) todo.push(n);
   todo.forEach(n => { const v = toEN(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; });
 }
 /* ดักทุกจุดที่แอปวาดหน้าจอใหม่ จึงไม่ต้องแก้โค้ดเดิมทีละจุด */
@@ -844,7 +846,7 @@ new MutationObserver(ms => {
   for (const m of ms) {
     /* เขียนเฉพาะตอนข้อความเปลี่ยนจริง — เขียนค่าเดิมซ้ำจะเกิด mutation วนไม่รู้จบ */
     if (m.type === 'attributes') { const t = m.target as Element, v = t.getAttribute(m.attributeName), x = v && hasThai(v) ? toEN(v) : v; if (x !== v) t.setAttribute(m.attributeName, x); }   // เช่น aria-label ของหน้าต่างที่ตั้งทีหลังจากหัวข้อ
-    else if (m.type === 'characterData') { const v = toEN(m.target.nodeValue); if (v !== m.target.nodeValue) m.target.nodeValue = v; }
+    else if (m.type === 'characterData') { if (noTr(m.target)) continue; const v = toEN(m.target.nodeValue); if (v !== m.target.nodeValue) m.target.nodeValue = v; }
     else m.addedNodes.forEach(translateTree);
   }
 }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: TR_ATTRS });
