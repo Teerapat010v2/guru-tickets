@@ -2193,7 +2193,7 @@ function openLineCustomer(id) {
 }
 async function saveLineCustomer(id) {
   const d = await call(`/line-tickets/${id}/customer`, { customerId: $('lcuSel').value, remember: ($('lcuRem') as any).checked }, 'lcuErr');
-  if (!d) return; closeModal(); toast('เปลี่ยนบริษัทแล้ว'); renderAll(); if (sheetStack.at(-1)?.id === id) renderSheet();
+  if (!d) return; closeModal(); toast('เปลี่ยนบริษัทแล้ว'); if (sheetStack.at(-1)?.id === id) renderSheet(); renderAll();
 }
 function ticketSheet(id) {
   const tk = tickets.find(x => x.id === id), u = currentUser;
