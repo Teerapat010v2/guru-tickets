@@ -2175,3 +2175,11 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .lt-st{background:var(--card)}
 .ls-k{background:var(--card);border:1px solid var(--line)}
 .lt-f>span{display:inline-flex;align-items:center;gap:4px}
+/* ไอคอนไม่มีพื้นหลัง (ตามที่ผู้ใช้ขอ) */
+.lt-st i,.lt-st.g i,.lt-st.o i,.lt-st.r i,.lt-st.n i{background:none!important;width:auto;height:auto;border-radius:0}
+.lt-st i svg{width:28px;height:28px}
+.ai-m i,.ai-m.on i{background:none!important;width:auto;height:auto;color:var(--text-2)}
+.ai-m.on i{color:var(--primary)}
+.ls-av,:root[data-theme=dark] .ls-av{background:none!important;width:auto;height:auto}
+.ls-arrow{background:none}
+.ls-arrow:hover:not(:disabled){background:none;color:var(--primary)}
