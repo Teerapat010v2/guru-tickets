@@ -478,7 +478,10 @@ function ticketIcon(tk) {
 /* รายการงาน: แบบเต็ม (การ์ด) หรือแบบย่อ (แถวเดียว) */
 function ticketCard(tk, opts: any = {}) {
   const u = currentUser, cust = u.role === 'customer';
-  const quick = opts.quick ? quickFor(u, tk) : null;
+  /* หน้าทริกเก็ต LINE: งานที่ยังไม่มีคนรับ = ปุ่ม "รับงาน" (ทีมงานทุกคนกดได้) · ช่างที่ยังไม่อยู่ในงาน = "ร่วมทำงาน" */
+  const lc = opts.lineClaim && tk.line && isStaff(u) && isOpen(tk) && !techsOf(tk).includes(u.id) && (lineUnclaimed(tk) || u.role === 'technician')
+    ? { label: lineUnclaimed(tk) ? 'รับงาน' : 'ร่วมทำงาน', fn: `claimLine('${tk.id}')`, icon: 'check' } : null;
+  const quick = lc ?? (opts.quick ? quickFor(u, tk) : null);
   if (dense) {
     const st = cust ? custStatus(tk).t : STATUS_LABEL[tk.status];
     return `<div class="trow ${isUnread(tk) ? 'tkun' : ''}" onclick="openTicket('${tk.id}')" role="button" tabindex="0"><span class="sdot d-${tk.status}" aria-hidden="true"></span>
@@ -1800,7 +1803,7 @@ function renderLine() {
   const all = lt.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
   const seg = `<div class="lr-seg">${[['new', 'ใหม่ · ยังไม่มีคนรับ', lt.filter(fNew).length, 'r'], ['doing', 'กำลังทำ', lt.filter(fDoing).length, 'b'], ['done', 'เสร็จแล้ว', lt.filter(fDone).length, 'g'], ['all', 'ทั้งหมด', lt.length, 'n']]
     .map(([k, l, n, c]) => `<button class="${c}${fk === k ? ' on' : ''}" onclick="setLineFilter('${k}')"><b>${n}</b><span>${l}</span></button>`).join('')}</div>`;
-  const body = lineView === 'all' ? seg + (all.length ? `<div class="lr-list">${all.slice(0, 80).map(lineRow).join('')}</div>${all.length > 80 ? '<p class="hint">แสดง 80 งานล่าสุด · ดูย้อนหลังที่แท็บ "สรุปรายเดือน"</p>' : ''}` : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check'))
+  const body = lineView === 'all' ? seg + (all.length ? list(all.slice(0, 80), { quick: true, lineClaim: true }) + `${all.length > 80 ? '<p class="hint">แสดง 80 งานล่าสุด · ดูย้อนหลังที่แท็บ "สรุปรายเดือน"</p>' : ''}` : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check'))
     : lineView === 'new' ? (lineCases.length ? lcCardsHtml() : empty('ไม่มีเรื่องรอยืนยัน — เมื่อบอทส่งเรื่องจากลูกค้าใหม่ จะขึ้นที่นี่', 'check'))
     : lineView === 'active' ? (act.length ? list(act.slice().sort((a, b) => Number(b.status === 'new') - Number(a.status === 'new') || byPriority(a, b)), { quick: true }) : empty('ไม่มีงานค้างจาก LINE', 'check'))
     : lineView === 'sum' ? lineSumHtml()
@@ -1894,7 +1897,7 @@ function renderLineTech() {
   const seg = `<div class="lr-seg">${[['new', 'ใหม่ · ยังไม่มีคนรับ', lt.filter(fNew).length, 'r'], ['doing', 'กำลังทำ', lt.filter(fDoing).length, 'b'], ['mine', 'งานของฉัน', lt.filter(F.mine).length, 'g'], ['all', 'ทั้งหมด', lt.length, 'n']]
     .map(([k, l, n, c]) => `<button class="${c}${fk === k ? ' on' : ''}" onclick="setLineFilter('${k}')"><b>${n}</b><span>${l}</span></button>`).join('')}</div>`;
   return pageHead('งานจาก LINE', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้')
-    + seg + (all.length ? `<div class="lr-list">${all.slice(0, 80).map(lineRow).join('')}</div>` : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check'));
+    + seg + (all.length ? list(all.slice(0, 80), { quick: true, lineClaim: true }) : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check'));
 }
 const lineMonth = ym => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' }); };
 function openLineCo(cid, ym = '') {
