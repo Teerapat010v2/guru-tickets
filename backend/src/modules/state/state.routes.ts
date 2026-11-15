@@ -35,7 +35,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       where to_jsonb(t)->>'deleted_at' is null   -- งาน/บริษัทที่อยู่ในถังขยะไม่แสดง
         and not exists (select 1 from customers c where c.id = t.customer_id and to_jsonb(c)->>'deleted_at' is not null)
         and (($1 = 'all') or ($1 = 'technician' and (t.assignee_id = $2${co ? ' or exists (select 1 from ticket_techs x where x.ticket_id = t.id and x.user_id = $2)' : ''}
-          or (t.status = 'new' and t.assignee_id is null and exists (select 1 from line_cases lc where lc.ticket_id = t.id)))) or ($1 = 'customer' and t.customer_id = $3))   -- งาน LINE ที่ยังไม่มีคนรับ: ช่างทุกคนเห็นเพื่อกดรับเอง
+          or exists (select 1 from line_cases lc where lc.ticket_id = t.id))) or ($1 = 'customer' and t.customer_id = $3))   -- งานจาก LINE: ช่างทุกคนเห็นทุกงาน และกดรับ/ร่วมทำได้
       order by t.created_at desc`, [scopeOf(me), me.id, me.customer_id])));
     const usP = early(pool.query('select id, name, role, team, phone, email, customer_id, site_id, approver, skills, removed, to_jsonb(users)->>\'nickname\' as nickname, to_jsonb(users)->>\'eng_name\' as eng_name, (to_jsonb(users)->>\'line_user_id\') is not null as line_linked from users order by name'));
     const csP = early(pool.query("select id, name, contract, contact, phone, email, to_jsonb(customers)->>'eng_name' as eng_name, to_jsonb(customers)->>'website' as website, to_jsonb(customers)->>'onsite_fee' as onsite_fee from customers where to_jsonb(customers)->>'deleted_at' is null order by name"));

@@ -10,7 +10,9 @@ function visibleTickets(u) {
 }
 /* งานจาก LINE ที่ยังไม่มีคนรับ: ช่างทุกคนเห็น และกดรับเองได้ (คนแรกที่กดได้งาน) */
 const lineUnclaimed = tk => !!tk?.line && tk.status === 'new' && !tk.assignee;
-function canSeeTicket(u, tk) { return !!tk && (visibleTickets(u).some(x => x.id === tk.id) || (u.role === 'technician' && lineUnclaimed(tk))); }
+/* งานจาก LINE: ช่างทุกคนเห็นทุกงาน · ยังไม่มีคนรับ = กดรับ · มีคนรับแล้วแต่ยังไม่เสร็จ = กดร่วมทำงาน */
+const lineCanJoin = (u, tk) => u.role === 'technician' && !!tk?.line && !['resolved', 'closed'].includes(tk.status) && !techsOf(tk).includes(u.id);
+function canSeeTicket(u, tk) { return !!tk && (visibleTickets(u).some(x => x.id === tk.id) || (u.role === 'technician' && !!tk.line)); }
 function canSeeComment(u, c) { return u.role === 'customer' ? c.vis === 'public' : true; }
 function canComment(u, vis) { return vis === 'public' || isStaff(u); }
 function canCreateTicket(u) { return u.role === 'customer' || isManager(u); }
