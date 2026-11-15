@@ -2268,3 +2268,14 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .lc2-tip{display:flex;gap:6px;align-items:flex-start;margin:10px 0 0;font-size:.82rem;color:var(--text-2)}
 .lc2-tip svg{flex:none;margin-top:2px}
 .lc2-tip .lnk{background:none;border:0;padding:0;font:inherit;color:var(--primary);text-decoration:underline;cursor:pointer}
+/* =========================================================
+   อ่านง่ายขึ้น (ทั้งระบบ): ตัวหนังสือใหญ่ขึ้นเล็กน้อย · สีเทาเข้มขึ้น · ปุ่มในการ์ดกดง่ายขึ้น
+   ========================================================= */
+@media (min-width:960px){html{font-size:17px}}
+:root,:root[data-theme=light]{--text-2:#4A5462;--text-3:#6E7783;--text-ph:#5F6875}
+:root[data-theme=dark]{--text-2:#B3BFCC;--text-3:#8693A2;--text-ph:#9AA6B3}
+.tbdg,.bdg,sup,.cal-g span,.tab .bdg,.btn.soft.sm{font-size:12px}
+.card>.row .btn{min-height:38px;padding:6px 14px;font-size:0.875rem}
+.facts dt{color:var(--text-2)}
+.facts dd{font-weight:500}
+small,.hint{line-height:1.5}
