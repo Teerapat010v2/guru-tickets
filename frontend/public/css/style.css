@@ -2288,3 +2288,13 @@ small,.hint{line-height:1.5}
 .ttabs button sup{font-weight:600;color:var(--text-3)}
 .ttabs button.on sup{color:var(--primary)}
 @media (min-width:960px){.side-filters button{font-size:0.9375rem}}
+/* ส่วนของ LINE/เอไอ ให้เข้าธีมหน้าหลัก: การ์ดพื้นเดียวกัน ไม่มีเส้นขอบ มุม 16px เงาบาง */
+.lr-seg button,.lr-list,.ls-nav,.ls-k,.ls-row,.lt-strip,.lt-c,.ai-head,.ai-m,.lc-c{border-color:transparent!important;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.06);background:var(--card)}
+.lr-seg button{border:1.5px solid transparent}
+.lr-seg button:hover,.ls-row:hover,.lt-c:hover,.ai-m:hover:not(:disabled){box-shadow:0 4px 14px -6px rgba(15,35,65,.25)}
+.lr-seg button.on,.ai-m.on{border-color:var(--primary)!important;background:var(--primary-s)}
+.lr+.lr{border-top-color:var(--line)}
+.lr:hover{background:var(--primary-s)}
+.lt-s2+.lt-s2{border-left-color:var(--line)}
+.ls-k{border-radius:99px}
+.ai-note,.ls-warn{border-radius:12px}
