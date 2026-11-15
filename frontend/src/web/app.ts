@@ -1860,6 +1860,7 @@ function aiPanelHtml() {
     <h4 class="sec-h">โหมดการตอบลูกค้า</h4>
     <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}${k === 'collect' ? ' <span class="ai-rec">แนะนำตอนนี้</span>' : ''}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ ทีมงานจะติดต่อกลับโดยเร็ว">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
+    <div class="ai-note">${ic('chat', 16, 2)}<div>ให้ปุ่ม "เปิดแชท LINE" ค้นหาชื่อลูกค้าให้อัตโนมัติ: <button class="lnk" onclick="openLineHelper()">ติดตั้งตัวช่วยค้นหาแชท LINE</button> (ครั้งเดียวต่อเครื่อง)</div></div>
     <div class="ai-note">${ic('info', 16, 2)}<div>ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทริกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · โหมดที่ไม่ใช่ "จัดการได้ทุกอย่าง" ระบบจะไม่ยอมให้บอทปิดงานเอง แม้บอทจะส่งมา</div></div>
     <div class="row end"><span class="hint">${aiSet.updatedAt ? `แก้ล่าสุด ${esc(fmt(new Date(aiSet.updatedAt)))}${aiSet.updatedBy ? ' โดย ' + esc(nameOf(aiSet.updatedBy)) : ''}` : ''}</span><button class="btn primary" onclick="aiSave()" ${dirty || mode === 'greet' ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึก</button></div>
   </div>`;
@@ -2179,10 +2180,24 @@ function composerHtml(tk) {
 /* งานจาก LINE: แถบสั้น ๆ ใครแจ้ง + ปุ่มเปิดแชท LINE คุยต่อ · รายละเอียดเพิ่มเติมแสดงเฉพาะที่ไม่ซ้ำกับหัวข้อ */
 let lineChatBase = '';
 /* LINE ไม่มีลิงก์เข้าห้องแชทด้วยรหัสผู้ใช้ (ห้องแชทใช้รหัสภายในของ LINE) → เปิดหน้าแชทของบัญชี OA แล้วคัดลอกชื่อลูกค้าไว้ให้วางค้นหา */
-const lineChatUrl = () => lineChatBase || 'https://chat.line.biz/';
+/* ตัวช่วย "Guru LINE Chat Helper" (ส่วนขยายเบราว์เซอร์) อ่าน #guru_q=ชื่อ แล้วพิมพ์ค้นหาในหน้าแชท LINE ให้เอง */
+const lineChatUrl = (q = '') => (lineChatBase || 'https://chat.line.biz/') + (q ? `#guru_q=${encodeURIComponent(q)}` : '');
+function openLineHelper() {
+  openModal(`<div class="mh"><h3>ตัวช่วยค้นหาแชท LINE อัตโนมัติ</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 12px">ติดตั้งครั้งเดียวต่อเครื่อง (Edge หรือ Chrome บนคอมพิวเตอร์) แล้วปุ่ม "เปิดแชท LINE" จะพิมพ์ชื่อลูกค้าในช่องค้นหาของหน้าแชท LINE ให้เอง</p>
+    <ol class="lh-steps">
+      <li><a class="btn primary sm" href="/line-helper/guru-line-helper.zip" download>${ic('download', 16, 2)}ดาวน์โหลดตัวช่วย</a> แล้วแตกไฟล์ zip (คลิกขวา → แตกไฟล์ทั้งหมด)</li>
+      <li>เปิด <b>edge://extensions</b> (Chrome: <b>chrome://extensions</b>) ในแถบที่อยู่</li>
+      <li>เปิดสวิตช์ <b>โหมดนักพัฒนา (Developer mode)</b></li>
+      <li>กด <b>โหลดแบบคลายแพ็ก (Load unpacked)</b> แล้วเลือกโฟลเดอร์ <b>guru-line-helper</b></li>
+      <li>กลับมากด "เปิดแชท LINE" ในงาน ระบบจะค้นหาชื่อให้เอง</li>
+    </ol>
+    <p class="hint">ตัวช่วยทำงานเฉพาะหน้า chat.line.biz และไม่ส่งข้อมูลไปที่อื่น · ใช้บนมือถือไม่ได้</p>
+    <div class="row end"><button class="btn" onclick="closeModal()">ปิด</button></div>`);
+}
 function openLineChat(name) {
   try { navigator.clipboard?.writeText(name); } catch { /* เบราว์เซอร์ไม่ให้คัดลอก */ }
-  if (name) toast(`คัดลอกชื่อ "${name}" แล้ว — วางในช่องค้นหาของหน้าแชท LINE`);
+  if (name) toast(`คัดลอกชื่อ "${name}" แล้ว — ถ้าติดตั้งตัวช่วยไว้ ระบบจะค้นหาให้เอง`);
 }
 function lineCard(tk) {
   const l = tk.line; if (!l || !isStaff(currentUser)) return '';
@@ -2192,7 +2207,7 @@ function lineCard(tk) {
   return claim + `<div class="card lc2">
     <div class="lc2-top"><span class="lc2-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</span>
       <div class="lc2-who"><b data-notr>${esc(who)}</b><small>แจ้งทาง LINE${l.group ? ` · กลุ่ม <span data-notr>${esc(l.group)}</span>` : ''}${l.byBot ? ' · <em>บอทแก้ให้</em>' : ''}</small></div>
-      <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" ${l.chat ? '' : `onclick="openLineChat(${esc(JSON.stringify(l.group || l.name || ''))})"`}>${ic('chat', 16, 2)}เปิดแชท LINE</a>
+      <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl(l.group || l.name || ''))}" target="_blank" rel="noopener" ${l.chat ? '' : `onclick="openLineChat(${esc(JSON.stringify(l.group || l.name || ''))})"`}>${ic('chat', 16, 2)}เปิดแชท LINE</a>
       ${l.chat ? '' : `<button class="ibtn" onclick="openLineChatLink('${tk.id}')" title="ผูกห้องแชท LINE (ครั้งต่อไปกดแล้วเข้าห้องเลย)" aria-label="ผูกห้องแชท LINE">${ic('link', 18, 2)}</button>`}
       ${isManager(currentUser) ? `<button class="ibtn" onclick="openLineCustomer('${tk.id}')" title="เปลี่ยนบริษัทลูกค้า" aria-label="เปลี่ยนบริษัทลูกค้า">${ic('building', 18, 2)}</button>` : ''}</div>
     ${extra.map(([h, v]) => `<div class="lc2-x"><small>${h}</small><p data-notr>${esc(v)}</p></div>`).join('')}
@@ -2202,6 +2217,7 @@ function openLineChatLink(id) {
   const tk = tickets.find(x => x.id === id); if (!tk?.line) return;
   openModal(`<div class="mh"><h3>ผูกห้องแชท LINE</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 10px">เปิดห้องแชทของ <b data-notr>${esc(tk.line.group || tk.line.name || 'ลูกค้า')}</b> ในหน้าแชท LINE แล้วคัดลอกที่อยู่เว็บด้านบนมาวาง</p>
+    <p class="hint" style="margin:-4px 0 10px">อยากให้ค้นหาชื่อให้อัตโนมัติ? <button class="lnk" onclick="openLineHelper()">ติดตั้งตัวช่วยค้นหาแชท LINE</button></p>
     <label class="fl">ลิงก์ห้องแชท<input id="lclUrl" placeholder="https://chat.line.biz/U…/chat/U…" autocomplete="off"></label>
     <div class="err" id="lclErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveLineChatLink('${id}')">${ic('check', 16, 2)}บันทึก</button></div>`);
