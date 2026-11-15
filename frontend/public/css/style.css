@@ -2282,3 +2282,9 @@ small,.hint{line-height:1.5}
 /* แถบหัวข้อประเภทงาน (แจ้งเหตุ / MA / ร้องเรียน): ขนาดและความหนาเท่าเมนูซ้าย */
 @media (min-width:960px){.tchips button{font-size:0.9375rem}}
 .tchips button,.tchips button.on{font-weight:600}
+/* แถบแท็บทุกที่ในระบบ: ขนาดและความหนาเท่าเมนูซ้าย · สีเดียวกันทั้งหมด (ไม่แยกสีตามสถานะ) · อันที่เลือก = สีน้ำเงิน */
+.ttabs button,.ttabs button[data-k],.side-filters button,.side-filters button[data-k]{font-weight:600;color:var(--text-2)}
+.ttabs button.on,.ttabs button[data-k].on,.side-filters button.on,.side-filters button[data-k].on{color:var(--primary);font-weight:600}
+.ttabs button sup{font-weight:600;color:var(--text-3)}
+.ttabs button.on sup{color:var(--primary)}
+@media (min-width:960px){.side-filters button{font-size:0.9375rem}}
