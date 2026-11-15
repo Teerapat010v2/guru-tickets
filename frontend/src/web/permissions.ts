@@ -8,7 +8,9 @@ function visibleTickets(u) {
   if (u.role === 'customer') return tickets.filter(x => x.customer === u.customer);
   return [];
 }
-function canSeeTicket(u, tk) { return !!tk && visibleTickets(u).some(x => x.id === tk.id); }
+/* งานจาก LINE ที่ยังไม่มีคนรับ: ช่างทุกคนเห็น และกดรับเองได้ (คนแรกที่กดได้งาน) */
+const lineUnclaimed = tk => !!tk?.line && tk.status === 'new' && !tk.assignee;
+function canSeeTicket(u, tk) { return !!tk && (visibleTickets(u).some(x => x.id === tk.id) || (u.role === 'technician' && lineUnclaimed(tk))); }
 function canSeeComment(u, c) { return u.role === 'customer' ? c.vis === 'public' : true; }
 function canComment(u, vis) { return vis === 'public' || isStaff(u); }
 function canCreateTicket(u) { return u.role === 'customer' || isManager(u); }

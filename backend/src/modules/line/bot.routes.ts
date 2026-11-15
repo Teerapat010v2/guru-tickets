@@ -41,6 +41,15 @@ async function matchCompany(text: unknown): Promise<string | null> {
   return null;
 }
 
+/* แผงควบคุมเอไอ: collect = ดึงข้อมูลเข้าระบบอย่างเดียว ไม่ตอบลูกค้า · greet = ตอบรับ/ทักทายสั้น ๆ · normal = ตอบคำถามทั่วไป ไม่แก้ปัญหาเอง · full = แก้ปัญหาเบื้องต้นและปิดเรื่องเองได้ */
+const MODES = ['collect', 'greet', 'normal', 'full'];
+const DEF_SET = { enabled: true, mode: 'collect', greetText: null, updatedBy: null, updatedAt: null };
+async function botSettings() {
+  const { rows: [r] } = await pool.query('select enabled, mode, greet_text as "greetText", updated_by as "updatedBy", updated_at as "updatedAt" from bot_settings where id = 1').catch(() => ({ rows: [] as any[] }));
+  return r ?? DEF_SET;
+}
+const forBot = s => ({ enabled: s.enabled, mode: s.mode, greetText: s.greetText, allowGreet: s.enabled && s.mode !== 'collect', allowReply: s.enabled && ['normal', 'full'].includes(s.mode), allowSolve: s.enabled && s.mode === 'full' });
+
 async function openFor(c, cs, customerId, by) {
   const tid = await openTicketTx(by, { type: 'service', customerId, siteId: null, location: null, subject: cs.subject, category: cs.category, priority: cs.priority },
     [cs.detail, cs.ai_note ? `สรุปจากเอไอ: ${cs.ai_note}` : '', `แจ้งผ่าน LINE: ${cs.display_name ?? '-'}`].filter(Boolean).join('\n\n'), cs.photos ?? [], undefined, !!cs.by_bot);
@@ -80,11 +89,13 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       const { rows } = await pool.query("select id, name, to_jsonb(c)->>'eng_name' as \"engName\" from customers c where to_jsonb(c)->>'deleted_at' is null order by name");
       return send(res, 200, rows);
     }
+    if (req.method === 'GET' && url === '/api/bot/settings') return send(res, 200, forBot(await botSettings()));
     if (req.method === 'POST' && url === '/api/bot/cases') {
       const b = await readJson(req, PHOTO_BODY), lineUserId = clip(b.lineUserId, 64), subject = clip(b.subject, 140);
       if (!lineUserId || subject.length < 3) return send(res, 400, { error: 'invalid_case' });
       const cs = { id: caseId(), line_user_id: lineUserId, display_name: clip(b.displayName, 80) || null, company_text: clip(b.companyText, 120) || null, subject, detail: clip(b.detail, 4000) || null,
         group_id: clip(b.groupId, 64) || null, group_name: clip(b.groupName, 150) || null, category: CATS.includes(b.category) ? b.category : 'other', priority: PRIOS.includes(b.priority) ? b.priority : 'medium', ai_note: clip(b.aiNote, 1000) || null, by_bot: b.botSolved === true, solution: clip(b.solution, 4000) || null, photos: parsePhotos(b.photos) ?? [] };
+      if (cs.by_bot && !forBot(await botSettings()).allowSolve) cs.by_bot = false;   // โหมดที่ไม่อนุญาตให้บอทแก้เอง: เปิดเป็นงานให้ทีมดูแลแทน
       // ไม่ส่ง customerId มาก็ได้ — ใช้เป็น "ข้อเสนอ" ให้ทีมเห็นเท่านั้น ยังไม่เชื่อจนกว่าทีมยืนยัน
       const given = (await pool.query("select id from customers c where id = $1 and to_jsonb(c)->>'deleted_at' is null", [clip(b.customerId, 40)])).rows[0]?.id ?? null;
       const suggested = (cs.group_id || cs.group_name ? await matchCompany(cs.group_name) : null) ?? given ?? (await matchCompany(cs.company_text));
@@ -110,6 +121,45 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       return r ? send(res, 200, r) : send(res, 404, { error: 'not_found' });
     }
     return send(res, 404, { error: 'not_found' });
+  }
+
+  // แผงควบคุมเอไอ (หัวหน้าทีม/ผู้ดูแล)
+  if (url === '/api/line-bot/settings') {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
+    if (req.method === 'GET') {
+      const { rows: [last] } = await pool.query('select max(created_at) as at, count(*) filter (where created_at > now() - interval \'1 day\')::int as day from line_cases');
+      return send(res, 200, { ...(await botSettings()), lastAt: last?.at ?? null, today: last?.day ?? 0 });
+    }
+    if (req.method === 'PUT' || req.method === 'POST') {
+      const b = await readJson(req);
+      if (!MODES.includes(b.mode)) return send(res, 400, { error: 'invalid_mode' });
+      const enabled = b.enabled !== false, greet = clip(b.greetText, 500) || null;
+      await inTx(async c => {
+        await c.query("insert into bot_settings (id, enabled, mode, greet_text, updated_by, updated_at) values (1,$1,$2,$3,$4,now()) on conflict (id) do update set enabled = excluded.enabled, mode = excluded.mode, greet_text = excluded.greet_text, updated_by = excluded.updated_by, updated_at = now()", [enabled, b.mode, greet, me.id]);
+        await audit(c, me, 'ตั้งค่าเอไอ LINE', `${enabled ? 'เปิด' : 'ปิด'} · โหมด ${b.mode}`);
+      });
+      return send(res, 200, await botSettings());
+    }
+    return send(res, 405, { error: 'method' });
+  }
+  // ช่างรับงานจาก LINE ที่ยังไม่มีคนรับเอง (ใครว่างก็รับได้ · คนแรกที่กดได้งาน)
+  const cl = /^\/api\/line-tickets\/(T-\d+)\/claim$/.exec(url);
+  if (req.method === 'POST' && cl) {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (me.role !== 'technician' && !isManager(me)) return send(res, 403, { error: 'forbidden' });
+    const out = await inTx(async c => {
+      const r = await c.query(`update tickets t set assignee_id = $2, status = 'assigned', version = version + 1
+        where t.id = $1 and t.status = 'new' and t.assignee_id is null and to_jsonb(t)->>'deleted_at' is null and exists (select 1 from line_cases lc where lc.ticket_id = t.id) returning subject`, [cl[1], me.id]);
+      if (!r.rowCount) return false;
+      await c.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,'new','assigned',$2,$3)", [cl[1], me.id, `${me.name} รับงานเอง (LINE)`]);
+      await audit(c, me, `รับงาน LINE ${cl[1]}`, r.rows[0].subject);
+      await notify(c, (await dispatchers(c)).filter(x => x !== me.id), `${me.name} รับงานจาก LINE แล้ว`, r.rows[0].subject, cl[1]);
+      return true;
+    });
+    return out ? send(res, 200, { ok: true }) : send(res, 409, { error: 'already_taken' });
   }
 
   // ฝั่งทีมงาน: เคสจาก LINE ที่รอยืนยันบริษัท (หัวหน้าทีม/ผู้ดูแล)
