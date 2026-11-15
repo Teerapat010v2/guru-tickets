@@ -1818,7 +1818,7 @@ const lineStatsHtml = () => {
 const lineRow = t => { const l = t.line, who = l.name || 'ลูกค้า LINE', un = t.status === 'new' && !t.assignee;
   return `<button class="lr" onclick="openTicket('${t.id}')"><span class="lr-bar s-${t.status}"></span>
     <span class="lr-m"><b data-notr>${esc(t.subject)}</b><small>${esc(custName(t.customer))} · <span data-notr>${esc(who)}</span>${l.byBot ? ' · <em class="lr-bot">บอทแก้ให้</em>' : ''}</small></span>
-    <span class="lr-r"><span class="lt-st-b s-${t.status}">${STATUS_LABEL[t.status]}</span><small>${un ? '<em class="lr-un">ยังไม่มีคนรับ</em>' : t.assignee ? esc(nameOf(t.assignee)) : ''} · ${esc(ago(new Date(t.history[0].at)))}</small></span></button>`; };
+    <span class="lr-r"><span class="lt-st-b s-${t.status}">${STATUS_LABEL[t.status]}</span><small>${[un ? '<em class="lr-un">ยังไม่มีคนรับ</em>' : t.assignee ? esc(nameOf(t.assignee)) : '', esc(ago(new Date(t.history[0].at)))].filter(Boolean).join(' · ')}</small></span></button>`; };
 const ltCard = t => { const l = t.line, who = l.name || 'ลูกค้า LINE', snip = l.solution ? String(l.solution).split('\n').filter(Boolean).slice(0, 2).join(' · ') : '';
   const claim = currentUser.role === 'technician' && lineUnclaimed(t) ? `<button class="btn primary sm lt-claim" onclick="event.stopPropagation();claimLine('${t.id}')">${ic('check', 15, 2)}รับงานนี้</button>` : '';
   return `<div class="lt-c" role="button" tabindex="0" onclick="openTicket('${t.id}')"><div class="lt-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</div><div class="lt-m">

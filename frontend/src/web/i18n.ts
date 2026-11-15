@@ -804,6 +804,8 @@ Object.assign(EN, {
   'จำกลุ่ม LINEนี้กับบริษัทที่เลือก (ครั้งหน้าเปิดงานให้อัตโนมัติ)': 'Remember this LINE group with the selected company (next time a job opens automatically)',
   'ถ้าไม่ติ๊ก ระบบจะลืมบัญชีนี้ ข้อความครั้งหน้าจะขึ้นที่ "รอยืนยัน" ให้เลือกบริษัทใหม่': 'If unticked the system forgets this account; the next message goes to "Pending approval" to choose a company',
   'ถ้าไม่ติ๊ก ระบบจะลืมกลุ่มนี้ ข้อความครั้งหน้าจะขึ้นที่ "รอยืนยัน" ให้เลือกบริษัทใหม่': 'If unticked the system forgets this group; the next message goes to "Pending approval" to choose a company',
+  'งานทั้งหมด': 'All jobs', 'สรุปรายเดือน / รายงาน': 'Monthly summary / reports', 'ใหม่ · ยังไม่มีคนรับ': 'New · not taken', 'กำลังทำ': 'In progress', 'ยังไม่มีคนรับ': 'Not taken',
+  'ไม่มีงานใหม่ที่รอคนรับ': 'No new jobs waiting', 'ไม่มีงานในหมวดนี้': 'No jobs in this group', 'แสดง 80 งานล่าสุด · ดูย้อนหลังที่แท็บ "สรุปรายเดือน"': 'Showing the latest 80 jobs · see older ones in "Monthly summary"',
   'เปิดงาน': 'Open job', 'ไม่ใช่งาน': 'Not a job', 'ไม่ทราบชื่อ': 'Unknown name',
   'มีเรื่องจาก LINE รอยืนยันบริษัท': 'New LINE request — confirm the company', 'เบี้ยเลี้ยง': 'Allowance', 'รีโมท — ไม่มีเบี้ยเลี้ยง On-site': 'Remote — no on-site allowance', 'ยังไม่นัดวัน': 'No date set', 'แก้โดยบอท LINE': 'Solved by the LINE bot', 'แก้ไขโดยบอท LINE': 'Solved by the LINE bot',
 });
