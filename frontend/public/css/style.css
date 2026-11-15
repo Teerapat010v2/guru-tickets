@@ -2265,3 +2265,6 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .lc2-x p{margin:2px 0 0;white-space:pre-wrap;font-size:.92rem}
 .btn.primary.lc2-chat{background:#06c755;border-color:#06c755;color:#fff}
 .btn.primary.lc2-chat:hover{background:#05b04b;border-color:#05b04b}
+.lc2-tip{display:flex;gap:6px;align-items:flex-start;margin:10px 0 0;font-size:.82rem;color:var(--text-2)}
+.lc2-tip svg{flex:none;margin-top:2px}
+.lc2-tip .lnk{background:none;border:0;padding:0;font:inherit;color:var(--primary);text-decoration:underline;cursor:pointer}
