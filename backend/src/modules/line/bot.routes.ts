@@ -42,6 +42,16 @@ function abbrsOf(r): string[] {
 }
 /* เดาบริษัทจากข้อความ (ชื่อกลุ่ม / ชื่อ LINE / ชื่อที่ลูกค้าพิมพ์): 1) ชื่อตรงทั้งก้อน 2) มีตัวย่อของบริษัทเป็นคำหนึ่งในข้อความ 3) มีชื่อบริษัทอยู่ในข้อความ
    ต้องได้บริษัทเดียวเท่านั้น (คลุมเครือ = ไม่เดา) */
+function osa(a: string, b: string) {
+  if (Math.abs(a.length - b.length) > 1) return 9;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
+}
 async function matchCompany(text: unknown): Promise<string | null> {
   const raw = String(text ?? ''), t = normCo(raw); if (t.length < 2) return null;
   const { rows } = await pool.query("select id, name, to_jsonb(c)->>'eng_name' as eng, to_jsonb(c)->>'short_name' as short from customers c where to_jsonb(c)->>'deleted_at' is null and id <> 'C-LINE-UNKNOWN'");
@@ -55,7 +65,10 @@ async function matchCompany(text: unknown): Promise<string | null> {
     if (abbrsOf(r).some(a => tokens.has(a))) abbr.add(r.id);
   }
   for (const set of [exact, abbr, part]) { if (set.size === 1) return [...set][0]; if (set.size > 1) return null; }
-  return null;
+  // พิมพ์ผิดเล็กน้อย: คำยาว ≥5 ตัวในข้อความ ห่างจากคำในชื่ออังกฤษไม่เกิน 1 ตัว (สลับตำแหน่งนับ 1)
+  const typo = new Set<string>(), words = [...tokens].filter(x => /^[a-z]{5,}$/.test(x));
+  for (const r of rows) for (const w of String(r.eng ?? '').toLowerCase().split(/[^a-z]+/).filter(x => x.length >= 5 && !CO_WORDS.test(x))) if (words.some(x => osa(x, w) <= 1)) typo.add(r.id);
+  return typo.size === 1 ? [...typo][0] : null;
 }
 
 /* แผงควบคุมเอไอ: collect = ดึงข้อมูลเข้าระบบอย่างเดียว ไม่ตอบลูกค้า · greet = ตอบรับ/ทักทายสั้น ๆ · normal = ตอบคำถามทั่วไป ไม่แก้ปัญหาเอง · full = แก้ปัญหาเบื้องต้นและปิดเรื่องเองได้ */
@@ -69,7 +82,7 @@ const forBot = s => ({ enabled: s.enabled, mode: s.mode, greetText: s.greetText,
 
 async function openFor(c, cs, customerId, by) {
   const tid = await openTicketTx(by, { type: 'service', customerId, siteId: null, location: null, subject: cs.subject, category: cs.category, priority: cs.priority },
-    [cs.detail, cs.ai_note ? `สรุปจากเอไอ: ${cs.ai_note}` : '', `แจ้งผ่าน LINE: ${cs.display_name ?? '-'}`].filter(Boolean).join('\n\n'), cs.photos ?? [], undefined, !!cs.by_bot);
+    cs.detail || cs.subject, cs.photos ?? [], undefined, !!cs.by_bot);   // แชทในงาน = ข้อความลูกค้าเท่านั้น (ชื่อคนแจ้ง/กลุ่มอยู่ในการ์ด LINE แล้ว)
   // งานจาก LINE ส่วนใหญ่เป็นงานรีโมท: ตั้งเป็นรีโมทไว้ก่อน = ไม่คิดเบี้ยเลี้ยง On-site (ใช้เก็บประวัติงานที่ทำให้ลูกค้า) · แอดมินเปลี่ยนเป็นไปหน้างานได้ภายหลังถ้าต้องไป
   if (tid) await pool.query("update tickets set work_mode = 'remote' where id = $1", [tid]);
   // บอทแก้ให้ลูกค้าแล้ว: บันทึกปัญหา + วิธีแก้ในทริกเก็ต แล้วปิดงาน (ยังนับเป็นหนึ่งครั้งที่ลูกค้าขอความช่วยเหลือ)
@@ -103,6 +116,23 @@ async function fillCompany(caseId: string, said: string, quiet = false) {
     await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [cs.ticket_id, BOT.id, `ใส่บริษัทจากคำตอบของลูกค้า: "${said}" → ${x.name}`]);
   }
   return { matched: true, customer: x.name };
+}
+
+/* หัวข้อที่บอทตั้งแบบไม่บอกปัญหา (เช่น "บอทส่งต่อให้ทีม") → ใช้ข้อความลูกค้าบรรทัดแรกแทน */
+const GENERIC_SUBJ = /บอท|ส่งต่อให้ทีม|_task$|^admin|^task$/i;
+const goodSubject = (subj, detail) => { const d = String(detail ?? '').trim().split('\n')[0]; return (!subj || GENERIC_SUBJ.test(subj)) && d.length >= 2 ? clip(d, 140) : clip(subj, 140); };
+/* บทสนทนาเดียวกัน = คนเดิม/กลุ่มเดิม ทักมาภายใน 10 นาที และงานยังไม่ปิด (ไม่ว่าเรื่องมาจากบอทหรือ .20 เก็บเอง) */
+async function recentCase(uid, gid) {
+  return (await pool.query(`select lc.id, lc.ticket_id, lc.detail, t.subject from line_cases lc left join tickets t on t.id = lc.ticket_id
+    where lc.line_user_id = $1 and coalesce(lc.group_id, '') = coalesce($2, '') and lc.status <> 'rejected' and lc.created_at > now() - interval '10 minutes'
+      and (t.id is null or t.status not in ('resolved', 'closed')) order by lc.created_at desc limit 1`, [uid, gid])).rows[0];
+}
+/* ต่อข้อความลงเรื่องเดิม (ข้ามถ้าข้อความนี้มีอยู่แล้ว เช่น บอทส่งข้อความเดียวกับที่ .20 เก็บไปแล้ว) */
+async function appendToCase(rc, text) {
+  const t = String(text ?? '').trim(); if (!t || String(rc.detail ?? '').includes(t)) return false;
+  await pool.query("update line_cases set detail = left(coalesce(detail, '') || E'\n' || $2, 4000) where id = $1", [rc.id, t]);
+  if (rc.ticket_id) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [rc.ticket_id, BOT.id, t]);
+  return true;
 }
 
 async function intake(cs, given = null) {
@@ -141,14 +171,10 @@ async function captureEvent(e) {
   const m = e.message ?? {}, text = m.type === 'text' ? String(m.text ?? '').trim() : MEDIA_TH[m.type] ? `[${MEDIA_TH[m.type]}]` : '';
   if (!text || (m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text)))) return;
   const uid = clip(e.source.userId, 64), gid = e.source.type === 'group' ? clip(e.source.groupId, 64) : e.source.type === 'room' ? clip(e.source.roomId, 64) : null;
-  const since = new Date(Math.min(Number(e.timestamp) || Date.now(), Date.now()) - 5000);
-  // บอทส่งเรื่องของคนนี้มาแล้วหลังข้อความนี้ = ไม่ต้องเก็บซ้ำ
-  if ((await pool.query("select 1 from line_cases where src = 'bot' and line_user_id = $1 and created_at >= $2 limit 1", [uid, since])).rowCount) return;
-  const prev = (await pool.query("select id, ticket_id, detail from line_cases where src = 'webhook' and line_user_id = $1 and coalesce(group_id, '') = coalesce($2, '') and status <> 'rejected' and created_at > now() - interval '10 minutes' order by created_at desc limit 1", [uid, gid])).rows[0];
-  if (prev) {   // ข้อความต่อเนื่อง: ต่อท้ายเรื่องเดิม
-    await pool.query("update line_cases set detail = left(coalesce(detail, '') || E'\n' || $2, 4000) where id = $1", [prev.id, text]);
-    if (prev.ticket_id) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [prev.ticket_id, BOT.id, text]);
-    if (m.type === 'text') await fillCompany(prev.id, text, true);   // ข้อความต่อมาอาจเป็นคำตอบว่าเป็นบริษัทไหน
+  const rc = await recentCase(uid, gid);
+  if (rc) {   // บทสนทนาเดียวกัน: ต่อท้ายงานเดิม (ถ้าบอทส่งข้อความนี้มาแล้วจะไม่ซ้ำ) · ข้อความอาจเป็นคำตอบว่าเป็นบริษัทไหน
+    await appendToCase(rc, text);
+    if (m.type === 'text') await fillCompany(rc.id, text, true);
     return;
   }
   const known = (await pool.query('select display_name from line_contacts where line_user_id = $1', [uid])).rows[0]?.display_name ?? null;
@@ -204,21 +230,22 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       if (cs.by_bot && !forBot(await botSettings()).allowSolve) cs.by_bot = false;   // โหมดที่ไม่อนุญาตให้บอทแก้เอง: เปิดเป็นงานให้ทีมดูแลแทน
       // ไม่ส่ง customerId มาก็ได้ — ใช้เป็น "ข้อเสนอ" ให้ทีมเห็นเท่านั้น ยังไม่เชื่อจนกว่าทีมยืนยัน
       const given = (await pool.query("select id from customers c where id = $1 and to_jsonb(c)->>'deleted_at' is null", [clip(b.customerId, 40)])).rows[0]?.id ?? null;
-      // เรื่องเดียวกันที่ .20 เก็บจาก webhook ไว้แล้ว (ภายใน 10 นาที): เติมข้อมูลจากบอทลงเรื่องเดิม ไม่เปิดซ้ำ
-      const dup = (await pool.query("select id, ticket_id from line_cases where src = 'webhook' and line_user_id = $1 and coalesce(group_id, '') = coalesce($2, '') and status <> 'rejected' and created_at > now() - interval '10 minutes' order by created_at desc limit 1", [lineUserId, cs.group_id])).rows[0];
-      if (dup) {
-        await pool.query("update line_cases set src = 'bot', display_name = coalesce($2, display_name), company_text = coalesce($3, company_text), subject = $4, detail = coalesce($5, detail), category = $6, priority = $7, ai_note = $8, group_name = coalesce($9, group_name), by_bot = $10, solution = $11 where id = $1",
-          [dup.id, cs.display_name, cs.company_text, subject, cs.detail, cs.category, cs.priority, cs.ai_note, cs.group_name, cs.by_bot, cs.solution]);
-        if (dup.ticket_id) {
-          await pool.query("update tickets set subject = $2, category = $3, priority = $4 where id = $1", [dup.ticket_id, subject, cs.category, cs.priority]);
-          if (cs.ai_note) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [dup.ticket_id, BOT.id, `สรุปจากเอไอ: ${cs.ai_note}`]);
-          if (cs.by_bot) {
-            await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [dup.ticket_id, BOT.id, `แก้ไขโดยบอท LINE\nวิธีแก้: ${cs.solution || 'บอทตอบวิธีแก้เบื้องต้นให้ลูกค้าแล้ว'}`]);
-            const st = await pool.query("update tickets set status = 'closed', version = version + 1 where id = $1 and status = 'new' returning id", [dup.ticket_id]);
-            if (st.rowCount) await pool.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,'new','closed',$2,'แก้โดยบอท LINE')", [dup.ticket_id, BOT.id]);
-          }
+      cs.subject = goodSubject(cs.subject, cs.detail);
+      // บทสนทนาเดียวกัน (คนเดิมทักภายใน 10 นาที งานยังไม่ปิด): รวมเข้างานเดิม ไม่เปิดใบใหม่
+      const rc = await recentCase(lineUserId, cs.group_id);
+      if (rc) {
+        await appendToCase(rc, cs.detail);
+        await pool.query("update line_cases set display_name = coalesce(display_name, $2), company_text = coalesce($3, company_text), group_name = coalesce($4, group_name), ai_note = coalesce($5, ai_note), by_bot = by_bot or $6, solution = coalesce($7, solution) where id = $1",
+          [rc.id, cs.display_name, cs.company_text, cs.group_name, cs.ai_note, cs.by_bot, cs.solution]);
+        if (rc.ticket_id && GENERIC_SUBJ.test(rc.subject ?? '')) await pool.query('update tickets set subject = $2 where id = $1', [rc.ticket_id, cs.subject]);
+        if (rc.ticket_id && cs.by_bot) {
+          await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [rc.ticket_id, BOT.id, `แก้ไขโดยบอท LINE\nวิธีแก้: ${cs.solution || 'บอทตอบวิธีแก้เบื้องต้นให้ลูกค้าแล้ว'}`]);
+          const st = await pool.query("update tickets set status = 'closed', version = version + 1 where id = $1 and status = 'new' returning id", [rc.ticket_id]);
+          if (st.rowCount) await pool.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,'new','closed',$2,'แก้โดยบอท LINE')", [rc.ticket_id, BOT.id]);
         }
-        return send(res, 200, { status: dup.ticket_id ? 'created' : 'pending', caseId: dup.id, ticketId: dup.ticket_id ?? undefined, merged: true });
+        const fc = cs.company_text ? await fillCompany(rc.id, cs.company_text, true) : await fillCompany(rc.id, cs.detail ?? '', true);
+        const { rows: [now] } = await pool.query("select customer_id from tickets where id = $1", [rc.ticket_id]);
+        return send(res, 200, { status: 'created', caseId: rc.id, ticketId: rc.ticket_id ?? undefined, merged: true, needCompany: now?.customer_id === 'C-LINE-UNKNOWN', company: fc });
       }
       const out = await intake(cs, given);
       return send(res, out.status === 'error' ? 400 : 200, out);

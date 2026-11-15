@@ -1817,7 +1817,7 @@ const lineStatsHtml = () => {
 };
 const lineRow = t => { const l = t.line, who = l.name || 'ลูกค้า LINE', un = t.status === 'new' && !t.assignee;
   return `<button class="lr" onclick="openTicket('${t.id}')"><span class="lr-bar s-${t.status}"></span>
-    <span class="lr-m"><b data-notr>${esc(t.subject)}</b><small>${esc(custName(t.customer))} · <span data-notr>${esc(who)}</span>${l.byBot ? ' · <em class="lr-bot">บอทแก้ให้</em>' : ''}</small></span>
+    <span class="lr-m"><b data-notr>${esc(t.subject)}</b><small>${t.customer === 'C-LINE-UNKNOWN' ? '<em class="lr-un">ยังไม่ระบุบริษัท</em>' : esc(custName(t.customer))}${l.name ? ` · <span data-notr>${esc(l.name)}</span>` : ''}${l.byBot ? ' · <em class="lr-bot">บอทแก้ให้</em>' : ''}</small></span>
     <span class="lr-r"><span class="lt-st-b s-${t.status}">${STATUS_LABEL[t.status]}</span><small>${[un ? '<em class="lr-un">ยังไม่มีคนรับ</em>' : t.assignee ? esc(nameOf(t.assignee)) : '', esc(ago(new Date(t.history[0].at)))].filter(Boolean).join(' · ')}</small></span></button>`; };
 const ltCard = t => { const l = t.line, who = l.name || 'ลูกค้า LINE', snip = l.solution ? String(l.solution).split('\n').filter(Boolean).slice(0, 2).join(' · ') : '';
   const claim = lineCanJoin(currentUser, t) ? `<button class="btn primary sm lt-claim" onclick="event.stopPropagation();claimLine('${t.id}')">${ic('check', 15, 2)}${lineUnclaimed(t) ? 'รับงานนี้' : 'ร่วมทำงาน'}</button>` : '';
@@ -2188,13 +2188,13 @@ function lineCard(tk) {
   const l = tk.line; if (!l || !isStaff(currentUser)) return '';
   const who = l.name || 'ลูกค้า LINE', same = v => !v || String(v).trim() === String(tk.subject).trim();
   const claim = lineCanJoin(currentUser, tk) ? `<button class="btn primary block" onclick="claimLine('${tk.id}')">${ic('check', 18, 2)}${lineUnclaimed(tk) ? 'รับงานนี้' : 'ร่วมทำงานนี้'}</button>` : '';
-  const extra = [!same(l.msg) && ['ข้อความจากลูกค้า', l.msg], l.ai && ['เอไอสรุป', l.ai], l.solution && [l.byBot ? 'บอทตอบ / วิธีแก้' : 'วิธีแก้', l.solution]].filter(Boolean) as any[];
+  const extra = l.solution ? [[l.byBot ? 'บอทแก้ให้แล้ว' : 'วิธีแก้', l.solution]] : [];   // ข้อความลูกค้าอยู่ในแชทแล้ว ไม่แสดงซ้ำ
   return claim + `<div class="card lc2">
     <div class="lc2-top"><span class="lc2-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</span>
       <div class="lc2-who"><b data-notr>${esc(who)}</b><small>แจ้งทาง LINE${l.group ? ` · กลุ่ม <span data-notr>${esc(l.group)}</span>` : ''}${l.byBot ? ' · <em>บอทแก้ให้</em>' : ''}</small></div>
       <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" ${l.chat ? '' : `onclick="openLineChat(${esc(JSON.stringify(l.group || l.name || ''))})"`}>${ic('chat', 16, 2)}เปิดแชท LINE</a>
+      ${l.chat ? '' : `<button class="ibtn" onclick="openLineChatLink('${tk.id}')" title="ผูกห้องแชท LINE (ครั้งต่อไปกดแล้วเข้าห้องเลย)" aria-label="ผูกห้องแชท LINE">${ic('link', 18, 2)}</button>`}
       ${isManager(currentUser) ? `<button class="ibtn" onclick="openLineCustomer('${tk.id}')" title="เปลี่ยนบริษัทลูกค้า" aria-label="เปลี่ยนบริษัทลูกค้า">${ic('building', 18, 2)}</button>` : ''}</div>
-    ${l.chat ? '' : `<p class="lc2-tip">${ic('info', 14, 2)}<span>ยังไม่ผูกห้องแชท · <button class="lnk" onclick="openLineChatLink('${tk.id}')">วางลิงก์ห้องแชท</button> ครั้งเดียว ครั้งต่อไปกดแล้วเข้าห้องเลย</span></p>`}
     ${extra.map(([h, v]) => `<div class="lc2-x"><small>${h}</small><p data-notr>${esc(v)}</p></div>`).join('')}
   </div>`;
 }
@@ -2268,8 +2268,8 @@ function ticketSheet(id) {
     <dl class="facts">
       <dt>ลูกค้า</dt><dd>${canSeeCompany(u, tk.customer) ? `<a class="lnk" onclick="openPartner('${tk.customer}')">${esc(custName(tk.customer))}</a>` : esc(custName(tk.customer))}</dd>
       <dt>ผู้รับผิดชอบ</dt><dd>${techsOf(tk).length > 1 ? techsOf(tk).map(x => esc(nameOf(x))).join(', ') : tk.assignee ? (isManager(u) && users[tk.assignee]?.role === 'technician' ? `<a class="lnk" onclick="openTech('${tk.assignee}')">${esc(nameOf(tk.assignee))}</a>` : esc(nameOf(tk.assignee))) : '<span class="prio-urgent">ยังไม่มอบหมาย</span>'}</dd>
-      ${isStaff(u) ? `<dt>เบี้ยเลี้ยง</dt><dd>${tk.mode === 'remote' ? 'รีโมท — ไม่มีเบี้ยเลี้ยง On-site' : jobFee(tk) ? `<b>${num(jobFee(tk))} บาท</b>${techsOf(tk).length > 1 ? ' ต่อช่าง 1 คน' : ''}` : '<span class="hint">ยังไม่ได้ตั้งค่า On-site ของบริษัทนี้</span>'}</dd>` : ''}
-      <dt>วันและเวลา</dt><dd>${tk.plan ? `${thDate(tk.plan.date)} · ${tk.plan.from}–${tk.plan.to}${lang === 'en' ? '' : ' น.'}` : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>
+      ${isStaff(u) && !(tk.line && tk.mode === 'remote') ? `<dt>เบี้ยเลี้ยง</dt><dd>${tk.mode === 'remote' ? 'รีโมท — ไม่มีเบี้ยเลี้ยง On-site' : jobFee(tk) ? `<b>${num(jobFee(tk))} บาท</b>${techsOf(tk).length > 1 ? ' ต่อช่าง 1 คน' : ''}` : '<span class="hint">ยังไม่ได้ตั้งค่า On-site ของบริษัทนี้</span>'}</dd>` : ''}
+      ${tk.line && !tk.plan ? '' : `<dt>วันและเวลา</dt><dd>${tk.plan ? `${thDate(tk.plan.date)} · ${tk.plan.from}–${tk.plan.to}${lang === 'en' ? '' : ' น.'}` : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>`}
     </dl>
     ${acts.length ? `<div class="row sq">${acts.map(a => `<button class="btn sqb ${a.primary ? 'primary' : ''} ${a.danger ? 'ghost-red' : ''}" onclick="${a.fn}" title="${esc(a.label)}" aria-label="${esc(a.label)}">${ic(a.icon, 22, 1.8)}<span>${esc(a.short || a.label)}</span></button>`).join('')}</div>`
       : `<div class="locked" style="margin-top:12px">${ic('info', 18)}<div>${whyNoAction(u, tk)}</div></div>`}
