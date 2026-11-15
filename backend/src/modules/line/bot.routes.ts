@@ -119,6 +119,40 @@ async function fillCompany(caseId: string, said: string, quiet = false) {
   return { matched: true, customer: x.name };
 }
 
+/* เอไอสรุปหัวข้องานจากบทสนทนา (Ollama บนเครื่องบอท · OLLAMA_URL ใน .env เช่น http://192.168.78.60:11434 · OLLAMA_MODEL ค่าเริ่ม gemma3:12b)
+   ข้อมูลลูกค้าไม่ออกนอกบริษัท · เรียกไม่ได้ = ใช้ข้อความลูกค้าเป็นหัวข้อเหมือนเดิม · ทำเบื้องหลัง ไม่ทำให้การเก็บข้อความช้า
+   ไม่ทับหัวข้อที่ทีมแก้เอง: อัปเดตเฉพาะเมื่อหัวข้องานยังตรงกับที่ระบบตั้งไว้ (line_cases.subject) */
+async function aiTitle(chat: string): Promise<string | null> {
+  const base = process.env.OLLAMA_URL; if (!base) return null;
+  const prompt = `คุณเป็นเจ้าหน้าที่ IT Helpdesk อ่านข้อความที่ลูกค้าส่งมาใน LINE แล้วตั้ง "หัวข้องาน" ภาษาไทยสั้น ๆ ที่บอกว่าลูกค้าเจอปัญหาอะไร/ต้องการอะไร
+ไม่เกิน 50 ตัวอักษร ไม่ใส่ชื่อคน ไม่ใส่เครื่องหมายคำพูด ไม่อธิบายเพิ่ม ตอบเฉพาะหัวข้อบรรทัดเดียว
+ตัวอย่าง: "โปรแกรมหลุด ขอรีโมทช่วยดู" · "อินเทอร์เน็ตใช้ไม่ได้ทั้งออฟฟิศ" · "ขอติดตั้ง Microsoft Office"
+ข้อความลูกค้า:
+${chat.slice(-1500)}
+หัวข้องาน:`;
+  try {
+    const r = await fetch(`${base.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: process.env.OLLAMA_MODEL || 'gemma3:12b', prompt, stream: false, options: { temperature: 0.2, num_predict: 60 } }), signal: AbortSignal.timeout(45000) });
+    if (!r.ok) return null;
+    const t = String((await r.json()).response ?? '').split('\n').map(x => x.trim()).find(Boolean) ?? '';
+    const clean = t.replace(/^(หัวข้องาน|หัวข้อ)\s*[:：]\s*/, '').replace(/^["'“”‘’「」]+|["'“”‘’「」.]+$/g, '').trim();
+    return clean.length >= 4 ? clip(clean, 80) : null;
+  } catch { return null; }
+}
+const titling = new Set<string>();
+function retitle(caseId: string) {
+  if (!process.env.OLLAMA_URL || titling.has(caseId)) return;
+  titling.add(caseId);
+  (async () => {
+    const { rows: [c] } = await pool.query("select lc.id, lc.subject, lc.detail, lc.ticket_id, t.subject as tsubj, t.status from line_cases lc left join tickets t on t.id = lc.ticket_id where lc.id = $1", [caseId]);
+    if (!c?.detail || (c.ticket_id && (c.tsubj !== c.subject || ['resolved', 'closed'].includes(c.status)))) return;   // ทีมแก้หัวข้อเองแล้ว / งานเสร็จแล้ว = ไม่ยุ่ง
+    const t = await aiTitle(c.detail); if (!t || t === c.subject) return;
+    await pool.query('update line_cases set subject = $2 where id = $1', [c.id, t]);
+    if (c.ticket_id) await pool.query('update tickets set subject = $2 where id = $1 and subject = $3', [c.ticket_id, t, c.tsubj]);
+    bumpRev();
+  })().catch(err => console.error('ai title:', (err as Error).message)).finally(() => titling.delete(caseId));
+}
+
 /* เรียงคิวงานของลูกค้าคนเดียวกัน (ข้อความจาก .20 กับเรื่องจากบอทมาพร้อมกัน) กันเปิดงานซ้ำ */
 const locks = new Map<string, Promise<unknown>>();
 function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
@@ -186,8 +220,8 @@ async function captureEvent(e) {
   const uid = clip(e.source.userId, 64), gid = e.source.type === 'group' ? clip(e.source.groupId, 64) : e.source.type === 'room' ? clip(e.source.roomId, 64) : null;
   const rc = await recentCase(uid, gid);
   if (!rc && m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text))) return;   // ทักทาย/ขอบคุณล้วน ๆ ไม่เปิดงานใหม่ (แต่ถ้ามีงานค้างอยู่ เก็บเข้างานเป็นหลักฐาน)
-  if (rc) {   // บทสนทนาเดียวกัน: ต่อท้ายงานเดิม (ถ้าบอทส่งข้อความนี้มาแล้วจะไม่ซ้ำ) · ข้อความอาจเป็นคำตอบว่าเป็นบริษัทไหน
-    await appendToCase(rc, text);
+  if (rc) {   // บทสนทนาเดียวกัน (หัวข้อสรุปใหม่จากข้อความทั้งหมดในเบื้องหลัง): ต่อท้ายงานเดิม (ถ้าบอทส่งข้อความนี้มาแล้วจะไม่ซ้ำ) · ข้อความอาจเป็นคำตอบว่าเป็นบริษัทไหน
+    if (await appendToCase(rc, text)) retitle(rc.id);
     if (m.type === 'text') await fillCompany(rc.id, text, true);
     return;
   }
@@ -195,8 +229,9 @@ async function captureEvent(e) {
   const name = known ?? await lineName(gid && e.source.type === 'group' ? `group/${gid}/member/${uid}` : `profile/${uid}`);
   const gname = gid && e.source.type === 'group' ? ((await pool.query('select group_name from line_groups where group_id = $1', [gid])).rows[0]?.group_name ?? await lineName(`group/${gid}/summary`)) : null;
   const first = text.split('\n')[0];
-  await intake({ id: caseId(), src: 'webhook', line_user_id: uid, display_name: name, company_text: null, subject: clip(first.length >= 3 ? first : `ข้อความจาก LINE: ${first}`, 140), detail: clip(text, 4000),
+  const out = await intake({ id: caseId(), src: 'webhook', line_user_id: uid, display_name: name, company_text: null, subject: clip(first.length >= 3 ? first : `ข้อความจาก LINE: ${first}`, 140), detail: clip(text, 4000),
     group_id: gid, group_name: gname, category: 'other', priority: 'medium', ai_note: null, by_bot: false, solution: null, photos: [] });
+  if (out?.caseId) retitle(out.caseId);
 }
 const captureLater = (raw: Buffer) => {
   if (process.env.LINE_CAPTURE === '0') return;
@@ -253,10 +288,10 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       const result = await withLock(convKey(lineUserId, cs.group_id), async () => {
       const rc = await recentCase(lineUserId, cs.group_id);
       if (rc) {
-        await appendToCase(rc, cs.detail);
+        if (await appendToCase(rc, cs.detail)) retitle(rc.id);
         await pool.query("update line_cases set display_name = coalesce(display_name, $2), company_text = coalesce($3, company_text), group_name = coalesce($4, group_name), ai_note = coalesce($5, ai_note), by_bot = by_bot or $6, solution = coalesce($7, solution) where id = $1",
           [rc.id, cs.display_name, cs.company_text, cs.group_name, cs.ai_note, cs.by_bot, cs.solution]);
-        if (rc.ticket_id && GENERIC_SUBJ.test(rc.subject ?? '')) await pool.query('update tickets set subject = $2 where id = $1', [rc.ticket_id, cs.subject]);
+        if (rc.ticket_id && GENERIC_SUBJ.test(rc.subject ?? '')) { await pool.query('update tickets set subject = $2 where id = $1', [rc.ticket_id, cs.subject]); await pool.query('update line_cases set subject = $2 where id = $1', [rc.id, cs.subject]); }
         if (rc.ticket_id && cs.by_bot) {
           await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [rc.ticket_id, BOT.id, `แก้ไขโดยบอท LINE\nวิธีแก้: ${cs.solution || 'บอทตอบวิธีแก้เบื้องต้นให้ลูกค้าแล้ว'}`]);
           const st = await pool.query("update tickets set status = 'closed', version = version + 1 where id = $1 and status = 'new' returning id", [rc.ticket_id]);
@@ -267,6 +302,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
         return { code: 200, body: { status: 'created', caseId: rc.id, ticketId: rc.ticket_id ?? undefined, merged: true, needCompany: now?.customer_id === 'C-LINE-UNKNOWN', company: fc } };
       }
       const out = await intake(cs, given);
+      if (out.caseId) retitle(out.caseId);
       return { code: out.status === 'error' ? 400 : 200, body: out };
       });
       return send(res, result.code, result.body);
