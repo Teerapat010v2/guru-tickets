@@ -75,7 +75,11 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     const chunks: Buffer[] = []; let size = 0;
     for await (const c of req) { size += c.length; if (size > 200_000) return send(res, 413, { error: 'too_large' }); chunks.push(c); }
     try {
-      const r = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': sig }, body: Buffer.concat(chunks), signal: AbortSignal.timeout(8000) });
+      const raw = Buffer.concat(chunks);
+      // log เฉพาะชนิดเหตุการณ์ (ไม่เก็บตัวข้อความลูกค้า) เพื่อดูว่าข้อความจาก LINE มาถึงและบอทรับหรือไม่
+      let kinds = '?'; try { kinds = (JSON.parse(raw.toString()).events ?? []).map(e => `${e.type}/${e.message?.type ?? '-'}/${e.source?.type ?? '-'}`).join(',') || 'none'; } catch { /* ไม่ใช่ JSON */ }
+      const r = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': sig }, body: raw, signal: AbortSignal.timeout(8000) });
+      console.log(`line-bot webhook: [${kinds}] → bot ${r.status}`);
       res.writeHead(r.status, { 'content-type': r.headers.get('content-type') ?? 'text/plain', 'cache-control': 'no-store' });
       res.end(await r.text()); return true;
     } catch (err) { console.error('line-bot forward:', (err as Error).message); return send(res, 502, { error: 'bot_unreachable' }); }
@@ -83,8 +87,9 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
   if (url.startsWith('/api/bot/')) {
     const ip = clientIp(req), f = fails.get(ip);
     if (f && f.n >= 10 && Date.now() - f.at < 600000) return send(res, 429, { error: 'too_many_attempts' });
-    if (!botAuthed(req)) { fails.set(ip, { n: (f && Date.now() - f.at < 600000 ? f.n : 0) + 1, at: Date.now() }); return send(res, 401, { error: 'bad_token' }); }
+    if (!botAuthed(req)) { console.log(`bot api: ${req.method} ${url.split('?')[0]} → 401 bad token`); fails.set(ip, { n: (f && Date.now() - f.at < 600000 ? f.n : 0) + 1, at: Date.now() }); return send(res, 401, { error: 'bad_token' }); }
     fails.delete(ip);
+    console.log(`bot api: ${req.method} ${url.split('?')[0]}`);
     if (req.method === 'GET' && url === '/api/bot/customers') {
       const { rows } = await pool.query("select id, name, to_jsonb(c)->>'eng_name' as \"engName\" from customers c where to_jsonb(c)->>'deleted_at' is null order by name");
       return send(res, 200, rows);
