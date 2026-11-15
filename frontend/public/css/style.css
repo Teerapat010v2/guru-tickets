@@ -2201,3 +2201,13 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .lt-tag.bot{color:var(--lg)}.lt-tag.team{color:var(--lo)}
 .lt-f{gap:4px 16px;padding-top:2px}
 .lt-f>span svg{opacity:.75}
+/* สถิติหน้า ทริกเก็ต LINE: แถบเดียว แบ่ง 4 ช่อง เรียบ ๆ */
+.lt-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:14px;margin:4px 0 16px;overflow:hidden;--lg:#14804a;--lo:#b45309}
+:root[data-theme=dark] .lt-strip{--lg:#4cc98a;--lo:#f0b057}
+.lt-s2{display:flex;flex-direction:column;gap:4px;padding:14px 20px;min-width:0}
+.lt-s2+.lt-s2{border-left:1px solid var(--line)}
+.lt-s2 span{display:flex;align-items:center;gap:6px;color:var(--text-2);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lt-s2 span svg{flex:none;color:var(--c,var(--primary))}
+.lt-s2 b{font-size:1.75rem;line-height:1.1;font-weight:700}
+.lt-s2.g{--c:var(--lg)}.lt-s2.o{--c:var(--lo)}.lt-s2.r{--c:var(--danger)}.lt-s2.r b{color:var(--danger)}.lt-s2.n{--c:var(--text-3)}
+@media (max-width:640px){.lt-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.lt-s2:nth-child(3){border-left:0}.lt-s2:nth-child(n+3){border-top:1px solid var(--line)}.lt-s2{padding:12px 14px}}
