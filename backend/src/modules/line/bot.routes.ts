@@ -209,6 +209,31 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     }
     return send(res, 405, { error: 'method' });
   }
+  // เปลี่ยนบริษัทลูกค้าของงานจาก LINE (หัวหน้าทีม/ผู้ดูแล) · จำบัญชี/กลุ่ม LINE นี้กับบริษัทใหม่ หรือเลิกจำ (ครั้งหน้าถามใหม่)
+  const cc = /^\/api\/line-tickets\/(T-\d+)\/customer$/.exec(url);
+  if (req.method === 'POST' && cc) {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
+    const b = await readJson(req), cid = clip(b.customerId, 40), remember = b.remember !== false;
+    const out = await inTx(async c => {
+      const { rows: [x] } = await c.query("select id, name from customers where id = $1 and to_jsonb(customers)->>'deleted_at' is null", [cid]);
+      if (!x) return { code: 400, body: { error: 'invalid_customer' } };
+      const { rows: [t] } = await c.query("select t.id, t.customer_id, (select name from customers where id = t.customer_id) as old, lc.line_user_id, lc.group_id, lc.group_name, lc.display_name from tickets t join line_cases lc on lc.ticket_id = t.id where t.id = $1 and to_jsonb(t)->>'deleted_at' is null order by lc.created_at desc limit 1", [cc[1]]);
+      if (!t) return { code: 404, body: { error: 'not_found' } };
+      await c.query("update tickets set customer_id = $2, site_id = null, version = version + 1 where id = $1", [t.id, cid]);
+      await c.query("update line_cases set customer_id = $2 where ticket_id = $1", [t.id, cid]);
+      if (t.group_id) {
+        if (remember) await c.query("insert into line_groups (group_id, group_name, customer_id, created_by) values ($1,$2,$3,$4) on conflict (group_id) do update set customer_id = excluded.customer_id", [t.group_id, t.group_name, cid, me.id]);
+        else await c.query('delete from line_groups where group_id = $1', [t.group_id]);
+      } else if (remember) await c.query("insert into line_contacts (line_user_id, customer_id, display_name, created_by) values ($1,$2,$3,$4) on conflict (line_user_id) do update set customer_id = excluded.customer_id, created_by = excluded.created_by", [t.line_user_id, cid, t.display_name, me.id]);
+      else await c.query('delete from line_contacts where line_user_id = $1', [t.line_user_id]);
+      await c.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [t.id, me.id, `เปลี่ยนบริษัทลูกค้า: ${t.old ?? '-'} → ${x.name}${remember ? '' : ' (ไม่จำบัญชี LINE นี้ ครั้งหน้าถามบริษัทใหม่)'}`]);
+      await audit(c, me, `เปลี่ยนบริษัทงาน LINE ${t.id}`, `${t.old ?? '-'} → ${x.name}`);
+      return { code: 200, body: { ok: true } };
+    });
+    return send(res, out.code, out.body);
+  }
   // ช่างรับงานจาก LINE ที่ยังไม่มีคนรับเอง (ใครว่างก็รับได้ · คนแรกที่กดได้งาน)
   const cl = /^\/api\/line-tickets\/(T-\d+)\/claim$/.exec(url);
   if (req.method === 'POST' && cl) {

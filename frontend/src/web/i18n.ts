@@ -799,6 +799,11 @@ Object.assign(EN, {
   'แสดง 60 งานล่าสุด · ดูย้อนหลังที่แท็บ "สรุปรายเดือน"': 'Showing the latest 60 jobs · see older ones in "Monthly summary"',
   'เรื่องจาก LINE รอยืนยัน': 'LINE requests to confirm', 'แจ้งว่าเป็น “': 'Says they are “', 'กลุ่ม “': 'Group “', 'ไม่ได้บอกบริษัท': 'Company not given',
   'เลือกบริษัทลูกค้า': 'Choose customer company', 'เลือกบริษัท': 'Choose company', 'เทียบจากชื่อกลุ่ม/ชื่อที่แจ้ง (ชื่อไทย-อังกฤษ)': 'Matched from the group / given name (Thai and English)',
+  'เปลี่ยนบริษัทลูกค้า': 'Change customer company', 'บริษัทที่ถูกต้อง': 'Correct company', 'เปลี่ยนบริษัทแล้ว': 'Company changed', 'ตอนนี้:': 'Now:',
+  'จำบัญชี LINEนี้กับบริษัทที่เลือก (ครั้งหน้าเปิดงานให้อัตโนมัติ)': 'Remember this LINE account with the selected company (next time a job opens automatically)',
+  'จำกลุ่ม LINEนี้กับบริษัทที่เลือก (ครั้งหน้าเปิดงานให้อัตโนมัติ)': 'Remember this LINE group with the selected company (next time a job opens automatically)',
+  'ถ้าไม่ติ๊ก ระบบจะลืมบัญชีนี้ ข้อความครั้งหน้าจะขึ้นที่ "รอยืนยัน" ให้เลือกบริษัทใหม่': 'If unticked the system forgets this account; the next message goes to "Pending approval" to choose a company',
+  'ถ้าไม่ติ๊ก ระบบจะลืมกลุ่มนี้ ข้อความครั้งหน้าจะขึ้นที่ "รอยืนยัน" ให้เลือกบริษัทใหม่': 'If unticked the system forgets this group; the next message goes to "Pending approval" to choose a company',
   'เปิดงาน': 'Open job', 'ไม่ใช่งาน': 'Not a job', 'ไม่ทราบชื่อ': 'Unknown name',
   'มีเรื่องจาก LINE รอยืนยันบริษัท': 'New LINE request — confirm the company', 'เบี้ยเลี้ยง': 'Allowance', 'รีโมท — ไม่มีเบี้ยเลี้ยง On-site': 'Remote — no on-site allowance', 'ยังไม่นัดวัน': 'No date set', 'แก้โดยบอท LINE': 'Solved by the LINE bot', 'แก้ไขโดยบอท LINE': 'Solved by the LINE bot',
 });

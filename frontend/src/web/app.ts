@@ -2171,13 +2171,29 @@ function lineCard(tk) {
   const l = tk.line; if (!l || !isStaff(currentUser)) return '';
   const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
   const claim = currentUser.role === 'technician' && lineUnclaimed(tk) ? `<button class="btn primary block" onclick="claimLine('${tk.id}')">${ic('check', 18, 2)}รับงานนี้</button>` : '';
+  const chg = isManager(currentUser) ? `<div class="row end" style="margin-top:10px"><button class="btn sm" onclick="openLineCustomer('${tk.id}')">${ic('building', 15, 2)}เปลี่ยนบริษัทลูกค้า</button></div>` : '';
   return claim + fold('d-line', `แจ้งผ่าน LINE <span class="pill ${l.byBot ? 'p-closed' : 'p-new'}">${l.byBot ? 'บอทแก้ให้' : 'ทีมดูแล'}</span>`, `<div class="card"><dl class="facts">
     ${row('ผู้แจ้ง', esc(l.name || '-'))}${row('จากบริษัท', esc(custName(tk.customer)))}${row('กลุ่ม LINE', l.group ? esc(l.group) : '')}${row('ลูกค้าบอกว่าเป็น', l.claimed && l.claimed !== custName(tk.customer) ? esc(l.claimed) : '')}${row('แจ้งเมื่อ', l.at ? fmt(new Date(l.at)) : '')}
     ${row('ปัญหา', esc(tk.subject))}</dl>
     ${l.msg ? `<h4 class="lc-h">ข้อความจากลูกค้า</h4><p class="rsum" data-notr>${esc(l.msg)}</p>` : ''}
     ${l.ai ? `<h4 class="lc-h">เอไอสรุป</h4><p class="rsum" data-notr>${esc(l.ai)}</p>` : ''}
-    ${l.solution ? `<h4 class="lc-h">${l.byBot ? 'สิ่งที่บอทตอบ / วิธีแก้' : 'วิธีแก้'}</h4><p class="rsum" data-notr>${esc(l.solution)}</p>` : ''}
+    ${l.solution ? `<h4 class="lc-h">${l.byBot ? 'สิ่งที่บอทตอบ / วิธีแก้' : 'วิธีแก้'}</h4><p class="rsum" data-notr>${esc(l.solution)}</p>` : ''}${chg}
   </div>`);
+}
+function openLineCustomer(id) {
+  const tk = tickets.find(x => x.id === id); if (!tk?.line || !isManager(currentUser)) return;
+  const opts = Object.values<any>(customers).sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));
+  openModal(`<div class="mh"><h3>เปลี่ยนบริษัทลูกค้า · ${tk.id}</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 10px">ผู้แจ้ง <span data-notr>${esc(tk.line.name || 'ลูกค้า LINE')}</span>${tk.line.group ? ` · กลุ่ม <span data-notr>${esc(tk.line.group)}</span>` : ''} · ตอนนี้: <b>${esc(custName(tk.customer))}</b></p>
+    <label class="fl">บริษัทที่ถูกต้อง<select id="lcuSel">${opts.map(c => `<option value="${c.id}" ${c.id === tk.customer ? 'selected' : ''}>${esc(c.name)}${c.engName ? ` (${esc(c.engName)})` : ''}</option>`).join('')}</select></label>
+    <label class="chk"><input type="checkbox" id="lcuRem" checked> จำ${tk.line.group ? 'กลุ่ม LINE' : 'บัญชี LINE'}นี้กับบริษัทที่เลือก (ครั้งหน้าเปิดงานให้อัตโนมัติ)</label>
+    <p class="hint">ถ้าไม่ติ๊ก ระบบจะลืม${tk.line.group ? 'กลุ่ม' : 'บัญชี'}นี้ ข้อความครั้งหน้าจะขึ้นที่ "รอยืนยัน" ให้เลือกบริษัทใหม่</p>
+    <div class="err" id="lcuErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveLineCustomer('${tk.id}')">${ic('check', 16, 2)}บันทึก</button></div>`);
+}
+async function saveLineCustomer(id) {
+  const d = await call(`/line-tickets/${id}/customer`, { customerId: $('lcuSel').value, remember: ($('lcuRem') as any).checked }, 'lcuErr');
+  if (!d) return; closeModal(); toast('เปลี่ยนบริษัทแล้ว'); renderAll(); if (sheetStack.at(-1)?.id === id) renderSheet();
 }
 function ticketSheet(id) {
   const tk = tickets.find(x => x.id === id), u = currentUser;
