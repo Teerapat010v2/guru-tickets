@@ -1860,7 +1860,6 @@ function aiPanelHtml() {
     <h4 class="sec-h">โหมดการตอบลูกค้า</h4>
     <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}${k === 'collect' ? ' <span class="ai-rec">แนะนำตอนนี้</span>' : ''}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ ทีมงานจะติดต่อกลับโดยเร็ว">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
-    <div class="ai-note">${ic('chat', 16, 2)}<div>ให้ปุ่ม "เปิดแชท LINE" ค้นหาชื่อลูกค้าให้อัตโนมัติ: <button class="lnk" onclick="openLineHelper()">ติดตั้งตัวช่วยค้นหาแชท LINE</button> (ครั้งเดียวต่อเครื่อง)</div></div>
     <div class="ai-note">${ic('info', 16, 2)}<div>ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทริกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · โหมดที่ไม่ใช่ "จัดการได้ทุกอย่าง" ระบบจะไม่ยอมให้บอทปิดงานเอง แม้บอทจะส่งมา</div></div>
     <div class="row end"><span class="hint">${aiSet.updatedAt ? `แก้ล่าสุด ${esc(fmt(new Date(aiSet.updatedAt)))}${aiSet.updatedBy ? ' โดย ' + esc(nameOf(aiSet.updatedBy)) : ''}` : ''}</span><button class="btn primary" onclick="aiSave()" ${dirty || mode === 'greet' ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึก</button></div>
   </div>`;
@@ -1990,7 +1989,7 @@ function renderMe() {
   ${fold('me-disp', 'ตั้งค่า', `<div class="sgroup">
     ${row('bell', 'ตั้งค่าการแจ้งเตือน', 'openPushSettings()', !('Notification' in window) ? 'เบราว์เซอร์นี้แจ้งเตือนได้เฉพาะในแอป' : Notification.permission === 'granted' ? 'เด้งเตือนบนเครื่องนี้: เปิดอยู่' : 'แตะเพื่อเปิดเด้งเตือนบนเครื่องนี้')}
     ${isManager(u) ? row('send', 'อีเมลของระบบ', 'mailStatusCheck()', 'แตะเพื่อตรวจ — ถ้าพร้อม ระบบส่งคำเชิญนัดหมายเองอัตโนมัติ') : ''}
-    ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('tool', 'ตัวช่วย Guru (Outlook + แชท LINE)', 'toolsSetup()', toolsStatus()) : ''}
+    ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('send', 'ตัวช่วย Outlook', 'helperSetup()', helperCached() ? 'ติดตั้งแล้ว — แตะเพื่อตรวจ/อัปเดต (รุ่น ' + HELPER_VERSION + ')' : 'แตะเพื่อตรวจ และติดตั้งให้อัตโนมัติถ้ายังไม่มี') : ''}
     <div class="srow static"><i>${ic('palette', 20, 1.8)}</i><span>โหมดสี</span></div>
     <div class="theme-pick" role="radiogroup" aria-label="โหมดสี">${THEMES.map(([k, l, i]) => `<button role="radio" aria-checked="${theme === k}" class="${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><span class="sw sw-${k}">${ic(i, 20, 1.8)}</span>${l}</button>`).join('')}</div>
     <div class="srow static"><i>${ic('globe', 20, 1.8)}</i><span>ภาษา</span></div>
@@ -2006,7 +2005,7 @@ function renderMe() {
   ${fold('me-disp', 'ตั้งค่า', `<div class="sgroup">
     ${row('bell', 'ตั้งค่าการแจ้งเตือน', 'openPushSettings()', !('Notification' in window) ? 'เบราว์เซอร์นี้แจ้งเตือนได้เฉพาะในแอป' : Notification.permission === 'granted' ? 'เด้งเตือนบนเครื่องนี้: เปิดอยู่' : 'แตะเพื่อเปิดเด้งเตือนบนเครื่องนี้')}
     ${isManager(u) ? row('send', 'อีเมลของระบบ', 'mailStatusCheck()', 'แตะเพื่อตรวจ — ถ้าพร้อม ระบบส่งคำเชิญนัดหมายเองอัตโนมัติ') : ''}
-    ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('tool', 'ตัวช่วย Guru (Outlook + แชท LINE)', 'toolsSetup()', toolsStatus()) : ''}
+    ${isStaff(u) && /Windows/.test(navigator.userAgent) ? row('send', 'ตัวช่วย Outlook', 'helperSetup()', helperCached() ? 'ติดตั้งแล้ว — แตะเพื่อตรวจ/อัปเดต (รุ่น ' + HELPER_VERSION + ')' : 'แตะเพื่อตรวจ และติดตั้งให้อัตโนมัติถ้ายังไม่มี') : ''}
     <div class="srow static"><i>${ic('palette', 20, 1.8)}</i><span>โหมดสี</span></div>
     <div class="theme-pick" role="radiogroup" aria-label="โหมดสี">${THEMES.map(([k, l, i]) => `<button role="radio" aria-checked="${theme === k}" class="${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><span class="sw sw-${k}">${ic(i, 20, 1.8)}</span>${l}</button>`).join('')}</div>
     <div class="srow static"><i>${ic('globe', 20, 1.8)}</i><span>ภาษา</span></div>
@@ -2184,10 +2183,10 @@ let lineChatBase = '';
 const lineChatUrl = (q = '') => (lineChatBase || 'https://chat.line.biz/') + (q ? `#guru_q=${encodeURIComponent(q)}` : '');
 function openLineHelper() { closeModal(); toolsSetup(); }
 function openLineChat(name) {
-  try { navigator.clipboard?.writeText(name); } catch { /* เบราว์เซอร์ไม่ให้คัดลอก */ }
   if (!name) return;
-  if (lineHelperOn()) toast(`กำลังค้นหา "${name}" ในหน้าแชท LINE…`);
-  else toast(`คัดลอกชื่อ "${name}" แล้ว — ติดตั้ง "ตัวช่วย Guru" (หน้า ฉัน) เพื่อให้ค้นหาให้เองทันที`, 6000);
+  const done = () => toast(`คัดลอกชื่อ "${name}" แล้ว — วาง (Ctrl+V) ในช่องค้นหาของหน้าแชท LINE`, 6000);
+  const fallback = () => { const t = document.createElement('textarea'); t.value = name; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch { toast(`ชื่อลูกค้า: ${name}`, 8000); } t.remove(); };
+  try { navigator.clipboard ? navigator.clipboard.writeText(name).then(done, fallback) : fallback(); } catch { fallback(); }
 }
 function lineCard(tk) {
   const l = tk.line; if (!l || !isStaff(currentUser)) return '';
@@ -2197,7 +2196,7 @@ function lineCard(tk) {
   return claim + `<div class="card lc2">
     <div class="lc2-top"><span class="lc2-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</span>
       <div class="lc2-who"><b data-notr>${esc(who)}</b><small>แจ้งทาง LINE${l.group ? ` · กลุ่ม <span data-notr>${esc(l.group)}</span>` : ''}${l.byBot ? ' · <em>บอทแก้ให้</em>' : ''}</small></div>
-      <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl(l.group || l.name || ''))}" target="_blank" rel="noopener" ${l.chat ? '' : `onclick="openLineChat(${esc(JSON.stringify(l.group || l.name || ''))})"`}>${ic('chat', 16, 2)}เปิดแชท LINE</a>
+      <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" onclick="openLineChat(${esc(JSON.stringify(l.name || l.group || ''))})">${ic('chat', 16, 2)}เปิดแชท LINE</a>
       ${l.chat ? '' : `<button class="ibtn" onclick="openLineChatLink('${tk.id}')" title="ผูกห้องแชท LINE (ครั้งต่อไปกดแล้วเข้าห้องเลย)" aria-label="ผูกห้องแชท LINE">${ic('link', 18, 2)}</button>`}
       ${isManager(currentUser) ? `<button class="ibtn" onclick="openLineCustomer('${tk.id}')" title="เปลี่ยนบริษัทลูกค้า" aria-label="เปลี่ยนบริษัทลูกค้า">${ic('building', 18, 2)}</button>` : ''}</div>
     ${extra.map(([h, v]) => `<div class="lc2-x"><small>${h}</small><p data-notr>${esc(v)}</p></div>`).join('')}
@@ -2207,7 +2206,6 @@ function openLineChatLink(id) {
   const tk = tickets.find(x => x.id === id); if (!tk?.line) return;
   openModal(`<div class="mh"><h3>ผูกห้องแชท LINE</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 10px">เปิดห้องแชทของ <b data-notr>${esc(tk.line.group || tk.line.name || 'ลูกค้า')}</b> ในหน้าแชท LINE แล้วคัดลอกที่อยู่เว็บด้านบนมาวาง</p>
-    <p class="hint" style="margin:-4px 0 10px">อยากให้ค้นหาชื่อให้อัตโนมัติ? <button class="lnk" onclick="openLineHelper()">ติดตั้งตัวช่วยค้นหาแชท LINE</button></p>
     <label class="fl">ลิงก์ห้องแชท<input id="lclUrl" placeholder="https://chat.line.biz/U…/chat/U…" autocomplete="off"></label>
     <div class="err" id="lclErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveLineChatLink('${id}')">${ic('check', 16, 2)}บันทึก</button></div>`);
