@@ -64,6 +64,62 @@ async function openFor(c, cs, customerId, by) {
   return tid;
 }
 
+/* รับเรื่องเข้าระบบ (ใช้ทั้งเรื่องที่บอทส่งมา และที่ .20 เก็บเองจาก webhook): รู้จักบริษัทแล้ว = เปิดงานทันที · ยังไม่รู้ = รอยืนยัน */
+async function intake(cs, given = null) {
+  const suggested = (cs.group_id || cs.group_name ? await matchCompany(cs.group_name) : null) ?? given ?? (await matchCompany(cs.company_text));
+  const out = await inTx(async c => {
+    const knownGroup = cs.group_id ? (await c.query("select g.customer_id from line_groups g join customers x on x.id = g.customer_id where g.group_id = $1 and to_jsonb(x)->>'deleted_at' is null", [cs.group_id])).rows[0]?.customer_id : null;
+    const known = knownGroup ?? (cs.group_id ? null : (await c.query("select lc.customer_id from line_contacts lc join customers x on x.id = lc.customer_id where lc.line_user_id = $1 and to_jsonb(x)->>'deleted_at' is null", [cs.line_user_id])).rows[0]?.customer_id);
+    if (known) {
+      const tid = await openFor(c, cs, known, BOT);
+      await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, status, ticket_id, group_id, group_name, by_bot, solution, src) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'created',$11,$12,$13,$14,$15,$16)",
+        [cs.id, cs.line_user_id, cs.display_name, cs.company_text, known, cs.subject, cs.detail, cs.category, cs.priority, cs.ai_note, tid, cs.group_id, cs.group_name, cs.by_bot, cs.solution, cs.src ?? 'bot']);
+      return tid ? { status: 'created', caseId: cs.id, ticketId: tid } : { status: 'error' };
+    }
+    await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, photos, group_id, group_name, by_bot, solution, src) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",
+      [cs.id, cs.line_user_id, cs.display_name, cs.company_text, suggested, cs.subject, cs.detail, cs.category, cs.priority, cs.ai_note, JSON.stringify(cs.photos), cs.group_id, cs.group_name, cs.by_bot, cs.solution, cs.src ?? 'bot']);
+    await notify(c, await dispatchers(c), 'มีเรื่องจาก LINE รอยืนยันบริษัท', `${cs.subject} · ${cs.group_name ?? cs.company_text ?? cs.display_name ?? '-'}`, null, 'linecases');
+    return { status: 'pending', caseId: cs.id };
+  });
+  return out;
+}
+
+/* .20 เก็บทุกข้อความ LINE เองจาก webhook (ไม่พึ่งว่าบอทจะส่งเรื่องหรือไม่)
+   ความปลอดภัย: เก็บเฉพาะเมื่อบอทตอบ 200 = บอทตรวจลายเซ็นของ LINE ผ่านแล้ว (ข้อความมาจาก LINE จริง) · ปิดได้ด้วย LINE_CAPTURE=0
+   รอ 20 วินาทีก่อน: ถ้าบอทส่งเรื่องของคนนี้มาแล้วให้ข้าม · ข้อความต่อเนื่องจากคนเดิมใน 10 นาที = รวมเป็นเรื่องเดียว */
+const SKIP_TEXT = /^(สวัสดี(ครับ|ค่ะ|คะ|จ้า)?|ขอบคุณ(มาก)?(ครับ|ค่ะ|คะ)?|ok|okay|โอเค(ครับ|ค่ะ)?|ครับ|ค่ะ|คะ|ได้(ครับ|ค่ะ)|รับทราบ(ครับ|ค่ะ)?|👍|🙏)[\s!.~]*$/i;
+const MEDIA_TH = { image: 'ส่งรูปภาพ', video: 'ส่งวิดีโอ', file: 'ส่งไฟล์', audio: 'ส่งข้อความเสียง', location: 'ส่งตำแหน่ง' };
+async function lineName(path) {
+  const tok = process.env.LINE_CHANNEL_TOKEN; if (!tok) return null;
+  try { const r = await fetch(`https://api.line.me/v2/bot/${path}`, { headers: { authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(5000) }); if (!r.ok) return null; const d = await r.json(); return d.displayName ?? d.groupName ?? null; } catch { return null; }
+}
+async function captureEvent(e) {
+  if (e.type !== 'message' || !e.source?.userId) return;
+  const m = e.message ?? {}, text = m.type === 'text' ? String(m.text ?? '').trim() : MEDIA_TH[m.type] ? `[${MEDIA_TH[m.type]}]` : '';
+  if (!text || (m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text)))) return;
+  const uid = clip(e.source.userId, 64), gid = e.source.type === 'group' ? clip(e.source.groupId, 64) : e.source.type === 'room' ? clip(e.source.roomId, 64) : null;
+  const since = new Date(Math.min(Number(e.timestamp) || Date.now(), Date.now()) - 5000);
+  // บอทส่งเรื่องของคนนี้มาแล้วหลังข้อความนี้ = ไม่ต้องเก็บซ้ำ
+  if ((await pool.query("select 1 from line_cases where src = 'bot' and line_user_id = $1 and created_at >= $2 limit 1", [uid, since])).rowCount) return;
+  const prev = (await pool.query("select id, ticket_id, detail from line_cases where src = 'webhook' and line_user_id = $1 and coalesce(group_id, '') = coalesce($2, '') and status <> 'rejected' and created_at > now() - interval '10 minutes' order by created_at desc limit 1", [uid, gid])).rows[0];
+  if (prev) {   // ข้อความต่อเนื่อง: ต่อท้ายเรื่องเดิม
+    await pool.query("update line_cases set detail = left(coalesce(detail, '') || E'\n' || $2, 4000) where id = $1", [prev.id, text]);
+    if (prev.ticket_id) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [prev.ticket_id, BOT.id, text]);
+    return;
+  }
+  const known = (await pool.query('select display_name from line_contacts where line_user_id = $1', [uid])).rows[0]?.display_name ?? null;
+  const name = known ?? await lineName(gid && e.source.type === 'group' ? `group/${gid}/member/${uid}` : `profile/${uid}`);
+  const gname = gid && e.source.type === 'group' ? ((await pool.query('select group_name from line_groups where group_id = $1', [gid])).rows[0]?.group_name ?? await lineName(`group/${gid}/summary`)) : null;
+  const first = text.split('\n')[0];
+  await intake({ id: caseId(), src: 'webhook', line_user_id: uid, display_name: name, company_text: null, subject: clip(first.length >= 3 ? first : `ข้อความจาก LINE: ${first}`, 140), detail: clip(text, 4000),
+    group_id: gid, group_name: gname, category: 'other', priority: 'medium', ai_note: null, by_bot: false, solution: null, photos: [] });
+}
+const captureLater = (raw: Buffer) => {
+  if (process.env.LINE_CAPTURE === '0') return;
+  let evs: any[] = []; try { evs = JSON.parse(raw.toString()).events ?? []; } catch { return; }
+  if (evs.length) setTimeout(() => { (async () => { for (const e of evs) await captureEvent(e); })().catch(err => console.error('line capture:', (err as Error).message)); }, 20000);
+};
+
 export async function botRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   const url = req.url ?? '';
   // ส่งต่อ webhook ของ LINE ไปยังบอท (LINE_BOT_URL ใน .env เช่น http://192.168.78.60:8090/callback): ใช้แทน ngrok · ส่งตัวข้อความดิบและลายเซ็นต่อไปตามเดิม บอทตรวจลายเซ็นเอง
@@ -80,6 +136,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       let kinds = '?'; try { kinds = (JSON.parse(raw.toString()).events ?? []).map(e => `${e.type}/${e.message?.type ?? '-'}/${e.source?.type ?? '-'}`).join(',') || 'none'; } catch { /* ไม่ใช่ JSON */ }
       const r = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': sig }, body: raw, signal: AbortSignal.timeout(8000) });
       console.log(`line-bot webhook: [${kinds}] → bot ${r.status}`);
+      if (r.status === 200) captureLater(raw);
       res.writeHead(r.status, { 'content-type': r.headers.get('content-type') ?? 'text/plain', 'cache-control': 'no-store' });
       res.end(await r.text()); return true;
     } catch (err) { console.error('line-bot forward:', (err as Error).message); return send(res, 502, { error: 'bot_unreachable' }); }
@@ -103,21 +160,23 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       if (cs.by_bot && !forBot(await botSettings()).allowSolve) cs.by_bot = false;   // โหมดที่ไม่อนุญาตให้บอทแก้เอง: เปิดเป็นงานให้ทีมดูแลแทน
       // ไม่ส่ง customerId มาก็ได้ — ใช้เป็น "ข้อเสนอ" ให้ทีมเห็นเท่านั้น ยังไม่เชื่อจนกว่าทีมยืนยัน
       const given = (await pool.query("select id from customers c where id = $1 and to_jsonb(c)->>'deleted_at' is null", [clip(b.customerId, 40)])).rows[0]?.id ?? null;
-      const suggested = (cs.group_id || cs.group_name ? await matchCompany(cs.group_name) : null) ?? given ?? (await matchCompany(cs.company_text));
-      const out = await inTx(async c => {
-        const knownGroup = cs.group_id ? (await c.query("select g.customer_id from line_groups g join customers x on x.id = g.customer_id where g.group_id = $1 and to_jsonb(x)->>'deleted_at' is null", [cs.group_id])).rows[0]?.customer_id : null;
-        const known = knownGroup ?? (cs.group_id ? null : (await c.query("select lc.customer_id from line_contacts lc join customers x on x.id = lc.customer_id where lc.line_user_id = $1 and to_jsonb(x)->>'deleted_at' is null", [lineUserId])).rows[0]?.customer_id);
-        if (known) {
-          const tid = await openFor(c, cs, known, BOT);
-          await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, status, ticket_id, group_id, group_name, by_bot, solution) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'created',$11,$12,$13,$14,$15)",
-            [cs.id, lineUserId, cs.display_name, cs.company_text, known, subject, cs.detail, cs.category, cs.priority, cs.ai_note, tid, cs.group_id, cs.group_name, cs.by_bot, cs.solution]);
-          return tid ? { status: 'created', caseId: cs.id, ticketId: tid } : { status: 'error' };
+      // เรื่องเดียวกันที่ .20 เก็บจาก webhook ไว้แล้ว (ภายใน 10 นาที): เติมข้อมูลจากบอทลงเรื่องเดิม ไม่เปิดซ้ำ
+      const dup = (await pool.query("select id, ticket_id from line_cases where src = 'webhook' and line_user_id = $1 and coalesce(group_id, '') = coalesce($2, '') and status <> 'rejected' and created_at > now() - interval '10 minutes' order by created_at desc limit 1", [lineUserId, cs.group_id])).rows[0];
+      if (dup) {
+        await pool.query("update line_cases set src = 'bot', display_name = coalesce($2, display_name), company_text = coalesce($3, company_text), subject = $4, detail = coalesce($5, detail), category = $6, priority = $7, ai_note = $8, group_name = coalesce($9, group_name), by_bot = $10, solution = $11 where id = $1",
+          [dup.id, cs.display_name, cs.company_text, subject, cs.detail, cs.category, cs.priority, cs.ai_note, cs.group_name, cs.by_bot, cs.solution]);
+        if (dup.ticket_id) {
+          await pool.query("update tickets set subject = $2, category = $3, priority = $4 where id = $1", [dup.ticket_id, subject, cs.category, cs.priority]);
+          if (cs.ai_note) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [dup.ticket_id, BOT.id, `สรุปจากเอไอ: ${cs.ai_note}`]);
+          if (cs.by_bot) {
+            await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [dup.ticket_id, BOT.id, `แก้ไขโดยบอท LINE\nวิธีแก้: ${cs.solution || 'บอทตอบวิธีแก้เบื้องต้นให้ลูกค้าแล้ว'}`]);
+            const st = await pool.query("update tickets set status = 'closed', version = version + 1 where id = $1 and status = 'new' returning id", [dup.ticket_id]);
+            if (st.rowCount) await pool.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,'new','closed',$2,'แก้โดยบอท LINE')", [dup.ticket_id, BOT.id]);
+          }
         }
-        await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, photos, group_id, group_name, by_bot, solution) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)",
-          [cs.id, lineUserId, cs.display_name, cs.company_text, suggested, subject, cs.detail, cs.category, cs.priority, cs.ai_note, JSON.stringify(cs.photos), cs.group_id, cs.group_name, cs.by_bot, cs.solution]);
-        await notify(c, await dispatchers(c), 'มีเรื่องจาก LINE รอยืนยันบริษัท', `${subject} · ${cs.group_name ?? cs.company_text ?? cs.display_name ?? '-'}`, null, 'linecases');
-        return { status: 'pending', caseId: cs.id };
-      });
+        return send(res, 200, { status: dup.ticket_id ? 'created' : 'pending', caseId: dup.id, ticketId: dup.ticket_id ?? undefined, merged: true });
+      }
+      const out = await intake(cs, given);
       return send(res, out.status === 'error' ? 400 : 200, out);
     }
     const m = /^\/api\/bot\/cases\/(LC-[0-9a-f]{10})$/.exec(url);
