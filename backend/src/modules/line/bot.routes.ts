@@ -209,6 +209,17 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     }
     return send(res, 405, { error: 'method' });
   }
+  // จำลิงก์ห้องแชท LINE OA ของลูกค้า/กลุ่ม (ทีมงานทุกคน)
+  if (req.method === 'POST' && url === '/api/line-chat-link') {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (me.role === 'customer') return send(res, 403, { error: 'forbidden' });
+    const b = await readJson(req), id = clip(b.lineId, 64), link = clip(b.url, 300).replace(/[?#].*$/, '').replace(/\/$/, '');
+    if (!/^[UCR][0-9a-f]{32}$/.test(id) || !/^https:\/\/chat\.line\.biz\/U[0-9a-f]{32}\/chat\/[A-Za-z0-9]{10,64}$/.test(link)) return send(res, 400, { error: 'invalid_chat_link' });
+    if (!(await pool.query('select 1 from line_cases where line_user_id = $1 or group_id = $1 limit 1', [id])).rowCount) return send(res, 404, { error: 'not_found' });
+    await pool.query('insert into line_chat_links (line_id, url, updated_by) values ($1,$2,$3) on conflict (line_id) do update set url = excluded.url, updated_by = excluded.updated_by, updated_at = now()', [id, link, me.id]);
+    return send(res, 200, { ok: true });
+  }
   // เปลี่ยนบริษัทลูกค้าของงานจาก LINE (หัวหน้าทีม/ผู้ดูแล) · จำบัญชี/กลุ่ม LINE นี้กับบริษัทใหม่ หรือเลิกจำ (ครั้งหน้าถามใหม่)
   const cc = /^\/api\/line-tickets\/(T-\d+)\/customer$/.exec(url);
   if (req.method === 'POST' && cc) {

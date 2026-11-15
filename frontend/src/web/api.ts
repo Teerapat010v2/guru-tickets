@@ -54,6 +54,7 @@ const API_ERR = {
   invalid_time: 'เวลาไม่ถูกต้อง (เช่น 09:00)',
   invalid_range: 'เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่ม',
   already_taken: 'มีคนรับงานนี้ไปแล้ว',
+  invalid_chat_link: 'ลิงก์ห้องแชทไม่ถูกต้อง — ต้องเป็น https://chat.line.biz/U…/chat/…',
   invalid_mode: 'โหมดไม่ถูกต้อง',
 };
 

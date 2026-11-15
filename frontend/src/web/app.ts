@@ -2192,10 +2192,26 @@ function lineCard(tk) {
   return claim + `<div class="card lc2">
     <div class="lc2-top"><span class="lc2-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</span>
       <div class="lc2-who"><b data-notr>${esc(who)}</b><small>แจ้งทาง LINE${l.group ? ` · กลุ่ม <span data-notr>${esc(l.group)}</span>` : ''}${l.byBot ? ' · <em>บอทแก้ให้</em>' : ''}</small></div>
-      <a class="btn primary sm lc2-chat" href="${esc(lineChatUrl())}" target="_blank" rel="noopener" onclick="openLineChat(${esc(JSON.stringify(l.group || l.name || ''))})">${ic('chat', 16, 2)}เปิดแชท LINE</a>
+      <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" ${l.chat ? '' : `onclick="openLineChat(${esc(JSON.stringify(l.group || l.name || ''))})"`}>${ic('chat', 16, 2)}เปิดแชท LINE</a>
       ${isManager(currentUser) ? `<button class="ibtn" onclick="openLineCustomer('${tk.id}')" title="เปลี่ยนบริษัทลูกค้า" aria-label="เปลี่ยนบริษัทลูกค้า">${ic('building', 18, 2)}</button>` : ''}</div>
+    ${l.chat ? '' : `<p class="lc2-tip">${ic('info', 14, 2)}<span>ยังไม่ได้ผูกห้องแชท: กด "เปิดแชท LINE" ค้นหาชื่อ เปิดห้องของคนนี้ แล้ว <button class="lnk" onclick="openLineChatLink('${tk.id}')">วางลิงก์ห้องแชท</button> ครั้งต่อไปกดแล้วเข้าห้องเลย</span></p>`}
     ${extra.map(([h, v]) => `<div class="lc2-x"><small>${h}</small><p data-notr>${esc(v)}</p></div>`).join('')}
   </div>`;
+}
+function openLineChatLink(id) {
+  const tk = tickets.find(x => x.id === id); if (!tk?.line) return;
+  openModal(`<div class="mh"><h3>ผูกห้องแชท LINE</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 10px">เปิดห้องแชทของ <b data-notr>${esc(tk.line.group || tk.line.name || 'ลูกค้า')}</b> ในหน้าแชท LINE แล้วคัดลอกที่อยู่เว็บด้านบนมาวาง</p>
+    <label class="fl">ลิงก์ห้องแชท<input id="lclUrl" placeholder="https://chat.line.biz/U…/chat/U…" autocomplete="off"></label>
+    <div class="err" id="lclErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveLineChatLink('${id}')">${ic('check', 16, 2)}บันทึก</button></div>`);
+  focusLater('lclUrl');
+}
+async function saveLineChatLink(id) {
+  const tk = tickets.find(x => x.id === id), url = $('lclUrl').value.trim();
+  if (!/^https:\/\/chat\.line\.biz\/U[0-9a-f]{32}\/chat\/[A-Za-z0-9]+/.test(url)) { $('lclErr').textContent = 'ลิงก์ต้องเป็นห้องแชท เช่น https://chat.line.biz/U…/chat/U…'; return; }
+  const d = await call('/line-chat-link', { lineId: tk.line.gid || tk.line.uid, url }, 'lclErr');
+  if (!d) return; closeModal(); toast('ผูกห้องแชทแล้ว — ครั้งต่อไปกดแล้วเข้าห้องเลย'); if (sheetStack.at(-1)?.id === id) renderSheet(); renderAll();
 }
 function openLineCustomer(id) {
   const tk = tickets.find(x => x.id === id); if (!tk?.line || !isManager(currentUser)) return;

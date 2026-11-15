@@ -805,7 +805,7 @@ Object.assign(EN, {
   'ถ้าไม่ติ๊ก ระบบจะลืมบัญชีนี้ ข้อความครั้งหน้าจะขึ้นที่ "รอยืนยัน" ให้เลือกบริษัทใหม่': 'If unticked the system forgets this account; the next message goes to "Pending approval" to choose a company',
   'ถ้าไม่ติ๊ก ระบบจะลืมกลุ่มนี้ ข้อความครั้งหน้าจะขึ้นที่ "รอยืนยัน" ให้เลือกบริษัทใหม่': 'If unticked the system forgets this group; the next message goes to "Pending approval" to choose a company',
   'ร่วมทำงาน': 'Join job', 'ร่วมทำงานนี้': 'Join this job', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้': 'Everyone sees every job · whoever is free can take or join one',
-  'เปิดแชท LINE': 'Open LINE chat', 'แจ้งทาง LINE': 'Reported via LINE', 'บอทตอบ / วิธีแก้': 'Bot reply / fix',
+  'เปิดแชท LINE': 'Open LINE chat', 'ผูกห้องแชท LINE': 'Link LINE chat room', 'ลิงก์ห้องแชท': 'Chat room link', 'วางลิงก์ห้องแชท': 'paste the chat room link', 'ผูกห้องแชทแล้ว — ครั้งต่อไปกดแล้วเข้าห้องเลย': 'Chat room linked — next time the button opens it directly', 'แจ้งทาง LINE': 'Reported via LINE', 'บอทตอบ / วิธีแก้': 'Bot reply / fix',
   'งานทั้งหมด': 'All jobs', 'สรุปรายเดือน / รายงาน': 'Monthly summary / reports', 'ใหม่ · ยังไม่มีคนรับ': 'New · not taken', 'กำลังทำ': 'In progress', 'ยังไม่มีคนรับ': 'Not taken',
   'ไม่มีงานใหม่ที่รอคนรับ': 'No new jobs waiting', 'ไม่มีงานในหมวดนี้': 'No jobs in this group', 'แสดง 80 งานล่าสุด · ดูย้อนหลังที่แท็บ "สรุปรายเดือน"': 'Showing the latest 80 jobs · see older ones in "Monthly summary"',
   'เปิดงาน': 'Open job', 'ไม่ใช่งาน': 'Not a job', 'ไม่ทราบชื่อ': 'Unknown name',
