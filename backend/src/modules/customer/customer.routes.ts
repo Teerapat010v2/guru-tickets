@@ -76,6 +76,7 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
           else await c.query('insert into sites (id, customer_id, name, address, contact, phone) values ($1, $2, $3, $4, $5, $6)',
             [`S${randomBytes(4).toString('hex')}`, id, s.name, s.address, d.contact || null, d.phone || null]);
         }
+        if (b.shortName !== undefined) await c.query("update customers set short_name = $2 where id = $1", [id, txt(b.shortName, 60) || null]).catch(() => {});   // ตัวย่อ (migration 033)
         // Contact Person = บัญชีลูกค้าคนแรกของบริษัท (approver) เข้าระบบด้วยอีเมลและรหัสผ่านเริ่มต้นที่ตั้งให้
         const rep = txt(b.repEmail).toLowerCase(), repPw = String(b.repPassword ?? '');
         if (rep) {

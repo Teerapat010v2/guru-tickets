@@ -28,16 +28,33 @@ const CASE_COLS = "id, line_user_id as \"lineUserId\", display_name as \"display
 const normCo = (v: unknown) => String(v ?? '').toLowerCase()
   .replace(/\(มหาชน\)|บริษัท|ห้างหุ้นส่วนจำกัด|หจก\.?|จำกัด|บจก\.?|มูลนิธิ|public company|company limited|co\.?,? ?ltd\.?|limited|corporation|corp\.?|\bltd\.?|\bco\.?\b|\binc\.?/g, '')
   .replace(/[\s.,()\-_'"“”‘’/&]+/g, '');
+/* ตัวย่อของบริษัท: ช่อง "ตัวย่อ" ที่ทีมตั้ง (คั่นหลายตัวด้วย ,) + คำแรกของชื่ออังกฤษที่เป็นตัวพิมพ์ใหญ่ (GCF, NTP, BB) + อักษรแรกของแต่ละคำในชื่ออังกฤษ */
+const CO_WORDS = /^(co|ltd|limited|company|corp|corporation|public|inc|the|and|of|thailand)$/i;
+const STOP_TOKENS = new Set(['it', 'pc', 'hr', 'ok', 'line', 'admin', 'support', 'team', 'group', 'office', 'help', 'desk', 'guru']);
+function abbrsOf(r): string[] {
+  const out = new Set<string>(), eng = String(r.eng ?? '').trim();
+  for (const a of String(r.short ?? '').split(/[,;/]+/)) { const x = a.trim().toLowerCase().replace(/[\s.\-_]+/g, ''); if (x.length >= 2) out.add(x); }
+  const first = eng.split(/[\s,]+/)[0] ?? '';
+  if (/^[A-Z0-9&]{2,8}$/.test(first)) out.add(first.toLowerCase().replace(/&/g, ''));
+  const words = eng.split(/[\s,.\-()]+/).filter(w => w && !CO_WORDS.test(w));
+  if (words.length >= 2) { const ini = words.map(w => w[0]).join('').toLowerCase(); if (ini.length >= 2) out.add(ini); }
+  return [...out].filter(x => !STOP_TOKENS.has(x));
+}
+/* เดาบริษัทจากข้อความ (ชื่อกลุ่ม / ชื่อ LINE / ชื่อที่ลูกค้าพิมพ์): 1) ชื่อตรงทั้งก้อน 2) มีตัวย่อของบริษัทเป็นคำหนึ่งในข้อความ 3) มีชื่อบริษัทอยู่ในข้อความ
+   ต้องได้บริษัทเดียวเท่านั้น (คลุมเครือ = ไม่เดา) */
 async function matchCompany(text: unknown): Promise<string | null> {
-  const t = normCo(text); if (t.length < 3) return null;
-  const { rows } = await pool.query("select id, name, to_jsonb(c)->>'eng_name' as eng from customers c where to_jsonb(c)->>'deleted_at' is null");
-  const exact = new Set<string>(), part = new Set<string>();
-  for (const r of rows) for (const n of [normCo(r.name), normCo(r.eng)]) {
-    if (n.length < 3) continue;
-    if (n === t) exact.add(r.id); else if (t.length >= 4 && n.length >= 4 && (n.includes(t) || t.includes(n))) part.add(r.id);
+  const raw = String(text ?? ''), t = normCo(raw); if (t.length < 2) return null;
+  const { rows } = await pool.query("select id, name, to_jsonb(c)->>'eng_name' as eng, to_jsonb(c)->>'short_name' as short from customers c where to_jsonb(c)->>'deleted_at' is null and id <> 'C-LINE-UNKNOWN'");
+  const tokens = new Set(raw.toLowerCase().split(/[^a-z0-9&\u0E00-\u0E7F]+/).map(x => x.replace(/&/g, '')).filter(x => x.length >= 2 && !STOP_TOKENS.has(x)));
+  const exact = new Set<string>(), abbr = new Set<string>(), part = new Set<string>();
+  for (const r of rows) {
+    for (const n of [normCo(r.name), normCo(r.eng)]) {
+      if (n.length < 3) continue;
+      if (n === t) exact.add(r.id); else if (t.length >= 4 && n.length >= 4 && (n.includes(t) || t.includes(n))) part.add(r.id);
+    }
+    if (abbrsOf(r).some(a => tokens.has(a))) abbr.add(r.id);
   }
-  if (exact.size === 1) return [...exact][0];
-  if (!exact.size && part.size === 1) return [...part][0];
+  for (const set of [exact, abbr, part]) { if (set.size === 1) return [...set][0]; if (set.size > 1) return null; }
   return null;
 }
 
@@ -48,7 +65,7 @@ async function botSettings() {
   const { rows: [r] } = await pool.query('select enabled, mode, greet_text as "greetText", updated_by as "updatedBy", updated_at as "updatedAt" from bot_settings where id = 1').catch(() => ({ rows: [] as any[] }));
   return r ?? DEF_SET;
 }
-const forBot = s => ({ enabled: s.enabled, mode: s.mode, greetText: s.greetText, allowGreet: s.enabled && s.mode !== 'collect', allowReply: s.enabled && ['normal', 'full'].includes(s.mode), allowSolve: s.enabled && s.mode === 'full' });
+const forBot = s => ({ enabled: s.enabled, mode: s.mode, greetText: s.greetText, askCompany: s.enabled, allowGreet: s.enabled && s.mode !== 'collect', allowReply: s.enabled && ['normal', 'full'].includes(s.mode), allowSolve: s.enabled && s.mode === 'full' });
 
 async function openFor(c, cs, customerId, by) {
   const tid = await openTicketTx(by, { type: 'service', customerId, siteId: null, location: null, subject: cs.subject, category: cs.category, priority: cs.priority },
@@ -65,8 +82,31 @@ async function openFor(c, cs, customerId, by) {
 }
 
 /* รับเรื่องเข้าระบบ (ใช้ทั้งเรื่องที่บอทส่งมา และที่ .20 เก็บเองจาก webhook): รู้จักบริษัทแล้ว = เปิดงานทันที · ยังไม่รู้ = รอยืนยัน */
+/* ใส่บริษัทให้งานที่ยังเป็น "ยังไม่ระบุบริษัท" จากคำตอบของลูกค้า · quiet = ข้อความทั่วไป (ไม่ใช่คำตอบเรื่องบริษัทโดยตรง) ไม่บันทึกถ้าไม่เจอ
+   บริษัทที่ลูกค้าบอกไม่ถูกจำไว้กับบัญชี LINE (ทีมยืนยันด้วยปุ่ม "เปลี่ยนบริษัทลูกค้า") */
+async function fillCompany(caseId: string, said: string, quiet = false) {
+  const { rows: [cs] } = await pool.query("select lc.id, lc.ticket_id, t.customer_id from line_cases lc left join tickets t on t.id = lc.ticket_id where lc.id = $1", [caseId]);
+  if (!cs) return { error: 'not_found' };
+  if (cs.customer_id && cs.customer_id !== 'C-LINE-UNKNOWN') return { matched: false, already: true };
+  const cid = await matchCompany(said);
+  if (!cid) {
+    if (!quiet) {
+      await pool.query('update line_cases set company_text = $2 where id = $1', [cs.id, said]);
+      if (cs.ticket_id) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [cs.ticket_id, BOT.id, `ลูกค้าแจ้งว่าเป็นบริษัท: ${said} (ไม่พบในระบบ — กดเปลี่ยนบริษัทลูกค้าเพื่อเลือก)`]);
+    }
+    return { matched: false };
+  }
+  const { rows: [x] } = await pool.query('select name from customers where id = $1', [cid]);
+  await pool.query('update line_cases set customer_id = $2, company_text = $3 where id = $1', [cs.id, cid, said]);
+  if (cs.ticket_id) {
+    await pool.query("update tickets set customer_id = $2, site_id = null, version = version + 1 where id = $1 and customer_id = 'C-LINE-UNKNOWN'", [cs.ticket_id, cid]);
+    await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [cs.ticket_id, BOT.id, `ใส่บริษัทจากคำตอบของลูกค้า: "${said}" → ${x.name}`]);
+  }
+  return { matched: true, customer: x.name };
+}
+
 async function intake(cs, given = null) {
-  const suggested = (cs.group_id || cs.group_name ? await matchCompany(cs.group_name) : null) ?? given ?? (await matchCompany(cs.company_text));
+  const suggested = (cs.group_name ? await matchCompany(cs.group_name) : null) ?? given ?? (await matchCompany(cs.company_text)) ?? (await matchCompany(cs.display_name));
   const out = await inTx(async c => {
     const knownGroup = cs.group_id ? (await c.query("select g.customer_id from line_groups g join customers x on x.id = g.customer_id where g.group_id = $1 and to_jsonb(x)->>'deleted_at' is null", [cs.group_id])).rows[0]?.customer_id : null;
     const known = knownGroup ?? (cs.group_id ? null : (await c.query("select lc.customer_id from line_contacts lc join customers x on x.id = lc.customer_id where lc.line_user_id = $1 and to_jsonb(x)->>'deleted_at' is null", [cs.line_user_id])).rows[0]?.customer_id);
@@ -77,7 +117,7 @@ async function intake(cs, given = null) {
       const tid = await openFor(c, cs, target, BOT);
       await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, status, ticket_id, group_id, group_name, by_bot, solution, src) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'created',$11,$12,$13,$14,$15,$16)",
         [cs.id, cs.line_user_id, cs.display_name, cs.company_text, target, cs.subject, cs.detail, cs.category, cs.priority, cs.ai_note, tid, cs.group_id, cs.group_name, cs.by_bot, cs.solution, cs.src ?? 'bot']);
-      return tid ? { status: 'created', caseId: cs.id, ticketId: tid } : { status: 'error' };
+      return tid ? { status: 'created', caseId: cs.id, ticketId: tid, needCompany: target === 'C-LINE-UNKNOWN' } : { status: 'error' };
     }
     await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, photos, group_id, group_name, by_bot, solution, src) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",
       [cs.id, cs.line_user_id, cs.display_name, cs.company_text, suggested, cs.subject, cs.detail, cs.category, cs.priority, cs.ai_note, JSON.stringify(cs.photos), cs.group_id, cs.group_name, cs.by_bot, cs.solution, cs.src ?? 'bot']);
@@ -108,6 +148,7 @@ async function captureEvent(e) {
   if (prev) {   // ข้อความต่อเนื่อง: ต่อท้ายเรื่องเดิม
     await pool.query("update line_cases set detail = left(coalesce(detail, '') || E'\n' || $2, 4000) where id = $1", [prev.id, text]);
     if (prev.ticket_id) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [prev.ticket_id, BOT.id, text]);
+    if (m.type === 'text') await fillCompany(prev.id, text, true);   // ข้อความต่อมาอาจเป็นคำตอบว่าเป็นบริษัทไหน
     return;
   }
   const known = (await pool.query('select display_name from line_contacts where line_user_id = $1', [uid])).rows[0]?.display_name ?? null;
@@ -181,6 +222,13 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       }
       const out = await intake(cs, given);
       return send(res, out.status === 'error' ? 400 : 200, out);
+    }
+    // ลูกค้าตอบว่ามาจากบริษัทไหน (บอทถามเมื่อได้ needCompany) → ใส่บริษัทในงาน
+    const ca = /^\/api\/bot\/cases\/(LC-[0-9a-f]{10})\/company$/.exec(url);
+    if (req.method === 'POST' && ca) {
+      const b = await readJson(req), said = clip(b.companyText, 150);
+      if (said.length < 2) return send(res, 400, { error: 'invalid_company' });
+      return send(res, 200, await fillCompany(ca[1], said));
     }
     const m = /^\/api\/bot\/cases\/(LC-[0-9a-f]{10})$/.exec(url);
     if (req.method === 'GET' && m) {

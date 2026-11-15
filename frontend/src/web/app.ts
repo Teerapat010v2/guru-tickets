@@ -4415,6 +4415,7 @@ function openPartnerForm(id) {
     <div class="two"><label class="fl">ผู้ติดต่อหลัก<input id="pContact" value="${esc(c?.contact || '')}"></label>
     <label class="fl">โทร<input id="pPhone" type="tel" value="${esc(c?.phone || '')}"></label></div>
     <label class="fl">อีเมล <small class="muted">หลายอีเมลคั่นด้วย ,</small><input id="pEmail" type="text" inputmode="email" maxlength="300" autocomplete="off" placeholder="a@company.com, b@company.com" value="${esc(c?.email || '')}"></label>
+    <label class="fl">ตัวย่อ <small class="muted">ใช้เดาบริษัทจากชื่อ LINE / ชื่อกลุ่ม · หลายตัวคั่นด้วย ,</small><input id="pShort" maxlength="60" value="${esc(c?.shortName || '')}" placeholder="เช่น GCF, SSC"></label>
     <label class="fl">ชื่อภาษาอังกฤษ <small class="muted">ไม่บังคับ</small><input id="pEng" maxlength="150" value="${esc(c?.engName || '')}" placeholder="เช่น Example Co., Ltd."></label>
     <div class="two"><label class="fl">เว็บไซต์<input id="pWeb" maxlength="200" inputmode="url" autocomplete="off" value="${esc(c?.website || '')}" placeholder="www.example.com"></label>
     <label class="fl">เบี้ยเลี้ยง On-site (บาท/ครั้ง)<input id="pFee" type="number" inputmode="numeric" min="0" step="1" value="${c?.onsiteFee ?? ''}"></label></div>
@@ -4435,7 +4436,7 @@ async function savePartner(id) {
   const emailTokens = $('pEmail').value.split(/[,;\s]+/).filter(Boolean), badEmail = emailTokens.find(t => !validEmail(t.toLowerCase()));
   if (badEmail) { $('pErr').textContent = `อีเมลบริษัทไม่ถูกต้อง: ${badEmail}`; return; }
   const data = { name, contract: $('pContract').value, contact: $('pContact').value.trim(), phone: $('pPhone').value.trim(), email: emailTokens.join(', '),
-    engName: $('pEng').value.trim(), website: $('pWeb').value.trim(), onsiteFee: $('pFee').value.trim() };
+    engName: $('pEng').value.trim(), shortName: $('pShort').value.trim(), website: $('pWeb').value.trim(), onsiteFee: $('pFee').value.trim() };
   /* Contact Person = บัญชีลูกค้าคนแรกของบริษัท (approver) — server สร้างบัญชีพร้อมรหัสผ่านเริ่มต้น */
   const rep = normEmail($('pRepEmail')?.value), repPassword = $('pRepPw')?.value || '';
   const repErr = !rep ? '' : !data.contact ? 'กรุณากรอกชื่อผู้ติดต่อหลัก (Contact Person)' : emailErr(rep) || pwErr(repPassword, true);
