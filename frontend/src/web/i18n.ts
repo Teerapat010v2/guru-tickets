@@ -777,7 +777,7 @@ RULES.unshift(
 /* หน้า ทริกเก็ต LINE / แผงควบคุมเอไอ / รับงาน LINE */
 Object.assign(EN, {
   'ทริกเก็ต': 'Tickets', 'ทริกเก็ตจาก LINE': 'LINE tickets', 'ทุกเรื่องที่ลูกค้าแจ้งผ่านบอท · ใครแจ้ง จากบริษัทไหน แก้อย่างไร': 'Every request customers send through the bot · who, which company, how it was solved',
-  'เดือนนี้ทั้งหมด': 'This month', 'บอทแก้ให้': 'Solved by bot', 'ทีมดูแล': 'Handled by team', 'รอยืนยันบริษัท': 'Company to confirm',
+  'เดือนนี้ทั้งหมด': 'This month', 'บอทแก้ให้': 'Solved by bot', 'ทีมดูแล': 'Handled by team', 'รอยืนยันบริษัท': 'To confirm',
   'งานค้าง': 'Open', 'สรุปรายเดือน': 'Monthly summary', 'ตั้งค่าเอไอ': 'AI settings', 'ประวัติ / รายงาน': 'History / reports',
   'รับงานนี้': 'Take this job', 'ลูกค้า LINE': 'LINE customer', 'ครั้งที่ขอความช่วยเหลือ': 'requests', 'ยังค้าง': 'open', 'ครั้ง': 'times',
   'เดือนนี้ยังไม่มีเรื่องจาก LINE': 'No LINE requests this month', 'ยังไม่มีงานจาก LINE': 'No LINE jobs yet', 'ไม่มีงานค้างจาก LINE': 'No open LINE jobs',
