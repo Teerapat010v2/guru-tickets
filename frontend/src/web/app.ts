@@ -1804,12 +1804,12 @@ function renderLine() {
     : (Object.keys(cos).length ? `<div class="card">${Object.values(cos).sort((a: any, b: any) => b.last - a.last).map((g: any) => `<button class="trow" onclick="openLineCo('${g.id}')"><div class="tr-m"><b>${esc(custName(g.id))}</b><small>${g.n} งาน · เสร็จแล้ว ${g.done}${g.last ? ' · ล่าสุด ' + esc(fmtD(new Date(g.last))) : ''}</small></div>${ic('doc', 18, 2)}</button>`).join('')}</div>` : empty('ยังไม่มีงานจาก LINE', 'inbox'));
   return pageHead('ทริกเก็ตจาก LINE', 'ทุกเรื่องที่ลูกค้าแจ้งผ่านบอท · ใครแจ้ง จากบริษัทไหน แก้อย่างไร')
     + lineStatsHtml()
-    + `<div class="tbar">${textTabs([['all', 'ทั้งหมด', null], ['new', 'รอยืนยัน', lineCases.length], ['active', 'งานค้าง', act.length], ['sum', 'สรุปรายเดือน', null], ...(currentUser.role === 'admin' ? [['ai', 'ตั้งค่าเอไอ', null]] : []), ['hist', 'ประวัติ / รายงาน', null]], lineView, 'setLineView')}</div>`
+    + `<div class="tbar lt-tabs">${textTabs([['all', ic('list', 16, 2) + 'ทั้งหมด', null], ['new', ic('clock', 16, 2) + 'รอยืนยัน', lineCases.length], ['active', ic('tool', 16, 2) + 'งานค้าง', act.length], ['sum', ic('chart', 16, 2) + 'สรุปรายเดือน', null], ...(currentUser.role === 'admin' ? [['ai', ic('gear', 16, 2) + 'ตั้งค่าเอไอ', null]] : []), ['hist', ic('doc', 16, 2) + 'ประวัติ / รายงาน', null]], lineView, 'setLineView')}</div>`
     + (lineView === 'active' && unas ? `<p class="hint lc-hint">${unas} งานยังไม่มอบหมาย — เปิดงานแล้วกดมอบหมายช่าง</p>` : '') + body;
 }
 const lineStatsHtml = () => {
   const ym = curYm(), lt = lineTickets(), mo = lt.filter(t => ymOf(t.history[0].at) === ym), bot = mo.filter(t => t.line.byBot).length;
-  const tile = (n, l, c, i) => `<div class="lt-st ${c}"><i>${ic(i, 18, 2)}</i><b>${n}</b><small>${l}</small></div>`;
+  const tile = (n, l, c, i) => `<div class="lt-st ${c}"><i>${ic(i, 22, 2)}</i><div><b>${n}</b><small>${l}</small></div></div>`;
   return `<div class="lt-stats">${tile(mo.length, 'เดือนนี้ทั้งหมด', 'b', 'chat')}${tile(bot, 'บอทแก้ให้', 'g', 'check')}${tile(mo.length - bot, 'ทีมดูแล', 'o', 'user')}${tile(lineCases.length, 'รอยืนยันบริษัท', lineCases.length ? 'r' : 'n', 'clock')}</div>`;
 };
 const ltCard = t => { const l = t.line, who = l.name || 'ลูกค้า LINE', snip = l.solution ? String(l.solution).split('\n').filter(Boolean).slice(0, 2).join(' · ') : '';
@@ -1860,11 +1860,23 @@ let lineSumYm = '';
 const lineSumGo = d => { const [y, m] = (lineSumYm || curYm()).split('-').map(Number), n = new Date(y, m - 1 + d, 1).toLocaleDateString('sv').slice(0, 7); lineSumYm = n > curYm() ? curYm() : n; renderAll(); };
 function lineSumHtml() {
   const ym = lineSumYm || curYm(), rows: Record<string, any> = {};
-  lineTickets().filter(t => ymOf(t.history[0].at) === ym).forEach(t => { const g = rows[t.customer] ||= { id: t.customer, n: 0, done: 0, last: 0 }; g.n++; if (!isOpen(t)) g.done++; g.last = Math.max(g.last, +new Date(t.history[0].at)); });
-  const list = Object.values(rows).sort((a: any, b: any) => b.n - a.n), total = list.reduce((a: number, g: any) => a + g.n, 0);
-  return `<div class="cal-h"><button class="ibtn" onclick="lineSumGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${esc(lineMonth(ym))}</b><span class="cal-r"><button class="ibtn" onclick="lineSumGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button></span></div>`
-    + `<p class="hint">รวม ${total} ครั้ง จาก ${list.length} บริษัท${lineCases.length ? ` · ยังมี ${lineCases.length} เรื่องรอยืนยันบริษัท (ยังไม่นับ)` : ''}</p>`
-    + (list.length ? `<div class="card">${list.map((g: any) => `<button class="trow" onclick="openLineCo('${g.id}','${ym}')"><div class="tr-m"><b>${esc(custName(g.id))}</b><small>ขอความช่วยเหลือ ${g.n} ครั้ง · เสร็จแล้ว ${g.done} · ล่าสุด ${esc(fmtD(new Date(g.last)))}</small></div><b>${g.n}</b></button>`).join('')}</div>` : empty('เดือนนี้ยังไม่มีเรื่องจาก LINE', 'inbox'));
+  lineTickets().filter(t => ymOf(t.history[0].at) === ym).forEach(t => { const g = rows[t.customer] ||= { id: t.customer, n: 0, done: 0, bot: 0, last: 0 }; g.n++; if (!isOpen(t)) g.done++; if (t.line.byBot) g.bot++; g.last = Math.max(g.last, +new Date(t.history[0].at)); });
+  const list: any[] = Object.values(rows).sort((a: any, b: any) => b.n - a.n), total = list.reduce((a, g) => a + g.n, 0), done = list.reduce((a, g) => a + g.done, 0), max = Math.max(1, ...list.map(g => g.n));
+  const hue = id => [...String(id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  const mini = (i, n, l, c) => `<div class="ls-k ${c}">${ic(i, 18, 2)}<b>${n}</b><span>${l}</span></div>`;
+  return `<div class="ls-nav"><button class="ls-arrow" onclick="lineSumGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button>
+      <div class="ls-mo">${ic('clock', 18, 2)}<b>${esc(lineMonth(ym))}</b></div>
+      <button class="ls-arrow" onclick="lineSumGo(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 18, 2)}</button></div>`
+    + `<div class="ls-kpis">${mini('chat', total, 'ครั้งที่ขอความช่วยเหลือ', 'b')}${mini('building', list.length, 'บริษัท', 'v')}${mini('check', done, 'เสร็จแล้ว', 'g')}${mini('tool', total - done, 'ยังค้าง', 'o')}</div>`
+    + (lineCases.length ? `<div class="ls-warn">${ic('alert', 16, 2)}ยังมี ${lineCases.length} เรื่องรอยืนยันบริษัท — ยังไม่นับในสรุปนี้</div>` : '')
+    + (list.length ? `<div class="ls-list">${list.map((g, i) => `<button class="ls-row" onclick="openLineCo('${g.id}','${ym}')">
+        <span class="ls-rank">${i + 1}</span>
+        <span class="ls-av" style="--h:${hue(g.id)}">${ic('building', 20, 2)}</span>
+        <span class="ls-m"><b>${esc(custName(g.id))}</b>
+          <span class="ls-sub"><span>${ic('check', 13, 2.2)}เสร็จ ${g.done}/${g.n}</span>${g.bot ? `<span>${ic('chat', 13, 2)}บอทแก้ ${g.bot}</span>` : ''}<span>${ic('clock', 13, 2)}ล่าสุด ${esc(fmtD(new Date(g.last)))}</span></span>
+          <span class="ls-bar"><i style="width:${Math.round(g.n / max * 100)}%"></i></span></span>
+        <span class="ls-n"><b>${g.n}</b><small>ครั้ง</small></span>${ic('right', 18, 2)}</button>`).join('')}</div>`
+      : empty('เดือนนี้ยังไม่มีเรื่องจาก LINE', 'inbox'));
 }
 function renderLineTech() {
   const u = currentUser, free = tickets.filter(lineUnclaimed).sort((a, b) => +new Date(b.history[0].at) - +new Date(a.history[0].at));
