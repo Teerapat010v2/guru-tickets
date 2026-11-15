@@ -2076,6 +2076,18 @@ function composerHtml(tk) {
     ${thumbsBox('cmt')}
     <div class="crow">${voiceBtn('newCmt')}${photoBtn('cmt')}<span class="sp"></span><button class="btn primary sm" onclick="addComment('${tk.id}')">${ic('send', 16, 2)}ส่ง</button></div></div>`;
 }
+/* งานที่มาจาก LINE: ใครแจ้ง จากบริษัท/กลุ่มไหน พิมพ์ว่าอะไร ใครตอบ (บอท/ทีม) และแก้อย่างไร */
+function lineCard(tk) {
+  const l = tk.line; if (!l || !isStaff(currentUser)) return '';
+  const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
+  return fold('d-line', `แจ้งผ่าน LINE <span class="pill ${l.byBot ? 'p-closed' : 'p-new'}">${l.byBot ? 'บอทแก้ให้' : 'ทีมดูแล'}</span>`, `<div class="card"><dl class="facts">
+    ${row('ผู้แจ้ง', esc(l.name || '-'))}${row('จากบริษัท', esc(custName(tk.customer)))}${row('กลุ่ม LINE', l.group ? esc(l.group) : '')}${row('ลูกค้าบอกว่าเป็น', l.claimed && l.claimed !== custName(tk.customer) ? esc(l.claimed) : '')}${row('แจ้งเมื่อ', l.at ? fmt(new Date(l.at)) : '')}
+    ${row('ปัญหา', esc(tk.subject))}</dl>
+    ${l.msg ? `<h4 class="lc-h">ข้อความจากลูกค้า</h4><p class="rsum">${esc(l.msg)}</p>` : ''}
+    ${l.ai ? `<h4 class="lc-h">เอไอสรุป</h4><p class="rsum">${esc(l.ai)}</p>` : ''}
+    ${l.solution ? `<h4 class="lc-h">${l.byBot ? 'สิ่งที่บอทตอบ / วิธีแก้' : 'วิธีแก้'}</h4><p class="rsum">${esc(l.solution)}</p>` : ''}
+  </div>`);
+}
 function ticketSheet(id) {
   const tk = tickets.find(x => x.id === id), u = currentUser;
   if (!tk || !canSeeTicket(u, tk)) return [id, `<div class="card">${empty('ไม่พบงานนี้', 'search')}<p class="hint" style="text-align:center">(ระบบตอบ 404 แทน 403 เพื่อไม่ให้รู้ว่างานนี้มีอยู่)</p></div>`];
@@ -2132,7 +2144,7 @@ function ticketSheet(id) {
   const mission = m && canSeeMissions(u) ? `<button class="mcard" onclick="closeSheet();goTab('mission')"><i>${ic('pin', 22)}</i><div><b>ภารกิจภาคสนาม ${m.id}</b><small>${MISSION_LABEL[m.status]} — แตะเพื่อดูแผนที่</small></div>${ic('right', 18, 2)}</button>` : '';
   /* ช่างบนมือถือ: ปุ่มขั้นตอนถัดไป (ลงพื้นที่ / ทำเสร็จ / ให้ลูกค้าเซ็น) ค้างติดล่างจอ แตะง่ายด้วยนิ้วโป้ง ไม่ต้องเลื่อนกลับขึ้นไปหา */
   const qb = u.role === 'technician' ? quickFor(u, tk) : null, stick = qb ? `<div class="stick-act"><button class="btn primary block" onclick="${qb.fn}">${ic(qb.icon, 20, 2)}${esc(qb.label)}</button></div>` : '';
-  return [tk.id, summary + reportCard(tk) + ratingCard(tk) + mission + tabsHtml([{ k: 'chat', l: 'แชท', n: seen.length, body: convo }, { k: 'info', l: 'รายละเอียด', n: null, body: where }, canSeeWorklog(u) && { k: 'wl', l: 'Work log', n: tk.worklogs.length, body: worklog }, { k: 'hist', l: 'ประวัติ', n: tk.history.length, body: history }]) + stick];
+  return [tk.id, summary + lineCard(tk) + reportCard(tk) + ratingCard(tk) + mission + tabsHtml([{ k: 'chat', l: 'แชท', n: seen.length, body: convo }, { k: 'info', l: 'รายละเอียด', n: null, body: where }, canSeeWorklog(u) && { k: 'wl', l: 'Work log', n: tk.worklogs.length, body: worklog }, { k: 'hist', l: 'ประวัติ', n: tk.history.length, body: history }]) + stick];
 }
 function setTkTab(k) { tkTab = k; renderSheet(); }
 function setCmtVis(v) { cmtVis = v; renderSheet(); $('newCmt')?.focus(); }
