@@ -2250,3 +2250,18 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 .lr-r{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:45%}
 .lr em{font-style:normal;font-weight:600}.lr-bot{color:#14804a}.lr-un{color:#c4320f}
 @media (max-width:640px){.lr-seg{grid-template-columns:repeat(2,minmax(0,1fr))}.lr{padding:12px}.lr-r{max-width:40%}}
+/* การ์ด LINE ในหน้ารายละเอียดงาน: กะทัดรัด */
+.lc2{padding:12px 14px}
+.lc2-top{display:flex;align-items:center;gap:12px}
+.lc2-av{flex:none;width:38px;height:38px;border-radius:50%;background:#06c755;color:#fff;font-weight:700;display:grid;place-items:center}
+.lc2-who{flex:1;min-width:0;display:flex;flex-direction:column}
+.lc2-who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lc2-who small{color:var(--text-2);font-size:.82rem}
+.lc2-who em{font-style:normal;font-weight:600;color:#14804a}
+.lc2-chat{flex:none;background:#06c755;border-color:#06c755}
+.lc2-chat:hover{background:#05b04b;border-color:#05b04b}
+.lc2-x{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.lc2-x small{color:var(--text-2);font-size:.8rem}
+.lc2-x p{margin:2px 0 0;white-space:pre-wrap;font-size:.92rem}
+.btn.primary.lc2-chat{background:#06c755;border-color:#06c755;color:#fff}
+.btn.primary.lc2-chat:hover{background:#05b04b;border-color:#05b04b}
