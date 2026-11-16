@@ -2482,3 +2482,25 @@ small,.hint{line-height:1.5}
   .modal.open .modal-card{transform:none;opacity:1}
   .modal-card:has(.create-grid)>.row.end{padding-bottom:12px}
 }
+
+/* ปุ่ม "ฉัน" ที่ชื่อมุมซ้ายบน: มือถือ = รูปโปรไฟล์หน้าหัวข้อหน้า · คอมพิวเตอร์ = การ์ดชื่อใต้โลโก้ในแถบซ้าย */
+.me-av{flex:none;border:0;background:none;padding:0;margin:2px 6px 0 0;border-radius:50%;cursor:pointer;display:flex;align-self:flex-start;
+  box-shadow:0 0 0 2px var(--surface,#fff),0 0 0 3.5px var(--line);transition:box-shadow .15s}
+.me-av .av{display:flex;align-items:center;justify-content:center;border-radius:50%;object-fit:cover}
+.me-av.on,.me-av:hover{box-shadow:0 0 0 2px var(--surface,#fff),0 0 0 4px var(--primary)}
+.me-av:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface,#fff),0 0 0 4px var(--primary)}
+.side-me{display:none}
+@media (min-width:960px){
+  .me-av{display:none}
+  .side-me{display:flex;align-items:center;gap:10px;width:calc(100% - 4px);margin:-12px 2px 18px;padding:10px 10px 10px 10px;border:0;border-radius:14px;
+    background:var(--card);color:var(--text);font:inherit;text-align:left;cursor:pointer;box-shadow:0 1px 3px rgba(15,35,65,.06)}
+  .side-me:hover{background:var(--card-2,var(--card))}
+  .side-me.on{background:var(--primary-s);box-shadow:inset 0 0 0 1.5px var(--primary)}
+  .side-me .av{flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;object-fit:cover}
+  .side-me>span{display:flex;flex-direction:column;min-width:0;flex:1}
+  .side-me b{font-size:.9375rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .side-me small{font-size:.75rem;color:var(--text-2)}
+  .side-me>svg{color:var(--text-3,#9aa3af);flex:none}
+}
+
+.me-av .av,.side-me .av{text-transform:uppercase;font-weight:600}
