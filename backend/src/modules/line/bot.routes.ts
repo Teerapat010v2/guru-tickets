@@ -4,7 +4,7 @@ import { pool, audit, inTx } from '../../database/pool.ts';
 import { send, readJson, PHOTO_BODY, clientIp } from '../../common/http.ts';
 import { currentUser } from '../../common/session.ts';
 import { isManager } from '../../common/rules.ts';
-import { parsePhotos } from '../photo/photo.service.ts';
+import { parsePhotos, savePhotos } from '../photo/photo.service.ts';
 import { openTicketTx } from '../ticket/ticket.service.ts';
 import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
@@ -286,6 +286,15 @@ async function appendToCase(rc, text) {
   return true;
 }
 
+/* รูปที่บอทส่งตามมาในเรื่องเดิม: ผูกกับข้อความ "[ส่งรูปภาพ]" ล่าสุดที่ .20 เก็บไว้แล้ว (ยังไม่มีรูป · ใน 15 นาที) ไม่งั้นสร้างข้อความรูปใหม่ */
+async function attachPhotos(tid, photos) {
+  if (!tid || !photos?.length) return 0;
+  const { rows: [m] } = await pool.query(`select m.id from comments m where m.ticket_id = $1 and m.by_user = $2 and m.text = '[ส่งรูปภาพ]' and m.at > now() - interval '15 minutes'
+    and not exists (select 1 from photos p where p.id like m.ticket_id || ':c' || m.id || ':%') order by m.at desc, m.id desc limit 1`, [tid, BOT.id]);
+  const cid = m?.id ?? (await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public','[ส่งรูปภาพ]') returning id", [tid, BOT.id])).rows[0].id;
+  await savePhotos(pool, tid, `c${cid}`, photos);
+  return photos.length;
+}
 async function intake(cs, given = null) {
   const suggested = (cs.group_name ? await matchCompany(cs.group_name) : null) ?? given ?? (await matchCompany(cs.company_text)) ?? (await matchCompany(cs.display_name));
   const out = await inTx(async c => {
@@ -405,6 +414,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       const rc = await recentCase(lineUserId, cs.group_id);
       if (rc) {
         if (await appendToCase(rc, cs.detail)) retitle(rc.id);
+        if (rc.ticket_id && cs.photos.length) await attachPhotos(rc.ticket_id, cs.photos);
         await pool.query("update line_cases set display_name = coalesce(display_name, $2), company_text = coalesce($3, company_text), group_name = coalesce($4, group_name), ai_note = coalesce($5, ai_note), by_bot = by_bot or $6, solution = coalesce($7, solution) where id = $1",
           [rc.id, cs.display_name, cs.company_text, cs.group_name, cs.ai_note, cs.by_bot, cs.solution]);
         if (rc.ticket_id && GENERIC_SUBJ.test(rc.subject ?? '')) { await pool.query('update tickets set subject = $2 where id = $1', [rc.ticket_id, cs.subject]); await pool.query('update line_cases set subject = $2 where id = $1', [rc.id, cs.subject]); }
@@ -566,4 +576,4 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
 }
 
 // สำหรับชุดทดสอบเท่านั้น (ไม่เปลี่ยนการทำงาน)
-export const __test = { captureEvent, intake, matchCompany, recentCase, fillCompany, aiAnalyze, analyze, autoClose, transcriptOf, idleSweep, lineStaffReply, goodSubject, withLock, convKey };
+export const __test = { captureEvent, intake, matchCompany, recentCase, fillCompany, aiAnalyze, analyze, autoClose, transcriptOf, idleSweep, lineStaffReply, attachPhotos, goodSubject, withLock, convKey };
