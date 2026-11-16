@@ -591,7 +591,6 @@ function homeTech(u) {
   return pageHead(`สวัสดี ${esc(u.name)}`, teams[u.team], '', { tools: false })
   + `<div class="kpis tech-kpis"><div class="kpi"><b>${todo}</b><span>ต้องทำ</span></div><div class="kpi"><b>${todayN}</b><span>นัดวันนี้</span></div><div class="kpi"><b>${doneMonth}</b><span>เสร็จเดือนนี้</span></div></div>`
   + `<button class="mcard" onclick="openDevices()"><i>${ic('devices', 22, 1.8)}</i><div><b>อุปกรณ์ลูกค้า</b><small>${devCompanies(u).length} บริษัท MA ที่คุณรับผิดชอบ</small></div>${ic('right', 18, 2)}</button>`
-  + lineTechCard()
   + (m ? `<button class="mcard" onclick="goTab('mission')"><i>${ic('pin', 22, 1.8)}</i><div><b>ภารกิจที่กำลังทำ</b><small>${MISSION_LABEL[m.status]}</small></div>${ic('right', 18, 2)}</button>` : '')
   + (() => { const a = mine.filter(x => x.assignee === u.id && isOpen(x)).sort(byPlanSoon), pl = plannedTickets(u);
     const panes = [{ k: 'jobs', l: 'งานที่ได้รับมอบหมาย', n: a.length, body: a.length ?`<div class="card">${a.slice(0, 3).map(x => `<button class="trow ${isUnread(x) ? 'tkun' : ''}" onclick="openTicket('${x.id}')"><span class="sdot d-${x.status}" aria-hidden="true"></span>${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small class="plan-d ${planLate(x) ? 'late' : ''}">${planLabel(x)}</small><small>${TYPE_LABEL[typeOf(x)]} · ${x.mode === 'remote' ? 'รีโมท' : esc(siteLabel(x))} · ${STATUS_LABEL[x.status]}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div><button class="btn sm" onclick="goTab('tickets')">ดูทั้งหมด ›</button>` : empty('ไม่มีงานที่ได้รับมอบหมาย') },
@@ -4952,7 +4951,7 @@ loadState().catch(() => {}).finally(() => {
   if (currentUser) { const saved = readTab(); if (saved && screensFor(currentUser).has(saved)) tab = saved; }
   renderAll();
   if (currentUser) {
-    setTimeout(deliverNotifs, 600); syncPush().then(() => offerPush());
+    setTimeout(deliverNotifs, 600); syncPush();   // ไม่เด้งหน้าต่างชวนเปิดแจ้งเตือนเอง — ใช้แถบแจ้งด้านบนแทน (กดเปิดได้เมื่อพร้อม)
     const op = new URLSearchParams(location.search).get('open');
     if (op) { history.replaceState(null, '', location.pathname); openFromUrl(`/?open=${op}`); }
   }
