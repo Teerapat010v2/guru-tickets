@@ -476,6 +476,10 @@ function ticketIcon(tk) {
 }
 
 /* รายการงาน: แบบเต็ม (การ์ด) หรือแบบย่อ (แถวเดียว) */
+/* ช่องทางที่งานเข้ามา: ป้ายบนการ์ดแทน "รีโมท" · เพิ่มช่องทางใหม่ได้ที่นี่ (เช่น อีเมล โทรศัพท์) แล้วให้ sourceOf คืนคีย์นั้น */
+const TK_SOURCES: Record<string, { label: string, icon: string }> = { line: { label: 'LINE', icon: 'chat' } };
+const sourceOf = tk => (tk.line ? 'line' : tk.source && TK_SOURCES[tk.source] ? tk.source : null);
+const sourceTag = tk => { const k = sourceOf(tk); return k ? `<span class="tag src src-${k}">${ic(TK_SOURCES[k].icon, 13, 2)}${TK_SOURCES[k].label}</span>` : ''; };
 function ticketCard(tk, opts: any = {}) {
   const u = currentUser, cust = u.role === 'customer';
   /* หน้าทริกเก็ต LINE: งานที่ยังไม่มีคนรับ = ปุ่ม "รับงาน" (ทีมงานทุกคนกดได้) · ช่างที่ยังไม่อยู่ในงาน = "ร่วมทำงาน" */
@@ -501,8 +505,8 @@ function ticketCard(tk, opts: any = {}) {
     <div class="tc-h">${ticketIcon(tk)}<div class="tc-t"><b>${esc(tk.subject)}</b><small>${tk.id} · ${esc(custName(tk.customer))}</small></div>
       ${['urgent', 'high'].includes(tk.priority) ? `<span class="prio prio-${tk.priority}">${PRIORITY_LABEL[tk.priority]}</span>` : ''}</div>
     <div class="tc-f">${complaintTag(tk)}<span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>
-      ${isManager(u) ? `<span class="tag ${tk.assignee ? '' : 'warn'}">${ic('user', 13, 2)}${tk.assignee ? esc(shortOf(tk.assignee)) : 'ยังไม่มอบหมาย'}</span>` : `<span class="tag">${esc(siteOf(tk)?.name || '-')}</span>`}
-      ${jobFee(tk) ? `<span class="tag fee">฿ ${num(jobFee(tk))}</span>` : ''}${tk.plan ? `<span class="tag">${ic('clock', 13, 2)}${tk.plan.date.slice(5)} ${tk.plan.from}–${tk.plan.to}</span>` : ''}${tk.mode === 'remote' && !tk.line ? `<span class="tag">${ic('globe', 13, 2)}รีโมท</span>` : ''}
+      ${tk.line && !tk.assignee && !isOpen(tk) ? '' : isManager(u) || tk.line ? `<span class="tag ${tk.assignee ? '' : 'warn'}">${ic('user', 13, 2)}${tk.assignee ? esc(shortOf(tk.assignee)) : tk.line ? 'ยังไม่มีคนรับ' : 'ยังไม่มอบหมาย'}</span>` : `<span class="tag">${esc(siteOf(tk)?.name || '-')}</span>`}
+      ${jobFee(tk) ? `<span class="tag fee">฿ ${num(jobFee(tk))}</span>` : ''}${tk.plan ? `<span class="tag">${ic('clock', 13, 2)}${tk.plan.date.slice(5)} ${tk.plan.from}–${tk.plan.to}</span>` : ''}${sourceTag(tk) || (tk.mode === 'remote' ? `<span class="tag">${ic('globe', 13, 2)}รีโมท</span>` : '')}
       ${tk.rating ? starsHtml(tk.rating.score, 12) : ''}<span class="sp"></span>${qbtn}</div>
   </div>`;
 }
@@ -1822,7 +1826,7 @@ function renderLine() {
     : lineView === 'sum' ? lineSumHtml()
     : lineView === 'ai' && currentUser.role === 'admin' ? aiPanelHtml()
     : (Object.keys(cos).length ? `<div class="card">${Object.values(cos).sort((a: any, b: any) => b.last - a.last).map((g: any) => `<button class="trow" onclick="openLineCo('${g.id}')"><div class="tr-m"><b>${esc(custName(g.id))}</b><small>${g.n} งาน · เสร็จแล้ว ${g.done}${g.last ? ' · ล่าสุด ' + esc(fmtD(new Date(g.last))) : ''}</small></div>${ic('doc', 18, 2)}</button>`).join('')}</div>` : empty('ยังไม่มีงานจาก LINE', 'inbox'));
-  return pageHead('ทริกเก็ตจาก LINE', 'ทุกเรื่องที่ลูกค้าแจ้งผ่านบอท · ใครแจ้ง จากบริษัทไหน แก้อย่างไร')
+  return pageHead('ทริกเก็ต', 'ทุกเรื่องที่ลูกค้าแจ้งเข้ามา · ใครแจ้ง จากบริษัทไหน แก้อย่างไร')
     + lineChips([['all', 'งานทั้งหมด', 'list', 0], ['new', 'รอยืนยัน', 'clock', lineCases.length], ['sum', 'สรุปรายเดือน', 'chart', 0], ...(currentUser.role === 'admin' ? [['ai', 'ตั้งค่าเอไอ', 'gear', 0]] : [])], ['all', 'new', 'sum', 'ai'].includes(lineView) ? lineView : 'all')
     + (lineView === 'active' && unas ? `<p class="hint lc-hint">${unas} งานยังไม่มอบหมาย — เปิดงานแล้วกดมอบหมายช่าง</p>` : '') + body;
 }
@@ -1938,8 +1942,8 @@ function renderLineTech() {
   const all = lt.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
   const seg = `<div class="tbar">${textTabs([['new', 'ใหม่', lt.filter(fNew).length], ['doing', 'กำลังทำ', lt.filter(fDoing).length], ['mine', 'งานของฉัน', lt.filter(F.mine).length], ['all', 'ทั้งหมด', lt.length]], fk, 'setLineFilter')}</div>`;
   const views = lineChips([['all', 'งานทั้งหมด', 'list', 0], ['sum', 'สรุปรายเดือน', 'chart', 0]], lineView === 'sum' ? 'sum' : 'all');
-  if (lineView === 'sum') return pageHead('ทริกเก็ตจาก LINE', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้') + views + lineSumHtml();
-  return pageHead('ทริกเก็ตจาก LINE', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้') + views
+  if (lineView === 'sum') return pageHead('ทริกเก็ต', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้') + views + lineSumHtml();
+  return pageHead('ทริกเก็ต', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้') + views
     + `<div class="hm-main">${seg}${all.length ? list(all.slice(0, 80), { quick: true, lineClaim: true }) : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check')}</div>${lineSide(lt)}`;
 }
 const lineMonth = ym => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' }); };
