@@ -1,5 +1,5 @@
 import type http from 'node:http';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { pool, audit, inTx } from '../../database/pool.ts';
 import { send, readJson, PHOTO_BODY, clientIp } from '../../common/http.ts';
 import { currentUser } from '../../common/session.ts';
@@ -31,6 +31,7 @@ const normCo = (v: unknown) => String(v ?? '').toLowerCase()
   .replace(/[\s.,()\-_'"“”‘’/&]+/g, '');
 /* ตัวย่อของบริษัท: ช่อง "ตัวย่อ" ที่ทีมตั้ง (คั่นหลายตัวด้วย ,) + คำแรกของชื่ออังกฤษที่เป็นตัวพิมพ์ใหญ่ (GCF, NTP, BB) + อักษรแรกของแต่ละคำในชื่ออังกฤษ */
 const CO_WORDS = /^(co|ltd|limited|company|corp|corporation|public|inc|the|and|of|thailand)$/i;
+const GENERIC_EN = new Set(['thai', 'tech', 'soft', 'international', 'logistics', 'supply', 'chain', 'trust', 'office', 'service', 'services', 'group', 'law', 'automobile', 'premier', 'smile', 'operation', 'corp', 'holding', 'holdings', 'trading', 'solution', 'solutions', 'system', 'systems', 'siam', 'asia']);
 const STOP_TOKENS = new Set(['it', 'pc', 'hr', 'ok', 'line', 'admin', 'support', 'team', 'group', 'office', 'help', 'desk', 'guru']);
 function abbrsOf(r): string[] {
   const out = new Set<string>(), eng = String(r.eng ?? '').trim();
@@ -65,7 +66,10 @@ async function matchCompany(text: unknown): Promise<string | null> {
     }
     if (abbrsOf(r).some(a => tokens.has(a))) abbr.add(r.id);
   }
-  for (const set of [exact, abbr, part]) { if (set.size === 1) return [...set][0]; if (set.size > 1) return null; }
+  // คำเด่นของชื่ออังกฤษ (≥4 ตัว ไม่ใช่คำทั่วไป) เป็นคำหนึ่งในข้อความ เช่น "Mon.crppk - Woothi" → Woothi Interdrug
+  const word = new Set<string>();
+  for (const r of rows) for (const w of String(r.eng ?? '').toLowerCase().split(/[^a-z0-9]+/).filter(x => x.length >= 4 && !CO_WORDS.test(x) && !GENERIC_EN.has(x))) if (tokens.has(w)) word.add(r.id);
+  for (const set of [exact, abbr, part, word]) { if (set.size === 1) return [...set][0]; if (set.size > 1) return null; }
   // พิมพ์ผิดเล็กน้อย: คำยาว ≥5 ตัวในข้อความ ห่างจากคำในชื่ออังกฤษไม่เกิน 1 ตัว (สลับตำแหน่งนับ 1)
   const typo = new Set<string>(), words = [...tokens].filter(x => /^[a-z]{5,}$/.test(x));
   for (const r of rows) for (const w of String(r.eng ?? '').toLowerCase().split(/[^a-z]+/).filter(x => x.length >= 5 && !CO_WORDS.test(x))) if (words.some(x => osa(x, w) <= 1)) typo.add(r.id);
@@ -194,6 +198,7 @@ async function recentCase(uid, gid) {
 /* ต่อข้อความลงเรื่องเดิม (ข้ามถ้าข้อความนี้มีอยู่แล้ว เช่น บอทส่งข้อความเดียวกับที่ .20 เก็บไปแล้ว) */
 async function appendToCase(rc, text) {
   const t = String(text ?? '').trim(); if (!t) return false;
+  if (/^[([](ส่ง)?(ภาพ|รูป|รูปภาพ|วิดีโอ|ไฟล์|สติกเกอร์)[)\]]$/.test(t) && /\[ส่ง/.test(String(rc.detail ?? '').split('\n').slice(-3).join(' '))) return false;   // บอทส่ง "(ส่งภาพ)" ซ้ำกับที่ .20 เก็บแล้ว
   const last = String(rc.detail ?? '').split('\n').slice(-3);   // กันซ้ำเฉพาะข้อความเดียวกับ 3 บรรทัดล่าสุด (บอทกับ .20 ส่งข้อความเดียวกัน)
   if (last.includes(t) || (t.length > 20 && String(rc.detail ?? '').includes(t))) return false;
   await pool.query("update line_cases set detail = left(coalesce(detail, '') || E'\n' || $2, 4000) where id = $1", [rc.id, t]);
@@ -266,8 +271,8 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
   const url = req.url ?? '';
   // ส่งต่อ webhook ของ LINE ไปยังบอท (LINE_BOT_URL ใน .env เช่น http://192.168.78.60:8090/callback): ใช้แทน ngrok · ส่งตัวข้อความดิบและลายเซ็นต่อไปตามเดิม บอทตรวจลายเซ็นเอง
   if (req.method === 'POST' && url === '/api/line-bot/callback') {
-    const target = process.env.LINE_BOT_URL;
-    if (!target) return send(res, 503, { error: 'bot_not_configured' });
+    const target = process.env.LINE_BOT_URL, secret = process.env.LINE_CHANNEL_SECRET ?? '';
+    if (!target && !secret) return send(res, 503, { error: 'bot_not_configured' });
     const sig = req.headers['x-line-signature'];
     if (!sig || Array.isArray(sig)) return send(res, 401, { error: 'bad_signature' });
     const chunks: Buffer[] = []; let size = 0;
@@ -276,6 +281,18 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       const raw = Buffer.concat(chunks);
       // log เฉพาะชนิดเหตุการณ์ (ไม่เก็บตัวข้อความลูกค้า) เพื่อดูว่าข้อความจาก LINE มาถึงและบอทรับหรือไม่
       let kinds = '?'; try { kinds = (JSON.parse(raw.toString()).events ?? []).map(e => `${e.type}/${e.message?.type ?? '-'}/${e.source?.type ?? '-'}`).join(',') || 'none'; } catch { /* ไม่ใช่ JSON */ }
+      /* มี Channel secret ใน .env: .20 ตรวจลายเซ็นของ LINE เอง และเก็บข้อความเองเสมอ
+         · โหมด "เก็บข้อมูลอย่างเดียว" (หรือปิดเอไอ) = ไม่ส่งต่อให้บอทเลย บอทจึงตอบลูกค้าไม่ได้แน่นอน แม้บอทยังไม่ได้แก้ให้อ่านโหมด */
+      if (secret) {
+        const want = createHmac('sha256', secret).update(raw).digest(), got = Buffer.from(String(sig), 'base64');
+        if (got.length !== want.length || !timingSafeEqual(got, want)) { console.log(`line-bot webhook: [${kinds}] → bad signature`); return send(res, 401, { error: 'bad_signature' }); }
+        captureLater(raw);
+        const st = forBot(await botSettings());
+        if (!target || !st.allowGreet) { console.log(`line-bot webhook: [${kinds}] → เก็บเอง (ไม่ส่งให้บอท: โหมด ${st.enabled ? st.mode : 'ปิด'})`); return send(res, 200, { ok: true }); }
+        const rb = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': sig }, body: raw, signal: AbortSignal.timeout(8000) }).catch(() => null);
+        console.log(`line-bot webhook: [${kinds}] → เก็บเอง + บอท ${rb?.status ?? 'ติดต่อไม่ได้'}`);
+        return send(res, 200, { ok: true });   // ตอบ LINE 200 เสมอเมื่อลายเซ็นถูก (เก็บข้อความแล้ว) ไม่ให้ LINE ส่งซ้ำ
+      }
       const r = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': sig }, body: raw, signal: AbortSignal.timeout(8000) });
       console.log(`line-bot webhook: [${kinds}] → bot ${r.status}`);
       if (r.status === 200) captureLater(raw);
