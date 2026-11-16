@@ -2553,3 +2553,21 @@ small,.hint{line-height:1.5}
 }
 
 @media (max-width:959px){.ttabs{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;padding-bottom:2px}.ttabs::-webkit-scrollbar{display:none}.ttabs button{flex:0 0 auto}}
+
+/* ทางลัดหน้าหลัก (คอมพิวเตอร์): บรรทัดเดียว "ไอคอน ชื่อ · ตัวเลข" เตี้ยลงครึ่งหนึ่ง */
+@media (min-width:960px){
+  .pg-home .tiles{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+  .pg-home .tiles .tile{display:flex;flex-direction:row;align-items:center;gap:7px;min-height:0;padding:5px 12px 5px 6px;border-radius:10px}
+  .pg-home .tiles .tile i{width:28px;height:28px;border-radius:8px}
+  .pg-home .tiles .tile i svg{width:19px;height:19px}
+  .pg-home .tiles .tile span{font-size:.875rem;font-weight:600;align-self:center;line-height:1.2}
+  .pg-home .tiles .tile small{display:inline;align-self:center;margin:0;font-size:.8125rem;color:var(--text-2);white-space:nowrap}
+  .pg-home .tiles .tile small::before{content:'· ';color:var(--text-3,#9aa3af)}
+  .pg-home .phead{padding-bottom:8px}
+}
+
+@media (min-width:960px){.pg-home .tiles{gap:2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.pg-home .tiles .tile{flex:0 0 auto;gap:5px;padding:4px 8px 4px 4px}.pg-home .tiles .tile small{margin-left:-1px}}
+
+@media (min-width:960px){.pg-home .tiles .tile i{width:24px;height:24px}.pg-home .tiles .tile i svg{width:18px;height:18px}.pg-home .tiles .tile span{font-size:.8125rem}.pg-home .tiles .tile small{font-size:.75rem}.pg-home .tiles .tile small::before{content:"";}.pg-home .tiles .tile{gap:4px;padding:4px 7px 4px 3px}}
+
+@media (min-width:960px){.pg-home .tiles .tile small{margin-left:3px}}
