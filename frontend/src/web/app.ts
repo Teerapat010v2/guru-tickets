@@ -312,15 +312,14 @@ async function logout() {
 
 /* ---------- เมนู (มือถือ = แถบล่าง, คอมพิวเตอร์ = แถบซ้าย) — สูงสุด 5 ช่อง ---------- */
 function tabsFor(u) {
-  const me = { id: 'me', label: 'ฉัน', icon: 'me' };
-  if (u.role === 'customer') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งานของฉัน', icon: 'list' }, me];
+  if (u.role === 'customer') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งานของฉัน', icon: 'list' }];
   const projectsTab = { id: 'projects', label: 'โปรเจกต์', icon: 'folder' };
-  if (u.role === 'technician') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'ทริกเก็ต', icon: 'chat' }, { id: 'mission', label: 'ภารกิจ', icon: 'pin' }, projectsTab, me];
-  return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'ทริกเก็ต', icon: 'chat' }, projectsTab, { id: 'team', label: 'ทีมช่าง', icon: 'team' }, me];
+  if (u.role === 'technician') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'ทริกเก็ต', icon: 'chat' }, { id: 'mission', label: 'ภารกิจ', icon: 'pin' }, projectsTab];
+  return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'ทริกเก็ต', icon: 'chat' }, projectsTab, { id: 'team', label: 'ทีมช่าง', icon: 'team' }];
 }
 /* หน้าที่เข้าถึงได้แต่ไม่อยู่ในเมนูหลัก (เปิดจากทางลัดหน้าหลัก / หน้า "ฉัน") */
 function screensFor(u) {
-  const s = new Set(tabsFor(u).map(t => t.id));
+  const s = new Set(tabsFor(u).map(t => t.id)); s.add('me');   // หน้า "ฉัน" เปิดจากรูปโปรไฟล์มุมซ้ายบน
   if (canSeeMissions(u)) s.add('mission');
   if (canManageUsers(u)) s.add('users');
   if (canSeePartners(u)) s.add('partners');
@@ -341,7 +340,7 @@ function tabBadge(u, id) {
 function renderTabbar() {
   const list = tabsFor(currentUser);
   if (!screensFor(currentUser).has(tab)) tab = 'home';
-  $('tabbar').innerHTML = `<div class="side-brand"><button class="logo-btn" onclick="goHome()" aria-label="กลับหน้าหลัก">${wordmark()}</button><small>Service Desk</small></div>`
+  $('tabbar').innerHTML = `<div class="side-brand"><button class="logo-btn" onclick="goHome()" aria-label="กลับหน้าหลัก">${wordmark()}</button><small>Service Desk</small></div>${meChip()}`
   + list.map(x => {
     const b = tabBadge(currentUser, x.id);
     return `<button class="tab ${x.id === tab ? 'on' : ''}" onclick="goTab('${x.id}')" ${x.id === tab ? 'aria-current="page"' : ''}>
@@ -448,6 +447,8 @@ const PB_KEY = 'pushban-hide';
 const pushBanHidden = () => Date.now() - (+store.get(PB_KEY, 0) || 0) < 30 * 864e5;
 const pushBanner = (fn: string, text: string) => `<div class="banwrap"><button class="mailban pushban" onclick="${fn}">${ic('bell', 16, 2)}${text}</button><button class="ban-x" onclick="dismissPushBan()" aria-label="ซ่อนข้อความนี้ 30 วัน" title="ซ่อน 30 วัน">${ic('x', 16, 2.2)}</button></div>`;
 function dismissPushBan() { store.set(PB_KEY, Date.now()); toast('ซ่อนแล้ว — เปิดแจ้งเตือนได้ที่ ฉัน > ตั้งค่า'); renderAll(); }
+/* ปุ่ม "ฉัน": รูปโปรไฟล์ + ชื่อ มุมซ้ายบนของแถบซ้าย (คอมพิวเตอร์) */
+const meChip = () => { const u = currentUser; return `<button class="side-me${tab === 'me' ? ' on' : ''}" onclick="goTab('me')" ${tab === 'me' ? 'aria-current="page"' : ''}>${avatarHtml(u, 40)}<span><b>${esc(u.name)}</b><small>${ROLE_LABEL[u.role] || ''}</small></span>${ic('right', 16, 2)}</button>`; };
 function pageHead(title, sub = '', actions = '', opt: any = {}) {
   /* ย้อนกลับได้ทุกหน้าที่เปิดต่อจากหน้าอื่น (opt.back = false เพื่อซ่อน) */
   const back = opt.back !== false && tabStack.length > 0 && !tabsFor(currentUser).some(t => t.id === tab);   // หน้าในเมนูล่างไม่ต้องมีปุ่มย้อนกลับ
@@ -457,6 +458,7 @@ function pageHead(title, sub = '', actions = '', opt: any = {}) {
     + (pushOff && !pushBanHidden() ? pushBanner('pushBanTap()', isIOS() && !isStandalone() ? 'iPhone: เพิ่มเว็บลงหน้าจอโฮมเพื่อรับแจ้งเตือน — กดดูวิธี' : 'ยังไม่ได้เปิดแจ้งเตือนเข้าเครื่องนี้ — กดเพื่อเปิด จะได้ไม่พลาดงาน/ข้อความ') : '');
   return `<header class="phead">
     ${back ? `<button class="ibtn back" onclick="goBack()" aria-label="กลับไปหน้าก่อนหน้า" title="กลับไปหน้าก่อนหน้า">${ic('back', 22, 2)}</button>` : ''}
+    ${back ? '' : `<button class="me-av${tab === 'me' ? ' on' : ''}" onclick="goTab('me')" aria-label="ฉัน · ${esc(currentUser.name)}" title="ฉัน">${avatarHtml(currentUser, 38)}</button>`}
     <div class="ph-t">${opt.logo ? '<button class="logo-btn" onclick="goHome()" aria-label="กลับหน้าหลัก">' + wordmark() + '</button>' : ''}<h1>${title}</h1>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
     <div class="ph-a">${actions}${isManager(currentUser) ? `<button class="btn primary sm hd-create" onclick="openCreate()">${ic('plus', 16, 2.2)}สร้างงาน</button>` : ''}${isStaff(currentUser) ? `<button class="ibtn bell" onclick="openDm()" title="แชทส่วนตัว" aria-label="แชทส่วนตัว${dmUnread ? ` ยังไม่อ่าน ${dmUnread}` : ''}">${ic('chat', 22, 1.7)}${dmUnread ? `<b class="tbdg">${dmUnread}</b>` : ''}</button>` : ''}<button class="ibtn bell" onclick="openNotifs()" title="การแจ้งเตือน" aria-label="การแจ้งเตือน${unread ? ` ยังไม่อ่าน ${unread}` : ''}">${ic('bell', 22, 1.7)}${unread ? `<b class="tbdg">${unread}</b>` : ''}</button></div></header>${banner ? `<div class="banrow">${banner}</div>` : ''}`;
 }
