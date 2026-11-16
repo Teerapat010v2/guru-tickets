@@ -2158,7 +2158,7 @@ function reportCard(tk) {
     <div class="badges">${signBadge(tk)}</div>
     ${gallery(r.photos)}
     <p class="rsum" data-notr>${esc(r.summary)}</p>
-    ${r.devices?.length ? `<div class="rd-done">${r.devices.map(d => `<div class="rd-di"><i aria-hidden="true">${ic(ASSET_ICON[d.type] || 'box', 16, 1.8)}</i><div><b data-notr>${esc(d.user || d.name)}</b><small>${(d.acts || []).map(actLabel).join(' · ') || '-'}</small></div></div>`).join('')}</div>` : ''}
+    ${r.devices?.length ? `<div class="rd-done">${r.devices.map(d => `<div class="rd-di"><i aria-hidden="true">${ic(ASSET_ICON[d.type] || 'box', 16, 1.8)}</i><div><b data-notr>${esc(d.host || d.name)}${d.user ? ' · ' + esc(d.user) : ''}</b><small>${(d.acts || []).map(actLabel).join(' · ') || '-'}</small></div></div>`).join('')}</div>` : ''}
     <div class="rmeta"><span>${ic('user', 13, 2)}${esc(nameOf(r.by))}</span><span>${ic('clock', 13, 2)}${hrs(r.hours)}</span>${r.parts ? `<span>${ic('tool', 13, 2)}${esc(r.parts)}</span>` : ''}</div>
     ${r.signoff ? `<div class="signed"><img src="${r.signoff.sig}" alt="ลายเซ็น"><div><b>${esc(r.signoff.name)}</b><small>${esc(r.signoff.position || '')}${r.signoff.position ? ' · ' : ''}${fmt(r.signoff.at)} · ${r.signoff.via === 'onsite' ? 'เซ็นหน้างาน' : 'เซ็นผ่านแอป'}</small></div></div>` : ''}
     ${s === 'nosign' ? `<div class="locked">${ic('alert', 18)}<div>ปิดงานโดยไม่มีลายเซ็น: ${esc(r.closedNoSign || '-')}</div></div>` : ''}
@@ -2363,12 +2363,12 @@ const MA_HW = ['Firewall', 'Server', 'Switch', 'NAS', 'UPS', 'CCTV', 'Printers',
 const isMA = isMAJob;
 const maForm = tk => !isMA(tk) ? '' : `<div class="rs-b1"><div class="fl">เช็กลิสต์ MA — อุปกรณ์ระบบ</div>
   <div class="card ma-box">${MA_HW.map((h, i) => `<div class="ma-row"><label><input type="checkbox" id="mhw${i}"> ${h}</label><input id="mhn${i}" placeholder="หมายเหตุ" maxlength="200" aria-label="หมายเหตุ ${h}"></div>`).join('')}</div>
-  </div><div class="rs-b2"><div class="fl">เครื่องผู้ใช้ (ไม่ต้องกรอกทุกช่อง)</div>
-  <div class="card ma-box">${PC_ROWS.map(i => `<div class="ma-row"><input id="mpn${i}" placeholder="ชื่อผู้ใช้" maxlength="60" aria-label="ชื่อผู้ใช้ ${i + 1}"><span class="ma-chk"><label><input type="checkbox" id="mpd${i}">ดิสก์</label><label><input type="checkbox" id="mpw${i}">อัปเดต</label><label><input type="checkbox" id="mpv${i}">ไวรัส</label></span></div>`).join('')}</div>
+  </div><div class="rs-b2">${rdAssets(tk.customer).length ? `${devPick(tk, 'เครื่องผู้ใช้')}<details class="rd-more"><summary>เครื่องที่ไม่มีในรายการ (พิมพ์เอง)</summary>` : '<div class="fl">เครื่องผู้ใช้ (ไม่ต้องกรอกทุกช่อง)</div>'}
+  <div class="card ma-box">${PC_ROWS.map(i => `<div class="ma-row"><input id="mpn${i}" placeholder="ชื่อผู้ใช้" maxlength="60" aria-label="ชื่อผู้ใช้ ${i + 1}"><span class="ma-chk"><label><input type="checkbox" id="mpd${i}">ดิสก์</label><label><input type="checkbox" id="mpw${i}">อัปเดต</label><label><input type="checkbox" id="mpv${i}">ไวรัส</label></span></div>`).join('')}</div>${rdAssets(tk.customer).length ? '</details>' : ''}
   <input id="mNotes" placeholder="หมายเหตุอื่นๆ (เช่น ตั้งค่า WiFi, Shared Calendar)" maxlength="500" aria-label="หมายเหตุอื่นๆ"></div>`;
 const maBox = tk => !isMA(tk) ? null : {
   hw: MA_HW.map((h, i) => ({ item: h, ok: $('mhw' + i).checked, note: $('mhn' + i).value.trim() })),
-  pc: [...Object.entries(rdSel).map(([id, v]) => { const a = assets.find(x => x.id === id); return { name: a ? (a.usedBy ? `${a.usedBy} (${a.name})` : a.name) : id, disk: v.acts.includes('disk'), win: v.acts.includes('win'), virus: v.acts.includes('virus'), note: v.note.trim() }; }),
+  pc: [...Object.entries(rdSel).map(([id, v]) => { const a = assets.find(x => x.id === id); const h = a ? devHost(a) || a.name : id; return { name: a?.usedBy ? `${a.usedBy} (${h})` : h, disk: v.acts.includes('disk'), win: v.acts.includes('win'), virus: v.acts.includes('virus'), note: v.note.trim() }; }),
     ...PC_ROWS.map(i => ({ name: $('mpn' + i).value.trim(), disk: $('mpd' + i).checked, win: $('mpw' + i).checked, virus: $('mpv' + i).checked, note: '' })).filter(x => x.name)].slice(0, 20),
   notes: $('mNotes').value.trim(),
 };
@@ -2376,24 +2376,27 @@ const maBox = tk => !isMA(tk) ? null : {
 const DEV_ACTS = [['disk', 'Disk Clean'], ['win', 'Windows Update'], ['virus', 'Virus Scan']];
 const actLabel = k => DEV_ACTS.find(a => a[0] === k)?.[1] || k;
 const W10_NOTE = 'Windows 10 อัปเดตไม่ได้';   // Microsoft หยุดอัปเดต Windows 10 แล้ว: เติมหมายเหตุให้เองเมื่อติ๊กเครื่องที่สเปคเป็น Windows 10
+const devHost = x => String(x?.specs?.hostname || '').trim();   // ชื่อเครื่อง (Computer name) จากตัวเก็บสเปค
 const isWin10 = x => /windows\s*10\b/i.test(x?.specs?.os || '');
 const DEV_TYPE_ORDER = ['computer', 'laptop', 'server', 'printer', 'network', 'cctv', 'other'];
 let rdSel: Record<string, { acts: string[], note: string }> = {}, rdCid = '';
 const rdAssets = cid => assets.filter(a => a.customer === cid && a.status !== 'retired')
-  .sort((a, b) => DEV_TYPE_ORDER.indexOf(a.type) - DEV_TYPE_ORDER.indexOf(b.type) || (a.usedBy || '~').localeCompare(b.usedBy || '~', 'th') || a.name.localeCompare(b.name));
+  .sort((a, b) => DEV_TYPE_ORDER.indexOf(a.type) - DEV_TYPE_ORDER.indexOf(b.type) || (devHost(a) || a.name).localeCompare(devHost(b) || b.name));
 function rdRow(x) {
-  const on = rdSel[x.id], typ = ASSET_TYPES.find(t => t[0] === x.type)?.[1] || '', who = x.usedBy || x.name;
-  return `<div class="rd-row${on ? ' on' : ''}" id="rd-${x.id}" data-q="${esc([x.name, x.usedBy, x.serial, typ].join(' ').toLowerCase())}">
-    <div class="rd-n"><i class="rd-ic" aria-hidden="true">${ic(ASSET_ICON[x.type] || 'box', 18, 1.8)}</i><span><b data-notr>${esc(who)}</b><small><span data-notr>${esc(x.usedBy ? x.name : (x.serial || ''))}</span>${x.usedBy || x.serial ? ' · ' : ''}${typ}${isWin10(x) ? ' · <span class="rd-w10">Win 10</span>' : ''}</small></span></div>
+  const on = rdSel[x.id], typ = ASSET_TYPES.find(t => t[0] === x.type)?.[1] || '', host = devHost(x), who = host || x.name;
+  return `<div class="rd-row${on ? ' on' : ''}" id="rd-${x.id}" data-q="${esc([host, x.name, x.usedBy, x.serial, typ].join(' ').toLowerCase())}">
+    <div class="rd-n"><i class="rd-ic" aria-hidden="true">${ic(ASSET_ICON[x.type] || 'box', 18, 1.8)}</i><span><b data-notr>${esc(who)}</b>
+      <span class="rd-u">${ic('user', 13, 2)}${x.usedBy ? `<span data-notr>${esc(x.usedBy)}</span>` : '<span class="muted">ไม่ระบุผู้ใช้</span>'}</span>
+      <small><span data-notr>${esc(host ? x.name : (x.serial || ''))}</span>${host || x.serial ? ' · ' : ''}${typ}${isWin10(x) ? ' · <span class="rd-w10">Win 10</span>' : ''}</small></span></div>
     ${DEV_ACTS.map(([k, l]) => `<label class="rd-tk"><input type="checkbox" ${on?.acts.includes(k) ? 'checked' : ''} onchange="rdAct('${x.id}','${k}',this.checked)" aria-label="${l} · ${esc(who)}"></label>`).join('')}
     ${on ? `<input class="rd-note" maxlength="200" placeholder="หมายเหตุเครื่องนี้ (ถ้ามี)" value="${esc(on.note)}" oninput="rdNote('${x.id}',this.value)" aria-label="หมายเหตุเครื่องนี้">` : ''}</div>`;
 }
-function devPick(tk) {
+function devPick(tk, title = 'คอมที่ทำในงานนี้') {
   rdCid = tk.customer;
   rdSel = Object.fromEntries((tk.report?.devices || []).map(d => [d.id, { acts: (d.acts || []).filter(k => DEV_ACTS.some(a => a[0] === k)), note: d.note || '' }]).filter(([, v]: any) => v.acts.length));
   const list = rdAssets(tk.customer);
   if (!list.length) return `<div class="rd"><div class="fl">คอมที่ทำในงานนี้</div><p class="hint rd-none">${ic('devices', 16, 2)}บริษัทนี้ยังไม่มีอุปกรณ์ในระบบ${isStaff(currentUser) ? ` · <a class="lnk" onclick="closeModal();openAssetFromTicket('${tk.id}')">เพิ่มอุปกรณ์</a>` : ''}</p></div>`;
-  return `<div class="rd"><div class="rd-h"><span class="fl" style="margin:0">คอมที่ทำในงานนี้</span><span class="rd-sum" id="rdSum"></span></div>
+  return `<div class="rd"><div class="rd-h"><span class="fl" style="margin:0">${title}</span><span class="rd-sum" id="rdSum"></span></div>
     <p class="hint" style="margin:2px 0 6px">ติ๊กช่องที่ทำของแต่ละเครื่อง เหมือนในใบรายงาน · กดหัวคอลัมน์ = ติ๊กทุกเครื่องที่แสดง</p>
     ${list.length > 6 ? `<input class="rd-q" type="search" placeholder="ค้นหาชื่อเครื่อง / ผู้ใช้" oninput="rdFilter(this.value)" aria-label="ค้นหาชื่อเครื่อง / ผู้ใช้">` : ''}
     <div class="rd-list" id="rdList"><div class="rd-row rd-head"><span>เครื่อง</span>${DEV_ACTS.map(([k, l]) => `<button type="button" class="rd-col" onclick="rdCol('${k}')" title="ติ๊ก/เอาออกทุกเครื่องที่แสดง">${l}</button>`).join('')}</div>${list.map(rdRow).join('')}</div></div>`;
@@ -2430,7 +2433,7 @@ function openResolve(id) {
     <div class="two"><label class="fl">อุปกรณ์ / อะไหล่ที่ใช้<input id="rParts" placeholder="ไม่มีให้เว้นว่าง"></label>
     <label class="fl">เวลาที่ใช้ (ชั่วโมง)<input id="rHours" type="number" min="0" step="0.5" value="${suggestHours(tk)}" inputmode="decimal"></label></div>
     <label class="fl">ระยะทางที่ไปหน้างาน (กม.)<input id="rKm" type="number" min="0" step="0.1" inputmode="decimal" placeholder="ไม่มีให้เว้นว่าง" value="${esc(tk.report?.km ?? '')}"></label>
-    ${devPick(tk)}
+    ${isMA(tk) ? '' : devPick(tk)}
     <div class="fl">ขั้นตอนถัดไป<div class="opts" style="margin-top:6px">
       ${onsite ? `<label class="opt"><input type="radio" name="nextSign" value="now" checked><div><b>ให้ลูกค้าเซ็นบนเครื่องนี้ทันที</b><small>เหมาะเมื่ออยู่หน้างานกับลูกค้า</small></div></label>` : ''}
       <label class="opt"><input type="radio" name="nextSign" value="app" ${onsite ? '' : 'checked'}><div><b>ส่งให้ลูกค้าเซ็นในแอป</b><small>ลูกค้าจะเห็น "รอคุณเซ็นรับ"</small></div></label>
@@ -3506,7 +3509,7 @@ function csrDoc(tk, l = 'en') {
 function devDocTable(r) {
   const d = r.devices || []; if (!d.length) return '';
   return `<h2>อุปกรณ์ที่ดำเนินการ</h2><table class="p-grid p-dev"><tr><th>#</th><th>อุปกรณ์</th><th>ผู้ใช้งาน</th>${DEV_ACTS.map(([, l]) => `<th class="c">${l}</th>`).join('')}<th>หมายเหตุ</th></tr>
-    ${d.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.name)}<br><small>${ASSET_TYPES.find(t => t[0] === x.type)?.[1] || ''}</small></td><td>${esc(x.user || '-')}</td>${DEV_ACTS.map(([k]) => `<td class="c">${box((x.acts || []).includes(k))}</td>`).join('')}<td>${esc(x.note || '')}</td></tr>`).join('')}</table>`;
+    ${d.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.host || x.name)}<br><small>${x.host ? esc(x.name) + ' · ' : ''}${ASSET_TYPES.find(t => t[0] === x.type)?.[1] || ''}</small></td><td>${esc(x.user || '-')}</td>${DEV_ACTS.map(([k]) => `<td class="c">${box((x.acts || []).includes(k))}</td>`).join('')}<td>${esc(x.note || '')}</td></tr>`).join('')}</table>`;
 }
 function reportHtml(tk, l?) {
   const r = tk.report, s = siteOf(tk), so = r.signoff, st = signState(tk);

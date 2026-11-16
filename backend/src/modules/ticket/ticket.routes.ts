@@ -164,9 +164,9 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       let devices = null;
       if (d0.length) {
         const want = [...new Set(d0.map(x => String(x?.id ?? '')).filter(x => /^A[0-9a-f]{8}$/.test(x)))];
-        const { rows: ar } = want.length ? await pool.query('select id, type, name, used_by from assets where customer_id = $1 and id = any($2) and not removed', [t.customer_id, want]) : { rows: [] };
+        const { rows: ar } = want.length ? await pool.query('select id, type, name, used_by, coalesce(to_jsonb(assets) #>> \'{specs,hostname}\', \'\') as host from assets where customer_id = $1 and id = any($2) and not removed', [t.customer_id, want]) : { rows: [] };
         const A = Object.fromEntries(ar.map(x => [x.id, x])), seen = new Set();
-        devices = d0.filter(x => A[x?.id] && !seen.has(x.id) && seen.add(x.id)).map(x => ({ id: x.id, type: A[x.id].type, name: A[x.id].name, user: A[x.id].used_by,
+        devices = d0.filter(x => A[x?.id] && !seen.has(x.id) && seen.add(x.id)).map(x => ({ id: x.id, type: A[x.id].type, name: A[x.id].name, host: A[x.id].host, user: A[x.id].used_by,
           acts: [...new Set((Array.isArray(x.acts) ? x.acts : []).filter(k => DEV_ACTS.includes(k)))], note: String(x?.note ?? '').trim().slice(0, 200) }));
         if (!devices.length) devices = null;
       }
