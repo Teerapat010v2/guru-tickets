@@ -178,6 +178,18 @@ await q("update comments set at = now() - interval '30 hours' where ticket_id = 
 await T.idleSweep();
 ok((await tst(k22.ticket_id)).status === 'new', 'งานที่ยังไม่มีคนรับ ไม่ถูกปิดเพราะเงียบ');
 
+console.log('\n[12] รูปที่บอทส่งตามมาในเรื่องเดิม');
+const jpg = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(120, 7)]).toString('base64');
+await T.captureEvent(ev('Utst30', 'จอดับครับ'));
+await T.captureEvent(ev('Utst30', '', { mtype: 'image' }));
+const k30 = (await casesOf('Utst30'))[0];
+ok(await T.attachPhotos(k30.ticket_id, [jpg]) === 1, 'แนบรูปได้');
+const pc = await q("select m.text, (select count(*) from photos p where p.id like m.ticket_id || ':c' || m.id || ':%')::int as n from comments m where m.ticket_id = $1 and m.text = '[ส่งรูปภาพ]'", [k30.ticket_id]);
+ok(pc.length === 1 && pc[0].n === 1, 'รูปผูกกับข้อความ [ส่งรูปภาพ] ที่ .20 เก็บไว้ ไม่สร้างข้อความซ้ำ', JSON.stringify(pc));
+await T.attachPhotos(k30.ticket_id, [jpg]);
+ok((await q("select count(*)::int n from comments where ticket_id = $1 and text = '[ส่งรูปภาพ]'", [k30.ticket_id]))[0].n === 2, 'รูปชุดใหม่ (ไม่มีข้อความรอผูก) = สร้างข้อความรูปใหม่');
+await q("delete from photos where id like $1", [k30.ticket_id + ':%']);
+
 await q('update bot_settings set enabled = $1, mode = $2', [settings0.enabled, settings0.mode]);
 const n = await cleanup();
 console.log(`\nลบงานทดสอบ ${n} งาน · ผล: ผ่าน ${pass} / ไม่ผ่าน ${fail}`);
