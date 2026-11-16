@@ -2454,3 +2454,22 @@ small,.hint{line-height:1.5}
 .pg-line .ls-coh~.list{max-width:760px}
 
 .ls-co .tr-m b{white-space:normal;overflow:visible;text-overflow:clip}
+
+/* สรุปรายเดือน: แท็บ + ตัวเลือกเดือนเล็กแถวเดียว · ตารางเลือกช่วงเอง */
+.ls-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:760px}
+.ls-head .ttabs{flex:1 1 auto}
+.ls-mnav{display:inline-flex;align-items:center;gap:2px;background:var(--card);border-radius:999px;padding:2px;flex:none}
+.ls-mnav b{font-size:.875rem;font-weight:600;padding:0 6px;white-space:nowrap}
+.ls-mnav .ibtn{width:32px;height:32px;min-height:32px}
+.ls-mnav .ibtn:disabled{opacity:.35}
+.lg-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 12px;max-width:960px}
+.lg-pre{display:flex;flex-wrap:wrap;gap:6px}
+.lg-pre button{border:0;border-radius:999px;background:var(--card);color:var(--text-2);font:inherit;font-size:.8125rem;font-weight:500;padding:6px 12px;cursor:pointer}
+.lg-pre button.on{background:var(--primary-s);color:var(--primary);font-weight:600}
+.lg-rng{display:flex;align-items:center;gap:8px;font-size:.8125rem;color:var(--text-2)}
+.lg-rng label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500}
+.lg-rng input{font:inherit;font-size:.875rem;padding:5px 8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);min-height:34px;width:auto}
+.lg-wrap,.lg-foot{max-width:960px}
+@media (max-width:640px){.lg-rng{width:100%}.lg-rng label{flex:1 1 0;min-width:0}.lg-rng input{flex:1 1 auto;min-width:0;width:100%}}
+
+.ls-mnav .ibtn{display:inline-flex!important;align-items:center;justify-content:center}
