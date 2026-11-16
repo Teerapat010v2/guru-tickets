@@ -2371,3 +2371,9 @@ small,.hint{line-height:1.5}
 
 .rs-b2 .rd-row{grid-template-columns:minmax(0,1fr) repeat(3,58px);padding-left:10px;padding-right:6px}
 .rs-b2 .rd-col{font-size:11px}
+
+.p-dev td:nth-child(3){min-width:92px}
+
+.p-dev td,.p-dev th{padding:5px 8px}
+
+.p-dev td:nth-child(2) small{white-space:nowrap}
