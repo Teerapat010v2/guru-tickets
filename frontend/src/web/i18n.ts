@@ -715,6 +715,8 @@ const EN_MORE: Record<string, string> = {
 for (const [k, v] of Object.entries(EN_MORE)) if (!(k in EN)) { (EN as any)[k] = v; if (k.length < 8) WHOLE_ONLY.add(k); }
 RULES.push([/ข้อความใหม่จาก/g, 'New message from '], [/(^|· )รีโมท(?= ·|$)/g, '$1Remote']);
 const EN_MORE2: Record<string, string> = {
+  'คอมที่ทำในงานนี้': 'Devices worked on', 'ติ๊กเครื่องที่ทำ แล้วเลือกว่าทำอะไร (ไม่ได้ทำกับเครื่องไหนเลย เว้นได้)': 'Tick each device you worked on, then what was done (leave empty if none)', 'ค้นหาชื่อเครื่อง / ผู้ใช้': 'Search device / user', 'หมายเหตุเครื่องนี้ (ถ้ามี)': 'Note for this device (optional)', 'หมายเหตุเครื่องนี้': 'Note for this device', 'บริษัทนี้ยังไม่มีอุปกรณ์ในระบบ': 'This company has no devices registered yet', 'อุปกรณ์ที่ดำเนินการ': 'Devices serviced', 'สิ่งที่ดำเนินการ': 'Work performed', 'ประวัติงานของเครื่องนี้': 'Service history of this device', 'ยังไม่มีงานที่บันทึกกับเครื่องนี้': 'No service records for this device yet',
+  'ตรวจเช็กทั่วไป': 'General check', 'ซ่อม/แก้ปัญหา': 'Repair / troubleshoot', 'ทำความสะอาดเครื่อง': 'Cleaning', 'ล้างดิสก์': 'Disk cleanup', 'อัปเดต Windows': 'Windows update', 'สแกนไวรัส': 'Virus scan', 'ลงโปรแกรม': 'Software install', 'ลง Windows ใหม่': 'Windows reinstall', 'ตั้งค่าอีเมล': 'Email setup', 'ตั้งค่าเน็ต/ปริ้นเตอร์': 'Network / printer setup', 'เปลี่ยนอะไหล่': 'Part replacement',
   'ผู้ทำรายการ': 'Done by', 'ทุกคน': 'Everyone', 'ทุกบทบาท': 'All roles', 'ตั้งแต่วันที่': 'From', 'ถึงวันที่': 'To', 'ล้างตัวกรอง': 'Clear filters', 'โหลดเพิ่ม': 'Load more', 'ประวัติ': 'History', 'ค้นหา': 'Search', 'กำลังโหลด…': 'Loading…',
   'เครื่องมือ': 'Tools', 'ลิงก์และไฟล์ไว้ใช้งาน · ส่วนกลางของทีมและส่วนตัว': 'Links and files for work · shared with the team and personal', 'ส่วนกลางของทีม': 'Team shared', 'ส่วนตัว': 'Personal', 'เพิ่มเครื่องมือ': 'Add a tool', 'ลิงก์': 'Link', 'ไฟล์ (ไม่เกิน 5 MB)': 'File (max 5 MB)', 'เลือกไฟล์': 'Choose file', 'เปิด': 'Open', 'ดาวน์โหลด': 'Download', 'ยังไม่มีเครื่องมือส่วนกลาง': 'No shared tools yet', 'ยังไม่มีเครื่องมือส่วนตัว': 'No personal tools yet', 'เพิ่มเครื่องมือแล้ว': 'Tool added', 'ทีมงานทุกคนเห็น — คุณเพิ่มและลบได้': 'Visible to the whole team — you can add and remove', 'หัวหน้าทีมและผู้ดูแลเป็นคนเพิ่ม — ทุกคนเปิดใช้ได้': 'Added by team leads and admins — everyone can use them', 'เห็นเฉพาะคุณ': 'Only you can see this',
   'สลิปโอนเงิน': 'Transfer slip', 'สลิปโอนเงิน (แนบแล้วช่างจะเห็น)': 'Transfer slip (the technician will see it)', 'แนบสลิปโอน': 'Attach transfer slip', 'ใบเบิกจ่ายเงินแล้ว · มีสลิปโอน': 'Claim paid · transfer slip attached',
@@ -826,6 +828,7 @@ RULES.unshift(
   [/^คัดลอกชื่อ "(.+)" แล้ว — ถ้าติดตั้งตัวช่วยไว้ ระบบจะค้นหาให้เอง$/g, 'Copied "$1" — with the helper installed it is searched automatically'], [/^กลุ่ม (.+)$/g, 'Group $1'],
   [/^(.+) รับงานจาก LINE แล้ว$/g, '$1 took a LINE job'], [/^(.+) รับงานเอง \(LINE\)$/g, '$1 took the job (LINE)'],
   [/^แจ้งผ่าน LINE: (.*)$/gm, 'Reported via LINE: $1'], [/^วิธีแก้: (.*)$/gm, 'Fix: $1'], [/^สรุปจากเอไอ: (.*)$/gm, 'AI summary: $1'],
+  [/^เลือก (\d+) เครื่อง$/g, '$1 selected'],
 );
 
 /* คีย์ยาวก่อน เพื่อไม่ให้คำสั้นไปตัดคำยาว */

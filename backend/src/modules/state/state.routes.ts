@@ -57,9 +57,10 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const assetsP = early(tolerant((async () => {
       const cols = 'id, customer_id as customer, site_id as site, type, name, serial, used_by as "usedBy", status, note';
       // สเปคและคีย์ของเครื่องตรวจ: ทีมงานเท่านั้น (to_jsonb ไม่ทำให้ error ถ้ายังไม่ได้รัน migration 012)
-      // ช่างเห็นเฉพาะอุปกรณ์ของบริษัทที่ตัวเองรับผิดชอบงาน MA · หัวหน้าทีม/ผู้ดูแลเห็นทุกบริษัท
-      if (staff) return pool.query(`select ${cols}, to_jsonb(assets) -> 'specs' as specs, to_jsonb(assets) ->> 'specs_at' as "specsAt", to_jsonb(assets) ->> 'collect_key' as "collectKey" from assets where not removed and ($1::text[] is null or customer_id = any($1)) order by customer_id, type, name`,
-        [me.role === 'technician' ? await maCustP : null]);
+      // ช่างเห็นอุปกรณ์ของบริษัทที่รับผิดชอบงาน MA + บริษัทที่มีงานค้างของตัวเอง (ติ๊กเครื่องในใบรายงาน) · หัวหน้าทีม/ผู้ดูแลเห็นทุกบริษัท
+      if (staff) return pool.query(`select ${cols}, to_jsonb(assets) -> 'specs' as specs, to_jsonb(assets) ->> 'specs_at' as "specsAt", to_jsonb(assets) ->> 'collect_key' as "collectKey" from assets where not removed and ($1::text[] is null or customer_id = any($1)
+          or customer_id in (select t.customer_id from tickets t where t.status <> 'closed' and (t.assignee_id = $2 or exists (select 1 from ticket_techs x where x.ticket_id = t.id and x.user_id = $2)))) order by customer_id, type, name`,
+        [me.role === 'technician' ? await maCustP : null, me.id]);
       if (me.role === 'customer' && me.approver) return pool.query(`select ${cols} from assets where customer_id = $1 and not removed order by type, name`, [me.customer_id]);
       return none;
     })(), none));
@@ -86,7 +87,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       // ลูกค้าเห็นเฉพาะความเห็นสาธารณะ และไม่เห็น work log (ข้อมูลภายใน)
       pool.query(`select id, ticket_id, by_user, vis, text, at from comments where ticket_id = any($1) ${staff ? '' : "and vis = 'public'"} order by at, id`, [ids]),
       staff ? pool.query('select id, ticket_id, by_user, text, photo_ids, at from worklogs where ticket_id = any($1) order by at, id', [ids]) : Promise.resolve(none),
-      pool.query(`select r.ticket_id, r.no, r.summary, r.parts, r.hours, r.by_user, r.at, to_jsonb(r) -> 'checklist' as checklist, to_jsonb(r) ->> 'mailed_at' as mailed_at, to_jsonb(r) ->> 'km' as km,
+      pool.query(`select r.ticket_id, r.no, r.summary, r.parts, r.hours, r.by_user, r.at, to_jsonb(r) -> 'checklist' as checklist, to_jsonb(r) -> 'devices' as devices, to_jsonb(r) ->> 'mailed_at' as mailed_at, to_jsonb(r) ->> 'km' as km,
                          s.name as s_name, s.position as s_position, s.via as s_via, s.by_user as s_by, s.at as s_at, s.signature,
                          rt.score, rt.comment as r_comment, rt.by_user as r_by, rt.via as r_via, rt.at as r_at
                   from reports r left join signoffs s on s.ticket_id = r.ticket_id left join ratings rt on rt.ticket_id = r.ticket_id
@@ -109,7 +110,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
         history, comments: (C[t.id] ?? []).map(c => ({ by: c.by_user, vis: c.vis, text: c.text, at: c.at, photos: P[`${t.id}:c${c.id}`] ?? [] })),
         worklogs: (W[t.id] ?? []).map(w => ({ by: w.by_user, text: w.text, at: w.at, photos: w.photo_ids })),
         report: r ? {
-          no: r.no, summary: r.summary, parts: r.parts, hours: Number(r.hours), by: r.by_user, at: r.at, photos: P[`${t.id}:r`] ?? [], checklist: r.checklist ?? null, mailedAt: r.mailed_at ?? null, km: r.km == null ? null : Number(r.km),
+          no: r.no, summary: r.summary, parts: r.parts, hours: Number(r.hours), by: r.by_user, at: r.at, photos: P[`${t.id}:r`] ?? [], checklist: r.checklist ?? null, devices: r.devices ?? null, mailedAt: r.mailed_at ?? null, km: r.km == null ? null : Number(r.km),
           signoff: r.s_via ? { name: r.s_name, position: r.s_position ?? '', via: r.s_via, by: r.s_by, at: r.s_at, sig: r.signature } : null,
           // ปิดงานโดยไม่มีลายเซ็น: เหตุผลอยู่ในประวัติการเปลี่ยนสถานะครั้งล่าสุด
           closedNoSign: !r.s_via && t.status === 'closed' ? history.findLast(h => h.to === 'closed')?.reason ?? '' : undefined,

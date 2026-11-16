@@ -2158,6 +2158,7 @@ function reportCard(tk) {
     <div class="badges">${signBadge(tk)}</div>
     ${gallery(r.photos)}
     <p class="rsum" data-notr>${esc(r.summary)}</p>
+    ${r.devices?.length ? `<div class="rd-done">${r.devices.map(d => `<div class="rd-di"><i aria-hidden="true">${ic(ASSET_ICON[d.type] || 'box', 16, 1.8)}</i><div><b data-notr>${esc(d.user || d.name)}</b><small>${(d.acts || []).map(actLabel).join(' · ') || '-'}</small></div></div>`).join('')}</div>` : ''}
     <div class="rmeta"><span>${ic('user', 13, 2)}${esc(nameOf(r.by))}</span><span>${ic('clock', 13, 2)}${hrs(r.hours)}</span>${r.parts ? `<span>${ic('tool', 13, 2)}${esc(r.parts)}</span>` : ''}</div>
     ${r.signoff ? `<div class="signed"><img src="${r.signoff.sig}" alt="ลายเซ็น"><div><b>${esc(r.signoff.name)}</b><small>${esc(r.signoff.position || '')}${r.signoff.position ? ' · ' : ''}${fmt(r.signoff.at)} · ${r.signoff.via === 'onsite' ? 'เซ็นหน้างาน' : 'เซ็นผ่านแอป'}</small></div></div>` : ''}
     ${s === 'nosign' ? `<div class="locked">${ic('alert', 18)}<div>ปิดงานโดยไม่มีลายเซ็น: ${esc(r.closedNoSign || '-')}</div></div>` : ''}
@@ -2367,9 +2368,42 @@ const maForm = tk => !isMA(tk) ? '' : `<div class="rs-b1"><div class="fl">เช
   <input id="mNotes" placeholder="หมายเหตุอื่นๆ (เช่น ตั้งค่า WiFi, Shared Calendar)" maxlength="500" aria-label="หมายเหตุอื่นๆ"></div>`;
 const maBox = tk => !isMA(tk) ? null : {
   hw: MA_HW.map((h, i) => ({ item: h, ok: $('mhw' + i).checked, note: $('mhn' + i).value.trim() })),
-  pc: PC_ROWS.map(i => ({ name: $('mpn' + i).value.trim(), disk: $('mpd' + i).checked, win: $('mpw' + i).checked, virus: $('mpv' + i).checked, note: '' })).filter(x => x.name),
+  pc: [...Object.entries(rdSel).map(([id, v]) => { const a = assets.find(x => x.id === id); return { name: a ? (a.usedBy ? `${a.usedBy} (${a.name})` : a.name) : id, disk: v.acts.includes('disk'), win: v.acts.includes('win'), virus: v.acts.includes('virus'), note: v.note.trim() }; }),
+    ...PC_ROWS.map(i => ({ name: $('mpn' + i).value.trim(), disk: $('mpd' + i).checked, win: $('mpw' + i).checked, virus: $('mpv' + i).checked, note: '' })).filter(x => x.name)].slice(0, 20),
   notes: $('mNotes').value.trim(),
 };
+/* ---------- อุปกรณ์ที่ทำในงานนี้: ติ๊กจากอินเวนเทอรี่ของบริษัท แล้วติ๊กว่าทำอะไรกับเครื่องนั้น ---------- */
+const DEV_ACTS = [['check', 'ตรวจเช็กทั่วไป'], ['fix', 'ซ่อม/แก้ปัญหา'], ['clean', 'ทำความสะอาดเครื่อง'], ['disk', 'ล้างดิสก์'], ['win', 'อัปเดต Windows'], ['virus', 'สแกนไวรัส'], ['soft', 'ลงโปรแกรม'], ['os', 'ลง Windows ใหม่'], ['mail', 'ตั้งค่าอีเมล'], ['net', 'ตั้งค่าเน็ต/ปริ้นเตอร์'], ['backup', 'สำรองข้อมูล'], ['part', 'เปลี่ยนอะไหล่']];
+const actLabel = k => DEV_ACTS.find(a => a[0] === k)?.[1] || k;
+const DEV_TYPE_ORDER = ['computer', 'laptop', 'server', 'printer', 'network', 'cctv', 'other'];
+let rdSel: Record<string, { acts: string[], note: string }> = {}, rdCid = '';
+const rdAssets = cid => assets.filter(a => a.customer === cid && a.status !== 'retired')
+  .sort((a, b) => DEV_TYPE_ORDER.indexOf(a.type) - DEV_TYPE_ORDER.indexOf(b.type) || (a.usedBy || '~').localeCompare(b.usedBy || '~', 'th') || a.name.localeCompare(b.name));
+function rdRow(x) {
+  const on = rdSel[x.id], typ = ASSET_TYPES.find(t => t[0] === x.type)?.[1] || '';
+  return `<div class="rd-row${on ? ' on' : ''}" id="rd-${x.id}" data-q="${esc([x.name, x.usedBy, x.serial, typ].join(' ').toLowerCase())}">
+    <label class="rd-top"><input type="checkbox" ${on ? 'checked' : ''} onchange="rdToggle('${x.id}',this.checked)"><i class="rd-ic" aria-hidden="true">${ic(ASSET_ICON[x.type] || 'box', 20, 1.8)}</i>
+      <span class="rd-n"><b data-notr>${esc(x.usedBy || x.name)}</b><small><span data-notr>${esc(x.usedBy ? x.name : (x.serial || ''))}</span>${x.usedBy || x.serial ? ' · ' : ''}${typ}</small></span>${on ? `<span class="rd-cnt">${on.acts.length}</span>` : ''}</label>
+    ${on ? `<div class="rd-acts">${DEV_ACTS.map(([k, l]) => `<label class="rd-act${on.acts.includes(k) ? ' on' : ''}"><input type="checkbox" ${on.acts.includes(k) ? 'checked' : ''} onchange="rdAct('${x.id}','${k}',this)">${l}</label>`).join('')}
+      <input class="rd-note" maxlength="200" placeholder="หมายเหตุเครื่องนี้ (ถ้ามี)" value="${esc(on.note)}" oninput="rdNote('${x.id}',this.value)" aria-label="หมายเหตุเครื่องนี้"></div>` : ''}</div>`;
+}
+function devPick(tk) {
+  rdCid = tk.customer;
+  rdSel = Object.fromEntries((tk.report?.devices || []).map(d => [d.id, { acts: [...(d.acts || [])], note: d.note || '' }]));
+  const list = rdAssets(tk.customer);
+  if (!list.length) return `<div class="rd"><div class="fl">คอมที่ทำในงานนี้</div><p class="hint rd-none">${ic('devices', 16, 2)}บริษัทนี้ยังไม่มีอุปกรณ์ในระบบ${isStaff(currentUser) ? ` · <a class="lnk" onclick="closeModal();openAssetFromTicket('${tk.id}')">เพิ่มอุปกรณ์</a>` : ''}</p></div>`;
+  return `<div class="rd"><div class="rd-h"><span class="fl" style="margin:0">คอมที่ทำในงานนี้</span><span class="rd-sum" id="rdSum"></span></div>
+    <p class="hint" style="margin:2px 0 6px">ติ๊กเครื่องที่ทำ แล้วเลือกว่าทำอะไร (ไม่ได้ทำกับเครื่องไหนเลย เว้นได้)</p>
+    ${list.length > 6 ? `<input class="rd-q" type="search" placeholder="ค้นหาชื่อเครื่อง / ผู้ใช้" oninput="rdFilter(this.value)" aria-label="ค้นหาชื่อเครื่อง / ผู้ใช้">` : ''}
+    <div class="rd-list" id="rdList">${list.map(rdRow).join('')}</div></div>`;
+}
+function rdRedraw(id) { const x = assets.find(a => a.id === id), el = $('rd-' + id); if (x && el) { el.outerHTML = rdRow(x); } rdCount(); }
+function rdCount() { const el = $('rdSum'), n = Object.keys(rdSel).length; if (el) el.textContent = n ? `เลือก ${n} เครื่อง` : ''; }
+function rdToggle(id, on) { if (on) rdSel[id] ??= { acts: ['check'], note: '' }; else delete rdSel[id]; rdRedraw(id); }
+function rdAct(id, k, el) { const x = rdSel[id]; if (!x) return; x.acts = el.checked ? [...new Set([...x.acts, k])] : x.acts.filter(a => a !== k); el.parentElement.classList.toggle('on', el.checked); const c = $('rd-' + id)?.querySelector('.rd-cnt'); if (c) c.textContent = String(x.acts.length); }
+function rdNote(id, v) { if (rdSel[id]) rdSel[id].note = v; }
+function rdFilter(q) { q = q.trim().toLowerCase(); document.querySelectorAll<HTMLElement>('#rdList .rd-row').forEach(r => { r.hidden = !!q && !r.dataset.q.includes(q) && !rdSel[r.id.slice(3)]; }); }
+const rdOut = () => Object.entries(rdSel).map(([id, v]) => ({ id, acts: v.acts, note: v.note.trim() }));
 function openResolve(id) {
   const tk = tickets.find(x => x.id === id), u = currentUser;
   if (!canResolveWithReport(u, tk)) return;
@@ -2385,6 +2419,7 @@ function openResolve(id) {
     <div class="two"><label class="fl">อุปกรณ์ / อะไหล่ที่ใช้<input id="rParts" placeholder="ไม่มีให้เว้นว่าง"></label>
     <label class="fl">เวลาที่ใช้ (ชั่วโมง)<input id="rHours" type="number" min="0" step="0.5" value="${suggestHours(tk)}" inputmode="decimal"></label></div>
     <label class="fl">ระยะทางที่ไปหน้างาน (กม.)<input id="rKm" type="number" min="0" step="0.1" inputmode="decimal" placeholder="ไม่มีให้เว้นว่าง" value="${esc(tk.report?.km ?? '')}"></label>
+    ${devPick(tk)}
     <div class="fl">ขั้นตอนถัดไป<div class="opts" style="margin-top:6px">
       ${onsite ? `<label class="opt"><input type="radio" name="nextSign" value="now" checked><div><b>ให้ลูกค้าเซ็นบนเครื่องนี้ทันที</b><small>เหมาะเมื่ออยู่หน้างานกับลูกค้า</small></div></label>` : ''}
       <label class="opt"><input type="radio" name="nextSign" value="app" ${onsite ? '' : 'checked'}><div><b>ส่งให้ลูกค้าเซ็นในแอป</b><small>ลูกค้าจะเห็น "รอคุณเซ็นรับ"</small></div></label>
@@ -2393,7 +2428,7 @@ function openResolve(id) {
     <div class="mailreq">${ic('alert', 16, 2)}หลังออกใบรายงาน ต้องส่งอีเมลยืนยันถึงลูกค้าทุกครั้ง (ระบบแนบ PDF ภาษาอังกฤษให้)</div>
     <div class="err" id="rErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="submitResolve('${id}')">${ic('doc', 16, 2)}ออกใบรายงาน</button></div>`);
-  focusLater('rSum');
+  rdCount(); focusLater('rSum');
 }
 async function submitResolve(id) {
   const tk = tickets.find(x => x.id === id), u = currentUser, summary = $('rSum').value.trim();
@@ -2401,7 +2436,7 @@ async function submitResolve(id) {
   if (!canResolveWithReport(u, tk)) return;
   stopVoice();
   const next = document.querySelector<HTMLInputElement>('input[name=nextSign]:checked')?.value;
-  if (!await call(`/tickets/${id}/resolve`, { summary, parts: $('rParts').value.trim(), hours: Math.max(0, +$('rHours').value || 0), km: $('rKm').value.trim(), photos: pending.report.map(p => PHOTOS[p]), checklist: maBox(tk) }, 'rErr')) return;
+  if (!await call(`/tickets/${id}/resolve`, { summary, parts: $('rParts').value.trim(), hours: Math.max(0, +$('rHours').value || 0), km: $('rKm').value.trim(), photos: pending.report.map(p => PHOTOS[p]), checklist: maBox(tk), devices: rdOut() }, 'rErr')) return;
   clearPending('report');
   const no = tickets.find(x => x.id === id)?.report?.no;
   if (next !== 'now') notify(Object.values(users).filter(x => x.customer === tk.customer).map(x => x.id), 'งานเสร็จแล้ว — กรุณาเซ็นรับ', tk.subject, id);
@@ -3433,7 +3468,7 @@ function csrDoc(tk, l = 'en') {
   const r = tk.report, c = r.checklist, s = siteOf(tk), so = r.signoff;
   const hwCell = h => { if (!h) return '<td></td><td></td><td></td>'; const x = c.hw.find(y => y.item === h); return `<td>${h}</td><td class="c">${box(x?.ok)}</td><td>${esc(x?.note || '')}</td>`; };
   const d = r.at, date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getFullYear()).slice(2)}`;
-  const pc = Array.from({ length: PC_ROWS.length }, (_, i) => c.pc?.[i] || null);
+  const pc = Array.from({ length: Math.max(PC_ROWS.length, c.pc?.length || 0) }, (_, i) => c.pc?.[i] || null);
   return `<div class="csr">
     <header class="csr-top"><img src="img/logo.png" alt="Guru IT Solution Co., Ltd." width="150" height="44">
       <div class="csr-co"><b>Guru IT Solution Co.,Ltd.</b><br>206/120 Metro Park Sathorn-Kanlapaphruek Village,<br>Bang Wa, Phasi Charoen, Bangkok 10160, Thailand<br>Phone: 02 114 7328 Ext. 101<br>Email: Helpdesk1@guru-itsolution.com<br>Web: www.guru-itsolution.com</div></header>
@@ -3456,6 +3491,12 @@ function csrDoc(tk, l = 'en') {
     ${r.photos?.length ? `<div class="p-newpage"><h2>${L.photos}</h2><div class="p-photos">${r.photos.filter(p => PHOTOS[p]).map(p => `<img src="${PHOTOS[p]}" alt="">`).join('')}</div></div>` : ''}
   </div>`;
 }
+/* ตารางอุปกรณ์ที่ดำเนินการในใบรายงาน (แต่ละ "สิ่งที่ทำ" เป็นข้อความแยก ให้แปลเป็นอังกฤษได้ทีละคำ) */
+function devDocTable(r) {
+  const d = r.devices || []; if (!d.length) return '';
+  return `<h2>อุปกรณ์ที่ดำเนินการ</h2><table class="p-grid p-dev"><tr><th>#</th><th>อุปกรณ์</th><th>ผู้ใช้งาน</th><th>สิ่งที่ดำเนินการ</th></tr>
+    ${d.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.name)}<br><small>${ASSET_TYPES.find(t => t[0] === x.type)?.[1] || ''}</small></td><td>${esc(x.user || '-')}</td><td>${(x.acts || []).map(k => `<span class="p-act">${actLabel(k)}</span>`).join(', ') || '-'}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}</td></tr>`).join('')}</table>`;
+}
 function reportHtml(tk, l?) {
   const r = tk.report, s = siteOf(tk), so = r.signoff, st = signState(tk);
   const started = tk.history.filter(h => h.to === 'in_progress').at(-1)?.at;
@@ -3470,6 +3511,7 @@ function reportHtml(tk, l?) {
       <tr><th>ปัญหาที่ได้รับแจ้ง</th><td colspan="3">${esc(tk.subject)}</td></tr>
     </table>
     <h2>รายละเอียดการดำเนินงาน</h2><p class="p-text">${esc(r.summary)}</p>
+    ${devDocTable(r)}
     <table class="p-grid">
       <tr><th>อุปกรณ์ / อะไหล่ที่ใช้ในการปฏิบัติงาน</th><td colspan="3">${esc(r.parts || '-')}</td></tr>
       <tr><th>ช่างผู้ปฏิบัติงาน</th><td>${esc(nameOf(r.by))}</td><th>ระยะเวลาปฏิบัติงาน</th><td>${hrs(r.hours)}</td></tr>
@@ -4389,6 +4431,12 @@ function openInventory() { devCid = null; invAll = false; const cid = currentUse
 const AIO_RE = /all[s-]*in[s-]*one|aio|imac|proone|eliteone|ideacentres*(aio|ad)|f0[a-z0-9]{2}d{3}[a-z]{2,4}|aspires*[cz]d|veritons*z|vivos*aio|vd{3}s*aio/i;
 const scanKind = (pre: any) => (pre?.kind === 'laptop' && AIO_RE.test(`${pre.specs?.model || ''} ${pre.specs?.hostname || ''}`) ? 'computer' : pre?.kind);
 let scanPre = null;   // {kind, specs} จาก QR ที่สแกน — ใช้เติมฟอร์มและแนบสเปคตอนบันทึกเครื่องใหม่
+/* ประวัติงานของเครื่อง: ใบรายงานที่ช่างติ๊กเครื่องนี้ (ใหม่สุดก่อน) */
+function devHistory(aid) {
+  const rows = tickets.filter(t => t.report?.devices?.some(d => d.id === aid)).sort((a, b) => b.report.at - a.report.at);
+  return `<div class="card rd-hist"><b>ประวัติงานของเครื่องนี้</b>${rows.length ? rows.slice(0, 20).map(t => { const d = t.report.devices.find(y => y.id === aid);
+    return `<button class="rd-hr" onclick="closeModal();openTicket('${t.id}')"><span class="mono">${fmtD(t.report.at)}</span><span><b data-notr>${esc(t.subject)}</b><small>${(d.acts || []).map(actLabel).join(' · ') || '-'} · ${esc(nameOf(t.report.by))}</small></span>${ic('right', 15, 2)}</button>`; }).join('') : '<p class="hint" style="margin:4px 0 0">ยังไม่มีงานที่บันทึกกับเครื่องนี้</p>'}</div>`;
+}
 function openAssetForm(cid, id, pre = null) {
   if (!isStaff(currentUser)) return;
   const x = id ? assets.find(a => a.id === id) : null, c = customers[cid];
@@ -4405,6 +4453,7 @@ function openAssetForm(cid, id, pre = null) {
     <label class="fl">หมายเหตุ<textarea id="asNote" rows="2" maxlength="500">${esc(x?.note || '')}</textarea></label>
     ${specsCard(x || (scanPre && { specs: scanPre.specs }))}
     ${x?.collectKey ? `<div class="card"><b>ตัวเก็บสเปคอัตโนมัติ</b><p class="hint" style="margin:4px 0 6px">คัดลอกคำสั่งนี้ไปรันใน PowerShell บนเครื่องนี้ จะขึ้น QR ให้ช่างสแกนด้วยปุ่มสแกนคิวอาร์ในหน้านี้</p><code class="mono" style="word-break:break-all;font-size:0.75rem">powershell -ExecutionPolicy Bypass -Command "iwr ${location.origin}/asset-collector/collect.ps1 -OutFile $env:TEMP\\collect.ps1; & $env:TEMP\\collect.ps1 -Key ${x.collectKey}"</code>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูลล่าสุด ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>` : ''}
+    ${x ? devHistory(x.id) : ''}
     <div class="err" id="asErr" role="alert"></div>
     <div class="row end">${x && isManager(currentUser) ? `<button class="btn" onclick="openHistoryOf('${x.id}')">${ic('clock', 15, 2)}ประวัติ</button>` : ''}${x ? `<button class="btn ghost-red" onclick="delAsset('${cid}', '${x.id}')">ลบ</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveAsset('${cid}', '${x?.id || ''}')">บันทึก</button></div>`);
   const site = document.getElementById('asSite') as HTMLSelectElement | HTMLInputElement | null;

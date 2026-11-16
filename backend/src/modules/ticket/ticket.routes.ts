@@ -12,6 +12,9 @@ import { schemaHas } from '../../common/schema.ts';
 import { purgeTicket } from '../trash/trash.service.ts';
 import { openTicketTx, reMail, senderOf, reportRecipients, setTechs, validTechs } from './ticket.service.ts';
 
+// สิ่งที่ทำกับเครื่องในใบรายงาน (ตรงกับ DEV_ACTS ฝั่งหน้าเว็บ)
+const DEV_ACTS = ['check', 'fix', 'clean', 'disk', 'win', 'virus', 'soft', 'os', 'mail', 'net', 'backup', 'part'];
+
 export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   if (req.method === 'POST' && req.url === '/api/tickets') {
     const me = await currentUser(req);
@@ -156,6 +159,17 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         pc: (Array.isArray(c0.pc) ? c0.pc : []).slice(0, 20).map(x => ({ name: String(x?.name ?? '').slice(0, 60), disk: x?.disk === true, win: x?.win === true, virus: x?.virus === true, note: String(x?.note ?? '').slice(0, 200) })),
         notes: String(c0.notes ?? '').slice(0, 500),
       };
+      // อุปกรณ์ที่ทำ (ติ๊กจากอินเวนเทอรี่ของบริษัทนี้เท่านั้น): เก็บชื่อ/ผู้ใช้ไว้ในใบรายงาน แม้ภายหลังเครื่องถูกแก้ชื่อหรือลบ
+      const d0 = Array.isArray(body.devices) ? body.devices.slice(0, 80) : [];
+      let devices = null;
+      if (d0.length) {
+        const want = [...new Set(d0.map(x => String(x?.id ?? '')).filter(x => /^A[0-9a-f]{8}$/.test(x)))];
+        const { rows: ar } = want.length ? await pool.query('select id, type, name, used_by from assets where customer_id = $1 and id = any($2) and not removed', [t.customer_id, want]) : { rows: [] };
+        const A = Object.fromEntries(ar.map(x => [x.id, x])), seen = new Set();
+        devices = d0.filter(x => A[x?.id] && !seen.has(x.id) && seen.add(x.id)).map(x => ({ id: x.id, type: A[x.id].type, name: A[x.id].name, user: A[x.id].used_by,
+          acts: [...new Set((Array.isArray(x.acts) ? x.acts : []).filter(k => DEV_ACTS.includes(k)))], note: String(x?.note ?? '').trim().slice(0, 200) }));
+        if (!devices.length) devices = null;
+      }
       const done = await inTx(async c => {
         const r = await c.query("update tickets set status = 'resolved', version = version + 1 where id = $1 and status = $2", [id, t.status]);
         if (r.rowCount === 0) return false;
@@ -170,6 +184,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         if (checklist) await c.query('update reports set checklist = $2::jsonb where ticket_id = $1', [id, JSON.stringify(checklist)]);
         // คอลัมน์ km ต้องรัน migrations/011 ก่อน — ใส่เฉพาะเมื่อช่างกรอกระยะทาง
         if (km !== null) await c.query('update reports set km = $2 where ticket_id = $1', [id, km]);
+        await c.query('update reports set devices = $2::jsonb where ticket_id = $1', [id, devices && JSON.stringify(devices)]);
         await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, $2, $3, $4, $5)',
           [id, t.status, 'resolved', me.id, summary.slice(0, 500)]);
         // รูปหลังซ่อมของใบรายงานใหม่แทนชุดเดิม (งานที่ถูกเปิดซ้ำแล้วทำเสร็จอีกครั้ง)
