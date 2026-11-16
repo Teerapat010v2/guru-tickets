@@ -2575,3 +2575,13 @@ small,.hint{line-height:1.5}
 /* เว้นระยะระหว่างแถวปุ่มสถานะกับการ์ดงานให้โปร่งขึ้น */
 .tbar{margin-bottom:18px}
 @media (max-width:959px){.tbar{margin-bottom:14px}}
+
+/* ผลวิเคราะห์ของเอไอในการ์ด LINE ของงาน */
+.lc2-ai{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--internal-bg,var(--card-2,#f3f6fa));border:1px solid var(--internal-line,var(--line))}
+.lc2-aih{display:flex;align-items:center;gap:6px;font-size:.75rem;font-weight:700;color:var(--text-2);margin-bottom:4px}
+.lc2-aih em{font-style:normal;color:var(--ok,#14804a)}
+.lc2-ai p{margin:0;font-size:.875rem;line-height:1.55;color:var(--text)}
+.lc2-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.lc2-chips span{display:inline-flex;align-items:center;gap:4px;font-size:.75rem;color:var(--text-2);background:var(--card);border-radius:999px;padding:2px 9px}
+.lc2-next{margin-top:6px;font-size:.8125rem;color:var(--text)}
+.lc2-next b{color:var(--primary);font-weight:600;margin-right:4px}

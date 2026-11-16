@@ -113,12 +113,12 @@ await Promise.all([T.withLock(T.convKey('Utst10', null), () => T.captureEvent(ev
 c = await casesOf('Utst10');
 ok(new Set(c.map(x => x.ticket_id)).size === 1, 'ไม่มีงานซ้ำ', JSON.stringify(c.map(x => x.ticket_id)));
 
-console.log('\n[9] เอไอตั้งหัวข้อ');
-const ai = await T.aiTitle('ไม่ได้ทั้งหมดเลย\nไฟขึ้นครบแล้วแต่เน็ตใช้ไม่ได้');
-ok(!!ai && ai.length <= 80 && !/["“”]/.test(ai), 'เอไอตอบหัวข้อสั้น ไม่มีเครื่องหมายคำพูด', ai);
-await sleep(8000);
+console.log('\n[9] เอไอวิเคราะห์บทสนทนา');
+const a1 = await T.aiAnalyze('ลูกค้า: ไม่ได้ทั้งหมดเลย\nลูกค้า: ไฟขึ้นครบแล้วแต่เน็ตใช้ไม่ได้');
+ok(!!a1 && !!a1.title && a1.title.length <= 80 && a1.category === 'network' && a1.state === 'open' && !!a1.summary && !!a1.next, 'ได้หัวข้อ สรุป หมวด network สิ่งที่ช่างควรทำ และยังไม่จบ', JSON.stringify(a1));
+const c1 = (await casesOf('Utst1'))[1]; await T.analyze(c1.id);
 const t1new = (await casesOf('Utst1'))[1];
-ok(t1new.tsubj !== 'ปริ้นเตอร์เสียอีกแล้ว', `งานใหม่ได้หัวข้อจากเอไอ: "${t1new.tsubj}"`);
+ok(t1new.tsubj !== 'ปริ้นเตอร์เสียอีกแล้ว' && !!t1new.ai, `งานได้หัวข้อจากเอไอ + เก็บผลวิเคราะห์: "${t1new.tsubj}"`);
 const raw = (await casesOf('Utst2'))[0]; ok(raw.tsubj === raw.subject, 'หัวข้อในงานกับเคสตรงกัน (เอไอแก้ได้ต่อ)', `${raw.tsubj} / ${raw.subject}`);
 await q("update tickets set subject = 'ทีมแก้หัวข้อเอง' where id = $1", [raw.ticket_id]);
 await T.captureEvent(ev('Utst2', 'ยังส่งไม่ออกเลยครับ ลองแล้ว'));
@@ -145,6 +145,38 @@ const tech = (await q("select id from users where role = 'technician' and not re
 const vis = await q(`select t.id from tickets t where to_jsonb(t)->>'deleted_at' is null and (t.assignee_id = $1 or exists (select 1 from ticket_techs x where x.ticket_id = t.id and x.user_id = $1) or exists (select 1 from line_cases lc where lc.ticket_id = t.id))`, [tech]);
 const mine = (await casesOf('Utst6'))[0].ticket_id;
 ok(vis.some(v => v.id === mine), 'ช่างเห็นงาน LINE ที่ไม่ใช่ของตัวเอง');
+
+console.log('\n[11] ช่างตอบจากทริกเก็ต → กำลังทำ · ลูกค้ายืนยัน → ปิดงานอัตโนมัติ · แชทเงียบ → ปิดงาน');
+delete process.env.LINE_CHANNEL_TOKEN;
+const techU = (await q("select id, name, role from users where role = 'technician' and not removed limit 1"))[0];
+const tst = tid => q('select status, assignee_id from tickets where id = $1', [tid]).then(r => r[0]);
+await T.captureEvent(ev('Utst20', 'Outlook ส่งเมลไม่ออกครับ'));
+const k20 = (await casesOf('Utst20'))[0];
+await q("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [k20.ticket_id, techU.id, 'ลองปิดเปิด Outlook ใหม่แล้วส่งอีกทีครับ']);
+ok(await T.lineStaffReply(k20.ticket_id, techU, 'ลองปิดเปิด Outlook ใหม่แล้วส่งอีกทีครับ') === 'not_configured', 'ยังไม่มี LINE_CHANNEL_TOKEN = บันทึกในทริกเก็ตอย่างเดียว');
+let s20 = await tst(k20.ticket_id);
+ok(s20.status === 'in_progress' && s20.assignee_id === techU.id, 'ช่างตอบลูกค้า = "กำลังทำ" + เป็นผู้รับงานอัตโนมัติ', JSON.stringify(s20));
+ok((await T.transcriptOf({ ticket_id: k20.ticket_id })).includes('ช่าง: ลองปิดเปิด'), 'บทสนทนาให้เอไอมีทั้งฝั่งลูกค้าและช่าง');
+await T.captureEvent(ev('Utst20', 'ได้แล้วครับ ขอบคุณมากครับ'));
+await T.analyze(k20.id);
+s20 = await tst(k20.ticket_id);
+ok(s20.status === 'closed', 'ลูกค้ายืนยันว่าใช้ได้แล้ว = ปิดงานอัตโนมัติ', JSON.stringify(s20));
+ok((await q("select reason from ticket_history where ticket_id = $1 and to_status = 'closed'", [k20.ticket_id]))[0]?.reason?.startsWith('ปิดอัตโนมัติ'), 'ประวัติงานบอกว่าปิดอัตโนมัติพร้อมเหตุผล');
+await T.captureEvent(ev('Utst20', 'เครื่องพิมพ์เสียอีกเครื่องครับ'));
+ok((await casesOf('Utst20')).length === 2, 'ข้อความใหม่หลังปิดงาน = เปิดงานใหม่');
+await T.captureEvent(ev('Utst21', 'อินเทอร์เน็ตใช้ไม่ได้ทั้งออฟฟิศครับ'));
+await T.captureEvent(ev('Utst21', 'ขอบคุณครับ รอนะครับ'));
+const k21 = (await casesOf('Utst21'))[0]; await T.analyze(k21.id);
+ok((await tst(k21.ticket_id)).status !== 'closed', '"ขอบคุณ รอนะครับ" ระหว่างรอช่าง = ไม่ปิดงาน');
+await q("update tickets set status = 'in_progress', assignee_id = $2 where id = $1", [k21.ticket_id, techU.id]);
+ok(await T.idleSweep() === 0, 'ยังไม่เงียบเกิน 24 ชม. = ไม่ปิด');
+await q("update comments set at = now() - interval '25 hours' where ticket_id = $1", [k21.ticket_id]); await q("update ticket_history set at = now() - interval '25 hours' where ticket_id = $1", [k21.ticket_id]);
+ok(await T.idleSweep() >= 1 && (await tst(k21.ticket_id)).status === 'closed', 'มีช่างรับแล้ว + แชทเงียบเกิน 24 ชม. = ปิดงานอัตโนมัติ');
+await T.captureEvent(ev('Utst22', 'คอมเปิดไม่ติดครับ'));
+const k22 = (await casesOf('Utst22'))[0];
+await q("update comments set at = now() - interval '30 hours' where ticket_id = $1", [k22.ticket_id]); await q("update ticket_history set at = now() - interval '30 hours' where ticket_id = $1", [k22.ticket_id]);
+await T.idleSweep();
+ok((await tst(k22.ticket_id)).status === 'new', 'งานที่ยังไม่มีคนรับ ไม่ถูกปิดเพราะเงียบ');
 
 await q('update bot_settings set enabled = $1, mode = $2', [settings0.enabled, settings0.mode]);
 const n = await cleanup();
