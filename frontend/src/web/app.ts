@@ -2375,6 +2375,8 @@ const maBox = tk => !isMA(tk) ? null : {
 /* ---------- อุปกรณ์ที่ทำในงานนี้: ตารางติ๊ก 3 ช่องแบบใบ Customer Service Report (Disk Clean / Windows Update / Virus Scan) จากอินเวนเทอรี่ของบริษัท ---------- */
 const DEV_ACTS = [['disk', 'Disk Clean'], ['win', 'Windows Update'], ['virus', 'Virus Scan']];
 const actLabel = k => DEV_ACTS.find(a => a[0] === k)?.[1] || k;
+const W10_NOTE = 'Windows 10 อัปเดตไม่ได้';   // Microsoft หยุดอัปเดต Windows 10 แล้ว: เติมหมายเหตุให้เองเมื่อติ๊กเครื่องที่สเปคเป็น Windows 10
+const isWin10 = x => /windows\s*10\b/i.test(x?.specs?.os || '');
 const DEV_TYPE_ORDER = ['computer', 'laptop', 'server', 'printer', 'network', 'cctv', 'other'];
 let rdSel: Record<string, { acts: string[], note: string }> = {}, rdCid = '';
 const rdAssets = cid => assets.filter(a => a.customer === cid && a.status !== 'retired')
@@ -2382,7 +2384,7 @@ const rdAssets = cid => assets.filter(a => a.customer === cid && a.status !== 'r
 function rdRow(x) {
   const on = rdSel[x.id], typ = ASSET_TYPES.find(t => t[0] === x.type)?.[1] || '', who = x.usedBy || x.name;
   return `<div class="rd-row${on ? ' on' : ''}" id="rd-${x.id}" data-q="${esc([x.name, x.usedBy, x.serial, typ].join(' ').toLowerCase())}">
-    <div class="rd-n"><i class="rd-ic" aria-hidden="true">${ic(ASSET_ICON[x.type] || 'box', 18, 1.8)}</i><span><b data-notr>${esc(who)}</b><small><span data-notr>${esc(x.usedBy ? x.name : (x.serial || ''))}</span>${x.usedBy || x.serial ? ' · ' : ''}${typ}</small></span></div>
+    <div class="rd-n"><i class="rd-ic" aria-hidden="true">${ic(ASSET_ICON[x.type] || 'box', 18, 1.8)}</i><span><b data-notr>${esc(who)}</b><small><span data-notr>${esc(x.usedBy ? x.name : (x.serial || ''))}</span>${x.usedBy || x.serial ? ' · ' : ''}${typ}${isWin10(x) ? ' · <span class="rd-w10">Win 10</span>' : ''}</small></span></div>
     ${DEV_ACTS.map(([k, l]) => `<label class="rd-tk"><input type="checkbox" ${on?.acts.includes(k) ? 'checked' : ''} onchange="rdAct('${x.id}','${k}',this.checked)" aria-label="${l} · ${esc(who)}"></label>`).join('')}
     ${on ? `<input class="rd-note" maxlength="200" placeholder="หมายเหตุเครื่องนี้ (ถ้ามี)" value="${esc(on.note)}" oninput="rdNote('${x.id}',this.value)" aria-label="หมายเหตุเครื่องนี้">` : ''}</div>`;
 }
@@ -2399,7 +2401,7 @@ function devPick(tk) {
 function rdRedraw(id) { const x = assets.find(a => a.id === id), el = $('rd-' + id); if (x && el) { el.outerHTML = rdRow(x); } rdCount(); }
 function rdCount() { const el = $('rdSum'), n = Object.keys(rdSel).length; if (el) el.textContent = n ? `เลือก ${n} เครื่อง` : ''; }
 function rdSet(id, k, on) {
-  const was = !!rdSel[id], x = rdSel[id] ??= { acts: [], note: '' };
+  const was = !!rdSel[id], x = rdSel[id] ??= { acts: [], note: isWin10(assets.find(a => a.id === id)) ? W10_NOTE : '' };
   x.acts = on ? DEV_ACTS.map(a => a[0]).filter(a => a === k || x.acts.includes(a)) : x.acts.filter(a => a !== k);
   if (!x.acts.length) delete rdSel[id];
   return was !== !!rdSel[id];
