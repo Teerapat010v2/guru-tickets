@@ -3065,6 +3065,24 @@ async function htmlToPdf(html: string): Promise<ArrayBuffer> {
     return pdf.output('arraybuffer');
   } finally { stage.remove(); }
 }
+/* ตัดหน้า PDF ระหว่างแถว ไม่ผ่ากลางแถวตาราง/หัวข้อ/ช่องเซ็น: ดันสิ่งที่คร่อมเส้นหน้าไปขึ้นหน้าใหม่ (แถวตารางแทรกแถวเว้นว่าง) · หัวข้อติดไปกับเนื้อหาถัดไป */
+function keepRows(stage: HTMLElement, pageCss: number) {
+  const w = stage.getBoundingClientRect().width; if (w > 100) pageCss = 277 * w / 190;   // PDF ยืดความกว้างจริงของภาพเต็ม 190 มม. → ความสูงหน้าคิดจากความกว้างจริงในสำเนา
+  const els = [...stage.querySelectorAll<HTMLElement>('tr, h2, .p-text, .p-signs, .p-note, .p-foot, .csr-note, .csr-sign, .csr-foot, .csr-h')];
+  for (const el of els) {
+    const st = stage.getBoundingClientRect().top, r = el.getBoundingClientRect(), top = r.top - st;
+    const tail = el.tagName === 'H2' ? 90 : 0, bottom = r.bottom - st + tail, end = (Math.floor(top / pageCss) + 1) * pageCss;
+    if (bottom <= end - 4 || r.height + tail > pageCss * 0.6 || top % pageCss < 8) continue;
+    const push = end - top + 12;
+    if (el.tagName === 'TR') { const sp = document.createElement('tr'); sp.innerHTML = `<td colspan="20" style="height:${push}px;padding:0;border:0;background:#fff"></td>`; el.before(sp); }
+    else el.style.marginTop = `${(parseFloat(getComputedStyle(el).marginTop) || 0) + push}px`;
+  }
+}
+function blankCanvas(c: HTMLCanvasElement) {
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  for (let i = 0; i < d.length; i += 4 * 7) if (d[i] < 245 || d[i + 1] < 245 || d[i + 2] < 245) return false;
+  return true;
+}
 async function reportPdf(tk, l = 'th') {
   if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
   if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
@@ -3082,11 +3100,13 @@ async function reportPdf(tk, l = 'th') {
     // รูปประกอบ (หน้าถัดไปในใบรายงาน MA) ต้องขึ้นต้นที่หน้าใหม่ ไม่ใช่ต่อท้ายหน้าแรกแล้วถูกตัดกลางรูป
     const pageCss = 277 * 794 / 190, nb = stage.querySelector<HTMLElement>('.p-newpage');
     if (nb) nb.style.marginTop = `${(pageCss - (nb.offsetTop % pageCss)) % pageCss}px`;
-    const cv = await html2canvas(stage, { scale: 2, backgroundColor: '#fff', useCORS: true, onclone: cloneFonts });
+    // ตัดหน้าระหว่างแถว: วัดในสำเนาที่ html2canvas วาดจริง (ใช้ฟอนต์ PDF แถวสูงไม่เท่าหน้าจอ)
+    const cv = await html2canvas(stage, { scale: 2, backgroundColor: '#fff', useCORS: true, onclone: async (doc: Document, el: HTMLElement) => { await cloneFonts(doc); keepRows(el, pageCss); } });
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), W = 190, H = 277, pxMm = cv.width / W, slice = Math.floor(H * pxMm);
     for (let y = 0, p = 0; y < cv.height; y += slice, p++) {
       const part = document.createElement('canvas'); part.width = cv.width; part.height = Math.min(slice, cv.height - y);
       part.getContext('2d').drawImage(cv, 0, y, cv.width, part.height, 0, 0, cv.width, part.height);
+      if (p && blankCanvas(part)) break;   // ส่วนท้ายที่เหลือเป็นแค่ขอบขาว: ไม่ต้องขึ้นหน้าว่าง
       if (p) pdf.addPage();
       pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', 10, 10, W, part.height / pxMm);
     }
@@ -3509,7 +3529,7 @@ function csrDoc(tk, l = 'en') {
 function devDocTable(r) {
   const d = r.devices || []; if (!d.length) return '';
   return `<h2>อุปกรณ์ที่ดำเนินการ</h2><table class="p-grid p-dev"><tr><th>#</th><th>อุปกรณ์</th><th>ผู้ใช้งาน</th>${DEV_ACTS.map(([, l]) => `<th class="c">${l}</th>`).join('')}<th>หมายเหตุ</th></tr>
-    ${d.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.host || x.name)}<br><small>${x.host ? esc(x.name) + ' · ' : ''}${ASSET_TYPES.find(t => t[0] === x.type)?.[1] || ''}</small></td><td>${esc(x.user || '-')}</td>${DEV_ACTS.map(([k]) => `<td class="c">${box((x.acts || []).includes(k))}</td>`).join('')}<td>${esc(x.note || '')}</td></tr>`).join('')}</table>`;
+    ${d.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.host || x.name)}${x.host ? `<br><small>${esc(x.name)}</small>` : ''}</td><td>${esc(x.user || '-')}</td>${DEV_ACTS.map(([k]) => `<td class="c">${box((x.acts || []).includes(k))}</td>`).join('')}<td>${esc(x.note || '')}</td></tr>`).join('')}</table>`;
 }
 function reportHtml(tk, l?) {
   const r = tk.report, s = siteOf(tk), so = r.signoff, st = signState(tk);
