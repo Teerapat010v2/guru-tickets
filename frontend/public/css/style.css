@@ -2406,3 +2406,27 @@ small,.hint{line-height:1.5}
 /* หน้าสรุป: ไอคอนตัวเลขสีเดียว (ลดสีที่ไม่ได้สื่อความหมาย) · ไอคอนบริษัทในรายการสีเดียวกับหน้าหลัก */
 .pg-line .ls-kpis svg{color:var(--text-2)!important}
 .pg-line .ls-row svg{color:var(--primary)}
+
+/* ตารางสรุปทริกเก็ต: บริษัท × เดือน */
+.lg-wrap{padding:0;overflow-x:auto;max-width:960px}
+.lg{width:100%;border-collapse:collapse;font-size:.875rem}
+.lg th,.lg td{padding:9px 12px;border-bottom:1px solid var(--line,#E5E7EB);text-align:left;white-space:nowrap}
+.lg thead th{font-size:.8125rem;font-weight:600;color:var(--text-2);background:var(--card-2,var(--card))}
+.lg thead th.cur{color:var(--primary)}
+.lg .n{text-align:right;font-variant-numeric:tabular-nums;width:72px}
+.lg .z{color:var(--text-3,#9aa3af)}
+.lg .t{font-weight:700;color:var(--text)}
+.lg td.co{font-weight:500;white-space:normal;min-width:180px;max-width:340px}
+.lg th.co,.lg td.co{position:sticky;left:0;background:var(--card);z-index:1}
+.lg thead th.co{background:var(--card-2,var(--card))}
+.lg tbody tr:hover td{background:var(--primary-s)}
+.lg tfoot td{font-weight:700;border-bottom:0;background:var(--card-2,var(--card))}
+.lg .lnk{font:inherit;font-weight:600;color:var(--primary);background:none;border:0;padding:2px 4px;cursor:pointer}
+
+.lg tfoot td.co{background:var(--card-2,var(--card))}
+.lg .lnk{text-decoration:none}
+.lg .lnk:hover{text-decoration:underline}
+.lg-foot{margin-top:10px;max-width:960px;align-items:center}
+@media (max-width:640px){.lg td.co{min-width:130px;max-width:170px}.lg th,.lg td{padding:8px 10px}}
+
+.lg-wrap,.lg-foot{max-width:760px}
