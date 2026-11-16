@@ -464,7 +464,8 @@ function pageHead(title, sub = '', actions = '', opt: any = {}) {
 }
 const tiles = (items, cls = '') => `<div class="tiles ${cls}" style="--n:${items.filter(Boolean).length}">${items.filter(Boolean).map(t => `<button class="tile" onclick="${t.fn}"><i>${ic(t.icon, 26, 1.7)}${t.badge ? `<b class="tbdg">${t.badge}</b>` : ''}</i><span>${t.label}</span>${t.sub ? `<small>${t.sub}</small>` : ''}</button>`).join('')}</div>`;
 function textTabs(items, cur, setter) {
-  return `<div class="ttabs" role="tablist">${items.map(([k, l, n]) => `<button role="tab" data-k="${k}" aria-selected="${cur === k}" class="${cur === k ? 'on' : ''}" onclick="${setter}('${k}')">${l}${n != null ? `<sup>${n}</sup>` : ''}</button>`).join('')}</div>`;
+  /* ปุ่มเม็ดยา: ตัวเลขอยู่ในวงกลม · เลข 0 = ปุ่มจาง ไม่แสดงเลข (ยังกดได้ ตำแหน่งปุ่มไม่ขยับ) */
+  return `<div class="ttabs" role="tablist">${items.map(([k, l, n]) => `<button role="tab" data-k="${k}" aria-selected="${cur === k}" class="${cur === k ? 'on' : ''}${n === 0 ? ' z' : ''}" onclick="${setter}('${k}')">${l}${n ? `<span class="tn">${n}</span>` : ''}</button>`).join('')}</div>`;
 }
 const densityBtn = () => ibtn(dense ? 'cards' : 'rows', dense ? 'ขยายรายการ (แสดงรายละเอียด)' : 'ย่อรายการ (แสดงแบบสั้น)', `setDense(${!dense})`);
 const empty = (msg, icon = 'check') => `<div class="empty">${ic(icon, 30, 1.5)}<div>${msg}</div></div>`;
@@ -546,7 +547,7 @@ function typeChips(u) {
   const open = k => visibleTickets(u).filter(tk => typeOf(tk) === k && isOpen(tk)).length;
   const items = [['service', TYPE_LABEL.service, 'tool', open('service')], ['ma', TYPE_LABEL.ma, 'clock', open('ma')], ['complaint', TYPE_LABEL.complaint, 'alert', open('complaint')]];
   return `<div class="tchips" role="tablist" aria-label="ประเภทงาน">${items.map(([k, l, icon, n]) =>
-    `<button role="tab" aria-selected="${jobType === k}" class="${jobType === k ? 'on' : ''} ${k === 'complaint' && n ? 'hot' : ''}" onclick="setJobType('${k}')">${ic(icon, 18, 1.9)}${l}${n ? ` <b>${n}</b>` : ''}${k === 'ma' && n ? `<i class="rdot" role="img" aria-label="มีงาน MA ${n} งาน"></i>` : ''}</button>`).join('')}</div>`;
+    `<button role="tab" aria-selected="${jobType === k}" class="${jobType === k ? 'on' : ''} ${k === 'complaint' && n ? 'hot' : ''}" onclick="setJobType('${k}')">${ic(icon, 18, 1.9)}${l}${n ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>`;
 }
 
 /* ---------- หน้าแรก: ทีมงาน (แท็บ = สิ่งที่ต้องทำ) ---------- */
