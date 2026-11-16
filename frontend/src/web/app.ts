@@ -1792,6 +1792,19 @@ const lineBadge = () => lineCases.length + lineTickets().filter(t => t.status ==
 const setLineView = k => { lineView = k; renderAll(); };
 const setLineFilter = k => { lineFilter = k; renderAll(); };
 const lineJobs = (cid, ym) => lineTickets().filter(t => t.customer === cid && t.report && ymOf(t.report.at) === ym).sort((a, b) => +new Date(a.report.at) - +new Date(b.report.at));
+/* แถบมุมมอง: ชิปแบบเดียวกับประเภทงานหน้าหลัก (แจ้งเหตุ / MA / ร้องเรียน) */
+const lineChips = (items, cur) => `<div class="tchips lt-views" role="tablist" aria-label="มุมมองทริกเก็ต">${items.map(([k, l, icon, n]) =>
+  `<button role="tab" data-k="${k}" aria-selected="${cur === k}" class="${cur === k ? 'on' : ''}" onclick="setLineView('${k}')">${ic(icon, 18, 1.9)}${l}${n ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>`;
+/* แผงข้าง "เดือนนี้": จำนวนเรื่อง เสร็จ/ค้าง และบริษัทที่แจ้งบ่อย — กดบริษัทดูงานของเดือน */
+function lineSide(lt) {
+  const ym = curYm(), mo = lt.filter(t => ymOf(t.history[0].at) === ym), done = mo.filter(t => !isOpen(t)).length;
+  const by: Record<string, number> = {}; mo.forEach(t => { by[t.customer] = (by[t.customer] || 0) + 1; });
+  const top = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return `<aside class="hm-side">${fold('l-month', `เดือนนี้ · ${esc(lineMonth(ym))}`, `<div class="card lsd">
+    <div class="lsd-k"><div><b>${mo.length}</b><small>เรื่องที่แจ้ง</small></div><div><b>${done}</b><small>เสร็จแล้ว</small></div><div><b>${mo.length - done}</b><small>ยังค้าง</small></div></div>
+    ${top.length ? `<div class="lsd-h">แจ้งบ่อยที่สุด</div>${top.map(([c, n]) => `<button class="trow" onclick="openLineCo('${c}','${ym}')"><div class="tr-m"><b>${esc(custName(c))}</b></div><span class="lsd-n">${n}</span>${ic('right', 16, 2)}</button>`).join('')}` : '<p class="hint" style="margin:6px 0 0">ยังไม่มีเรื่องเดือนนี้</p>'}
+    <button class="btn sm block" onclick="setLineView('sum')">${ic('chart', 16, 2)}ดูสรุปรายเดือน</button></div>`, { open: true })}</aside>`;
+}
 function renderLine() {
   if (currentUser.role === 'technician') return renderLineTech();
   lcLoad();
@@ -1801,16 +1814,16 @@ function renderLine() {
   const fNew = t => t.status === 'new', fDoing = t => isOpen(t) && t.status !== 'new', fDone = t => !isOpen(t);
   const F = { all: () => true, new: fNew, doing: fDoing, done: fDone }, fk = F[lineFilter] ? lineFilter : 'all';
   const all = lt.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
-  const seg = `<div class="lr-seg">${[['new', 'ใหม่ · ยังไม่มีคนรับ', lt.filter(fNew).length, 'r'], ['doing', 'กำลังทำ', lt.filter(fDoing).length, 'b'], ['done', 'เสร็จแล้ว', lt.filter(fDone).length, 'g'], ['all', 'ทั้งหมด', lt.length, 'n']]
-    .map(([k, l, n, c]) => `<button class="${c}${fk === k ? ' on' : ''}" onclick="setLineFilter('${k}')"><b>${n}</b><span>${l}</span></button>`).join('')}</div>`;
-  const body = lineView === 'all' ? seg + (all.length ? list(all.slice(0, 80), { quick: true, lineClaim: true }) + `${all.length > 80 ? '<p class="hint">แสดง 80 งานล่าสุด · ดูย้อนหลังที่แท็บ "สรุปรายเดือน"</p>' : ''}` : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check'))
+  /* หน้าตาเดียวกับหน้าหลัก: แท็บสถานะแบบตัวอักษร+ตัวเลข · รายการคอลัมน์เดียว · แผงสรุปเดือนนี้ด้านขวา */
+  const seg = `<div class="tbar">${textTabs([['new', 'ใหม่', lt.filter(fNew).length], ['doing', 'กำลังทำ', lt.filter(fDoing).length], ['done', 'เสร็จแล้ว', lt.filter(fDone).length], ['all', 'ทั้งหมด', lt.length]], fk, 'setLineFilter')}</div>`;
+  const body = lineView === 'all' ? `<div class="hm-main">${seg}${all.length ? list(all.slice(0, 80), { quick: true, lineClaim: true }) + `${all.length > 80 ? '<p class="hint">แสดง 80 งานล่าสุด · ดูย้อนหลังที่ "สรุปรายเดือน"</p>' : ''}` : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check')}</div>${lineSide(lt)}`
     : lineView === 'new' ? (lineCases.length ? lcCardsHtml() : empty('ไม่มีเรื่องรอยืนยัน — เมื่อบอทส่งเรื่องจากลูกค้าใหม่ จะขึ้นที่นี่', 'check'))
     : lineView === 'active' ? (act.length ? list(act.slice().sort((a, b) => Number(b.status === 'new') - Number(a.status === 'new') || byPriority(a, b)), { quick: true }) : empty('ไม่มีงานค้างจาก LINE', 'check'))
     : lineView === 'sum' ? lineSumHtml()
     : lineView === 'ai' && currentUser.role === 'admin' ? aiPanelHtml()
     : (Object.keys(cos).length ? `<div class="card">${Object.values(cos).sort((a: any, b: any) => b.last - a.last).map((g: any) => `<button class="trow" onclick="openLineCo('${g.id}')"><div class="tr-m"><b>${esc(custName(g.id))}</b><small>${g.n} งาน · เสร็จแล้ว ${g.done}${g.last ? ' · ล่าสุด ' + esc(fmtD(new Date(g.last))) : ''}</small></div>${ic('doc', 18, 2)}</button>`).join('')}</div>` : empty('ยังไม่มีงานจาก LINE', 'inbox'));
   return pageHead('ทริกเก็ตจาก LINE', 'ทุกเรื่องที่ลูกค้าแจ้งผ่านบอท · ใครแจ้ง จากบริษัทไหน แก้อย่างไร')
-    + `<div class="tbar lt-tabs">${textTabs([['all', ic('list', 16, 2) + 'งานทั้งหมด', null], ['new', ic('clock', 16, 2) + 'รอยืนยันบริษัท', lineCases.length || null], ['sum', ic('chart', 16, 2) + 'สรุปรายเดือน / รายงาน', null], ...(currentUser.role === 'admin' ? [['ai', ic('gear', 16, 2) + 'ตั้งค่าเอไอ', null]] : [])], ['all', 'new', 'sum', 'ai'].includes(lineView) ? lineView : 'all', 'setLineView')}</div>`
+    + lineChips([['all', 'งานทั้งหมด', 'list', 0], ['new', 'รอยืนยัน', 'clock', lineCases.length], ['sum', 'สรุปรายเดือน', 'chart', 0], ...(currentUser.role === 'admin' ? [['ai', 'ตั้งค่าเอไอ', 'gear', 0]] : [])], ['all', 'new', 'sum', 'ai'].includes(lineView) ? lineView : 'all')
     + (lineView === 'active' && unas ? `<p class="hint lc-hint">${unas} งานยังไม่มอบหมาย — เปิดงานแล้วกดมอบหมายช่าง</p>` : '') + body;
 }
 const lineStatsHtml = () => {
@@ -1894,10 +1907,9 @@ function renderLineTech() {
   const fNew = t => t.status === 'new', fDoing = t => isOpen(t) && t.status !== 'new', fDone = t => !isOpen(t);
   const F = { new: fNew, doing: fDoing, mine: t => mineF(t) && isOpen(t), all: () => true }, fk = F[lineFilter] ? lineFilter : 'new';
   const all = lt.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
-  const seg = `<div class="lr-seg">${[['new', 'ใหม่ · ยังไม่มีคนรับ', lt.filter(fNew).length, 'r'], ['doing', 'กำลังทำ', lt.filter(fDoing).length, 'b'], ['mine', 'งานของฉัน', lt.filter(F.mine).length, 'g'], ['all', 'ทั้งหมด', lt.length, 'n']]
-    .map(([k, l, n, c]) => `<button class="${c}${fk === k ? ' on' : ''}" onclick="setLineFilter('${k}')"><b>${n}</b><span>${l}</span></button>`).join('')}</div>`;
+  const seg = `<div class="tbar">${textTabs([['new', 'ใหม่', lt.filter(fNew).length], ['doing', 'กำลังทำ', lt.filter(fDoing).length], ['mine', 'งานของฉัน', lt.filter(F.mine).length], ['all', 'ทั้งหมด', lt.length]], fk, 'setLineFilter')}</div>`;
   return pageHead('งานจาก LINE', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้')
-    + seg + (all.length ? list(all.slice(0, 80), { quick: true, lineClaim: true }) : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check'));
+    + `<div class="hm-main">${seg}${all.length ? list(all.slice(0, 80), { quick: true, lineClaim: true }) : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check')}</div>${lineSide(lt)}`;
 }
 const lineMonth = ym => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' }); };
 function openLineCo(cid, ym = '') {
