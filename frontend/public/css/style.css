@@ -2348,3 +2348,16 @@ small,.hint{line-height:1.5}
 .p-act{display:inline}
 @media print{.p-dev tr{display:table-row}}
 @media (max-width:640px){.p-dev tr{display:table-row}.rd-acts{padding-left:12px}}
+
+/* ตารางติ๊ก 3 ช่องแบบใบ CSR (แทนปุ่มเลือก 12 อย่าง) */
+.rd-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,84px);align-items:center;column-gap:4px;padding:7px 12px}
+.rd-head{position:sticky;top:0;z-index:1;background:var(--card-2,var(--bg,#F5F7FA));padding:6px 12px;font-size:12px;font-weight:700;color:var(--text-2,#5b6778)}
+.rd-col{background:none;border:0;padding:4px 2px;font:inherit;font-size:12px;font-weight:700;color:var(--primary);cursor:pointer;text-align:center;line-height:1.25;border-radius:6px}
+.rd-col:hover{background:var(--primary-s)}
+.rd-n{flex-direction:row;align-items:center;gap:10px}
+.rd-n>span{display:flex;flex-direction:column;min-width:0}
+.rd-tk{display:flex;justify-content:center;align-items:center;margin:0;height:36px;cursor:pointer}
+.rd-tk input{width:20px;height:20px;accent-color:var(--primary);cursor:pointer}
+.rd-row .rd-note{grid-column:1/-1;margin:6px 0 2px 28px;width:calc(100% - 28px)}
+.p-dev td.c,.p-dev th.c{text-align:center;width:auto}
+@media (max-width:640px){.rd-row{grid-template-columns:minmax(0,1fr) repeat(3,58px);padding:7px 8px}.rd-col{font-size:11px}.rd-row .rd-note{margin-left:0;width:100%}}
