@@ -2231,7 +2231,7 @@ function reportCard(tk) {
     <div class="badges">${signBadge(tk)}</div>
     ${gallery(r.photos)}
     <p class="rsum" data-notr>${esc(r.summary)}</p>
-    ${r.devices?.length ? `<div class="rd-done">${r.devices.map(d => `<div class="rd-di"><i aria-hidden="true">${ic(ASSET_ICON[d.type] || 'box', 16, 1.8)}</i><div><b data-notr>${esc(d.host || d.name)}${d.user ? ' · ' + esc(d.user) : ''}</b><small>${(d.acts || []).map(actLabel).join(' · ') || '-'}</small></div></div>`).join('')}</div>` : ''}
+    ${r.devices?.length ? `<div class="rd-done">${r.devices.map(d => `<div class="rd-di"><i aria-hidden="true">${ic(ASSET_ICON[d.type] || 'box', 16, 1.8)}</i><div><b data-notr>${esc(devName(d))}</b><small>${(d.acts || []).map(actLabel).join(' · ') || '-'}</small></div></div>`).join('')}</div>` : ''}
     <div class="rmeta"><span>${ic('user', 13, 2)}${esc(nameOf(r.by))}</span><span>${ic('clock', 13, 2)}${hrs(r.hours)}</span>${r.parts ? `<span>${ic('tool', 13, 2)}${esc(r.parts)}</span>` : ''}</div>
     ${r.signoff ? `<div class="signed"><img src="${r.signoff.sig}" alt="ลายเซ็น"><div><b>${esc(r.signoff.name)}</b><small>${esc(r.signoff.position || '')}${r.signoff.position ? ' · ' : ''}${fmt(r.signoff.at)} · ${r.signoff.via === 'onsite' ? 'เซ็นหน้างาน' : 'เซ็นผ่านแอป'}</small></div></div>` : ''}
     ${s === 'nosign' ? `<div class="locked">${ic('alert', 18)}<div>ปิดงานโดยไม่มีลายเซ็น: ${esc(r.closedNoSign || '-')}</div></div>` : ''}
@@ -2441,7 +2441,7 @@ const maForm = tk => !isMA(tk) ? '' : `<div class="rs-b1"><div class="fl">เช
   <input id="mNotes" placeholder="หมายเหตุอื่นๆ (เช่น ตั้งค่า WiFi, Shared Calendar)" maxlength="500" aria-label="หมายเหตุอื่นๆ"></div>`;
 const maBox = tk => !isMA(tk) ? null : {
   hw: MA_HW.map((h, i) => ({ item: h, ok: $('mhw' + i).checked, note: $('mhn' + i).value.trim() })),
-  pc: [...Object.entries(rdSel).map(([id, v]) => { const a = assets.find(x => x.id === id); const h = a ? devHost(a) || a.name : id; return { name: a?.usedBy ? `${a.usedBy} (${h})` : h, disk: v.acts.includes('disk'), win: v.acts.includes('win'), virus: v.acts.includes('virus'), note: v.note.trim() }; }),
+  pc: [...Object.entries(rdSel).map(([id, v]) => { const a = assets.find(x => x.id === id); const h = a ? devHost(a) || a.name : id; return { name: a?.usedBy || h, disk: v.acts.includes('disk'), win: v.acts.includes('win'), virus: v.acts.includes('virus'), note: v.note.trim() }; }),
     ...PC_ROWS.map(i => ({ name: $('mpn' + i).value.trim(), disk: $('mpd' + i).checked, win: $('mpw' + i).checked, virus: $('mpv' + i).checked, note: '' })).filter(x => x.name)].slice(0, 20),
   notes: $('mNotes').value.trim(),
 };
@@ -3599,10 +3599,12 @@ function csrDoc(tk, l = 'en') {
   </div>`;
 }
 /* ตารางอุปกรณ์ที่ดำเนินการในใบรายงาน (แต่ละ "สิ่งที่ทำ" เป็นข้อความแยก ให้แปลเป็นอังกฤษได้ทีละคำ) */
+/* ชื่อที่ใช้ในใบรายงาน: ชื่อผู้ใช้ ถ้าไม่มีใช้ชื่อเครื่อง (Computer name) ถ้าไม่มีอีกใช้รุ่น — ชื่อเดียว ไม่ต่อกันให้ยาว */
+const devName = d => d.user || d.host || d.name;
 function devDocTable(r) {
   const d = r.devices || []; if (!d.length) return '';
-  return `<h2>อุปกรณ์ที่ดำเนินการ</h2><table class="p-grid p-dev"><tr><th>#</th><th>อุปกรณ์</th><th>ผู้ใช้งาน</th>${DEV_ACTS.map(([, l]) => `<th class="c">${l}</th>`).join('')}<th>หมายเหตุ</th></tr>
-    ${d.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.host || x.name)}${x.host ? `<br><small>${esc(x.name)}</small>` : ''}</td><td>${esc(x.user || '-')}</td>${DEV_ACTS.map(([k]) => `<td class="c">${box((x.acts || []).includes(k))}</td>`).join('')}<td>${esc(x.note || '')}</td></tr>`).join('')}</table>`;
+  return `<h2>อุปกรณ์ที่ดำเนินการ</h2><table class="p-grid p-dev"><tr><th>#</th><th>เครื่อง</th>${DEV_ACTS.map(([, l]) => `<th class="c">${l}</th>`).join('')}<th>หมายเหตุ</th></tr>
+    ${d.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(devName(x))}${devName(x) !== x.name ? `<br><small>${esc(x.name)}</small>` : ''}</td>${DEV_ACTS.map(([k]) => `<td class="c">${box((x.acts || []).includes(k))}</td>`).join('')}<td>${esc(x.note || '')}</td></tr>`).join('')}</table>`;
 }
 function reportHtml(tk, l?) {
   const r = tk.report, s = siteOf(tk), so = r.signoff, st = signState(tk);
