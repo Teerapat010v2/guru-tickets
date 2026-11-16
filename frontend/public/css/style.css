@@ -2571,3 +2571,7 @@ small,.hint{line-height:1.5}
 @media (min-width:960px){.pg-home .tiles .tile i{width:24px;height:24px}.pg-home .tiles .tile i svg{width:18px;height:18px}.pg-home .tiles .tile span{font-size:.8125rem}.pg-home .tiles .tile small{font-size:.75rem}.pg-home .tiles .tile small::before{content:"";}.pg-home .tiles .tile{gap:4px;padding:4px 7px 4px 3px}}
 
 @media (min-width:960px){.pg-home .tiles .tile small{margin-left:3px}}
+
+/* เว้นระยะระหว่างแถวปุ่มสถานะกับการ์ดงานให้โปร่งขึ้น */
+.tbar{margin-bottom:18px}
+@media (max-width:959px){.tbar{margin-bottom:14px}}
