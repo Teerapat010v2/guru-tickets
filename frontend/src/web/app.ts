@@ -315,7 +315,7 @@ function tabsFor(u) {
   const me = { id: 'me', label: 'ฉัน', icon: 'me' };
   if (u.role === 'customer') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งานของฉัน', icon: 'list' }, me];
   const projectsTab = { id: 'projects', label: 'โปรเจกต์', icon: 'folder' };
-  if (u.role === 'technician') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'mission', label: 'ภารกิจ', icon: 'pin' }, projectsTab, me];
+  if (u.role === 'technician') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'ทริกเก็ต', icon: 'chat' }, { id: 'mission', label: 'ภารกิจ', icon: 'pin' }, projectsTab, me];
   return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'ทริกเก็ต', icon: 'chat' }, projectsTab, { id: 'team', label: 'ทีมช่าง', icon: 'team' }, me];
 }
 /* หน้าที่เข้าถึงได้แต่ไม่อยู่ในเมนูหลัก (เปิดจากทางลัดหน้าหลัก / หน้า "ฉัน") */
@@ -332,7 +332,7 @@ function screensFor(u) {
 function tabBadge(u, id) {
   const vis = visibleTickets(u);
   if (id === 'home' && u.role === 'customer') return vis.filter(x => canSignOff(u, x)).length + pendingJoins(u).length;
-  if (id === 'line') return isManager(u) ? lineBadge() : 0;
+  if (id === 'line') return isManager(u) ? lineBadge() : u.role === 'technician' ? tickets.filter(lineUnclaimed).length : 0;   // ช่าง: งาน LINE ที่ยังไม่มีคนรับ
   if (id !== 'tickets') return 0;
   if (isManager(u)) return vis.filter(x => x.status === 'new').length;
   if (u.role === 'technician') return vis.filter(x => x.status === 'assigned').length;
@@ -1908,7 +1908,7 @@ function renderLineTech() {
   const F = { new: fNew, doing: fDoing, mine: t => mineF(t) && isOpen(t), all: () => true }, fk = F[lineFilter] ? lineFilter : 'new';
   const all = lt.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
   const seg = `<div class="tbar">${textTabs([['new', 'ใหม่', lt.filter(fNew).length], ['doing', 'กำลังทำ', lt.filter(fDoing).length], ['mine', 'งานของฉัน', lt.filter(F.mine).length], ['all', 'ทั้งหมด', lt.length]], fk, 'setLineFilter')}</div>`;
-  return pageHead('งานจาก LINE', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้')
+  return pageHead('ทริกเก็ตจาก LINE', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้')
     + `<div class="hm-main">${seg}${all.length ? list(all.slice(0, 80), { quick: true, lineClaim: true }) : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check')}</div>${lineSide(lt)}`;
 }
 const lineMonth = ym => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' }); };
