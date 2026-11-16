@@ -2607,3 +2607,7 @@ small,.hint{line-height:1.5}
 /* ทางลัดหน้าหลัก: ห้ามซ่อนปุ่ม — จอแคบตัดตัวเลขย่อย ถ้ายังไม่พอให้ขึ้นบรรทัดใหม่ */
 @media (min-width:960px){.pg-home .tiles{flex-wrap:wrap;overflow:visible}}
 @media (min-width:960px) and (max-width:1320px){.pg-home .tiles .tile small{display:none}}
+
+.ot-rate{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;width:100%;border-radius:10px}
+.ot-rate:hover{background:var(--primary-s)}
+.ot-rate span{display:inline-flex;align-items:center;gap:3px;color:var(--primary)}
