@@ -2372,37 +2372,46 @@ const maBox = tk => !isMA(tk) ? null : {
     ...PC_ROWS.map(i => ({ name: $('mpn' + i).value.trim(), disk: $('mpd' + i).checked, win: $('mpw' + i).checked, virus: $('mpv' + i).checked, note: '' })).filter(x => x.name)].slice(0, 20),
   notes: $('mNotes').value.trim(),
 };
-/* ---------- อุปกรณ์ที่ทำในงานนี้: ติ๊กจากอินเวนเทอรี่ของบริษัท แล้วติ๊กว่าทำอะไรกับเครื่องนั้น ---------- */
-const DEV_ACTS = [['check', 'ตรวจเช็กทั่วไป'], ['fix', 'ซ่อม/แก้ปัญหา'], ['clean', 'ทำความสะอาดเครื่อง'], ['disk', 'ล้างดิสก์'], ['win', 'อัปเดต Windows'], ['virus', 'สแกนไวรัส'], ['soft', 'ลงโปรแกรม'], ['os', 'ลง Windows ใหม่'], ['mail', 'ตั้งค่าอีเมล'], ['net', 'ตั้งค่าเน็ต/ปริ้นเตอร์'], ['backup', 'สำรองข้อมูล'], ['part', 'เปลี่ยนอะไหล่']];
+/* ---------- อุปกรณ์ที่ทำในงานนี้: ตารางติ๊ก 3 ช่องแบบใบ Customer Service Report (Disk Clean / Windows Update / Virus Scan) จากอินเวนเทอรี่ของบริษัท ---------- */
+const DEV_ACTS = [['disk', 'Disk Clean'], ['win', 'Windows Update'], ['virus', 'Virus Scan']];
 const actLabel = k => DEV_ACTS.find(a => a[0] === k)?.[1] || k;
 const DEV_TYPE_ORDER = ['computer', 'laptop', 'server', 'printer', 'network', 'cctv', 'other'];
 let rdSel: Record<string, { acts: string[], note: string }> = {}, rdCid = '';
 const rdAssets = cid => assets.filter(a => a.customer === cid && a.status !== 'retired')
   .sort((a, b) => DEV_TYPE_ORDER.indexOf(a.type) - DEV_TYPE_ORDER.indexOf(b.type) || (a.usedBy || '~').localeCompare(b.usedBy || '~', 'th') || a.name.localeCompare(b.name));
 function rdRow(x) {
-  const on = rdSel[x.id], typ = ASSET_TYPES.find(t => t[0] === x.type)?.[1] || '';
+  const on = rdSel[x.id], typ = ASSET_TYPES.find(t => t[0] === x.type)?.[1] || '', who = x.usedBy || x.name;
   return `<div class="rd-row${on ? ' on' : ''}" id="rd-${x.id}" data-q="${esc([x.name, x.usedBy, x.serial, typ].join(' ').toLowerCase())}">
-    <label class="rd-top"><input type="checkbox" ${on ? 'checked' : ''} onchange="rdToggle('${x.id}',this.checked)"><i class="rd-ic" aria-hidden="true">${ic(ASSET_ICON[x.type] || 'box', 20, 1.8)}</i>
-      <span class="rd-n"><b data-notr>${esc(x.usedBy || x.name)}</b><small><span data-notr>${esc(x.usedBy ? x.name : (x.serial || ''))}</span>${x.usedBy || x.serial ? ' · ' : ''}${typ}</small></span>${on ? `<span class="rd-cnt">${on.acts.length}</span>` : ''}</label>
-    ${on ? `<div class="rd-acts">${DEV_ACTS.map(([k, l]) => `<label class="rd-act${on.acts.includes(k) ? ' on' : ''}"><input type="checkbox" ${on.acts.includes(k) ? 'checked' : ''} onchange="rdAct('${x.id}','${k}',this)">${l}</label>`).join('')}
-      <input class="rd-note" maxlength="200" placeholder="หมายเหตุเครื่องนี้ (ถ้ามี)" value="${esc(on.note)}" oninput="rdNote('${x.id}',this.value)" aria-label="หมายเหตุเครื่องนี้"></div>` : ''}</div>`;
+    <div class="rd-n"><i class="rd-ic" aria-hidden="true">${ic(ASSET_ICON[x.type] || 'box', 18, 1.8)}</i><span><b data-notr>${esc(who)}</b><small><span data-notr>${esc(x.usedBy ? x.name : (x.serial || ''))}</span>${x.usedBy || x.serial ? ' · ' : ''}${typ}</small></span></div>
+    ${DEV_ACTS.map(([k, l]) => `<label class="rd-tk"><input type="checkbox" ${on?.acts.includes(k) ? 'checked' : ''} onchange="rdAct('${x.id}','${k}',this.checked)" aria-label="${l} · ${esc(who)}"></label>`).join('')}
+    ${on ? `<input class="rd-note" maxlength="200" placeholder="หมายเหตุเครื่องนี้ (ถ้ามี)" value="${esc(on.note)}" oninput="rdNote('${x.id}',this.value)" aria-label="หมายเหตุเครื่องนี้">` : ''}</div>`;
 }
 function devPick(tk) {
   rdCid = tk.customer;
-  rdSel = Object.fromEntries((tk.report?.devices || []).map(d => [d.id, { acts: [...(d.acts || [])], note: d.note || '' }]));
+  rdSel = Object.fromEntries((tk.report?.devices || []).map(d => [d.id, { acts: (d.acts || []).filter(k => DEV_ACTS.some(a => a[0] === k)), note: d.note || '' }]).filter(([, v]: any) => v.acts.length));
   const list = rdAssets(tk.customer);
   if (!list.length) return `<div class="rd"><div class="fl">คอมที่ทำในงานนี้</div><p class="hint rd-none">${ic('devices', 16, 2)}บริษัทนี้ยังไม่มีอุปกรณ์ในระบบ${isStaff(currentUser) ? ` · <a class="lnk" onclick="closeModal();openAssetFromTicket('${tk.id}')">เพิ่มอุปกรณ์</a>` : ''}</p></div>`;
   return `<div class="rd"><div class="rd-h"><span class="fl" style="margin:0">คอมที่ทำในงานนี้</span><span class="rd-sum" id="rdSum"></span></div>
-    <p class="hint" style="margin:2px 0 6px">ติ๊กเครื่องที่ทำ แล้วเลือกว่าทำอะไร (ไม่ได้ทำกับเครื่องไหนเลย เว้นได้)</p>
+    <p class="hint" style="margin:2px 0 6px">ติ๊กช่องที่ทำของแต่ละเครื่อง เหมือนในใบรายงาน · กดหัวคอลัมน์ = ติ๊กทุกเครื่องที่แสดง</p>
     ${list.length > 6 ? `<input class="rd-q" type="search" placeholder="ค้นหาชื่อเครื่อง / ผู้ใช้" oninput="rdFilter(this.value)" aria-label="ค้นหาชื่อเครื่อง / ผู้ใช้">` : ''}
-    <div class="rd-list" id="rdList">${list.map(rdRow).join('')}</div></div>`;
+    <div class="rd-list" id="rdList"><div class="rd-row rd-head"><span>เครื่อง</span>${DEV_ACTS.map(([k, l]) => `<button type="button" class="rd-col" onclick="rdCol('${k}')" title="ติ๊ก/เอาออกทุกเครื่องที่แสดง">${l}</button>`).join('')}</div>${list.map(rdRow).join('')}</div></div>`;
 }
 function rdRedraw(id) { const x = assets.find(a => a.id === id), el = $('rd-' + id); if (x && el) { el.outerHTML = rdRow(x); } rdCount(); }
 function rdCount() { const el = $('rdSum'), n = Object.keys(rdSel).length; if (el) el.textContent = n ? `เลือก ${n} เครื่อง` : ''; }
-function rdToggle(id, on) { if (on) rdSel[id] ??= { acts: ['check'], note: '' }; else delete rdSel[id]; rdRedraw(id); }
-function rdAct(id, k, el) { const x = rdSel[id]; if (!x) return; x.acts = el.checked ? [...new Set([...x.acts, k])] : x.acts.filter(a => a !== k); el.parentElement.classList.toggle('on', el.checked); const c = $('rd-' + id)?.querySelector('.rd-cnt'); if (c) c.textContent = String(x.acts.length); }
+function rdSet(id, k, on) {
+  const was = !!rdSel[id], x = rdSel[id] ??= { acts: [], note: '' };
+  x.acts = on ? DEV_ACTS.map(a => a[0]).filter(a => a === k || x.acts.includes(a)) : x.acts.filter(a => a !== k);
+  if (!x.acts.length) delete rdSel[id];
+  return was !== !!rdSel[id];
+}
+function rdAct(id, k, on) { if (rdSet(id, k, on)) rdRedraw(id); else rdCount(); }
+function rdCol(k) {
+  const rows = [...document.querySelectorAll<HTMLElement>('#rdList .rd-row:not(.rd-head):not([hidden])')].map(r => r.id.slice(3));
+  const all = rows.length && rows.every(id => rdSel[id]?.acts.includes(k));
+  rows.forEach(id => { rdSet(id, k, !all); rdRedraw(id); });
+}
 function rdNote(id, v) { if (rdSel[id]) rdSel[id].note = v; }
-function rdFilter(q) { q = q.trim().toLowerCase(); document.querySelectorAll<HTMLElement>('#rdList .rd-row').forEach(r => { r.hidden = !!q && !r.dataset.q.includes(q) && !rdSel[r.id.slice(3)]; }); }
+function rdFilter(q) { q = q.trim().toLowerCase(); document.querySelectorAll<HTMLElement>('#rdList .rd-row:not(.rd-head)').forEach(r => { r.hidden = !!q && !r.dataset.q.includes(q) && !rdSel[r.id.slice(3)]; }); }
 const rdOut = () => Object.entries(rdSel).map(([id, v]) => ({ id, acts: v.acts, note: v.note.trim() }));
 function openResolve(id) {
   const tk = tickets.find(x => x.id === id), u = currentUser;
@@ -3494,8 +3503,8 @@ function csrDoc(tk, l = 'en') {
 /* ตารางอุปกรณ์ที่ดำเนินการในใบรายงาน (แต่ละ "สิ่งที่ทำ" เป็นข้อความแยก ให้แปลเป็นอังกฤษได้ทีละคำ) */
 function devDocTable(r) {
   const d = r.devices || []; if (!d.length) return '';
-  return `<h2>อุปกรณ์ที่ดำเนินการ</h2><table class="p-grid p-dev"><tr><th>#</th><th>อุปกรณ์</th><th>ผู้ใช้งาน</th><th>สิ่งที่ดำเนินการ</th></tr>
-    ${d.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.name)}<br><small>${ASSET_TYPES.find(t => t[0] === x.type)?.[1] || ''}</small></td><td>${esc(x.user || '-')}</td><td>${(x.acts || []).map(k => `<span class="p-act">${actLabel(k)}</span>`).join(', ') || '-'}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}</td></tr>`).join('')}</table>`;
+  return `<h2>อุปกรณ์ที่ดำเนินการ</h2><table class="p-grid p-dev"><tr><th>#</th><th>อุปกรณ์</th><th>ผู้ใช้งาน</th>${DEV_ACTS.map(([, l]) => `<th class="c">${l}</th>`).join('')}<th>หมายเหตุ</th></tr>
+    ${d.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.name)}<br><small>${ASSET_TYPES.find(t => t[0] === x.type)?.[1] || ''}</small></td><td>${esc(x.user || '-')}</td>${DEV_ACTS.map(([k]) => `<td class="c">${box((x.acts || []).includes(k))}</td>`).join('')}<td>${esc(x.note || '')}</td></tr>`).join('')}</table>`;
 }
 function reportHtml(tk, l?) {
   const r = tk.report, s = siteOf(tk), so = r.signoff, st = signState(tk);
