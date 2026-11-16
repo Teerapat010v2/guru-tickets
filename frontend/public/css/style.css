@@ -2531,3 +2531,25 @@ small,.hint{line-height:1.5}
 }
 
 @media (max-width:959px){.tchips{overflow-x:auto;scrollbar-width:none}.tchips button{flex:0 0 auto;padding:10px 12px}}
+
+/* กระชับ: แท็บบน/ปุ่มสถานะ/ทางลัด ใช้พื้นที่น้อยลง */
+.tchips{margin:0 0 10px;gap:2px}
+.tchips button{min-height:36px;padding:6px 12px;font-size:.875rem}
+.tchips button svg{width:16px;height:16px}
+.tbar{margin:0 0 10px}
+.ttabs{gap:6px}
+.ttabs button{min-height:28px;padding:3px 10px;font-size:.8125rem;gap:5px}
+.ttabs .tn{min-width:18px;height:18px;padding:0 5px;border-radius:9px;font-size:.6875rem}
+@media (min-width:960px){
+  .tiles,.tiles.compact{gap:6px;margin-bottom:10px}
+  .tile,.tiles.compact .tile{padding:6px 14px 6px 8px;column-gap:10px}
+  .tile i{width:32px;height:32px}
+  .tile i svg{width:22px;height:22px}
+  .tile span{font-size:.875rem}
+}
+@media (max-width:959px){
+  .tchips button{padding:6px 10px;min-height:36px}
+  .ttabs button{min-height:30px;padding:3px 10px}
+}
+
+@media (max-width:959px){.ttabs{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;padding-bottom:2px}.ttabs::-webkit-scrollbar{display:none}.ttabs button{flex:0 0 auto}}
