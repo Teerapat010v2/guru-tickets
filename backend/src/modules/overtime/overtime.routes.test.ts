@@ -15,7 +15,7 @@ const USERS: Record<string, any> = {
 const tokens = Object.fromEntries(Object.keys(USERS).map(k => [hashToken(k), USERS[k]]));
 const TECHS: Record<string, any> = { uT: { id: 'uT', name: 'ช่าง', role: 'technician', team: 'a' }, uZ: { id: 'uZ', name: 'ช่างทีมอื่น', role: 'technician', team: 'b' } };
 
-let existing: any = null, dup = false;
+let existing: any = null, dup = false, rateRow: number | null = null;
 const sqls: { sql: string; params: any[] }[] = [];
 function setup() {
   const handler = async (sql: string, params: any[] = []) => {
@@ -27,6 +27,7 @@ function setup() {
     if (/from overtime_logs o join users u/.test(sql)) return { rows: existing ? [existing] : [] };
     if (/from overtime_logs o left join tickets/.test(sql)) return { rows: [] };
     if (/role in \('team_leader', 'admin'\)/.test(sql)) return { rows: [{ id: 'uL' }, { id: 'uA' }] };
+    if (/from ot_settings/.test(sql)) return { rows: rateRow === null ? [] : [{ rate: rateRow }] };
     if (/to_jsonb\(users\)->>'line_user_id'/.test(sql)) return { rows: params[0].map((id: string) => ({ id, line: null })) };
     return { rows: [], rowCount: 1 };
   };
@@ -113,4 +114,22 @@ test('ลบ OT: ผู้ดูแลทุกใบ · ช่างเฉพ�
   existing = null;
   assert.equal((await del('admin')).code, 404);
   mock.restoreAll();
+});
+
+test('อัตรา OT: ผู้ดูแลตั้งได้ · ใช้กับรายการใหม่ · คนอื่นตั้งไม่ได้ · ค่าผิด = 400', async () => {
+  setup(); dup = false; sqls.length = 0; rateRow = null;
+  assert.equal((await call('tech', 'POST', '/api/overtime/rate', { rate: 500 })).code, 403);
+  assert.equal((await call('lead', 'POST', '/api/overtime/rate', { rate: 500 })).code, 403);
+  assert.equal((await call('admin', 'POST', '/api/overtime/rate', { rate: -5 })).body.error, 'invalid_amount');
+  assert.equal((await call('admin', 'POST', '/api/overtime/rate', { rate: 12.5 })).body.error, 'invalid_amount');
+  const r = await call('admin', 'POST', '/api/overtime/rate', { rate: 500 });
+  assert.equal(r.code, 200); assert.equal(r.body.rate, 500);
+  assert.ok(sqls.some(x => /insert into ot_settings/.test(x.sql) && x.params[0] === 500));
+  rateRow = 500;
+  assert.equal((await call('tech', 'GET', '/api/overtime?ym=2026-11')).body.rate, 500);
+  sqls.length = 0;
+  const o = await call('tech', 'POST', '/api/overtime', { date: today(), note: 'ทดสอบอัตราใหม่' });
+  assert.equal(o.body.amount, 500); assert.equal(insert()?.params[4], 500);
+  rateRow = null;
+  assert.equal((await call('tech', 'GET', '/api/overtime?ym=2026-11')).body.rate, 400);   // ยังไม่ตั้ง = ค่าเริ่มต้น
 });

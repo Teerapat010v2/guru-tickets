@@ -21,8 +21,26 @@ const AMT_MAX = 100_000;
 // ยอดเงิน OT ที่หัวหน้า/ผู้ดูแลกำหนดเองได้: จำนวนเต็มบาท 0–100,000 · คืน null ถ้าไม่ถูกต้อง
 const parseAmount = (v: unknown): number | null => { const n = Number(v); return v !== '' && v !== null && Number.isInteger(n) && n >= 0 && n <= AMT_MAX ? n : null; };
 const given = (v: unknown) => v !== undefined && v !== null && v !== '';
+/* อัตรา OT ต่อครั้ง: ผู้ดูแลตั้งได้ (ตาราง ot_settings · migration 036) · ไม่มี/อ่านไม่ได้ = ค่าเริ่มต้น OT_RATE */
+async function otRate(): Promise<number> {
+  try { const r = await pool.query('select rate::float8 as rate from ot_settings where id = 1'); const v = Number(r.rows?.[0]?.rate); return Number.isFinite(v) ? v : OT_RATE; } catch { return OT_RATE; }
+}
 
 export async function overtimeRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
+  // POST /api/overtime/rate {rate} — ผู้ดูแลระบบเปลี่ยนอัตรา OT ต่อครั้ง (มีผลกับรายการใหม่ · รายการเดิมคงยอดเดิม)
+  if (req.method === 'POST' && req.url === '/api/overtime/rate') {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+    const b = await readJson(req, 2_000), rate = parseAmount(b.rate);
+    if (rate === null) return send(res, 400, { error: 'invalid_amount' });
+    const old = await otRate();
+    await inTx(async c => {
+      await c.query('insert into ot_settings (id, rate, updated_by, updated_at) values (1, $1, $2, now()) on conflict (id) do update set rate = excluded.rate, updated_by = excluded.updated_by, updated_at = now()', [rate, me.id]);
+      await audit(c, me, 'เปลี่ยนอัตรา OT ต่อครั้ง', `${old} → ${rate} บาท`);
+    });
+    return send(res, 200, { ok: true, rate });
+  }
   const m = req.url.match(/^\/api\/overtime(?:\/(O[0-9a-f]{12})\/(delete|decide|amount))?(?:\?([^#]*))?$/);
   if (!m) return false;
   const isGet = req.method === 'GET' && !m[1], isPost = req.method === 'POST';
@@ -40,7 +58,7 @@ export async function overtimeRoutes(req: http.IncomingMessage, res: http.Server
         o.decided_by, o.decided_at, o.decision_note, o.created_at, t.subject
       from overtime_logs o left join tickets t on t.id = o.ticket_id
       where to_char(o.worked_on, 'YYYY-MM') = $1 and ($2::text is null or o.user_id = $2) order by o.worked_on desc, o.created_at desc`, [ym, who]);
-    return send(res, 200, { ym, rate: OT_RATE, items: rows.map(r => ({ id: r.id, user: r.user_id, ticketId: r.ticket_id, subject: r.subject ?? null, date: r.worked_on, amount: r.amount, note: r.note ?? '',
+    return send(res, 200, { ym, rate: await otRate(), items: rows.map(r => ({ id: r.id, user: r.user_id, ticketId: r.ticket_id, subject: r.subject ?? null, date: r.worked_on, amount: r.amount, note: r.note ?? '',
       status: r.status, source: r.source, createdBy: r.created_by, decidedBy: r.decided_by, decidedAt: r.decided_at, decisionNote: r.decision_note ?? '', at: r.created_at })) });
   }
 
@@ -59,7 +77,7 @@ export async function overtimeRoutes(req: http.IncomingMessage, res: http.Server
       if (!note) return send(res, 400, { error: 'invalid_text' });   // มอบหมายต้องบอกเหตุผล เช่น เข้าออฟฟิศวันหยุด
       target = t;
     }
-    const amount = manager && given(b.amount) ? parseAmount(b.amount) : OT_RATE;   // หัวหน้า/ผู้ดูแลกำหนดยอดเองได้ตอนมอบหมาย · ช่างขอเอง = ยอดมาตรฐาน
+    const amount = manager && given(b.amount) ? parseAmount(b.amount) : await otRate();   // หัวหน้า/ผู้ดูแลกำหนดยอดเองได้ตอนมอบหมาย · ช่างขอเอง = ยอดมาตรฐาน
     if (amount === null) return send(res, 400, { error: 'invalid_amount' });
     if (tid && !(await visibleTicket(target, tid))) return send(res, 400, { error: 'invalid_ticket' });
     const { rows: dup } = await pool.query("select 1 from overtime_logs where user_id = $1 and worked_on = $2 and coalesce(ticket_id, '') = coalesce($3::text, '') and status <> 'rejected'", [target.id, date, tid]);

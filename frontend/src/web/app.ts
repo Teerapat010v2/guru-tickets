@@ -4064,6 +4064,22 @@ const otInScope = o => { const me = currentUser; return me.role === 'admin' || (
 const otMayDecide = o => o.status === 'pending' && otInScope(o);
 const otMayEdit = o => o.status !== 'rejected' && otInScope(o);   // แก้ยอดเงินได้ทั้งที่รออนุมัติและที่อนุมัติแล้ว
 const otPendingTotal = () => ots.filter(otMayDecide).length;
+/* ผู้ดูแลระบบ: เปลี่ยนอัตรา OT ต่อครั้ง (ใช้กับรายการใหม่ · รายการเดิมแก้ทีละรายการด้วย "แก้ยอด") */
+function openOtRate() {
+  if (currentUser.role !== 'admin') return;
+  openModal(`<div class="mh"><h3>อัตรา OT ต่อครั้ง</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 8px">ใช้กับ OT ที่ขอหรือมอบหมายหลังจากนี้ · รายการที่บันทึกไว้แล้วคงยอดเดิม (แก้ทีละรายการได้ที่ "แก้ยอด")</p>
+    <label class="fl">ยอดเงินต่อครั้ง (บาท)<input id="otRateIn" type="number" inputmode="numeric" min="0" max="100000" step="1" value="${otRate}"></label>
+    <div class="err" id="otRateErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveOtRate()">${ic('check', 16, 2)}บันทึก</button></div>`);
+  focusLater('otRateIn');
+}
+async function saveOtRate() {
+  const v = ($('otRateIn') as HTMLInputElement).value.trim(), n = Number(v);
+  if (v === '' || !Number.isInteger(n) || n < 0 || n > 100000) { $('otRateErr').textContent = 'กรอกจำนวนเต็ม 0–100,000 บาท'; return; }
+  try { await api('/overtime/rate', { rate: n }); } catch (e) { $('otRateErr').textContent = e.message; return; }
+  otRate = n; closeModal(); toast(`ตั้งอัตรา OT เป็น ${num(n)} บาท/ครั้งแล้ว`); otsYm = ''; renderAll();
+}
 function openOtAmount(id) {
   const o = ots.find(x => x.id === id); if (!o || !otMayEdit(o)) return;
   openModal(`<div class="mh"><h3>แก้ยอดเงิน OT</h3>${xbtn()}</div>
@@ -4102,7 +4118,7 @@ function otView() {
     ${act ? `<div class="row end" style="margin-top:8px"><button class="btn sm" onclick="decideOt('${o.id}','rejected')">ไม่อนุมัติ</button><button class="btn sm" onclick="openOtAmount('${o.id}')">แก้ยอด</button><button class="btn sm primary" onclick="decideOt('${o.id}','approved')">อนุมัติ</button></div>`
       : `<div class="ot-meta">${otTag(o)}${o.decidedBy ? ' · โดย ' + esc(nameOf(o.decidedBy)) : ''}${o.status === 'rejected' && o.decisionNote ? ' · ' + esc(o.decisionNote) : ''}${otMayEdit(o) ? ` · <button class="btn link sm" onclick="openOtAmount('${o.id}')">แก้ยอด</button>` : ''}</div>`}</div>`;
   return `<div class="card paycard"><div class="paynav"><button class="ibtn" onclick="setPayMonth(-1)" aria-label="เดือนก่อน">${ic('back', 20, 2)}</button><b>${label}</b><button class="ibtn" onclick="setPayMonth(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 20, 2)}</button></div>
-    <div class="paysum"><div class="${pend.length ? 'hot' : ''}"><b>${pend.length}</b><span>รออนุมัติ</span></div><div><b>${num(sum('approved'))}</b><span>อนุมัติแล้ว ฿</span></div><div><b>${ots.filter(o => o.status === 'rejected').length}</b><span>ไม่ผ่าน</span></div><div><b>${num(otRate)}</b><span>฿ ต่อครั้ง</span></div></div></div>
+    <div class="paysum"><div class="${pend.length ? 'hot' : ''}"><b>${pend.length}</b><span>รออนุมัติ</span></div><div><b>${num(sum('approved'))}</b><span>อนุมัติแล้ว ฿</span></div><div><b>${ots.filter(o => o.status === 'rejected').length}</b><span>ไม่ผ่าน</span></div><div>${currentUser.role === 'admin' ? `<button class="ot-rate" onclick="openOtRate()" title="เปลี่ยนอัตรา OT ต่อครั้ง"><b>${num(otRate)}</b><span>฿ ต่อครั้ง · ${ic('pen', 12, 2)}แก้</span></button>` : `<b>${num(otRate)}</b><span>฿ ต่อครั้ง</span>`}</div></div></div>
     <div class="row" style="margin:16px 0 6px;justify-content:space-between;align-items:center"><h4 class="sec-h" style="margin:0">รออนุมัติ${pend.length ? ` <span class="cnt hot">${pend.length}</span>` : ''}</h4>${ots.some(otMayDecide) ? `<button class="btn sm primary" onclick="approveAllOt()">${ic('check', 15, 2.2)}อนุมัติทั้งหมด</button>` : ''}</div>
     ${pend.length ? `<div class="ot-list">${pend.map(o => card(o, otMayDecide(o))).join('')}</div>` : '<p class="hint" style="margin:8px 0;text-align:center">ไม่มี OT ที่รออนุมัติในเดือนนี้</p>'}
     <div class="row" style="margin:18px 0 6px;justify-content:space-between;align-items:center"><h4 class="sec-h" style="margin:0">ผลที่ตัดสินแล้ว</h4><button class="btn sm primary" onclick="openOtAssign()">${ic('plus', 15, 2)}มอบหมาย OT ให้ช่าง</button></div>
