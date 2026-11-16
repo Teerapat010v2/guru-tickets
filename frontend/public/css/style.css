@@ -2593,3 +2593,13 @@ small,.hint{line-height:1.5}
 .sysnote small{color:var(--text-3,#9aa3af);flex:none}
 
 .thread .bubble.me:not(.internal){background:var(--primary-s)}
+
+/* แถบซ้าย (คอมพิวเตอร์) แคบลง: 232px → 196px */
+@media (min-width:960px){
+  .shell{grid-template-columns:196px minmax(0,1fr)}
+  .tabbar{padding:20px 10px}
+  .side-brand{margin:0 8px 22px}
+  .tab{gap:10px}
+  .side-me{padding:8px;gap:8px}
+  .side-me .av{width:34px!important;height:34px!important;font-size:14px!important}
+}
