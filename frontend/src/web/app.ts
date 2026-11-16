@@ -2354,10 +2354,15 @@ function ticketSheet(id) {
   const menuAct = all.some(a => a.manage) && isManager(u) ? { label: 'แก้ไข / จัดการงาน', short: 'แก้ไข', fn: `openTicketMenu('${tk.id}')`, primary: false, icon: 'pen' } : null;
   const acts = menuAct ? [...vis.filter(a => a.manage), menuAct, ...vis.filter(a => !a.manage)] : all;
   const seen = tk.comments.filter(c => canSeeComment(u, c));
+  /* งานจาก LINE (ทีมงานดู): ลูกค้าอยู่ซ้าย · ทีมงานอยู่ขวา · ข้อความระบบเป็นบรรทัดเล็กกลางแชท */
+  const lineT = !!tk.line && !cust, hm = d => d.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' });
   const msgs = seen.map(c => {
-    const mine = c.by === u.id, staff = users[c.by] ? isStaff(users[c.by]) : false;
-    return `<div class="bubble ${mine ? 'me' : ''} ${c.vis === 'internal' ? 'internal' : ''}">
-      <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}${esc(nameOf(c.by))} · ${c.at.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}</div>${gallery(c.photos)}${c.text ? `<div class="btxt" data-notr>${esc(c.text)}</div>` : ''}</div>`;
+    if (lineT && c.by === 'ubot-line' && c.vis === 'internal') return `<div class="sysnote">${ic('info', 12, 2)}<span data-notr>${esc(c.text)}</span><small>${hm(c.at)}</small></div>`;
+    const fromCust = lineT && c.by === 'ubot-line', team = c.by === 'uline-team';
+    const right = lineT ? !fromCust : c.by === u.id;
+    const who = fromCust ? `${tk.line.name || 'ลูกค้า'} · LINE` : team ? 'ทีมงาน · ตอบใน LINE' : nameOf(c.by);
+    return `<div class="bubble ${right ? 'me' : ''} ${fromCust ? 'cust' : ''} ${c.vis === 'internal' ? 'internal' : ''}">
+      <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}<span data-notr>${esc(who)}</span> · ${hm(c.at)}</div>${gallery(c.photos)}${c.text ? `<div class="btxt" data-notr>${esc(c.text)}</div>` : ''}</div>`;
   }).join('') || '<div class="hint">ยังไม่มีข้อความ</div>';
   const convo = `<div class="card"><div class="thread">${msgs}</div>${composerHtml(tk)}</div>`;
   const timeline = `<div class="timeline">${tk.history.slice().reverse().map(h => `<div><b>${h.from ? STATUS_LABEL[h.from] + ' → ' : ''}${STATUS_LABEL[h.to]}</b> <span>โดย ${esc(nameOf(h.by))}</span><br><span class="mono">${fmt(h.at)}</span>${h.reason ? `<div class="reason">${esc(h.reason)}</div>` : ''}</div>`).join('')}</div>`;
