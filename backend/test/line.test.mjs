@@ -1,5 +1,7 @@
 /* ชุดทดสอบระบบงาน LINE (รันด้วยบัญชี guru: node --env-file=.env /tmp/lt/test.mjs) · ข้อมูลทดสอบขึ้นต้น Utst / Ctst แล้วลบทิ้ง */
-const { __test: T } = await import('/opt/guru-service/backend/src/modules/line/bot.routes.ts');
+process.env.LINE_CHANNEL_SECRET = 'test-secret-1234567890'; process.env.LINE_BOT_URL = 'http://127.0.0.1:9/none';   // เฉพาะโปรเซสทดสอบ
+const { __test: T, botRoutes } = await import('/opt/guru-service/backend/src/modules/line/bot.routes.ts');
+const { Readable } = await import('node:stream'); const { createHmac } = await import('node:crypto');
 const { pool } = await import('/opt/guru-service/backend/src/database/pool.ts');
 import { readFileSync } from 'node:fs';
 const TOKEN = process.env.BOT_API_TOKEN;
@@ -24,6 +26,9 @@ await cleanup();
 const settings0 = (await q('select enabled, mode from bot_settings'))[0];
 
 console.log('\n[1] เดาบริษัท (matchCompany)');
+const woothi = (await q("select id from customers where eng_name like 'Woothi%'"))[0].id;
+ok(await T.matchCompany('Mon.crppk - Woothi') === woothi, 'คำเด่นของชื่ออังกฤษในชื่อ LINE (Woothi)');
+ok(await T.matchCompany('Nan - Thai Office') === null, 'คำทั่วไป (Thai, Office) = ไม่เดา');
 for (const [txt, want, label] of [['Jellie - GCF', gcf, 'ตัวย่อในชื่อ LINE'], ['Nan - Veritas Law', null, 'ชื่ออังกฤษในชื่อ LINE (Veritas)'], ['IT Support - NTP Trinity', ntp, 'ชื่อกลุ่มมีตัวย่อ'], ['Segaull', seagull, 'พิมพ์ผิด Segaull'], ['บริษัท บีบี เคาน์เซล จำกัด', bb, 'ชื่อไทยเต็ม'], ['BB Counsel', bb, 'ชื่ออังกฤษ'], ['Somchai', null, 'ชื่อทั่วไป = ไม่เดา'], ['IT Support', null, 'คำทั่วไป IT Support = ไม่เดา'], ['ok', null, 'ข้อความสั้น = ไม่เดา']]) {
   const got = await T.matchCompany(txt);
   if (label.includes('Veritas')) ok(!!got && (await q('select name from customers where id=$1', [got]))[0].name.includes('เวอริทัส'), label, got); else ok(got === want, label, `got=${got}`);
@@ -119,6 +124,21 @@ await q("update tickets set subject = 'ทีมแก้หัวข้อเ�
 await T.captureEvent(ev('Utst2', 'ยังส่งไม่ออกเลยครับ ลองแล้ว'));
 await sleep(6000);
 ok((await q('select subject from tickets where id = $1', [raw.ticket_id]))[0].subject === 'ทีมแก้หัวข้อเอง', 'เอไอไม่ทับหัวข้อที่ทีมแก้เอง');
+
+console.log('\n[9b] Webhook ที่ .20 ตรวจลายเซ็นเอง (มี Channel secret)');
+const hook = async (body, sig) => { const req = Object.assign(Readable.from([Buffer.from(body)]), { method: 'POST', url: '/api/line-bot/callback', headers: { 'x-line-signature': sig } }); let code = 0;
+  const res = { writeHead(c) { code = c; }, setHeader() {}, end() {}, statusCode: 200 }; await botRoutes(req, res); return code || res.statusCode; };
+const sign = b => createHmac('sha256', process.env.LINE_CHANNEL_SECRET).update(b).digest('base64');
+await q("update bot_settings set enabled = true, mode = 'collect'");
+const hb = JSON.stringify({ events: [ev('Utst11', 'จอฟ้าเปิดไม่ติด')] });
+ok(await hook(hb, 'bad-signature') === 401, 'ลายเซ็นผิด = 401 ไม่เก็บ');
+ok(await hook(hb, sign(hb)) === 200, 'ลายเซ็นถูก = 200 (โหมด collect ไม่ส่งให้บอท)');
+await sleep(1500); ok((await casesOf('Utst11')).length === 1, 'ข้อความถูกเก็บเป็นงานโดย .20 เอง');
+await q("update bot_settings set mode = 'greet'");
+const hb2 = JSON.stringify({ events: [ev('Utst11', 'ยังเปิดไม่ติดครับ')] });
+ok(await hook(hb2, sign(hb2)) === 200, 'โหมดอื่น: บอทติดต่อไม่ได้ ก็ยังตอบ LINE 200 และเก็บข้อความ');
+await sleep(1500); ok((await comments((await casesOf('Utst11'))[0].ticket_id)).includes('ยังเปิดไม่ติดครับ'), 'ข้อความที่สองต่อเข้างานเดิม');
+await q("update bot_settings set mode = 'collect'");
 
 console.log('\n[10] การมองเห็นของช่าง (เงื่อนไขเดียวกับระบบ)');
 const tech = (await q("select id from users where role = 'technician' and not removed limit 1"))[0].id;
