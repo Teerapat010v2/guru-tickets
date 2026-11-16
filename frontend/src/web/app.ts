@@ -502,7 +502,7 @@ function ticketCard(tk, opts: any = {}) {
       ${['urgent', 'high'].includes(tk.priority) ? `<span class="prio prio-${tk.priority}">${PRIORITY_LABEL[tk.priority]}</span>` : ''}</div>
     <div class="tc-f">${complaintTag(tk)}<span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>
       ${isManager(u) ? `<span class="tag ${tk.assignee ? '' : 'warn'}">${ic('user', 13, 2)}${tk.assignee ? esc(shortOf(tk.assignee)) : 'ยังไม่มอบหมาย'}</span>` : `<span class="tag">${esc(siteOf(tk)?.name || '-')}</span>`}
-      ${jobFee(tk) ? `<span class="tag fee">฿ ${num(jobFee(tk))}</span>` : ''}${tk.plan ? `<span class="tag">${ic('clock', 13, 2)}${tk.plan.date.slice(5)} ${tk.plan.from}–${tk.plan.to}</span>` : ''}${tk.mode === 'remote' ? `<span class="tag">${ic('globe', 13, 2)}รีโมท</span>` : ''}
+      ${jobFee(tk) ? `<span class="tag fee">฿ ${num(jobFee(tk))}</span>` : ''}${tk.plan ? `<span class="tag">${ic('clock', 13, 2)}${tk.plan.date.slice(5)} ${tk.plan.from}–${tk.plan.to}</span>` : ''}${tk.mode === 'remote' && !tk.line ? `<span class="tag">${ic('globe', 13, 2)}รีโมท</span>` : ''}
       ${tk.rating ? starsHtml(tk.rating.score, 12) : ''}<span class="sp"></span>${qbtn}</div>
   </div>`;
 }
@@ -1846,8 +1846,7 @@ const lineTechCard = () => { const n = tickets.filter(lineUnclaimed).length;
   return `<button class="mcard${n ? ' lt-attn' : ''}" onclick="lineView='all';goTab('line')"><i>${ic('chat', 22, 1.8)}</i><div><b>งานจาก LINE ${n ? 'รอคนรับ' : ''}</b><small>${n ? `${n} งาน · ใครว่างกดรับได้เลย` : 'ยังไม่มีงานรอคนรับ · ดูงาน LINE ของฉัน'}</small></div>${ic('right', 18, 2)}</button>`; };
 async function claimLine(id) {
   const join = !lineUnclaimed(tickets.find(x => x.id === id));
-  if (!confirm(join ? `ร่วมทำงาน ${id} ?` : `รับงาน ${id} ?`)) return;
-  try { await api(`/line-tickets/${id}/claim`, {}); toast(join ? `ร่วมทำงาน ${id} แล้ว` : `รับงาน ${id} แล้ว`); } catch (e) { toast(e.message); }
+  try { await api(`/line-tickets/${id}/claim`, {}); toast(join ? `ร่วมทำงาน ${id} แล้ว` : `รับงาน ${id} แล้ว · กำลังทำ`); } catch (e) { toast(e.message); }
   await loadState().catch(() => {}); renderAll(); if (sheetStack.at(-1)?.id === id) renderSheet();
 }
 /* แผงควบคุมเอไอ */

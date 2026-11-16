@@ -423,7 +423,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (!me) return send(res, 401, { error: 'not_signed_in' });
     if (me.role !== 'technician' && !isManager(me)) return send(res, 403, { error: 'forbidden' });
     const out = await inTx(async c => {
-      const r = await c.query(`update tickets t set assignee_id = $2, status = 'assigned', version = version + 1
+      const r = await c.query(`update tickets t set assignee_id = $2, status = 'in_progress', version = version + 1
         where t.id = $1 and t.status = 'new' and t.assignee_id is null and to_jsonb(t)->>'deleted_at' is null and exists (select 1 from line_cases lc where lc.ticket_id = t.id) returning subject`, [cl[1], me.id]);
       if (!r.rowCount) {
         // มีคนรับแล้ว: ช่างคนอื่นกด "ร่วมทำงาน" ได้ (เป็นช่างร่วม ทำงาน/ปิดงานได้เหมือนช่างหลัก)
@@ -431,12 +431,14 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
           and to_jsonb(t)->>'deleted_at' is null and exists (select 1 from line_cases lc where lc.ticket_id = t.id) for update`, [cl[1]]);
         if (!t || t.assignee_id === me.id) return false;
         await c.query('insert into ticket_techs (ticket_id, user_id) values ($1,$2),($1,$3) on conflict do nothing', [t.id, t.assignee_id, me.id]);
-        await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,$2,$2,$3,$4)', [t.id, t.status, me.id, `${me.name} ร่วมทำงาน (LINE)`]);
+        const to = ['new', 'assigned'].includes(t.status) ? 'in_progress' : t.status;
+        if (to !== t.status) await c.query('update tickets set status = $2, version = version + 1 where id = $1', [t.id, to]);
+        await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,$2,$3,$4,$5)', [t.id, t.status, to, me.id, `${me.name} ร่วมทำงาน (LINE)`]);
         await audit(c, me, `ร่วมทำงาน LINE ${t.id}`, t.subject);
         await notify(c, [t.assignee_id].filter(x => x !== me.id), `${me.name} มาร่วมทำงานนี้`, t.subject, t.id);
         return true;
       }
-      await c.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,'new','assigned',$2,$3)", [cl[1], me.id, `${me.name} รับงานเอง (LINE)`]);
+      await c.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,'new','in_progress',$2,$3)", [cl[1], me.id, `${me.name} รับงานเอง (LINE)`]);   // รับแล้วเป็น "กำลังทำ" ทันที ไม่ต้องกดเริ่มงานอีกขั้น
       await audit(c, me, `รับงาน LINE ${cl[1]}`, r.rows[0].subject);
       await notify(c, (await dispatchers(c)).filter(x => x !== me.id), `${me.name} รับงานจาก LINE แล้ว`, r.rows[0].subject, cl[1]);
       return true;
