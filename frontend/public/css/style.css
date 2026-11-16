@@ -2430,3 +2430,7 @@ small,.hint{line-height:1.5}
 @media (max-width:640px){.lg td.co{min-width:130px;max-width:170px}.lg th,.lg td{padding:8px 10px}}
 
 .lg-wrap,.lg-foot{max-width:760px}
+
+/* ป้ายช่องทาง (LINE ฯลฯ): ไอคอนสีของช่องทาง ตัวอักษรสีปกติ */
+.tag.src svg{color:var(--src,currentColor)}
+.tag.src-line{--src:#06C755}
