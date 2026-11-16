@@ -1,0 +1,133 @@
+/* ชุดทดสอบระบบงาน LINE (รันด้วยบัญชี guru: node --env-file=.env /tmp/lt/test.mjs) · ข้อมูลทดสอบขึ้นต้น Utst / Ctst แล้วลบทิ้ง */
+const { __test: T } = await import('/opt/guru-service/backend/src/modules/line/bot.routes.ts');
+const { pool } = await import('/opt/guru-service/backend/src/database/pool.ts');
+import { readFileSync } from 'node:fs';
+const TOKEN = process.env.BOT_API_TOKEN;
+let pass = 0, fail = 0; const fails = [];
+const ok = (cond, name, extra = '') => { if (cond) { pass++; console.log('  ✓', name); } else { fail++; fails.push(name); console.log('  ✗', name, extra); } };
+const q = async (sql, p = []) => (await pool.query(sql, p)).rows;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ev = (uid, text, extra = {}) => ({ type: 'message', timestamp: Date.now(), source: { type: extra.gid ? 'group' : 'user', userId: uid, ...(extra.gid ? { groupId: extra.gid } : {}) }, message: { type: extra.mtype ?? 'text', text } });
+const bot = (body, path = '/api/bot/cases') => fetch('http://127.0.0.1:4000' + path, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(async r => ({ status: r.status, body: await r.json() }));
+const casesOf = uid => q(`select lc.*, t.subject as tsubj, t.status as tstatus, t.customer_id as tcust from line_cases lc left join tickets t on t.id = lc.ticket_id where lc.line_user_id = $1 order by lc.created_at`, [uid]);
+const comments = tid => q('select text, vis from comments where ticket_id = $1 order by id', [tid]).then(r => r.map(x => x.text));
+async function cleanup() {
+  const tids = (await q("select ticket_id from line_cases where line_user_id like 'Utst%' and ticket_id is not null")).map(r => r.ticket_id);
+  await q("delete from line_cases where line_user_id like 'Utst%'");
+  await q("delete from line_contacts where line_user_id like 'Utst%'"); await q("delete from line_groups where group_id like 'Ctst%'"); await q("delete from line_chat_links where line_id like 'Utst%' or line_id like 'Ctst%'");
+  if (tids.length) for (const t of ['comments', 'ticket_history', 'notifications', 'ticket_techs']) await q(`delete from ${t} where ticket_id = any($1)`, [tids]);
+  if (tids.length) await q('delete from tickets where id = any($1)', [tids]);
+  return tids.length;
+}
+const seagull = (await q("select id from customers where name like '%ซีกัลล์%'"))[0].id, bb = (await q("select id from customers where name like '%บีบี%'"))[0].id, gcf = (await q("select id from customers where eng_name like 'GCF%'"))[0].id, ntp = (await q("select id from customers where eng_name like 'NTP%'"))[0].id;
+await cleanup();
+const settings0 = (await q('select enabled, mode from bot_settings'))[0];
+
+console.log('\n[1] เดาบริษัท (matchCompany)');
+for (const [txt, want, label] of [['Jellie - GCF', gcf, 'ตัวย่อในชื่อ LINE'], ['Nan - Veritas Law', null, 'ชื่ออังกฤษในชื่อ LINE (Veritas)'], ['IT Support - NTP Trinity', ntp, 'ชื่อกลุ่มมีตัวย่อ'], ['Segaull', seagull, 'พิมพ์ผิด Segaull'], ['บริษัท บีบี เคาน์เซล จำกัด', bb, 'ชื่อไทยเต็ม'], ['BB Counsel', bb, 'ชื่ออังกฤษ'], ['Somchai', null, 'ชื่อทั่วไป = ไม่เดา'], ['IT Support', null, 'คำทั่วไป IT Support = ไม่เดา'], ['ok', null, 'ข้อความสั้น = ไม่เดา']]) {
+  const got = await T.matchCompany(txt);
+  if (label.includes('Veritas')) ok(!!got && (await q('select name from customers where id=$1', [got]))[0].name.includes('เวอริทัส'), label, got); else ok(got === want, label, `got=${got}`);
+}
+
+console.log('\n[2] หัวข้องาน (goodSubject)');
+ok(T.goodSubject('บอทส่งต่อให้ทีม', 'เน็ตหลุด\nช่วยด้วย') === 'เน็ตหลุด', 'หัวข้อทั่วไปของบอท → ใช้ข้อความลูกค้าบรรทัดแรก');
+ok(T.goodSubject('admin_task', 'server ค้าง') === 'server ค้าง', 'admin_task → ข้อความลูกค้า');
+ok(T.goodSubject('ปริ้นเตอร์เสีย', 'xx') === 'ปริ้นเตอร์เสีย', 'หัวข้อดีอยู่แล้ว = คงไว้');
+
+console.log('\n[3] เก็บข้อความจาก LINE (captureEvent): ลูกค้าใหม่ ไม่รู้บริษัท');
+await T.captureEvent(ev('Utst1', 'สวัสดีครับ'));
+ok((await casesOf('Utst1')).length === 0, 'ทักทายล้วน ๆ ตอนไม่มีงานค้าง = ไม่เปิดงาน');
+await T.captureEvent(ev('Utst1', 'คอมเปิดไม่ติดครับ'));
+let c = await casesOf('Utst1');
+ok(c.length === 1 && c[0].ticket_id, 'ข้อความปัญหา = เปิดงานทันที', JSON.stringify(c.map(x => x.ticket_id)));
+const t1 = c[0]?.ticket_id;
+ok(c[0]?.tcust === 'C-LINE-UNKNOWN', 'ไม่รู้บริษัท = บริษัทพัก "ยังไม่ระบุบริษัท"', c[0]?.tcust);
+ok(c[0]?.src === 'webhook' && c[0]?.status === 'created', 'บันทึกเป็น webhook / created');
+ok(JSON.stringify(await comments(t1)) === JSON.stringify(['คอมเปิดไม่ติดครับ']), 'แชทในงาน = ข้อความลูกค้าเท่านั้น (ไม่มี "แจ้งผ่าน LINE: -")', JSON.stringify(await comments(t1)));
+const st = await q("select status, work_mode, assignee_id from tickets where id = $1", [t1]);
+ok(st[0].status === 'new' && st[0].work_mode === 'remote' && !st[0].assignee_id, 'งานใหม่ · รีโมท · ยังไม่มีคนรับ');
+
+console.log('\n[4] ข้อความต่อเนื่อง + ลูกค้าตอบชื่อบริษัท (พิมพ์ผิด)');
+await T.captureEvent(ev('Utst1', 'Segaull'));
+c = await casesOf('Utst1');
+ok(c.length === 1, 'ข้อความถัดไป = งานเดิม ไม่เปิดใหม่');
+ok(c[0].tcust === seagull, 'คำตอบ "Segaull" → ใส่บริษัทซีกัลล์ให้งาน', c[0].tcust);
+ok(!(await q("select 1 from line_contacts where line_user_id='Utst1'")).length, 'บริษัทที่ลูกค้าบอก ไม่ถูกจำกับบัญชี (ต้องให้ทีมยืนยัน)');
+await T.captureEvent(ev('Utst1', 'ขอบคุณครับ'));
+await T.captureEvent(ev('Utst1', '', { mtype: 'image' }));
+const cm = await comments(t1);
+ok(cm.includes('Segaull') && cm.includes('ขอบคุณครับ') && cm.includes('[ส่งรูปภาพ]'), 'เก็บทุกข้อความเป็นหลักฐาน (รวม "ขอบคุณครับ" และรูป)', JSON.stringify(cm));
+ok(cm.some(x => x.includes('ใส่บริษัทจากคำตอบของลูกค้า')), 'มีบันทึกภายในว่าใส่บริษัทจากคำตอบ');
+
+console.log('\n[5] เก็บต่อจนกว่าปิดงาน (ไม่จำกัดเวลา) แล้วเปิดงานใหม่');
+await q("update line_cases set created_at = now() - interval '5 hours' where line_user_id = 'Utst1'");
+await T.captureEvent(ev('Utst1', 'ช่างมาถึงยังครับ'));
+ok((await casesOf('Utst1')).length === 1 && (await comments(t1)).includes('ช่างมาถึงยังครับ'), '5 ชั่วโมงต่อมา งานยังไม่ปิด = ต่อเข้างานเดิม');
+await q("update tickets set status = 'closed' where id = $1", [t1]);
+await T.captureEvent(ev('Utst1', 'ขอบคุณครับ'));
+ok((await casesOf('Utst1')).length === 1, 'หลังปิดงาน "ขอบคุณครับ" ล้วน ๆ = ไม่เปิดงานใหม่');
+await T.captureEvent(ev('Utst1', 'ปริ้นเตอร์เสียอีกแล้ว'));
+c = await casesOf('Utst1');
+ok(c.length === 2 && c[1].ticket_id && c[1].ticket_id !== t1, 'หลังปิดงาน ปัญหาใหม่ = เปิดงานใหม่');
+
+console.log('\n[6] บัญชีที่ทีมยืนยันแล้ว / กลุ่ม LINE');
+await q("insert into line_contacts (line_user_id, customer_id, display_name) values ('Utst2', $1, 'ลูกค้ารู้จัก')", [bb]);
+await T.captureEvent(ev('Utst2', 'อีเมลส่งไม่ออก'));
+c = await casesOf('Utst2'); ok(c[0]?.tcust === bb && c[0]?.display_name === 'ลูกค้ารู้จัก', 'บัญชีที่ผูกบริษัทไว้ = เข้าบริษัทนั้น + ใช้ชื่อที่จำไว้', `${c[0]?.tcust} ${c[0]?.display_name}`);
+await q("insert into line_groups (group_id, group_name, customer_id) values ('Ctst1', 'กลุ่มทดสอบ GCF', $1)", [gcf]);
+await T.captureEvent(ev('Utst3', 'แอร์เน็ตหลุด', { gid: 'Ctst1' }));
+await T.captureEvent(ev('Utst4', 'ของผมก็หลุด', { gid: 'Ctst1' }));
+c = await casesOf('Utst3'); ok(c[0]?.tcust === gcf && c[0]?.group_id === 'Ctst1' && c[0]?.group_name === 'กลุ่มทดสอบ GCF', 'กลุ่มที่ผูกไว้ = บริษัทของกลุ่ม', `${c[0]?.tcust} ${c[0]?.group_name}`);
+ok((await casesOf('Utst4')).length === 1, 'คนละคนในกลุ่มเดียวกัน = งานของแต่ละคน');
+
+console.log('\n[7] API บอท: โหมด collect, ส่งเรื่อง, รวมกับที่ .20 เก็บแล้ว');
+await q("update bot_settings set enabled = true, mode = 'collect'");
+let r = await fetch('http://127.0.0.1:4000/api/bot/settings', { headers: { authorization: `Bearer ${TOKEN}` } }).then(x => x.json());
+ok(r.mode === 'collect' && r.allowGreet === false && r.allowReply === false && r.allowSolve === false && r.askCompany === true, 'settings: collect = ห้ามตอบ/ห้ามแก้ · ถามบริษัทได้', JSON.stringify(r));
+ok((await fetch('http://127.0.0.1:4000/api/bot/settings', { headers: { authorization: 'Bearer wrong-token-xxxxxxxxxxxxxxxxxxxxxxxxxx' } })).status === 401, 'โทเคนผิด = 401');
+await T.captureEvent(ev('Utst5', 'โปรแกรมบัญชีเปิดไม่ขึ้น'));
+r = await bot({ lineUserId: 'Utst5', displayName: 'Tester - NTP', subject: 'บอทส่งต่อให้ทีม', detail: 'โปรแกรมบัญชีเปิดไม่ขึ้น', aiNote: 'รับทราบครับ', botSolved: true, solution: 'ลองรีสตาร์ท' });
+c = await casesOf('Utst5');
+ok(r.status === 200 && r.body.merged === true && c.length === 1, 'บอทส่งข้อความเดียวกับที่ .20 เก็บแล้ว = รวมงานเดิม ไม่ซ้ำ', JSON.stringify(r.body));
+ok((await comments(c[0].ticket_id)).filter(x => x === 'โปรแกรมบัญชีเปิดไม่ขึ้น').length === 1, 'ข้อความไม่ถูกใส่ซ้ำในแชท');
+ok(c[0].tstatus === 'new', 'โหมด collect: บอทบอกว่าแก้แล้ว ระบบไม่ปิดงาน', c[0].tstatus);
+r = await bot({ lineUserId: 'Utst6', displayName: 'Jellie - GCF', subject: 'admin_task', detail: 'server ค้างมาดูให้หน่อย' });
+c = await casesOf('Utst6');
+ok(r.body.status === 'created' && c[0]?.tcust === gcf && r.body.needCompany === false, 'บอทส่งเรื่องใหม่: เดาบริษัทจากตัวย่อในชื่อ LINE', JSON.stringify(r.body));
+ok(c[0]?.subject === 'server ค้างมาดูให้หน่อย' || c[0]?.subject?.length > 2 && c[0]?.subject !== 'admin_task', 'หัวข้อ admin_task ถูกแทนด้วยข้อความลูกค้า', c[0]?.subject);
+r = await bot({ lineUserId: 'Utst7', displayName: 'Somsak', subject: 'ขอรีโมทหน่อย', detail: 'ขอรีโมทหน่อย' });
+ok(r.body.needCompany === true, 'ไม่รู้บริษัท → needCompany = true (ให้บอทถาม)');
+const r2 = await bot({ companyText: 'บริษัท บีบี เคาน์เซล' }, `/api/bot/cases/${r.body.caseId}/company`);
+ok(r2.body.matched === true && (await casesOf('Utst7'))[0].tcust === bb, 'คำตอบบริษัทผ่าน API → ใส่บริษัทในงาน', JSON.stringify(r2.body));
+const r3 = await bot({ companyText: 'บริษัทที่ไม่มีในระบบ' }, `/api/bot/cases/${(await bot({ lineUserId: 'Utst8', displayName: 'X', subject: 'เครื่องช้ามาก', detail: 'เครื่องช้ามาก' })).body.caseId}/company`);
+ok(r3.body.matched === false && (await comments((await casesOf('Utst8'))[0].ticket_id)).some(x => x.includes('ไม่พบในระบบ')), 'บริษัทที่ไม่มีในระบบ → บันทึกภายในให้ทีมเลือกเอง', JSON.stringify(r3.body));
+ok((await bot({ lineUserId: 'Utst9', subject: 'ab' })).status === 400, 'ข้อมูลไม่ครบ (หัวข้อสั้น) = 400');
+
+console.log('\n[8] พร้อมกันหลายข้อความ (ทั้ง .20 และบอท) = งานเดียว');
+await Promise.all([T.withLock(T.convKey('Utst10', null), () => T.captureEvent(ev('Utst10', 'เน็ตช้ามาก'))), bot({ lineUserId: 'Utst10', displayName: 'คนเดิม', subject: 'บอทส่งต่อให้ทีม', detail: 'เน็ตช้ามาก' }), T.withLock(T.convKey('Utst10', null), () => T.captureEvent(ev('Utst10', 'ช่วยด่วนครับ')))]);
+c = await casesOf('Utst10');
+ok(new Set(c.map(x => x.ticket_id)).size === 1, 'ไม่มีงานซ้ำ', JSON.stringify(c.map(x => x.ticket_id)));
+
+console.log('\n[9] เอไอตั้งหัวข้อ');
+const ai = await T.aiTitle('ไม่ได้ทั้งหมดเลย\nไฟขึ้นครบแล้วแต่เน็ตใช้ไม่ได้');
+ok(!!ai && ai.length <= 80 && !/["“”]/.test(ai), 'เอไอตอบหัวข้อสั้น ไม่มีเครื่องหมายคำพูด', ai);
+await sleep(8000);
+const t1new = (await casesOf('Utst1'))[1];
+ok(t1new.tsubj !== 'ปริ้นเตอร์เสียอีกแล้ว', `งานใหม่ได้หัวข้อจากเอไอ: "${t1new.tsubj}"`);
+const raw = (await casesOf('Utst2'))[0]; ok(raw.tsubj === raw.subject, 'หัวข้อในงานกับเคสตรงกัน (เอไอแก้ได้ต่อ)', `${raw.tsubj} / ${raw.subject}`);
+await q("update tickets set subject = 'ทีมแก้หัวข้อเอง' where id = $1", [raw.ticket_id]);
+await T.captureEvent(ev('Utst2', 'ยังส่งไม่ออกเลยครับ ลองแล้ว'));
+await sleep(6000);
+ok((await q('select subject from tickets where id = $1', [raw.ticket_id]))[0].subject === 'ทีมแก้หัวข้อเอง', 'เอไอไม่ทับหัวข้อที่ทีมแก้เอง');
+
+console.log('\n[10] การมองเห็นของช่าง (เงื่อนไขเดียวกับระบบ)');
+const tech = (await q("select id from users where role = 'technician' and not removed limit 1"))[0].id;
+const vis = await q(`select t.id from tickets t where to_jsonb(t)->>'deleted_at' is null and (t.assignee_id = $1 or exists (select 1 from ticket_techs x where x.ticket_id = t.id and x.user_id = $1) or exists (select 1 from line_cases lc where lc.ticket_id = t.id))`, [tech]);
+const mine = (await casesOf('Utst6'))[0].ticket_id;
+ok(vis.some(v => v.id === mine), 'ช่างเห็นงาน LINE ที่ไม่ใช่ของตัวเอง');
+
+await q('update bot_settings set enabled = $1, mode = $2', [settings0.enabled, settings0.mode]);
+const n = await cleanup();
+console.log(`\nลบงานทดสอบ ${n} งาน · ผล: ผ่าน ${pass} / ไม่ผ่าน ${fail}`);
+if (fail) console.log('ไม่ผ่าน:', fails.join(' | '));
+await pool.end(); process.exit(fail ? 1 : 0);
