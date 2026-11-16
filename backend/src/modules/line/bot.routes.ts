@@ -537,6 +537,27 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     return out ? send(res, 200, { ok: true }) : send(res, 409, { error: 'already_taken' });
   }
 
+  // งาน LINE: กด "ทำเสร็จ" = ปิดงานทันที (ไม่ต้องออกใบรายงาน/เซ็นรับ) · ช่างในงาน ช่างที่รับงานว่าง หรือหัวหน้าทีม/ผู้ดูแล
+  const dn = /^\/api\/line-tickets\/(T-\d+)\/done$/.exec(url);
+  if (req.method === 'POST' && dn) {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (me.role !== 'technician' && !isManager(me)) return send(res, 403, { error: 'forbidden' });
+    const out = await inTx(async c => {
+      const { rows: [t] } = await c.query(`select t.status, t.assignee_id, t.subject, exists (select 1 from ticket_techs x where x.ticket_id = t.id and x.user_id = $2) as co
+        from tickets t where t.id = $1 and to_jsonb(t)->>'deleted_at' is null and exists (select 1 from line_cases lc where lc.ticket_id = t.id) for update`, [dn[1], me.id]);
+      if (!t) return { code: 404, body: { error: 'not_found' } };
+      if (['resolved', 'closed'].includes(t.status)) return { code: 409, body: { error: 'status_changed' } };
+      if (!(isManager(me) || t.assignee_id === me.id || t.co || !t.assignee_id)) return { code: 403, body: { error: 'forbidden' } };
+      await c.query("update tickets set status = 'closed', assignee_id = coalesce(assignee_id, $2), version = version + 1 where id = $1", [dn[1], me.id]);
+      await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,$2,$3,$4,$5)', [dn[1], t.status, 'closed', me.id, `${me.name} กดเสร็จงาน`]);
+      await audit(c, me, `ปิดงาน LINE ${dn[1]}`, t.subject);
+      return { code: 200, body: { ok: true } };
+    });
+    if (out.code === 200) bumpRev();
+    return send(res, out.code, out.body);
+  }
+
   // ฝั่งทีมงาน: เคสจาก LINE ที่รอยืนยันบริษัท (หัวหน้าทีม/ผู้ดูแล)
   if (url === '/api/line-cases' || url.startsWith('/api/line-cases/')) {
     const me = await currentUser(req);

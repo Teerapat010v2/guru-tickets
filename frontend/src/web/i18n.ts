@@ -819,7 +819,7 @@ RULES.unshift(
   [/เรื่องล่าสุด (.+) · 24 ชม\. ล่าสุด (\d+) เรื่อง/g, 'Latest request $1 · $2 in the last 24 h'],
   [/^แก้ล่าสุด (.+) โดย (.+)$/g, 'Last changed $1 by $2'], [/^แก้ล่าสุด (.+)$/g, 'Last changed $1'],
   [/(\d+) งาน · ใครว่างกดรับได้เลย/g, '$1 jobs · whoever is free can take one'],
-  [/^รับงาน (T-\d+) \?$/g, 'Take job $1?'], [/^รับงาน (T-\d+) แล้ว$/g, 'Took job $1'], [/^รับงาน (T-\d+) แล้ว · กำลังทำ$/g, 'Took job $1 · in progress'], [/^(\d+) ครั้งในเดือนนี้$/g, '$1 this month'], [/^แสดง (\d+) เดือนล่าสุดของช่วงที่เลือก$/g, 'Showing the last $1 months of the selected range'],
+  [/^รับงาน (T-\d+) \?$/g, 'Take job $1?'], [/^รับงาน (T-\d+) แล้ว$/g, 'Took job $1'], [/^รับงาน (T-\d+) แล้ว · กำลังทำ$/g, 'Took job $1 · in progress'], [/^ปิดงาน (T-\d+) แล้ว$/g, 'Closed job $1'], [/^(\d+) ครั้งในเดือนนี้$/g, '$1 this month'], [/^แสดง (\d+) เดือนล่าสุดของช่วงที่เลือก$/g, 'Showing the last $1 months of the selected range'],
   [/^ทริกเก็ต LINE (\d+) งาน$/g, '$1 LINE tickets'], [/(\d+) เรื่อง · เลือกบริษัทเพื่อเปิดงาน/g, '$1 requests · choose a company to open a job'],
   [/(\d+) งาน · เสร็จแล้ว (\d+)/g, '$1 jobs · $2 done'],
   [/^คัดลอกชื่อ "(.+)" แล้ว — คลิกช่องค้นหาในหน้าแชท LINE แล้วกด Ctrl\+V$/g, 'Copied "$1" — click the search box on the LINE chat page and press Ctrl+V'],

@@ -390,7 +390,8 @@ function actionsFor(u, tk) {
   (STATUS_FLOW[tk.status] || []).filter(to => canTransition(u, tk, to)).forEach(to => {
     const forward = to === 'resolved' || (to === 'in_progress' && ['assigned', 'pending'].includes(tk.status));
     const icon = to === 'pending' ? 'pause' : to === 'resolved' ? 'doc' : forward ? 'check' : 'undo';
-    acts.push({ label: actionLabel(tk, to), short: to === 'resolved' ? 'ทำเสร็จ' : actionLabel(tk, to), fn: `requestTransition('${tk.id}','${to}')`, primary: forward, icon });
+    const lineDone = to === 'resolved' && !!tk.line;   // งาน LINE: ทำเสร็จ = ปิดงานเลย ไม่ออกใบรายงาน
+    acts.push({ label: lineDone ? 'ทำเสร็จ' : actionLabel(tk, to), short: to === 'resolved' ? 'ทำเสร็จ' : actionLabel(tk, to), fn: `requestTransition('${tk.id}','${to}')`, primary: forward, icon: lineDone ? 'check' : icon });
   });
   if (u.role === 'technician' && techsOf(tk).includes(u.id)) acts.push({ label: 'แนบสลิปค่าเดินทาง/ค่าน้ำมัน', short: 'แนบสลิป', fn: `openClaimForm('${tk.id}')`, primary: false, icon: 'camera' });
   if (isStaff(u) && tk.status !== 'closed' && (isManager(u) || techsOf(tk).includes(u.id) || tk.assignee === u.id)) acts.push({ label: 'เพิ่มอุปกรณ์ของลูกค้า', short: 'เพิ่มอุปกรณ์', fn: `openAssetFromTicket('${tk.id}')`, primary: false, icon: 'devices' });
@@ -2418,10 +2419,15 @@ const REASON_FOR = {
   sendback: ['ส่งกลับไปแก้ไข', 'สิ่งที่ต้องแก้ไขเพิ่ม', 'เช่น ทดสอบไม่ผ่านที่เครื่องลูกค้าอีก 1 เครื่อง'],
   nosign: ['ปิดงานโดยไม่มีลายเซ็นลูกค้า', 'เหตุผล (จะแสดงในใบรายงาน)', 'เช่น ลูกค้ายืนยันทางโทรศัพท์ / ติดต่อลูกค้าไม่ได้เกิน 7 วัน'],
 };
+/* งาน LINE: กดทำเสร็จครั้งเดียว = ปิดงาน */
+async function lineDone(id) {
+  try { await api(`/line-tickets/${id}/done`, {}); toast(`ปิดงาน ${id} แล้ว`); } catch (e) { toast(e.message); }
+  await loadState().catch(() => {}); renderAll(); if (sheetStack.at(-1)?.id === id) renderSheet();
+}
 function requestTransition(id, to) {
   const tk = tickets.find(x => x.id === id);
   if (!canTransition(currentUser, tk, to)) return;
-  if (to === 'resolved') return openResolve(id);
+  if (to === 'resolved') return tk.line ? lineDone(id) : openResolve(id);
   const key = to === 'pending' ? 'pending' : to === 'closed' ? 'nosign'
     : to === 'in_progress' && tk.status === 'closed' ? 'reopen' : to === 'in_progress' && tk.status === 'resolved' ? 'sendback' : null;
   if (!key) return doTransition(id, to, null);
@@ -3596,7 +3602,7 @@ function csrDoc(tk, l = 'en') {
   const r = tk.report, c = r.checklist, s = siteOf(tk), so = r.signoff;
   const hwCell = h => { if (!h) return '<td></td><td></td><td></td>'; const x = c.hw.find(y => y.item === h); return `<td>${h}</td><td class="c">${box(x?.ok)}</td><td>${esc(x?.note || '')}</td>`; };
   const d = r.at, date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getFullYear()).slice(2)}`;
-  const pc = Array.from({ length: Math.max(PC_ROWS.length, c.pc?.length || 0) }, (_, i) => c.pc?.[i] || null);
+  const pc = (c.pc || []).filter(x => x?.name);   // เฉพาะเครื่องที่ติ๊ก ไม่มีแถวว่าง
   return `<div class="csr">
     <header class="csr-top"><img src="img/logo.png" alt="Guru IT Solution Co., Ltd." width="150" height="44">
       <div class="csr-co"><b>Guru IT Solution Co.,Ltd.</b><br>206/120 Metro Park Sathorn-Kanlapaphruek Village,<br>Bang Wa, Phasi Charoen, Bangkok 10160, Thailand<br>Phone: 02 114 7328 Ext. 101<br>Email: Helpdesk1@guru-itsolution.com<br>Web: www.guru-itsolution.com</div></header>
@@ -3607,10 +3613,10 @@ function csrDoc(tk, l = 'en') {
     <table class="csr-t csr-hw"><tr><th colspan="6" class="csr-h">${L.hw}</th></tr>
       <tr class="csr-sub"><th>${L.hardware}</th><th>${L.check}</th><th>${L.note}</th><th>${L.hardware}</th><th>${L.check}</th><th>${L.note}</th></tr>
       ${Array.from({ length: 5 }, (_, i) => [MA_HW[i], MA_HW[i + 5]]).map(([a, b]) => `<tr>${hwCell(a)}${hwCell(b)}</tr>`).join('')}
-      </table><table class="csr-t csr-u"><tr><th colspan="6" class="csr-h">${L.pc}</th></tr>
+      </table>${pc.length ? `<table class="csr-t csr-u"><tr><th colspan="6" class="csr-h">${L.pc}</th></tr>
       <tr class="csr-sub"><th>#</th><th>${L.name}</th><th>${L.disk}</th><th>${L.win}</th><th>${L.virus}</th><th>${L.note}</th></tr>
-      ${pc.map((x, i) => `<tr><td class="c">${i + 1}.</td><td>${esc(x?.name || '')}</td><td class="c">${box(x?.disk)}</td><td class="c">${box(x?.win)}</td><td class="c">${box(x?.virus)}</td><td>${esc(x?.note || '')}</td></tr>`).join('')}
-    </table>
+      ${pc.map((x, i) => `<tr><td class="c">${i + 1}.</td><td>${esc(x.name)}</td><td class="c">${box(x.disk)}</td><td class="c">${box(x.win)}</td><td class="c">${box(x.virus)}</td><td>${esc(x.note || '')}</td></tr>`).join('')}
+    </table>` : ''}
     <p class="csr-note"><b>${L.notes} :</b> ${esc(c.notes || '')}</p>
     <p class="csr-note"><b>${L.done} :</b> ${esc(r.summary)} · ${num(r.hours)} hrs · ${esc(r.no)} / ${tk.id}</p>
     <div class="csr-sign"><div><div class="csr-sh">${L.eng}</div><div class="csr-sg typed${/[\u0E00-\u0E7F]/.test(enUser(r.by)) ? ' thname' : ''}">${esc(enUser(r.by)).split(' ').join('<i style="display:inline-block;width:.9em"></i>')}</div><div class="csr-sn" aria-hidden="true">&nbsp;</div><div class="csr-sd">${fmtD(r.at)}</div></div>
