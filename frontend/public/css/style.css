@@ -2377,3 +2377,32 @@ small,.hint{line-height:1.5}
 .p-dev td,.p-dev th{padding:5px 8px}
 
 .p-dev td:nth-child(2) small{white-space:nowrap}
+
+/* ===== หน้าทริกเก็ต: โครงเดียวกับหน้าหลัก (ชิปมุมมอง · แท็บสถานะ · รายการซ้าย · แผงเดือนนี้ขวา) ===== */
+@media (min-width:960px){
+  .pg-line:has(.hm-side){display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:0 32px;align-items:start}
+  .pg-line:has(.hm-side)>.phead,.pg-line:has(.hm-side)>.banrow,.pg-line:has(.hm-side)>.lt-views{grid-column:1/-1}
+  .pg-line .lt-views{max-width:640px}
+}
+.pg-line .hm-main{min-width:0}
+.lsd{display:flex;flex-direction:column;gap:2px}
+.lsd-k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-bottom:10px;margin-bottom:4px;border-bottom:1px solid var(--line,#E5E7EB)}
+.lsd-k div{display:flex;flex-direction:column;align-items:flex-start}
+.lsd-k b{font-size:1.375rem;font-weight:600;line-height:1.2;color:var(--text)}
+.lsd-k small{font-size:.8125rem;color:var(--text-2)}
+.lsd-h{font-size:.8125rem;font-weight:600;color:var(--text-2);margin:6px 0 0}
+.lsd .trow{padding-left:0;padding-right:0}
+.lsd-n{font-weight:600;font-size:.9375rem;color:var(--text);margin-left:auto;padding-right:4px}
+.lsd .btn.block{margin-top:8px}
+.pg-line .ls-nav{max-width:none}
+.pg-line .ls-nav,.pg-line .ls-k,.pg-line .ls-row{max-width:760px}
+
+/* มุมมองทริกเก็ต: แท็บขีดเส้นใต้แบบประเภทงานหน้าหลัก · แถวเดียว เลื่อนได้บนมือถือ · รายการคอลัมน์เดียวอ่านไล่ง่าย */
+.lt-views{display:flex!important;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}
+.lt-views button{flex:0 0 auto}
+@media (max-width:959px){.lt-views button{font-size:.875rem;padding:8px 10px}.lt-views button svg{width:16px;height:16px}}
+.pg-line .hm-main .list{display:flex;flex-direction:column;gap:10px}
+
+/* หน้าสรุป: ไอคอนตัวเลขสีเดียว (ลดสีที่ไม่ได้สื่อความหมาย) · ไอคอนบริษัทในรายการสีเดียวกับหน้าหลัก */
+.pg-line .ls-kpis svg{color:var(--text-2)!important}
+.pg-line .ls-row svg{color:var(--primary)}
