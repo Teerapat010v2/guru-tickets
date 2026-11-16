@@ -1,3 +1,6 @@
+:root{--sab:env(safe-area-inset-bottom,0px)}
+/* จอสัมผัส: เว้นขอบล่างอย่างน้อย 16px เผื่อเครื่องที่แถบโฮม/ปัดนิ้วทับจอแต่รายงาน safe-area เป็น 0 (Android เต็มจอ, เบราว์เซอร์ในแอป LINE) */
+@media (pointer:coarse){:root{--sab:max(env(safe-area-inset-bottom,0px),16px)}}
 html{font-size:16px}
 @media (max-width:599px){html{font-size:clamp(15px,1.5vw + 9.5px,16px)}}   /* สเกลตามความกว้างจอ 15px (≤360) → 16px (≥430) — เดิม 17–19px ใหญ่เกิน */
 /* Guru IT Service Desk — สไตล์แบน สะอาด (หัวข้อใหญ่ · การ์ดสีอ่อนไม่มีเงา · แท็บข้อความ · ปุ่ม + ลอย)
@@ -170,7 +173,7 @@ a{color:var(--primary)}
 .prio{font-weight:500;font-size:0.75rem;color:var(--text-2);white-space:nowrap} .prio-urgent{color:var(--danger)} .prio-high{color:var(--warn)}
 
 /* ปุ่มลอย + */
-.fab{position:absolute;right:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:25;width:58px;height:58px;border-radius:50%;border:0;background:var(--btn);color:var(--on-btn);
+.fab{position:absolute;right:18px;bottom:calc(var(--sab) + 84px);z-index:25;width:58px;height:58px;border-radius:50%;border:0;background:var(--btn);color:var(--on-btn);
   display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 8px 20px -8px rgba(15,35,65,.35);transition:transform .12s}
 .fab span{display:none}
 .ftool{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:0.8125rem;font-weight:600;cursor:pointer;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;padding:0}
@@ -179,7 +182,7 @@ a{color:var(--primary)}
 
 /* แถบเมนูล่าง (มือถือ) */
 .tabbar{position:absolute;left:0;right:0;bottom:0;background:var(--surface);display:flex;justify-content:space-around;
-  padding:6px 4px calc(env(safe-area-inset-bottom,0px) + 4px);border-top:1px solid var(--line);z-index:20}
+  padding:6px 4px calc(var(--sab) + 4px);border-top:1px solid var(--line);z-index:20}
 .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;font:inherit;font-size:0.8125rem;color:var(--text-2);padding:4px 0;cursor:pointer;min-height:54px}
 .tab i{position:relative}
 .tab.on{color:var(--primary)}
@@ -428,7 +431,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--primary)
 .modal{position:absolute;inset:0;z-index:50;display:flex;align-items:flex-end;pointer-events:none;visibility:hidden;transition:visibility 0s linear .26s}
 .modal.open{transition:visibility 0s}
 .modal-bg{position:absolute;inset:0;background:var(--scrim);opacity:0;transition:opacity .2s}
-.modal-card{position:relative;width:100%;max-height:92%;overflow-y:auto;background:var(--surface);border-radius:20px 22px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom,0px) + 22px);
+.modal-card{position:relative;width:100%;max-height:92%;overflow-y:auto;background:var(--surface);border-radius:20px 22px 0 0;padding:20px 18px calc(var(--sab) + 22px);
   transform:translateY(100%);transition:transform .26s cubic-bezier(.2,.8,.2,1);overscroll-behavior:contain}
 .modal.open{pointer-events:auto;visibility:visible}.modal.open .modal-bg{opacity:1}.modal.open .modal-card{transform:none}
 .mh{display:flex;align-items:center;gap:10px;margin-bottom:10px}
@@ -1435,7 +1438,7 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .kpi.wide{grid-column:1/-1;text-align:left}.kpi.wide span{font-weight:600}
 .opts.compact{max-height:200px;overflow:auto}.kindpick{grid-template-columns:repeat(2,1fr)}
 /* ช่างบนมือถือ: ปุ่มขั้นตอนถัดไปค้างล่างจอ + ขยายพื้นที่แตะของปุ่มเม็ดยา/แท็บให้ถึง 44px โดยไม่เปลี่ยนขนาดที่เห็น */
-.stick-act{position:sticky;bottom:0;z-index:5;margin:8px -4px 0;padding:14px 4px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to bottom,transparent,var(--bg) 35%)}
+.stick-act{position:sticky;bottom:0;z-index:5;margin:8px -4px 0;padding:14px 4px calc(10px + var(--sab));background:linear-gradient(to bottom,transparent,var(--bg) 35%)}
 .stick-act .btn{min-height:52px;font-size:1rem;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 @media (min-width:900px){.stick-act{display:none}}
 @media (pointer:coarse){.card>.row.sq .sqb,.tk-tabs button,.tbar button{position:relative}.card>.row.sq .sqb::after,.tk-tabs button::after,.tbar button::after{content:"";position:absolute;inset:-6px 0}}
@@ -1556,7 +1559,7 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 
 /* แชทส่วนตัวเต็มจอ (มือถือและคอม) + ปุ่มกลับ/ปิดใหญ่ */
 .modal-card:has(.dm-full){position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;border-radius:0;padding:0;margin:0;transform:none;opacity:1;overflow:hidden;background:var(--surface)}
-.dm-full{display:flex;flex-direction:column;height:100dvh;max-width:960px;margin:0 auto;width:100%;padding:0 12px calc(env(safe-area-inset-bottom,0px) + 10px)}
+.dm-full{display:flex;flex-direction:column;height:100dvh;max-width:960px;margin:0 auto;width:100%;padding:0 12px calc(var(--sab) + 10px)}
 .dm-full .dm-wrap,.dm-wrap.dm-full{height:100dvh;margin:0 auto}
 .dm-full>.dm-list{flex:1;overflow:auto}
 .dm-full .dm-head{padding:calc(env(safe-area-inset-top,0px) + 10px) 0 10px}
@@ -1814,7 +1817,7 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 
 /* ฟอร์มสร้างงาน: ปุ่มสร้าง/ยกเลิกติดล่างของกล่อง ไม่ต้องเลื่อนลงไปหา */
 .modal-card:has(.create-grid){padding-bottom:0}
-.modal-card:has(.create-grid)>.row.end{position:sticky;bottom:0;z-index:2;margin:10px -18px 0;padding:10px 18px calc(env(safe-area-inset-bottom,0px) + 12px);background:var(--surface);border-top:1px solid var(--line)}
+.modal-card:has(.create-grid)>.row.end{position:sticky;bottom:0;z-index:2;margin:10px -18px 0;padding:10px 18px calc(var(--sab) + 12px);background:var(--surface);border-top:1px solid var(--line)}
 @media (min-width:900px){.modal-card:has(.create-grid)>.row.end{margin:12px -34px 0;padding:12px 34px 16px}}
 .dpick{display:flex;gap:8px;align-items:center;position:relative}.dpick input[type=text]{flex:1;min-width:0}
 .dpick input[type=date]{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
@@ -1970,11 +1973,11 @@ label:has(input[type=checkbox]):active,label:has(input[type=radio]):active{trans
 
 /* มือถือ: เว้นที่ใต้เนื้อหาให้พ้นแถบโฮม/ท่าทางของเครื่อง (safe-area) — ปุ่มล่างสุดของหน้าและของหน้าต่างด้านข้างจะไม่ถูกบัง */
 @media (max-width:959px){
-  .scroll{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
-  .sheet-body{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
-  .stick-act{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
-  .fab{bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
-  .modal-card{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 30px)}
+  .scroll{padding-bottom:calc(112px + var(--sab))}
+  .sheet-body{padding-bottom:calc(64px + var(--sab))}
+  .stick-act{padding-bottom:calc(18px + var(--sab))}
+  .fab{bottom:calc(var(--sab) + 92px)}
+  .modal-card{padding-bottom:calc(var(--sab) + 30px)}
   .modal-card:has(.create-grid){padding-bottom:0}
 }
 
