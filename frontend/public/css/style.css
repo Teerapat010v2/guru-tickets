@@ -2434,3 +2434,20 @@ small,.hint{line-height:1.5}
 /* ป้ายช่องทาง (LINE ฯลฯ): ไอคอนสีของช่องทาง ตัวอักษรสีปกติ */
 .tag.src svg{color:var(--src,currentColor)}
 .tag.src-line{--src:#06C755}
+
+/* สรุปรายเดือน (รายบริษัท): การ์ดตัวเลขเดียว · รายชื่อบริษัทแถวเรียบในการ์ดเดียว · หน้าบริษัทในหน้าเดิม */
+.ls-sum{margin-bottom:12px;max-width:760px}
+.ls-sum .lsd-k{border-bottom:0;padding-bottom:0;margin-bottom:0}
+.ls-co{padding:4px 16px;max-width:760px}
+.ls-co .trow{gap:12px;padding:13px 0}
+.ls-ic{color:var(--primary);display:flex;flex:none}
+.ls-co .tr-m b{font-weight:500}
+.ls-cnt{flex:none;font-size:.875rem;color:var(--text-2);white-space:nowrap}
+.ls-cnt b{font-size:1rem;font-weight:700;color:var(--text);margin-right:2px}
+.ls-coh{display:flex;align-items:center;gap:8px;margin:2px 0 12px;max-width:760px}
+.ls-coh>div{display:flex;flex-direction:column;min-width:0}
+.ls-coh b{font-size:1.0625rem;font-weight:600}
+.ls-coh small{font-size:.8125rem;color:var(--text-2)}
+.pg-line .ls-coh~.list{max-width:760px}
+
+.ls-co .tr-m b{white-space:normal;overflow:visible;text-overflow:clip}
