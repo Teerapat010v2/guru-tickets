@@ -2363,3 +2363,11 @@ small,.hint{line-height:1.5}
 @media (max-width:640px){.rd-row{grid-template-columns:minmax(0,1fr) repeat(3,58px);padding:7px 8px}.rd-col{font-size:11px}.rd-row .rd-note{margin-left:0;width:100%}}
 
 .rd-w10{color:var(--warn,#a35a00);font-weight:700}
+
+.rd-u{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--text,inherit)}
+.rd-u svg{color:var(--text-2,#5b6778);flex:none}
+.rd-more{margin:8px 0}
+.rd-more summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--primary);padding:4px 0}
+
+.rs-b2 .rd-row{grid-template-columns:minmax(0,1fr) repeat(3,58px);padding-left:10px;padding-right:6px}
+.rs-b2 .rd-col{font-size:11px}
