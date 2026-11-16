@@ -2585,3 +2585,11 @@ small,.hint{line-height:1.5}
 .lc2-chips span{display:inline-flex;align-items:center;gap:4px;font-size:.75rem;color:var(--text-2);background:var(--card);border-radius:999px;padding:2px 9px}
 .lc2-next{margin-top:6px;font-size:.8125rem;color:var(--text)}
 .lc2-next b{color:var(--primary);font-weight:600;margin-right:4px}
+
+/* แชทงาน LINE: ลูกค้าซ้าย (ขอบเขียว LINE) · ทีมงานขวา · ข้อความระบบกลาง */
+.bubble.cust{border-left:3px solid #06C755}
+.sysnote{align-self:center;display:flex;align-items:center;gap:6px;max-width:92%;margin:4px auto;padding:4px 10px;border-radius:999px;background:var(--card-2,#f1f4f8);color:var(--text-2);font-size:.75rem;line-height:1.4;text-align:center}
+.sysnote span{white-space:pre-line}
+.sysnote small{color:var(--text-3,#9aa3af);flex:none}
+
+.thread .bubble.me:not(.internal){background:var(--primary-s)}
