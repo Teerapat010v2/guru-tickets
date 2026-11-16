@@ -123,50 +123,130 @@ async function fillCompany(caseId: string, said: string, quiet = false) {
   return { matched: true, customer: x.name };
 }
 
-/* เอไอสรุปหัวข้องานจากบทสนทนา (Ollama บนเครื่องบอท · OLLAMA_URL ใน .env เช่น http://192.168.78.60:11434 · OLLAMA_MODEL ค่าเริ่ม gemma3:12b)
-   ข้อมูลลูกค้าไม่ออกนอกบริษัท · เรียกไม่ได้ = ใช้ข้อความลูกค้าเป็นหัวข้อเหมือนเดิม · ทำเบื้องหลัง ไม่ทำให้การเก็บข้อความช้า
-   ไม่ทับหัวข้อที่ทีมแก้เอง: อัปเดตเฉพาะเมื่อหัวข้องานยังตรงกับที่ระบบตั้งไว้ (line_cases.subject) */
-async function aiTitle(chat: string): Promise<string | null> {
+/* เอไอวิเคราะห์บทสนทนา (Ollama บนเครื่องบอท · OLLAMA_URL / OLLAMA_MODEL ใน .env) — ไม่ตอบลูกค้า ใช้เก็บข้อมูลลงทริกเก็ตเท่านั้น
+   อ่านทั้งข้อความลูกค้าและข้อความที่ช่างตอบจากทริกเก็ต → หัวข้อ สรุปปัญหา อุปกรณ์ หมวด ความเร่งด่วน รีโมท/หน้างาน สิ่งที่ช่างควรทำ และ "จบงานแล้วหรือยัง"
+   ไม่ทับสิ่งที่ทีมแก้เอง: หัวข้อ/หมวด/ความเร่งด่วน อัปเดตเฉพาะเมื่อยังเป็นค่าที่ระบบตั้งไว้ · เรียกไม่ได้ = ไม่มีผลกับการเก็บข้อความ */
+const AI_CATS = ['printer', 'network', 'account', 'install', 'repair', 'cctv', 'other'];
+const AI_PRIOS = ['urgent', 'high', 'medium', 'low'];
+async function aiAnalyze(transcript: string): Promise<any | null> {
   const base = process.env.OLLAMA_URL; if (!base) return null;
-  const prompt = `คุณเป็นเจ้าหน้าที่ IT Helpdesk อ่านข้อความที่ลูกค้าส่งมาใน LINE แล้วตั้ง "หัวข้องาน" ภาษาไทยสั้น ๆ ที่บอกว่าลูกค้าเจอปัญหาอะไร/ต้องการอะไร
-ไม่เกิน 50 ตัวอักษร ไม่ใส่ชื่อคน ไม่ใส่เครื่องหมายคำพูด ไม่อธิบายเพิ่ม ตอบเฉพาะหัวข้อบรรทัดเดียว
-ตัวอย่าง: "โปรแกรมหลุด ขอรีโมทช่วยดู" · "อินเทอร์เน็ตใช้ไม่ได้ทั้งออฟฟิศ" · "ขอติดตั้ง Microsoft Office"
-ข้อความลูกค้า:
-${chat.slice(-1500)}
-หัวข้องาน:`;
+  const prompt = `คุณเป็นหัวหน้าช่าง IT Helpdesk ของบริษัท Guru IT อ่านบทสนทนา LINE ระหว่างลูกค้ากับทีมช่าง (แต่ละบรรทัดขึ้นต้นด้วย "ลูกค้า:" หรือ "ช่าง:") แล้ววิเคราะห์งาน
+ตอบเป็น JSON อย่างเดียว ตามรูปแบบนี้:
+{"title":"หัวข้องานภาษาไทยสั้น ๆ ไม่เกิน 50 ตัวอักษร บอกว่าเจอปัญหาอะไร/ต้องการอะไร ไม่ใส่ชื่อคน","summary":"สรุปปัญหาของลูกค้า 1-2 ประโยค","device":"อุปกรณ์หรือโปรแกรมที่เกี่ยวข้อง ถ้าไม่รู้ใส่ \\"\\"","category":"printer|network|account|install|repair|cctv|other","priority":"urgent|high|medium|low","mode":"remote|onsite|unknown","next":"สิ่งที่ช่างควรทำต่อ 1 ประโยค","state":"open|resolved","reason":"เหตุผลสั้น ๆ ของ state"}
+หมวด: printer=เครื่องพิมพ์/สแกน, network=อินเทอร์เน็ต/WiFi/เครือข่าย, account=อีเมล/รหัสผ่าน/บัญชีผู้ใช้, install=ติดตั้ง/ตั้งค่าโปรแกรม, repair=ฮาร์ดแวร์เสีย/คอมเปิดไม่ติด, cctv=กล้องวงจรปิด, other=อื่น ๆ
+ความเร่งด่วน: urgent=ทั้งบริษัททำงานไม่ได้/ระบบหลักล่ม, high=มีคนทำงานไม่ได้, medium=ใช้งานได้แต่มีปัญหา, low=สอบถาม/ขอเพิ่มเติม
+state="resolved" เฉพาะเมื่อ ลูกค้ายืนยันว่าใช้ได้แล้ว/ไม่ต้องการความช่วยเหลือแล้ว หรือช่างแจ้งว่าแก้เสร็จแล้วและลูกค้าไม่ได้แย้ง หรือบทสนทนาจบลงชัดเจน
+คำว่า "ขอบคุณ" "รับทราบ" "รอนะครับ" ระหว่างรอช่าง ยังถือว่า "open" · ถ้าไม่แน่ใจให้ตอบ "open"
+บทสนทนา:
+${transcript.slice(-3500)}`;
   try {
     const r = await fetch(`${base.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: process.env.OLLAMA_MODEL || 'gemma3:12b', prompt, stream: false, options: { temperature: 0.2, num_predict: 60 } }), signal: AbortSignal.timeout(45000) });
+      body: JSON.stringify({ model: process.env.OLLAMA_MODEL || 'gemma3:12b', prompt, stream: false, format: 'json', options: { temperature: 0.1, num_predict: 400 } }), signal: AbortSignal.timeout(90000) });
     if (!r.ok) return null;
-    const t = String((await r.json()).response ?? '').split('\n').map(x => x.trim()).find(Boolean) ?? '';
-    const clean = t.replace(/^(หัวข้องาน|หัวข้อ)\s*[:：]\s*/, '').replace(/^["'“”‘’「」]+|["'“”‘’「」.]+$/g, '').trim();
-    return clean.length >= 4 ? clip(clean, 80) : null;
+    const j = JSON.parse(String((await r.json()).response ?? '{}'));
+    const t = clip(String(j.title ?? '').replace(/^["'“”‘’]+|["'“”‘’.]+$/g, ''), 80);
+    return { title: t.length >= 4 ? t : null, summary: clip(j.summary, 400), device: clip(j.device, 120), category: AI_CATS.includes(j.category) ? j.category : null,
+      priority: AI_PRIOS.includes(j.priority) ? j.priority : null, mode: ['remote', 'onsite'].includes(j.mode) ? j.mode : null, next: clip(j.next, 300),
+      state: j.state === 'resolved' ? 'resolved' : 'open', reason: clip(j.reason, 200) };
   } catch { return null; }
 }
-const titling = new Set<string>();
-function retitle(caseId: string) {
-  if (!process.env.OLLAMA_URL || titling.has(caseId)) return;
-  titling.add(caseId);
-  (async () => {
-    const { rows: [c] } = await pool.query("select lc.id, lc.subject, lc.detail, lc.ticket_id, t.subject as tsubj, t.status from line_cases lc left join tickets t on t.id = lc.ticket_id where lc.id = $1", [caseId]);
-    if (!c?.detail || (c.ticket_id && (c.tsubj !== c.subject || ['resolved', 'closed'].includes(c.status)))) return;   // ทีมแก้หัวข้อเองแล้ว / งานเสร็จแล้ว = ไม่ยุ่ง
-    const t = await aiTitle(c.detail); if (!t || t === c.subject) return;
-    await pool.query('update line_cases set subject = $2 where id = $1', [c.id, t]);
-    if (c.ticket_id) await pool.query('update tickets set subject = $2 where id = $1 and subject = $3', [c.ticket_id, t, c.tsubj]);
-    bumpRev();
-  })().catch(err => console.error('ai title:', (err as Error).message)).finally(() => titling.delete(caseId));
+/* บทสนทนาของงาน: แชทในทริกเก็ต (ลูกค้า = ข้อความที่ระบบเก็บจาก LINE · ช่าง = ทีมงานที่ตอบจากทริกเก็ต) · ยังไม่มีงาน = ข้อความลูกค้าที่เก็บไว้ */
+async function transcriptOf(c) {
+  if (c.ticket_id) {
+    const { rows } = await pool.query("select by_user, text from comments where ticket_id = $1 and vis = 'public' and coalesce(text, '') <> '' order by at, id", [c.ticket_id]);
+    const lines = rows.filter(r => !/^แก้ไขโดยบอท LINE/.test(r.text)).map(r => `${r.by_user === BOT.id ? 'ลูกค้า' : 'ช่าง'}: ${String(r.text).replace(/\s+/g, ' ').slice(0, 500)}`);
+    if (lines.length) return lines.join('\n');
+  }
+  return String(c.detail ?? '').split('\n').filter(Boolean).map(x => `ลูกค้า: ${x}`).join('\n');
 }
+async function autoClose(tid: string, reason: string) {
+  const done = await inTx(async c => {
+    const { rows: [t] } = await c.query("select status, subject, assignee_id from tickets where id = $1 and status not in ('resolved', 'closed') and to_jsonb(tickets)->>'deleted_at' is null for update", [tid]);
+    if (!t) return null;
+    await c.query("update tickets set status = 'closed', version = version + 1 where id = $1", [tid]);
+    await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,$2,$3,$4,$5)', [tid, t.status, 'closed', BOT.id, `ปิดอัตโนมัติ: ${reason}`.slice(0, 500)]);
+    await c.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [tid, BOT.id, `ปิดงานอัตโนมัติ — ${reason}\n(ถ้ายังไม่เสร็จ กดเปิดงานใหม่ได้)`]);
+    await audit(c, BOT, `ปิดงาน LINE อัตโนมัติ ${tid}`, reason.slice(0, 200));
+    await notify(c, t.assignee_id ? [t.assignee_id] : await dispatchers(c), 'ปิดงาน LINE อัตโนมัติ', `${t.subject} · ${reason}`.slice(0, 200), tid);
+    return true;
+  });
+  if (done) bumpRev();
+  return !!done;
+}
+async function analyze(caseId: string) {
+  const { rows: [c] } = await pool.query(`select lc.id, lc.subject, lc.detail, lc.category, lc.priority, lc.ticket_id, t.subject as tsubj, t.status, t.category as tcat, t.priority as tprio
+    from line_cases lc left join tickets t on t.id = lc.ticket_id where lc.id = $1 and (t.id is null or to_jsonb(t)->>'deleted_at' is null)`, [caseId]);
+  if (!c?.detail || (c.ticket_id && ['resolved', 'closed'].includes(c.status))) return;
+  const a = await aiAnalyze(await transcriptOf(c)); if (!a) return;
+  await pool.query('update line_cases set ai = $2, ai_at = now(), ai_note = $3 where id = $1', [c.id, JSON.stringify(a), a.summary || null]);
+  if (c.ticket_id) {
+    if (a.title && c.tsubj === c.subject && a.title !== c.subject) {   // หัวข้อยังเป็นของระบบ = ตั้งใหม่ได้
+      await pool.query('update tickets set subject = $2 where id = $1 and subject = $3', [c.ticket_id, a.title, c.tsubj]);
+      await pool.query('update line_cases set subject = $2 where id = $1', [c.id, a.title]);
+    }
+    if (a.category && c.tcat === c.category && a.category !== c.tcat) { await pool.query('update tickets set category = $2 where id = $1 and category = $3', [c.ticket_id, a.category, c.tcat]); await pool.query('update line_cases set category = $2 where id = $1', [c.id, a.category]); }
+    if (a.priority && c.status === 'new' && c.tprio === c.priority && a.priority !== c.tprio) { await pool.query('update tickets set priority = $2 where id = $1 and priority = $3', [c.ticket_id, a.priority, c.tprio]); await pool.query('update line_cases set priority = $2 where id = $1', [c.id, a.priority]); }
+    if (a.state === 'resolved') await autoClose(c.ticket_id, `เอไอวิเคราะห์ว่าจบงานแล้ว${a.reason ? ` (${a.reason})` : ''}`);
+  } else if (a.title) await pool.query('update line_cases set subject = $2 where id = $1', [c.id, a.title]);
+  bumpRev();
+}
+/* วิเคราะห์ใหม่หลังข้อความเงียบไป 15 วินาที (ลูกค้ามักส่งหลายข้อความติดกัน) · ทำทีละเรื่อง ไม่ทำให้การเก็บข้อความช้า */
+const aiTimers = new Map<string, ReturnType<typeof setTimeout>>(), aiBusy = new Set<string>(), aiAgain = new Set<string>();
+export function scheduleAnalyze(caseId: string, delay = 15000) {
+  if (!process.env.OLLAMA_URL || !caseId) return;
+  clearTimeout(aiTimers.get(caseId));
+  aiTimers.set(caseId, setTimeout(async () => {
+    aiTimers.delete(caseId);
+    if (aiBusy.has(caseId)) { aiAgain.add(caseId); return; }
+    aiBusy.add(caseId);
+    try { await analyze(caseId); } catch (err) { console.error('ai analyze:', (err as Error).message); }
+    finally { aiBusy.delete(caseId); if (aiAgain.delete(caseId)) scheduleAnalyze(caseId, 1000); }
+  }, delay));
+}
+const retitle = (caseId: string) => scheduleAnalyze(caseId);
 
-/* ตอนเซิร์ฟเวอร์เริ่ม: งาน LINE ที่ยังไม่เสร็จและหัวข้อยังเป็นข้อความลูกค้าดิบ ๆ → ให้เอไอตั้งหัวข้อใหม่ (ทีละงาน) */
+/* ตอนเซิร์ฟเวอร์เริ่ม: งาน LINE ที่ยังไม่เสร็จและยังไม่เคยวิเคราะห์ → วิเคราะห์ (ทีละงาน) */
 setTimeout(() => {
   if (!process.env.OLLAMA_URL) return;
   (async () => {
     const { rows } = await pool.query(`select lc.id from line_cases lc join tickets t on t.id = lc.ticket_id
-      where t.status not in ('resolved', 'closed') and to_jsonb(t)->>'deleted_at' is null and t.subject = lc.subject
-        and lc.subject = left(split_part(coalesce(lc.detail, ''), E'\n', 1), 140) order by lc.created_at desc limit 30`);
-    for (const r of rows) { retitle(r.id); while (titling.size) await new Promise(res => setTimeout(res, 1000)); }
-  })().catch(err => console.error('ai title (startup):', (err as Error).message));
+      where t.status not in ('resolved', 'closed') and to_jsonb(t)->>'deleted_at' is null and lc.ai is null order by lc.created_at desc limit 30`);
+    rows.forEach((r, i) => scheduleAnalyze(r.id, 20000 + i * 30000));
+  })().catch(err => console.error('ai analyze (startup):', (err as Error).message));
 }, 15000);
+
+/* แชทเงียบ: งาน LINE ที่มีคนรับแล้ว และไม่มีข้อความใหม่เกิน LINE_IDLE_CLOSE_HOURS ชม. (ค่าเริ่ม 24 · 0 = ปิดฟีเจอร์) → ปิดงานอัตโนมัติ */
+async function idleSweep() {
+  const h = Number(process.env.LINE_IDLE_CLOSE_HOURS ?? 24); if (!(h > 0)) return 0;
+  let n = 0;
+  {
+    const { rows } = await pool.query(`select t.id from tickets t where t.status in ('assigned', 'in_progress') and t.assignee_id is not null and to_jsonb(t)->>'deleted_at' is null
+      and exists (select 1 from line_cases lc where lc.ticket_id = t.id)
+      and greatest((select max(at) from comments m where m.ticket_id = t.id), (select max(at) from ticket_history hh where hh.ticket_id = t.id)) < now() - make_interval(hours => $1::int) limit 20`, [Math.round(h)]);
+    for (const r of rows) if (await autoClose(r.id, `แชทเงียบเกิน ${Math.round(h)} ชม. หลังมีช่างรับงาน`)) n++;
+  }
+  return n;
+}
+setInterval(() => { idleSweep().catch(err => console.error('line idle close:', (err as Error).message)); }, 15 * 60 * 1000);
+
+/* ทีมงานตอบลูกค้าจากทริกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" (คนตอบเป็นผู้รับงานถ้ายังไม่มี) + วิเคราะห์ใหม่
+   ส่ง LINE ได้เมื่อมี LINE_CHANNEL_TOKEN เท่านั้น (นับโควต้าข้อความของ OA) · ไม่มี = บันทึกในทริกเก็ตอย่างเดียว */
+export async function lineStaffReply(tid: string, me, text: string): Promise<'sent' | 'failed' | 'not_configured' | null> {
+  const { rows: [lc] } = await pool.query('select id, line_user_id, group_id from line_cases where ticket_id = $1 order by created_at desc limit 1', [tid]);
+  if (!lc) return null;
+  await inTx(async c => {
+    const { rows: [t] } = await c.query('select status, assignee_id from tickets where id = $1 for update', [tid]);
+    if (!t || !['new', 'assigned'].includes(t.status)) return;
+    await c.query("update tickets set status = 'in_progress', assignee_id = coalesce(assignee_id, $2), version = version + 1 where id = $1", [tid, me.id]);
+    await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,$2,$3,$4,$5)', [tid, t.status, 'in_progress', me.id, `${me.name} ตอบลูกค้าทาง LINE (รับเรื่องแล้ว)`]);
+  });
+  bumpRev();
+  scheduleAnalyze(lc.id, 5000);
+  if (!text) return null;
+  if (!process.env.LINE_CHANNEL_TOKEN) return 'not_configured';
+  const { pushLine } = await import('./line.ts');
+  return (await pushLine(lc.group_id || lc.line_user_id, text).catch(() => false)) ? 'sent' : 'failed';
+}
 
 /* เรียงคิวงานของลูกค้าคนเดียวกัน (ข้อความจาก .20 กับเรื่องจากบอทมาพร้อมกัน) กันเปิดงานซ้ำ */
 const locks = new Map<string, Promise<unknown>>();
@@ -485,4 +565,4 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
 }
 
 // สำหรับชุดทดสอบเท่านั้น (ไม่เปลี่ยนการทำงาน)
-export const __test = { captureEvent, intake, matchCompany, recentCase, fillCompany, aiTitle, goodSubject, withLock, convKey };
+export const __test = { captureEvent, intake, matchCompany, recentCase, fillCompany, aiAnalyze, analyze, autoClose, transcriptOf, idleSweep, lineStaffReply, goodSubject, withLock, convKey };

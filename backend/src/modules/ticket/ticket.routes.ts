@@ -11,6 +11,7 @@ import { notify, dispatchers, byRole, companyUsers } from '../notification/notif
 import { schemaHas } from '../../common/schema.ts';
 import { purgeTicket } from '../trash/trash.service.ts';
 import { openTicketTx, reMail, senderOf, reportRecipients, setTechs, validTechs } from './ticket.service.ts';
+import { lineStaffReply } from '../line/bot.routes.ts';
 
 // สิ่งที่ทำกับเครื่องในใบรายงาน (ตรงกับ DEV_ACTS ฝั่งหน้าเว็บ)
 const DEV_ACTS = ['check', 'fix', 'clean', 'disk', 'win', 'virus', 'soft', 'os', 'mail', 'net', 'backup', 'part'];
@@ -382,7 +383,9 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         // ลูกค้าส่งคำขอถึงบทบาทที่ระบุ (เช่น ขอเลื่อนนัด → หัวหน้าทีม)
         if (me.role === 'customer' && ROUTES.includes(body.route)) await notify(c, await byRole(c, body.route), 'ลูกค้าขอเลื่อนนัด', `${x.subject} · ${text}`, id);
       });
-      return send(res, 200, { ok: true });
+      // งานจาก LINE: ทีมงานตอบลูกค้า = ส่งเข้า LINE ให้ + ขึ้นสถานะ "กำลังทำ" อัตโนมัติ
+      const line = vis === 'public' && isStaff(me) ? await lineStaffReply(id, me, text) : null;
+      return send(res, 200, line ? { ok: true, line } : { ok: true });
     }
     if (action === 'worklog') {
       if (!canWorklog(me, t)) return send(res, 403, { error: 'forbidden' });

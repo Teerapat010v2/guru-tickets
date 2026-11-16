@@ -2249,7 +2249,7 @@ function composerHtml(tk) {
   const u = currentUser, cust = u.role === 'customer';
   return `<div class="composer ${cust ? 'public' : cmtVis}">
     ${isStaff(u) ? `<div class="seg" role="tablist"><button class="${cmtVis === 'public' ? 'on' : ''}" onclick="setCmtVis('public')">${ic('chat', 14, 2)}ตอบลูกค้า</button><button class="${cmtVis === 'internal' ? 'on' : ''}" onclick="setCmtVis('internal')">${ic('lock', 14, 2)}บันทึกภายใน</button></div>
-    <div class="vis-hint">${cmtVis === 'public' ? 'ลูกค้าจะเห็นข้อความนี้' : 'เห็นเฉพาะทีมงาน — ลูกค้าไม่เห็น'}</div>` : ''}
+    <div class="vis-hint">${cmtVis === 'public' ? (tk.line ? 'ส่งเข้า LINE ของลูกค้า · งานเป็น "กำลังทำ" อัตโนมัติ' : 'ลูกค้าจะเห็นข้อความนี้') : 'เห็นเฉพาะทีมงาน — ลูกค้าไม่เห็น'}</div>` : ''}
     ${voiceBox('newCmt', `rows="2" oninput="cmtDraft=this.value" placeholder="${cust ? 'พิมพ์ข้อความถึงทีมงาน…' : cmtVis === 'public' ? 'พิมพ์ข้อความถึงลูกค้า…' : 'บันทึกสำหรับทีมงาน…'}" aria-label="ข้อความ" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();addComment('${tk.id}')}"`, cmtDraft)}
     ${thumbsBox('cmt')}
     <div class="crow">${voiceBtn('newCmt')}${photoBtn('cmt')}<span class="sp"></span><button class="btn primary sm" onclick="addComment('${tk.id}')">${ic('send', 16, 2)}ส่ง</button></div></div>`;
@@ -2270,11 +2270,14 @@ function copyNow(text) {
 }
 /* กดเปิดแชท: คัดลอกชื่อก่อน (ต้องทำก่อนเปิดแท็บใหม่ ไม่งั้นหน้านี้เสียโฟกัสและคัดลอกไม่ได้) → เปิดหน้าแชท LINE ทันที
    → เด้งแจ้งเตือนของระบบ (มุมจอ เห็นได้แม้อยู่แท็บ LINE) ถ้าเครื่องอนุญาตแจ้งเตือน · ไม่อนุญาต = แถบแจ้งในหน้านี้ */
-function openLineChat(ev, name, url) {
+function openLineChat(ev, name, url, tid = '') {
   ev?.preventDefault();
   const ok = name ? copyNow(name) : false;
   if (name && !ok) navigator.clipboard?.writeText(name).catch(() => {});
   window.open(url, '_blank', 'noopener');
+  // ช่างกดเปิดแชทจากงานที่ยังไม่มีคนรับ = รับงานนี้ทันที (เป็น "กำลังทำ")
+  const tk = tid ? tickets.find(x => x.id === tid) : null;
+  if (tk && currentUser.role === 'technician' && lineUnclaimed(tk)) api(`/line-tickets/${tid}/claim`, {}).then(() => { toast(`รับงาน ${tid} แล้ว · กำลังทำ`); return loadState().then(() => { renderAll(); if (sheetStack.at(-1)?.id === tid) renderSheet(); }); }).catch(() => {});
   if (!name) return false;
   const title = ok ? `คัดลอกชื่อ "${name}" แล้ว` : `ชื่อลูกค้า: ${name}`, body = ok ? 'คลิกช่องค้นหาในหน้าแชท LINE แล้วกด Ctrl+V' : 'พิมพ์ชื่อนี้ในช่องค้นหาของหน้าแชท LINE';
   let shown = false;
@@ -2296,11 +2299,21 @@ function lineCard(tk) {
   return claim + `<div class="card lc2">
     <div class="lc2-top"><span class="lc2-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</span>
       <div class="lc2-who"><b data-notr>${esc(who)}</b><small>แจ้งทาง LINE${l.group ? ` · กลุ่ม <span data-notr>${esc(l.group)}</span>` : ''}${l.byBot ? ' · <em>บอทแก้ให้</em>' : ''}</small></div>
-      <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" onclick="return openLineChat(event, ${esc(JSON.stringify(l.name || l.group || ''))}, this.href)">${ic('chat', 16, 2)}เปิดแชท LINE</a>
+      <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" onclick="return openLineChat(event, ${esc(JSON.stringify(l.name || l.group || ''))}, this.href, '${tk.id}')">${ic('chat', 16, 2)}เปิดแชท LINE</a>
       ${l.chat ? '' : `<button class="ibtn" onclick="openLineChatLink('${tk.id}')" title="ผูกห้องแชท LINE (ครั้งต่อไปกดแล้วเข้าห้องเลย)" aria-label="ผูกห้องแชท LINE">${ic('link', 18, 2)}</button>`}
       ${isManager(currentUser) ? `<button class="ibtn" onclick="openLineCustomer('${tk.id}')" title="เปลี่ยนบริษัทลูกค้า" aria-label="เปลี่ยนบริษัทลูกค้า">${ic('building', 18, 2)}</button>` : ''}</div>
+    ${aiBox(l.analysis)}
     ${extra.map(([h, v]) => `<div class="lc2-x"><small>${h}</small><p data-notr>${esc(v)}</p></div>`).join('')}
   </div>`;
+}
+/* ผลวิเคราะห์ของเอไอ (ทีมงานเห็นเท่านั้น): สรุปปัญหา · อุปกรณ์ ความเร่งด่วน รีโมท/หน้างาน · สิ่งที่ช่างควรทำ */
+function aiBox(a) {
+  if (!a || !a.summary) return '';
+  const chips = [a.device && `${ic('devices', 13, 2)}<span data-notr>${esc(a.device)}</span>`, a.priority && `${ic('alert', 13, 2)}${PRIORITY_LABEL[a.priority] || a.priority}`,
+    a.mode && `${ic(a.mode === 'remote' ? 'globe' : 'pin', 13, 2)}${a.mode === 'remote' ? 'รีโมทได้' : 'ต้องไปหน้างาน'}`].filter(Boolean);
+  return `<div class="lc2-ai"><div class="lc2-aih">${ic('info', 14, 2)}เอไอวิเคราะห์${a.state === 'resolved' ? ' · <em>จบงานแล้ว</em>' : ''}</div>
+    <p data-notr>${esc(a.summary)}</p>${chips.length ? `<div class="lc2-chips">${chips.map(c => `<span>${c}</span>`).join('')}</div>` : ''}
+    ${a.next ? `<div class="lc2-next"><b>ช่างควรทำ</b> <span data-notr>${esc(a.next)}</span></div>` : ''}</div>`;
 }
 function openLineChatLink(id) {
   const tk = tickets.find(x => x.id === id); if (!tk?.line) return;
@@ -3037,9 +3050,10 @@ async function addComment(id) {
   const vis = currentUser.role === 'customer' ? 'public' : cmtVis;
   if ((!text && !pending.cmt.length) || !canComment(currentUser, vis)) return;
   stopVoice();
-  if (!await call(`/tickets/${id}/comments`, { text, vis, photos: pending.cmt.map(p => PHOTOS[p]) })) return;
+  const d = await call(`/tickets/${id}/comments`, { text, vis, photos: pending.cmt.map(p => PHOTOS[p]) }); if (!d) return;
   clearPending('cmt'); cmtDraft = '';
-  toast(vis === 'internal' ? 'บันทึกภายในแล้ว' : 'ส่งข้อความแล้ว'); renderAll();
+  const lineMsg = { sent: 'ส่งเข้า LINE ของลูกค้าแล้ว', failed: 'บันทึกแล้ว แต่ส่งเข้า LINE ไม่สำเร็จ — ตอบในแชท LINE แทน', not_configured: 'บันทึกในทริกเก็ตแล้ว · ยังส่งเข้า LINE ไม่ได้ (ยังไม่ได้ตั้งค่า LINE_CHANNEL_TOKEN) — ตอบในแชท LINE แทน' }[d.line];
+  toast(lineMsg || (vis === 'internal' ? 'บันทึกภายในแล้ว' : 'ส่งข้อความแล้ว'), d.line && d.line !== 'sent' ? 8000 : undefined); renderAll();
 }
 async function addWorklog(id) {
   const tk = tickets.find(x => x.id === id), text = $('newWl').value.trim();
