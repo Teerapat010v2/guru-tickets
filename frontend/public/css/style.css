@@ -2361,3 +2361,5 @@ small,.hint{line-height:1.5}
 .rd-row .rd-note{grid-column:1/-1;margin:6px 0 2px 28px;width:calc(100% - 28px)}
 .p-dev td.c,.p-dev th.c{text-align:center;width:auto}
 @media (max-width:640px){.rd-row{grid-template-columns:minmax(0,1fr) repeat(3,58px);padding:7px 8px}.rd-col{font-size:11px}.rd-row .rd-note{margin-left:0;width:100%}}
+
+.rd-w10{color:var(--warn,#a35a00);font-weight:700}
