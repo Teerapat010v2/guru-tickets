@@ -2306,3 +2306,45 @@ small,.hint{line-height:1.5}
 .cp-ok b{font-size:1.15rem;color:var(--text);overflow-wrap:anywhere}
 .cp-ok span{font-size:.9rem}
 :root[data-theme=dark] .cp-ok{background:rgba(76,201,138,.14);color:#4cc98a}
+
+/* ===== อุปกรณ์ที่ทำในงานนี้ (ฟอร์มออกใบรายงาน) · การ์ดงาน · ประวัติเครื่อง · ใบรายงาน ===== */
+.rd{margin:12px 0 4px}
+.rd-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.rd-sum{font-size:13px;font-weight:600;color:var(--primary)}
+.rd-q{width:100%;margin:0 0 8px}
+.rd-list{max-height:min(48vh,420px);overflow:auto;border:1px solid var(--line,#DDE2E8);border-radius:12px;background:var(--card,#fff)}
+.rd-row{border-bottom:1px solid var(--line,#E5E7EB)}
+.rd-row:last-child{border-bottom:0}
+.rd-row.on{background:var(--primary-s)}
+.rd-top{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;margin:0;font-weight:400}
+.rd-top input{width:18px;height:18px;flex:none;accent-color:var(--primary)}
+.rd-ic{color:var(--primary);display:flex;flex:none}
+.rd-n{display:flex;flex-direction:column;min-width:0;flex:1}
+.rd-n b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-n small{font-size:12px;color:var(--text-2,#5b6778);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-cnt{flex:none;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--btn);color:var(--on-btn);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.rd-acts{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 10px 40px}
+.rd-act{display:inline-flex;align-items:center;gap:0;margin:0;padding:5px 11px;border-radius:999px;border:1px solid var(--line,#D5DBE4);background:var(--card,#fff);font-size:13px;font-weight:500;cursor:pointer;user-select:none;line-height:1.3}
+.rd-act input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.rd-act.on{background:var(--btn);border-color:var(--btn);color:var(--on-btn)}
+.rd-act:has(input:focus-visible){outline:2px solid var(--primary);outline-offset:2px}
+.rd-note{flex:1 1 100%;margin-top:2px;font-size:13px}
+.rd-none{display:flex;align-items:center;gap:6px;margin:4px 0 0}
+.rd-done{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin:0 0 10px}
+.rd-di{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border:1px solid var(--line,#E5E7EB);border-radius:10px;min-width:0}
+.rd-di i{color:var(--primary);display:flex;margin-top:2px}
+.rd-di div{display:flex;flex-direction:column;min-width:0}
+.rd-di b{font-size:13px;font-weight:600}
+.rd-di small{font-size:12px;color:var(--text-2,#5b6778)}
+.rd-hist{margin-top:10px}
+.rd-hr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line,#E5E7EB);padding:8px 0;color:inherit;cursor:pointer;font:inherit}
+.rd-hr:first-of-type{margin-top:6px}
+.rd-hr>span:nth-child(2){display:flex;flex-direction:column;flex:1;min-width:0}
+.rd-hr b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-hr small{font-size:12px;color:var(--text-2,#5b6778)}
+.rd-hr .mono{font-size:12px;color:var(--text-2,#5b6778);flex:none}
+.p-dev th{width:auto}
+.p-dev th:first-child,.p-dev td.c{width:28px;text-align:center}
+.p-act{display:inline}
+@media print{.p-dev tr{display:table-row}}
+@media (max-width:640px){.p-dev tr{display:table-row}.rd-acts{padding-left:12px}}
