@@ -2387,7 +2387,7 @@ const maBox = tk => !isMA(tk) ? null : {
 /* ---------- อุปกรณ์ที่ทำในงานนี้: ตารางติ๊ก 3 ช่องแบบใบ Customer Service Report (Disk Clean / Windows Update / Virus Scan) จากอินเวนเทอรี่ของบริษัท ---------- */
 const DEV_ACTS = [['disk', 'Disk Clean'], ['win', 'Windows Update'], ['virus', 'Virus Scan']];
 const actLabel = k => DEV_ACTS.find(a => a[0] === k)?.[1] || k;
-const W10_NOTE = 'Windows 10 อัปเดตไม่ได้';   // Microsoft หยุดอัปเดต Windows 10 แล้ว: เติมหมายเหตุให้เองเมื่อติ๊กเครื่องที่สเปคเป็น Windows 10
+const W10_NOTE = 'Windows 10 cannot be updated';   // ภาษาอังกฤษเสมอ: ใบรายงาน PDF ทั้งไทยและอังกฤษใช้ข้อความเดียวกัน   // Microsoft หยุดอัปเดต Windows 10 แล้ว: เติมหมายเหตุให้เองเมื่อติ๊กเครื่องที่สเปคเป็น Windows 10
 const devHost = x => String(x?.specs?.hostname || '').trim();   // ชื่อเครื่อง (Computer name) จากตัวเก็บสเปค
 const isWin10 = x => /windows\s*10\b/i.test(x?.specs?.os || '');
 const DEV_TYPE_ORDER = ['computer', 'laptop', 'server', 'printer', 'network', 'cctv', 'other'];
