@@ -503,8 +503,9 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (!me) return send(res, 401, { error: 'not_signed_in' });
     if (me.role !== 'technician' && !isManager(me)) return send(res, 403, { error: 'forbidden' });
     const out = await inTx(async c => {
+      const { rows: [prev] } = await c.query('select status from tickets where id = $1', [cl[1]]);
       const r = await c.query(`update tickets t set assignee_id = $2, status = 'in_progress', version = version + 1
-        where t.id = $1 and t.status = 'new' and t.assignee_id is null and to_jsonb(t)->>'deleted_at' is null and exists (select 1 from line_cases lc where lc.ticket_id = t.id) returning subject`, [cl[1], me.id]);
+        where t.id = $1 and t.status in ('new', 'assigned', 'in_progress') and t.assignee_id is null and to_jsonb(t)->>'deleted_at' is null and exists (select 1 from line_cases lc where lc.ticket_id = t.id) returning subject`, [cl[1], me.id]);
       if (!r.rowCount) {
         // มีคนรับแล้ว: ช่างคนอื่นกด "ร่วมทำงาน" ได้ (เป็นช่างร่วม ทำงาน/ปิดงานได้เหมือนช่างหลัก)
         const { rows: [t] } = await c.query(`select t.id, t.status, t.assignee_id, t.subject from tickets t where t.id = $1 and t.status not in ('resolved', 'closed') and t.assignee_id is not null
@@ -518,7 +519,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
         await notify(c, [t.assignee_id].filter(x => x !== me.id), `${me.name} มาร่วมทำงานนี้`, t.subject, t.id);
         return true;
       }
-      await c.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,'new','in_progress',$2,$3)", [cl[1], me.id, `${me.name} รับงานเอง (LINE)`]);   // รับแล้วเป็น "กำลังทำ" ทันที ไม่ต้องกดเริ่มงานอีกขั้น
+      await c.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,$2,'in_progress',$3,$4)", [cl[1], prev?.status ?? 'new', me.id, `${me.name} รับงานเอง (LINE)`]);   // รับแล้วเป็น "กำลังทำ" ทันที ไม่ต้องกดเริ่มงานอีกขั้น
       await audit(c, me, `รับงาน LINE ${cl[1]}`, r.rows[0].subject);
       await notify(c, (await dispatchers(c)).filter(x => x !== me.id), `${me.name} รับงานจาก LINE แล้ว`, r.rows[0].subject, cl[1]);
       return true;

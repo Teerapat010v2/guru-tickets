@@ -9,7 +9,7 @@ function visibleTickets(u) {
   return [];
 }
 /* งานจาก LINE ที่ยังไม่มีคนรับ: ช่างทุกคนเห็น และกดรับเองได้ (คนแรกที่กดได้งาน) */
-const lineUnclaimed = tk => !!tk?.line && tk.status === 'new' && !tk.assignee;
+const lineUnclaimed = tk => !!tk?.line && ['new', 'assigned', 'in_progress'].includes(tk.status) && !tk.assignee;   // งาน LINE ที่ยังไม่มีเจ้าของ (รวมงานที่ทีมตอบในแชทแล้วแต่ยังไม่มีคนรับ)
 /* งานจาก LINE: ช่างทุกคนเห็นทุกงาน · ยังไม่มีคนรับ = กดรับ · มีคนรับแล้วแต่ยังไม่เสร็จ = กดร่วมทำงาน */
 const lineCanJoin = (u, tk) => u.role === 'technician' && !!tk?.line && !['resolved', 'closed'].includes(tk.status) && !techsOf(tk).includes(u.id);
 function canSeeTicket(u, tk) { return !!tk && (visibleTickets(u).some(x => x.id === tk.id) || (u.role === 'technician' && !!tk.line)); }
