@@ -28,7 +28,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
         ? pool.query(`select ${joinCols} from join_requests where customer_id = $1 and status = 'pending' order by at`, [me.customer_id]) : Promise.resolve(none));
     // ช่าง: บริษัทที่มีงานของตัวเอง + บริษัทที่รับผิดชอบงาน MA (เห็นอุปกรณ์ได้เฉพาะกลุ่มหลัง)
     const maCustP = early(me.role === 'technician' ? techMaCustomers(pool, me.id) : Promise.resolve([] as string[]));
-    const proofColP = early(schemaHas('project_tasks', 'proof')), mailGateP = early(schemaHas('reports', 'mailed_at'));
+    const proofColP = early(schemaHas('project_tasks', 'proof')), pjLocP = early(schemaHas('projects', 'location')), mailGateP = early(schemaHas('reports', 'mailed_at'));
     const coP = early(schemaHas('ticket_techs', 'user_id'));   // งานหลายช่าง (migration 019)
     const tksP = early(coP.then(co => pool.query(`
       select t.* from tickets t
@@ -45,11 +45,12 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const auditP = early(isManager(me) ? pool.query('select at, actor_name as actor, role, action, detail from audit_log order by at desc, id desc limit 300') : Promise.resolve(none));
     // โปรเจกต์: หัวหน้าทีม/ผู้ดูแลเห็นทั้งหมด · ช่างเห็นที่ตัวเองรับผิดชอบ · ลูกค้าเห็นของบริษัทตัวเอง (กฎเดียวกับ canSeeProject)
     // รูปหลักฐานขั้นตอน ใช้ได้เมื่อรัน migration 014 แล้วเท่านั้น (ยังไม่รัน = ไม่มีรูป ข้อมูลอื่นยังขึ้น)
-    const pjsP = early(proofColP.then(proofCol => pool.query(`select p.id, p.name, p.category, p.customer_id, p.site_id, p.owner_id, to_char(p.due, 'YYYY-MM-DD') as due, p.created_at,
-                         coalesce(json_agg(json_build_object('id', t.id, 'text', t.text, 'done', t.done, 'proof', ${proofCol ? 't.proof' : 'null'}) order by t.position, t.id) filter (where t.id is not null), '[]') as tasks
+    const pjsP = early(Promise.all([proofColP, pjLocP]).then(([proofCol, pjLoc]) => pool.query(`select p.id, p.name, p.category, p.customer_id, p.site_id, p.owner_id, to_char(p.due, 'YYYY-MM-DD') as due, p.created_at, ${pjLoc ? 'p.location' : 'null::text'} as location,
+                         coalesce(to_jsonb(p)->'tech_ids', '[]'::jsonb) as tech_ids,
+                         coalesce(json_agg(json_build_object('id', t.id, 'text', t.text, 'done', t.done, 'proof', ${proofCol ? 't.proof' : 'null'}, 'doneAt', to_jsonb(t)->'done_at', 'doneBy', to_jsonb(t)->'done_by') order by t.position, t.id) filter (where t.id is not null), '[]') as tasks
                   from projects p left join project_tasks t on t.project_id = p.id
                   where not exists (select 1 from customers c where c.id = p.customer_id and to_jsonb(c)->>'deleted_at' is not null)
-                    and ($1 = 'all' or ($1 = 'technician' and p.owner_id = $2) or ($1 = 'customer' and p.customer_id = $3))
+                    and ($1 = 'all' or ($1 = 'technician' and (p.owner_id = $2 or coalesce(to_jsonb(p)->'tech_ids', '[]'::jsonb) ? $2)) or ($1 = 'customer' and p.customer_id = $3))
                   group by p.id order by p.due, p.id`, [scopeOf(me), me.id, me.customer_id])));
     // พาร์ทเนอร์ (ผู้นำงานมาให้): ผู้ดูแล/หัวหน้าทีมเท่านั้น · ตารางมาจาก migration 009 (ยังไม่รัน = รายการว่าง)
     const partnersP = early(isManager(me) ? tolerant(pool.query('select id, name, contact, phone, email, note from partners where not removed order by name'), none) : Promise.resolve(none));
@@ -138,7 +139,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     }
     const [pjs, notes, auditRows] = await Promise.all([pjsP, notesP, auditP]);
     const projects = pjs.rows.map(p => ({ id: p.id, name: p.name, category: p.category, customer: p.customer_id, siteId: p.site_id,
-      owner: p.owner_id, due: p.due, createdAt: p.created_at, tasks: p.tasks }));
+      owner: p.owner_id, techs: p.tech_ids?.length ? p.tech_ids : p.owner_id ? [p.owner_id] : [], due: p.due, createdAt: p.created_at, location: p.location ?? '', tasks: p.tasks }));
     const notifs = notes.rows.map(n => ({ id: n.id, to: me.id, title: n.title, body: n.body, ticketId: n.ticket_id, go: n.go, read: n.read, at: n.at }));
     const joinRequests = joins.map(j => ({ id: j.id, customer: j.customer_id, siteId: j.site_id, name: j.name, email: j.email, phone: j.phone,
       photo: j.photo_id, at: j.at, status: 'pending' }));

@@ -1,10 +1,11 @@
 import type http from 'node:http';
 import { isStaff } from '../../common/rules.ts';
 import { pool } from '../../database/pool.ts';
-import { send, readJson } from '../../common/http.ts';
+import { send, readJson, PHOTO_BODY } from '../../common/http.ts';
 import { currentUser } from '../../common/session.ts';
 import { schemaHas } from '../../common/schema.ts';
 import { notify } from '../notification/notification.service.ts';
+import { parsePhotos, savePhotos, validAudio } from '../photo/photo.service.ts';
 
 // แชทส่วนตัวระหว่างทีมงาน (หัวหน้าทีม/ผู้ดูแล/ช่าง) ไม่เกี่ยวกับงาน — ลูกค้าใช้แชทในงานเหมือนเดิม
 // GET /api/dm = รายการคนที่คุยด้วย + ข้อความที่ยังไม่อ่าน · GET /api/dm/:id = ข้อความกับคนนั้น (และทำเครื่องหมายว่าอ่านแล้ว) · POST /api/dm {to, text} = ส่ง
@@ -16,12 +17,24 @@ export async function dmRoutes(req: http.IncomingMessage, res: http.ServerRespon
   if (!isStaff(me)) return send(res, 403, { error: 'forbidden' });
   if (!(await schemaHas('dm_messages', 'text'))) return send(res, 400, { error: 'migration_needed' });
   if (req.method === 'POST') {
-    const b = await readJson(req), text = String(b.text ?? '').trim();
-    if (!text || text.length > 2000) return send(res, 400, { error: 'invalid_text' });
+    const b = await readJson(req, PHOTO_BODY);
+    let text = String(b.text ?? '').trim(), preview = text;
     const { rows: [to] } = await pool.query("select id from users where id = $1 and role <> 'customer' and removed = false and id <> $2", [String(b.to ?? ''), me.id]);
+    if (b.image != null || b.audio != null) {
+      // รูป/เสียง: เก็บไฟล์ในตาราง photos (เจ้าของ "dm") แล้วบันทึกข้อความเป็นตัวอ้างอิง [[img:รหัส]] / [[aud:รหัส]]
+      if (!to) return send(res, 400, { error: 'invalid_recipient' });
+      if (b.image != null) {
+        if (!parsePhotos([b.image], 1)) return send(res, 400, { error: 'invalid_image' });
+        const [id] = await savePhotos(pool, 'dm', 'm', [b.image]); text = `[[img:${id}]]`; preview = '📷 ส่งรูปภาพ';
+      } else {
+        if (!validAudio(b.audio)) return send(res, 400, { error: 'invalid_audio' });
+        const [id] = await savePhotos(pool, 'dm', 'a', [b.audio]); text = `[[aud:${id}]]`; preview = '🎤 ส่งข้อความเสียง';
+      }
+    }
+    if (!text || text.length > 2000) return send(res, 400, { error: 'invalid_text' });
     if (!to) return send(res, 400, { error: 'invalid_recipient' });
     await pool.query('insert into dm_messages (from_user, to_user, text) values ($1, $2, $3)', [me.id, to.id, text]);
-    await notify(pool, [to.id], `ข้อความใหม่ · ${me.name}`, text, null, `dm:${me.id}`, `/?dm=${encodeURIComponent(me.id)}`);
+    await notify(pool, [to.id], `ข้อความใหม่ · ${me.name}`, preview, null, `dm:${me.id}`, `/?dm=${encodeURIComponent(me.id)}`);
     return send(res, 200, { ok: true });
   }
   if (m[1]) {

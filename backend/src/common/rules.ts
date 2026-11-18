@@ -18,7 +18,7 @@ export function canTransition(u, t, to) {
 
 // เปิดงานใหม่: ลูกค้า (เฉพาะบริษัทตัวเอง) หรือหัวหน้าทีม/ผู้ดูแล (แทนลูกค้ารายใดก็ได้) · ช่างเปิดงานเองไม่ได้
 export const canCreateTicket = u => u.role === 'customer' ? !!u.customer_id : isManager(u);
-export const canAssign =(u, t) => isManager(u) && ['new', 'assigned', 'pending'].includes(t.status);
+export const canAssign =(u, t) => isManager(u) && t.status !== 'closed';   // ทุกสถานะที่ยังไม่ปิดงาน (รวมกำลังทำ)
 // หัวหน้าทีมมอบหมายได้เฉพาะช่างในทีมตัวเอง (ต้องมีทีมจริง) ผู้ดูแลได้ทุกคน
 export const canAssignTech = (u, tech) => u.role === 'admin' || (!!u.team && tech.team === u.team);
 export const canWorklog = (u, t) => isStaff(u) && t.assignee_id === u.id;
@@ -36,7 +36,7 @@ export const canRate = (u, t, s) => t.status === 'closed' && !!s.signed && !s.ra
 export const canReject = (u, t) => u.role === 'customer' && t.status === 'resolved';
 // พาร์ทเนอร์/สถานที่ และทีมช่าง: หัวหน้าทีมและผู้ดูแล · ผู้ใช้ทุกบทบาท: ผู้ดูแลเท่านั้น
 // โปรเจกต์: หัวหน้าทีม/ผู้ดูแลสร้างได้ · แก้ขั้นตอนได้ทั้งหัวหน้าทีม/ผู้ดูแล และช่างที่รับผิดชอบ (ลูกค้าดูอย่างเดียว)
-export const canEditProject = (u, p) => isManager(u) || (u.role === 'technician' && p.owner_id === u.id);
+export const canEditProject = (u, p) => isManager(u) || (u.role === 'technician' && (p.owner_id === u.id || (p.tech_ids ?? []).includes(u.id)));   // ช่างทุกคนในโปรเจกต์ (migration 038)
 // คำขอสมัครจากลิงก์ชวน: Contact Person (approver) อนุมัติได้เฉพาะคนที่ขอเข้าบริษัทตัวเอง
 export const canApproveMembers = (u, customerId) => u.role === 'customer' && !!u.approver && u.customer_id === customerId;
 export const canManagePartners = isManager;

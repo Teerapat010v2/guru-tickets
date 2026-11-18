@@ -90,7 +90,7 @@ async function openFor(c, cs, customerId, by) {
     cs.detail || cs.subject, cs.photos ?? [], undefined, !!cs.by_bot);   // แชทในงาน = ข้อความลูกค้าเท่านั้น (ชื่อคนแจ้ง/กลุ่มอยู่ในการ์ด LINE แล้ว)
   // งานจาก LINE ส่วนใหญ่เป็นงานรีโมท: ตั้งเป็นรีโมทไว้ก่อน = ไม่คิดเบี้ยเลี้ยง On-site (ใช้เก็บประวัติงานที่ทำให้ลูกค้า) · แอดมินเปลี่ยนเป็นไปหน้างานได้ภายหลังถ้าต้องไป
   if (tid) await pool.query("update tickets set work_mode = 'remote' where id = $1", [tid]);
-  // บอทแก้ให้ลูกค้าแล้ว: บันทึกปัญหา + วิธีแก้ในทริกเก็ต แล้วปิดงาน (ยังนับเป็นหนึ่งครั้งที่ลูกค้าขอความช่วยเหลือ)
+  // บอทแก้ให้ลูกค้าแล้ว: บันทึกปัญหา + วิธีแก้ในทิกเก็ต แล้วปิดงาน (ยังนับเป็นหนึ่งครั้งที่ลูกค้าขอความช่วยเหลือ)
   if (tid && cs.by_bot) {
     await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, by.id, `แก้ไขโดยบอท LINE\nวิธีแก้: ${cs.solution || 'บอทตอบวิธีแก้เบื้องต้นให้ลูกค้าแล้ว'}`]);
     await pool.query("update tickets set status = 'closed', version = version + 1 where id = $1", [tid]);
@@ -123,8 +123,8 @@ async function fillCompany(caseId: string, said: string, quiet = false) {
   return { matched: true, customer: x.name };
 }
 
-/* เอไอวิเคราะห์บทสนทนา (Ollama บนเครื่องบอท · OLLAMA_URL / OLLAMA_MODEL ใน .env) — ไม่ตอบลูกค้า ใช้เก็บข้อมูลลงทริกเก็ตเท่านั้น
-   อ่านทั้งข้อความลูกค้าและข้อความที่ช่างตอบจากทริกเก็ต → หัวข้อ สรุปปัญหา อุปกรณ์ หมวด ความเร่งด่วน รีโมท/หน้างาน สิ่งที่ช่างควรทำ และ "จบงานแล้วหรือยัง"
+/* เอไอวิเคราะห์บทสนทนา (Ollama บนเครื่องบอท · OLLAMA_URL / OLLAMA_MODEL ใน .env) — ไม่ตอบลูกค้า ใช้เก็บข้อมูลลงทิกเก็ตเท่านั้น
+   อ่านทั้งข้อความลูกค้าและข้อความที่ช่างตอบจากทิกเก็ต → หัวข้อ สรุปปัญหา อุปกรณ์ หมวด ความเร่งด่วน รีโมท/หน้างาน สิ่งที่ช่างควรทำ และ "จบงานแล้วหรือยัง"
    ไม่ทับสิ่งที่ทีมแก้เอง: หัวข้อ/หมวด/ความเร่งด่วน อัปเดตเฉพาะเมื่อยังเป็นค่าที่ระบบตั้งไว้ · เรียกไม่ได้ = ไม่มีผลกับการเก็บข้อความ */
 const AI_CATS = ['printer', 'network', 'account', 'install', 'repair', 'cctv', 'other'];
 const AI_PRIOS = ['urgent', 'high', 'medium', 'low'];
@@ -137,6 +137,7 @@ async function aiAnalyze(transcript: string): Promise<any | null> {
 ความเร่งด่วน: urgent=ทั้งบริษัททำงานไม่ได้/ระบบหลักล่ม, high=มีคนทำงานไม่ได้, medium=ใช้งานได้แต่มีปัญหา, low=สอบถาม/ขอเพิ่มเติม
 state="resolved" เฉพาะเมื่อ ลูกค้ายืนยันว่าใช้ได้แล้ว/ไม่ต้องการความช่วยเหลือแล้ว หรือช่างแจ้งว่าแก้เสร็จแล้วและลูกค้าไม่ได้แย้ง หรือบทสนทนาจบลงชัดเจน
 คำว่า "ขอบคุณ" "รับทราบ" "รอนะครับ" ระหว่างรอช่าง ยังถือว่า "open" · ถ้าไม่แน่ใจให้ตอบ "open"
+หัวข้อห้ามเป็นคำขอบคุณ/ทักทาย/รับทราบ (เช่น "ขอบคุณ") ต้องบอกปัญหาหรือสิ่งที่ลูกค้าต้องการ · ถ้าลูกค้าส่งแต่รูป ("[ส่งรูปภาพ]") ไม่รู้ว่าในรูปคืออะไร ห้ามเดาอุปกรณ์หรือหมวด ให้อ่านจากข้อความของช่าง ถ้ายังไม่รู้ให้ category="other"
 บทสนทนา:
 ${transcript.slice(-3500)}`;
   try {
@@ -145,12 +146,13 @@ ${transcript.slice(-3500)}`;
     if (!r.ok) return null;
     const j = JSON.parse(String((await r.json()).response ?? '{}'));
     const t = clip(String(j.title ?? '').replace(/^["'“”‘’]+|["'“”‘’.]+$/g, ''), 80);
-    return { title: t.length >= 4 ? t : null, summary: clip(j.summary, 400), device: clip(j.device, 120), category: AI_CATS.includes(j.category) ? j.category : null,
+    const smallTalk = SKIP_TEXT.test(t) || /^(ขอบคุณ|สวัสดี|รับทราบ|โอเค)/.test(t);   // หัวข้อแบบ "ขอบคุณ" ไม่ใช่สรุปงาน ไม่ใช้
+    return { title: t.length >= 4 && !smallTalk ? t : null, summary: clip(j.summary, 400), device: clip(j.device, 120), category: AI_CATS.includes(j.category) ? j.category : null,
       priority: AI_PRIOS.includes(j.priority) ? j.priority : null, mode: ['remote', 'onsite'].includes(j.mode) ? j.mode : null, next: clip(j.next, 300),
       state: j.state === 'resolved' ? 'resolved' : 'open', reason: clip(j.reason, 200) };
   } catch { return null; }
 }
-/* บทสนทนาของงาน: แชทในทริกเก็ต (ลูกค้า = ข้อความที่ระบบเก็บจาก LINE · ช่าง = ทีมงานที่ตอบจากทริกเก็ต) · ยังไม่มีงาน = ข้อความลูกค้าที่เก็บไว้ */
+/* บทสนทนาของงาน: แชทในทิกเก็ต (ลูกค้า = ข้อความที่ระบบเก็บจาก LINE · ช่าง = ทีมงานที่ตอบจากทิกเก็ต) · ยังไม่มีงาน = ข้อความลูกค้าที่เก็บไว้ */
 async function transcriptOf(c) {
   if (c.ticket_id) {
     const { rows } = await pool.query("select by_user, text from comments where ticket_id = $1 and vis = 'public' and coalesce(text, '') <> '' order by at, id", [c.ticket_id]);
@@ -229,8 +231,8 @@ async function idleSweep() {
 }
 setInterval(() => { idleSweep().catch(err => console.error('line idle close:', (err as Error).message)); }, 15 * 60 * 1000);
 
-/* ทีมงานตอบลูกค้าจากทริกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" (คนตอบเป็นผู้รับงานถ้ายังไม่มี) + วิเคราะห์ใหม่
-   ส่ง LINE ได้เมื่อมี LINE_CHANNEL_TOKEN เท่านั้น (นับโควต้าข้อความของ OA) · ไม่มี = บันทึกในทริกเก็ตอย่างเดียว */
+/* ทีมงานตอบลูกค้าจากทิกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" (คนตอบเป็นผู้รับงานถ้ายังไม่มี) + วิเคราะห์ใหม่
+   ส่ง LINE ได้เมื่อมี LINE_CHANNEL_TOKEN เท่านั้น (นับโควต้าข้อความของ OA) · ไม่มี = บันทึกในทิกเก็ตอย่างเดียว */
 export async function lineStaffReply(tid: string, me, text: string): Promise<'sent' | 'failed' | 'not_configured' | null> {
   const { rows: [lc] } = await pool.query('select id, line_user_id, group_id from line_cases where ticket_id = $1 order by created_at desc limit 1', [tid]);
   if (!lc) return null;
@@ -427,6 +429,8 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
         const { rows: [now] } = await pool.query("select customer_id from tickets where id = $1", [rc.ticket_id]);
         return { code: 200, body: { status: 'created', caseId: rc.id, ticketId: rc.ticket_id ?? undefined, merged: true, needCompany: now?.customer_id === 'C-LINE-UNKNOWN', company: fc } };
       }
+      // ขอบคุณ/ทักทายล้วน และไม่มีงานที่คุยอยู่ (เช่นงานเดิมปิดไปแล้ว): ไม่เปิดงานใหม่ (กันงานชื่อ "ขอบคุณ" แบบ T-1060) — เหมือนข้อความที่ .20 เก็บเองจาก webhook
+      if (!cs.photos.length && SKIP_TEXT.test(String(cs.detail ?? cs.subject).trim())) return { code: 200, body: { status: 'skipped', reason: 'small_talk' } };
       const out = await intake(cs, given);
       if (out.caseId) retitle(out.caseId);
       return { code: out.status === 'error' ? 400 : 200, body: out };

@@ -18,7 +18,7 @@ function canComment(u, vis) { return vis === 'public' || isStaff(u); }
 function canCreateTicket(u) { return u.role === 'customer' || isManager(u); }
 
 /* การมอบหมายเป็นการกระทำแยก (ต้องเลือกช่าง) ไม่ใช่ปุ่มเปลี่ยนสถานะทั่วไป */
-function canAssign(u, tk) { return isManager(u) && ['new', 'assigned', 'pending'].includes(tk.status); }
+function canAssign(u, tk) { return isManager(u) && !!tk && tk.status !== 'closed'; }   // ทุกสถานะที่ยังไม่ปิดงาน (รวมกำลังทำ)
 function assignableTechs(u) {
   return Object.values(users).filter(x => x.role === 'technician' && !x.removed && (u.role === 'admin' || x.team === u.team));
 }
@@ -51,8 +51,9 @@ function canRate(u, tk) {
 /* ลูกค้าเห็นแค่ "ขั้นตอน" ของภารกิจ (เช่น กำลังเดินทาง) — ไม่เห็นตำแหน่ง GPS */
 function canSeeMissionStatus(u, tk) { return u.role === 'customer' ? tk.customer === u.customer : canSeeTicket(u, tk); }
 /* โปรเจกต์: หัวหน้า/แอดมินเห็นทั้งหมด · ช่างเห็นที่ตัวเองรับผิดชอบ · ลูกค้าเห็นของบริษัทตัวเอง (ดูอย่างเดียว) */
-function canSeeProject(u, p) { return isManager(u) || (u.role === 'technician' && p.owner === u.id) || (u.role === 'customer' && p.customer === u.customer); }
-function canEditProject(u, p) { return isManager(u) || (u.role === 'technician' && p.owner === u.id); }
+const inProject = (u, p) => p.owner === u.id || (p.techs || []).includes(u.id);   // ช่างทุกคนในโปรเจกต์
+function canSeeProject(u, p) { return isManager(u) || (u.role === 'technician' && inProject(u, p)) || (u.role === 'customer' && p.customer === u.customer); }
+function canEditProject(u, p) { return isManager(u) || (u.role === 'technician' && inProject(u, p)); }
 function canManageTeam(u) { return isManager(u); }
 function canApproveMembers(u, customerId) { return u.role === 'customer' && !!u.approver && u.customer === customerId; }
 function canRejectWork(u, tk) { return u.role === 'customer' && tk.customer === u.customer && tk.status === 'resolved'; }

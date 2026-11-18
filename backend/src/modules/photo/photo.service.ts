@@ -14,7 +14,7 @@ export function validPng(sig) {
    t = รูปตอนเปิดงาน · c<id> = ความเห็น · w<id> = work log · r = ใบรายงาน (เจ้าของคือเลขงาน) · u = รูปโปรไฟล์ (รหัสผู้ใช้) · j = คำขอสมัคร (รหัสคำขอ) · p<id> = หลักฐานของขั้นตอนโปรเจกต์ (เจ้าของคือรหัสโปรเจกต์) */
 export const MAX_PHOTOS = 5;
 export const JPEG = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]{100,700000})$/;
-export const PHOTO_ID = /^([\w-]{1,40}):([tcwrujpx])(\d{0,18}):[0-9a-f]{12}$/;
+export const PHOTO_ID = /^([\w-]{1,40}):([tcwrujpxma])(\d{0,18}):[0-9a-f]{12}$/;   // m = รูปในแชทส่วนตัว · a = เสียงในแชทส่วนตัว (เจ้าของ = "dm" ตรวจสิทธิ์จากข้อความ)
 // คืนรายการ dataURL ที่ถูกต้อง · ไม่ส่งมา = [] · ผิดรูปแบบหรือเกินจำนวน = null
 export function parsePhotos(v, max = MAX_PHOTOS) {
   if (v == null) return [];
@@ -30,3 +30,8 @@ export async function savePhotos(q, owner, kind, list) {
   for (let i = 0; i < ids.length; i++) await q.query('insert into photos (id, data) values ($1, $2)', [ids[i], list[i]]);
   return ids;
 }
+
+/* ข้อความเสียงในแชทส่วนตัว: หน้าเว็บอัดเป็น webm/ogg/mp4 แล้วส่งมาเป็น dataURL (ความยาวไม่เกิน 2 นาที ≈ ไม่เกิน 1.4MB) */
+export const AUDIO = /^data:audio\/(webm|ogg|mp4|mpeg|wav|x-m4a|aac)(?:;codecs=[\w.,-]{1,40})?;base64,([A-Za-z0-9+/=]{100,1400000})$/;
+export function validAudio(v: unknown): v is string { return typeof v === 'string' && AUDIO.test(v); }
+export const DM_MEDIA = /^\[\[(img|aud):(dm:[ma]:[0-9a-f]{12})\]\]$/;   // ข้อความแชทที่เป็นรูป/เสียง = อ้างรหัสไฟล์ ไม่ใช่ข้อความ

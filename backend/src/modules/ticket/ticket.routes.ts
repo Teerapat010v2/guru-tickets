@@ -1,5 +1,5 @@
 import type http from 'node:http';
-import { sendReportMail, sendInvite, mailStatus, SUPPORT_CC } from '../mail/mail.ts';
+import { sendReportMail, sendInvite, mailStatus } from '../mail/mail.ts';
 import { splitEmails } from '../../common/emails.ts';
 import { isStaff, isManager, canTransition, canCreateTicket, canAssign, canAssignTech, canWorklog, canResolve, canSignOff, canRate, canReject } from '../../common/rules.ts';
 import { CATEGORIES, PRIORITIES, ROUTES, STATUS_TH } from '../../config.ts';
@@ -300,16 +300,19 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       return send(res, 200, { ok: true });
     }
     if (action === 'edit') {
-      // แก้รายละเอียดงาน (หัวข้อ ประเภท ความสำคัญ สถานที่) — หัวหน้าทีม/ผู้ดูแล · งานที่ปิดแล้วไม่ให้แก้ (ใบรายงานส่งลูกค้าไปแล้ว)
+      // แก้รายละเอียดงาน (หัวข้อ ประเภท ความสำคัญ บริษัท สถานที่ รูปแบบงาน) — หัวหน้าทีม/ผู้ดูแล · ทุกสถานะ ยกเว้นปิดแล้ว (ใบรายงานส่งลูกค้าไปแล้ว)
       if (!isManager(me) || t.status === 'closed') return send(res, 403, { error: 'forbidden' });
       const subject = String(body.subject ?? '').trim(), category = String(body.category ?? ''), priority = String(body.priority ?? '');
       const location = String(body.location ?? '').trim().slice(0, 100) || null, siteId = body.siteId ? String(body.siteId) : null;
+      // ย้ายบริษัทได้ (เลือกผิดตอนสร้าง) · รูปแบบงาน ลงพื้นที่/รีโมท แก้ในฟอร์มเดียวกัน
+      const cust = body.customerId ? String(body.customerId) : t.customer_id, mode = ['onsite', 'remote'].includes(body.mode) ? body.mode : null;
       if (!subject || subject.length > 120) return send(res, 400, { error: 'invalid_subject' });
       if (!CATEGORIES.includes(category)) return send(res, 400, { error: 'invalid_category' });
       if (!PRIORITIES.includes(priority)) return send(res, 400, { error: 'invalid_priority' });
-      if (siteId && !(await pool.query('select 1 from sites where id = $1 and customer_id = $2', [siteId, t.customer_id])).rowCount) return send(res, 400, { error: 'invalid_site' });
-      await pool.query('update tickets set subject = $2, category = $3, priority = $4, location = $5, site_id = $6, version = version + 1 where id = $1', [id, subject, category, priority, location, siteId]);
-      await audit(pool, me, `แก้ไขงาน ${id}`, subject);
+      if (cust !== t.customer_id && !(await pool.query("select 1 from customers where id = $1 and to_jsonb(customers)->>'deleted_at' is null", [cust])).rowCount) return send(res, 400, { error: 'invalid_company' });
+      if (siteId && !(await pool.query('select 1 from sites where id = $1 and customer_id = $2', [siteId, cust])).rowCount) return send(res, 400, { error: 'invalid_site' });
+      await pool.query('update tickets set subject = $2, category = $3, priority = $4, location = $5, site_id = $6, customer_id = $7, work_mode = coalesce($8, work_mode), version = version + 1 where id = $1', [id, subject, category, priority, location, siteId, cust, mode]);
+      await audit(pool, me, `แก้ไขงาน ${id}`, subject + (cust !== t.customer_id ? ` · ย้ายบริษัท ${t.customer_id} → ${cust}` : ''));
       if (t.assignee_id && t.assignee_id !== me.id) await notify(pool, [t.assignee_id], 'งานถูกแก้ไข', subject, id);
       return send(res, 200, { ok: true });
     }
@@ -330,30 +333,40 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       return send(res, 200, { ok: true });
     }
     if (action === 'invite') {
-      // ระบบส่งคำเชิญนัดหมาย (ไฟล์ปฏิทิน .ics) ถึงลูกค้า + ช่าง + สำเนา Support เอง — หัวหน้าทีม/ผู้ดูแล · ต้องมีช่างและวันเวลา · ต้องตั้งอีเมลของระบบ (SMTP) ให้ใช้ได้
-      // ผู้รับฝั่งลูกค้าใช้กติกาเดียวกับเมลใบรายงาน: งาน MA → Contact Person (ไม่มี → อีเมลบริษัท) · งานอื่น → ผู้แจ้ง
+      // ระบบส่งคำเชิญนัดหมาย (ไฟล์ปฏิทิน .ics) เองในนาม Support — ถึง = ลูกค้า · สำเนา (ผู้เข้าร่วมเสริม) = ช่างทุกคนในงาน — หัวหน้าทีม/ผู้ดูแล · ต้องมีช่างและวันเวลา · ต้องตั้งอีเมลของระบบ (SMTP) ให้ใช้ได้
+      // ผู้รับฝั่งลูกค้าใช้กติกาเดียวกับเมลใบรายงาน: งาน MA → Contact Person (ไม่มี → อีเมลบริษัท) · งานอื่น → ผู้แจ้ง · ไม่มีอีเมลลูกค้าเลย → ส่งถึงช่างแทน
       if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
-      const { rows: [x] } = await pool.query(`select t.subject, t.location, t.customer_id, t.planned_on, t.planned_from, t.planned_to, c.name as customer, c.email as cemail,
-          s.name as site, s.address, s.lat, s.lng, to_jsonb(s)->>'map_url' as map_url, coalesce(to_jsonb(u)->>'nickname', u.name) as eng, u.email as eng_email,
+      const { rows: [x] } = await pool.query(`select t.subject, t.location, t.customer_id, t.assignee_id, t.planned_on, t.planned_from, t.planned_to, coalesce(nullif(to_jsonb(c)->>'eng_name', ''), c.name) as customer, c.email as cemail,
+          s.name as site, s.address, s.lat, s.lng, to_jsonb(s)->>'map_url' as map_url,
           (select u2.email from ticket_history h join users u2 on u2.id = h.by_user where h.ticket_id = t.id and h.from_status is null order by h.id limit 1) as reporter
-        from tickets t join customers c on c.id = t.customer_id left join sites s on s.id = t.site_id left join users u on u.id = t.assignee_id where t.id = $1`, [id]);
-      if (!x.eng) return send(res, 400, { error: 'no_assignee' });
+        from tickets t join customers c on c.id = t.customer_id left join sites s on s.id = t.site_id where t.id = $1`, [id]);
+      if (!x.assignee_id) return send(res, 400, { error: 'no_assignee' });
       if (!x.planned_on) return send(res, 400, { error: 'no_plan' });
+      // ช่างทุกคนในงาน (ช่างหลักก่อน) · ชื่อเล่น (ภาษาอังกฤษ) → ชื่ออังกฤษ → ชื่อจริง
+      const co = await schemaHas('ticket_techs', 'user_id');
+      const { rows: engs } = await pool.query(`select coalesce(nullif(to_jsonb(u)->>'nickname', ''), nullif(to_jsonb(u)->>'eng_name', ''), u.name) as eng, u.email from users u
+          where u.id = $2${co ? ' or u.id in (select user_id from ticket_techs where ticket_id = $1)' : ''} order by (u.id = $2) desc, u.name`, [id, x.assignee_id]);
       const { rows: apprs } = await pool.query("select email from users where customer_id = $1 and role = 'customer' and approver and removed = false and email is not null", [x.customer_id]);
       const ma = /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(x.subject);
-      const side = ma || !x.reporter ? (apprs.length ? apprs.map(r => r.email) : splitEmails(x.cemail)) : [x.reporter];
-      const required = [...new Set([...side, x.eng_email].filter(Boolean))];
+      const side = [...new Set(ma || !x.reporter ? (apprs.length ? apprs.map(r => r.email) : splitEmails(x.cemail)) : [x.reporter])].filter(Boolean);
+      const techMails = [...new Set(engs.map(e => e.email).filter(Boolean))].filter(e => !side.includes(e));
+      const required = side.length ? side : techMails;
+      const optional = side.length ? techMails : [];   // Support เป็นผู้ส่ง ไม่ใส่สำเนา
       if (!required.length) return send(res, 400, { error: 'no_recipient' });
       const st = await mailStatus();
       if (st.state !== 'ok') return send(res, st.state === 'off' ? 503 : 502, { error: st.state === 'off' ? 'mail_off' : 'mail_failed' });
-      const map = x.site ? (x.map_url ? x.map_url : x.lat && x.lng ? `https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.address ?? '')}`) : '';
-      const place = x.site ? `${x.site}${x.location ? ` (${x.location})` : ''}${x.address ? `, ${x.address}` : ''}` : '';
+      // ลายเซ็นท้ายเมล = คนที่กดส่ง (ชื่ออังกฤษถ้ามี)
+      const { rows: [snd] } = await pool.query("select coalesce(nullif(to_jsonb(u)->>'eng_name', ''), u.name) as name, u.phone, u.email from users u where u.id = $1", [me.id]);
+      // แผนที่: ลิงก์ที่ใส่ไว้ > ลิงก์ที่วางไว้ในช่องที่อยู่ > พิกัด > ค้นจากที่อยู่ · ชื่อสถานที่ไม่ใส่คำว่า "ที่ตั้งหลัก" (เมลภาษาอังกฤษ)
+      const link = v => /^https?:\/\/\S+$/i.test(String(v ?? '').trim()), addr = x.address && !link(x.address) && x.address.trim() !== '-' ? x.address.trim() : '';
+      const map = x.map_url || (link(x.address) ? x.address.trim() : '') || (x.lat && x.lng ? `https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}` : addr ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}` : '');
+      const place = [x.site && x.site !== 'ที่ตั้งหลัก' ? x.site : '', x.location].filter(Boolean).join(' – ');
       try {
-        await sendInvite({ ticketId: id, subject: x.subject, customer: x.customer, engineer: x.eng, place, mapUrl: map, date: x.planned_on.toLocaleDateString('sv-SE'),
-          from: String(x.planned_from).slice(0, 5), to: String(x.planned_to).slice(0, 5), required, optional: [SUPPORT_CC] });
+        await sendInvite({ ticketId: id, subject: x.subject, customer: x.customer, engineers: engs.map(e => e.eng), place, address: addr, mapUrl: map, sender: { name: snd?.name || me.name, phone: snd?.phone ?? '', email: snd?.email ?? '' }, date: x.planned_on.toLocaleDateString('sv-SE'),
+          from: String(x.planned_from).slice(0, 5), to: String(x.planned_to).slice(0, 5), required, optional });
       } catch (err) { console.error('invite:', err.message); return send(res, 502, { error: 'mail_failed' }); }
-      await audit(pool, me, `ส่งคำเชิญนัดหมาย ${id}`, `${required.length} ที่อยู่`);
-      return send(res, 200, { ok: true, to: required });
+      await audit(pool, me, `ส่งคำเชิญนัดหมาย ${id}`, `ถึง ${required.length} · สำเนา ${optional.length}`);
+      return send(res, 200, { ok: true, to: required, cc: optional });
     }
     if (action === 'mode') {
       // ไปหน้างานหรือรีโมท: หัวหน้าทีม/ผู้ดูแล หรือช่างที่รับงานนั้น
