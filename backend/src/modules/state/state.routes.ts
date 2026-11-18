@@ -86,7 +86,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const [hist, cmts, wls, reps, { rows: phs }] = await Promise.all([
       pool.query('select ticket_id, from_status, to_status, by_user, reason, at from ticket_history where ticket_id = any($1) order by at, id', [ids]),
       // ลูกค้าเห็นเฉพาะความเห็นสาธารณะ และไม่เห็น work log (ข้อมูลภายใน)
-      pool.query(`select id, ticket_id, by_user, vis, text, at from comments where ticket_id = any($1) ${staff ? '' : "and vis = 'public'"} order by at, id`, [ids]),
+      pool.query(`select id, ticket_id, by_user, vis, text, at, to_jsonb(comments) ->> 'author' as author from comments where ticket_id = any($1) ${staff ? '' : "and vis = 'public'"} order by at, id`, [ids]),
       staff ? pool.query('select id, ticket_id, by_user, text, photo_ids, at from worklogs where ticket_id = any($1) order by at, id', [ids]) : Promise.resolve(none),
       pool.query(`select r.ticket_id, r.no, r.summary, r.parts, r.hours, r.by_user, r.at, to_jsonb(r) -> 'checklist' as checklist, to_jsonb(r) -> 'devices' as devices, to_jsonb(r) ->> 'mailed_at' as mailed_at, to_jsonb(r) ->> 'km' as km,
                          s.name as s_name, s.position as s_position, s.via as s_via, s.by_user as s_by, s.at as s_at, s.signature,
@@ -108,7 +108,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
         id: t.id, type: t.type, customer: t.customer_id, siteId: t.site_id, location: t.location ?? '', subject: t.subject, mode: t.work_mode ?? 'onsite',
         category: t.category, priority: t.priority, status: t.status, assignee: me.role === 'technician' && TT[t.id]?.includes(me.id) ? me.id : t.assignee_id, techs: TT[t.id] ?? (t.assignee_id ? [t.assignee_id] : []), version: t.version, line: t.id in LN ? LN[t.id] : null,
         plan: t.planned_on ? { date: t.planned_on.toLocaleDateString('sv-SE'), from: t.planned_from.slice(0, 5), to: t.planned_to.slice(0, 5) } : null, missionId: null, photos: P[`${t.id}:t`] ?? [],
-        history, comments: (C[t.id] ?? []).map(c => ({ by: c.by_user, vis: c.vis, text: c.text, at: c.at, photos: P[`${t.id}:c${c.id}`] ?? [] })),
+        history, comments: (C[t.id] ?? []).map(c => ({ by: c.by_user, vis: c.vis, text: c.text, at: c.at, ...(c.author ? { author: c.author } : {}), photos: P[`${t.id}:c${c.id}`] ?? [] })),
         worklogs: (W[t.id] ?? []).map(w => ({ by: w.by_user, text: w.text, at: w.at, photos: w.photo_ids })),
         report: r ? {
           no: r.no, summary: r.summary, parts: r.parts, hours: Number(r.hours), by: r.by_user, at: r.at, photos: P[`${t.id}:r`] ?? [], checklist: r.checklist ?? null, devices: r.devices ?? null, mailedAt: r.mailed_at ?? null, km: r.km == null ? null : Number(r.km),

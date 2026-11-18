@@ -181,13 +181,14 @@ async function autoClose(tid: string, reason: string) {
   return !!done;
 }
 async function analyze(caseId: string) {
-  const { rows: [c] } = await pool.query(`select lc.id, lc.subject, lc.detail, lc.category, lc.priority, lc.ticket_id, t.subject as tsubj, t.status, t.category as tcat, t.priority as tprio
+  const { rows: [c] } = await pool.query(`select lc.id, lc.subject, lc.detail, lc.category, lc.priority, lc.ticket_id, t.subject as tsubj, t.status, t.category as tcat, t.priority as tprio, lc.ai->>'botTitle' as bot_title
     from line_cases lc left join tickets t on t.id = lc.ticket_id where lc.id = $1 and (t.id is null or to_jsonb(t)->>'deleted_at' is null)`, [caseId]);
   if (!c?.detail || (c.ticket_id && ['resolved', 'closed'].includes(c.status))) return;
   const a = await aiAnalyze(await transcriptOf(c)); if (!a) return;
-  await pool.query('update line_cases set ai = $2, ai_at = now(), ai_note = $3 where id = $1', [c.id, JSON.stringify(a), a.summary || null]);
+  // เก็บ botTitle ไว้ (สรุปตอนจบบทสนทนาจากบอท .60) ไม่ให้การวิเคราะห์รอบใหม่ลบทิ้ง
+  await pool.query("update line_cases set ai = $2::jsonb || jsonb_strip_nulls(jsonb_build_object('botTitle', ai->>'botTitle')), ai_at = now(), ai_note = $3 where id = $1", [c.id, JSON.stringify(a), a.summary || null]);
   if (c.ticket_id) {
-    if (a.title && c.tsubj === c.subject && a.title !== c.subject) {   // หัวข้อยังเป็นของระบบ = ตั้งใหม่ได้
+    if (a.title && !c.bot_title && c.tsubj === c.subject && a.title !== c.subject) {   // หัวข้อยังเป็นของระบบ และบอทยังไม่ได้สรุปตอนจบบทสนทนา = ตั้งใหม่ได้
       await pool.query('update tickets set subject = $2 where id = $1 and subject = $3', [c.ticket_id, a.title, c.tsubj]);
       await pool.query('update line_cases set subject = $2 where id = $1', [c.id, a.title]);
     }
@@ -441,6 +442,29 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       return { code: out.status === 'error' ? 400 : 200, body: out };
       });
       return send(res, result.code, result.body);
+    }
+    /* บอทสรุปบทสนทนาตอนจบ (ลูกค้าเงียบไปแล้ว) → ตั้งชื่องาน = สรุปงาน · ไม่ทับชื่อที่ทีมแก้เอง · ไม่รับหัวข้อขอบคุณ/ทักทาย
+       และไม่รับเครื่องพิมพ์ถ้าในแชทไม่มีใครพูดถึง · ตั้งแล้วเอไอเบื้องหลังของ .20 จะไม่ตั้งทับ (เก็บ botTitle ใน line_cases.ai) */
+    const sj = /^\/api\/bot\/cases\/(LC-[0-9a-f]{10})\/subject$/.exec(url);
+    if (req.method === 'POST' && sj) {
+      const b = await readJson(req), subject = clip(String(b.subject ?? '').replace(/\s+/g, ' '), 120), category = AI_CATS.includes(b.category) ? b.category : null;
+      if (subject.length < 4 || SKIP_TEXT.test(subject) || /^(ขอบคุณ|สวัสดี|รับทราบ|โอเค)/.test(subject)) return send(res, 400, { error: 'invalid_subject' });
+      const { rows: [c] } = await pool.query(`select lc.id, lc.ticket_id, lc.subject, lc.category, lc.ai->>'botTitle' as bot_title, t.subject as tsubj, t.category as tcat
+        from line_cases lc left join tickets t on t.id = lc.ticket_id and to_jsonb(t)->>'deleted_at' is null where lc.id = $1`, [sj[1]]);
+      if (!c) return send(res, 404, { error: 'not_found' });
+      if (!c.ticket_id || !c.tsubj) return send(res, 200, { updated: false, reason: 'no_ticket' });
+      const PRINTER = /ปริ้น|ปริ๊น|พริ้น|พิมพ์|printer|print|สแกน|แสกน|scan|หมึก|toner|โทนเนอร์/i;
+      const said = PRINTER.test(await transcriptOf({ ticket_id: c.ticket_id, detail: null }));
+      if (!said && PRINTER.test(subject)) return send(res, 200, { updated: false, reason: 'printer_guess', ticketId: c.ticket_id });
+      const teamEdited = c.tsubj !== c.subject && c.tsubj !== c.bot_title;
+      if (!teamEdited) {
+        await pool.query('update tickets set subject = $2 where id = $1', [c.ticket_id, subject]);
+        await pool.query("update line_cases set subject = $2, ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('botTitle', $2::text) where id = $1", [c.id, subject]);
+      }
+      const cat = category === 'printer' && !said ? null : category;
+      if (cat && c.tcat === c.category && cat !== c.tcat) { await pool.query('update tickets set category = $2 where id = $1', [c.ticket_id, cat]); await pool.query('update line_cases set category = $2 where id = $1', [c.id, cat]); }
+      bumpRev();
+      return send(res, 200, { updated: !teamEdited, teamEdited, ticketId: c.ticket_id });
     }
     // ลูกค้าตอบว่ามาจากบริษัทไหน (บอทถามเมื่อได้ needCompany) → ใส่บริษัทในงาน
     const ca = /^\/api\/bot\/cases\/(LC-[0-9a-f]{10})\/company$/.exec(url);
