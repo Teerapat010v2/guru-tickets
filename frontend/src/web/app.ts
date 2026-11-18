@@ -622,14 +622,15 @@ function homeCustomer(u) {
 
 /* ---------- ประเภทงานสำหรับทีมงาน: งานบริการ · ร้องเรียน · โปรเจกต์ (ลูกค้าเห็นรายการเดียว ไม่ต้องเลือก) ---------- */
 const isMAJob = tk => /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(tk.subject) || !!tk.report?.checklist;
-const typeOf = tk => tk.type === 'complaint' ? 'complaint' : isMAJob(tk) ? 'ma' : 'service';
-/* ป้ายประเภทงานให้ทีมงานแยกออกทันที: MA (น้ำเงินเข้ม) · แจ้งเหตุ (เทา) · ร้องเรียนมีป้ายของตัวเอง */
-const typeTag = tk => tk.type === 'complaint' ? '' : isMAJob(tk) ? '<span class="tag ma" title="MA = Maintenance Agreement (สัญญาบำรุงรักษา)">MA</span>' : '<span class="tag">แจ้งเหตุ</span>';
+/* งานที่มาจาก LINE = "ทิกเก็ต" แยกจาก "แจ้งเหตุ" (งานที่ลูกค้า/ทีมเปิดเองในระบบ) ทั้งชิปหน้างาน ตัวกรอง กราฟ และรายงาน */
+const typeOf = tk => tk.type === 'complaint' ? 'complaint' : isMAJob(tk) ? 'ma' : tk.line ? 'line' : 'service';
+/* ป้ายประเภทงานให้ทีมงานแยกออกทันที: MA (น้ำเงินเข้ม) · แจ้งเหตุ (เทา) · ทิกเก็ต (จาก LINE) · ร้องเรียนมีป้ายของตัวเอง */
+const typeTag = tk => tk.type === 'complaint' ? '' : isMAJob(tk) ? '<span class="tag ma" title="MA = Maintenance Agreement (สัญญาบำรุงรักษา)">MA</span>' : tk.line ? '<span class="tag" title="งานที่มาจาก LINE">ทิกเก็ต</span>' : '<span class="tag">แจ้งเหตุ</span>';
 const ofType = (u, arr) => isStaff(u) ? arr.filter(tk => typeOf(tk) === jobType) : arr;
 function setJobType(k) { jobType = k; maView = 'co'; homeTab = null; filter = 'all'; renderAll(); }
 function typeChips(u) {
   const open = k => visibleTickets(u).filter(tk => typeOf(tk) === k && isOpen(tk)).length;
-  const items = [['service', TYPE_LABEL.service, 'f:warn', open('service')], ['ma', TYPE_LABEL.ma, 'f:ma', open('ma')], ['complaint', TYPE_LABEL.complaint, 'f:feedback', open('complaint')]];
+  const items = [['service', TYPE_LABEL.service, 'f:warn', open('service')], ['line', TYPE_LABEL.line, 'f:chat', open('line')], ['ma', TYPE_LABEL.ma, 'f:ma', open('ma')], ['complaint', TYPE_LABEL.complaint, 'f:feedback', open('complaint')]];
   return `<div class="tchips" role="tablist" aria-label="ประเภทงาน">${items.map(([k, l, icon, n]) =>
     `<button role="tab" aria-selected="${jobType === k}" class="${jobType === k ? 'on' : ''} ${k === 'complaint' && n ? 'hot' : ''}" onclick="setJobType('${k}')">${ic(icon, 18, 1.9)}${l}${n ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>`;
 }
@@ -660,7 +661,7 @@ function jobFilter(u) {
   const label = n ? names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : '') : 'ทุกงาน';
   return `<details class="jf" id="jfBox"><summary class="${n ? 'on' : ''}" title="ตัวกรองงาน">${ic('filter', 17, 2)}<span>${esc(label)}</span>${n ? `<b class="jf-n">${n}</b>` : ''}</summary>
     <div class="jf-panel"><div class="jf-head"><b>ตัวกรองงาน</b><small>เลือกได้หลายอย่าง · ไม่เลือก = ทุกงาน · ตัวเลข = จำนวนงานทั้งหมด</small></div>
-      ${grp('type', 'ประเภทงาน', [['service', TYPE_LABEL.service, cnt(x => typeOf(x) === 'service'), 'f:warn'], ['ma', TYPE_LABEL.ma, cnt(x => typeOf(x) === 'ma'), 'f:ma'], ['complaint', TYPE_LABEL.complaint, cnt(x => typeOf(x) === 'complaint'), 'f:feedback']])}
+      ${grp('type', 'ประเภทงาน', [['service', TYPE_LABEL.service, cnt(x => typeOf(x) === 'service'), 'f:warn'], ['line', TYPE_LABEL.line, cnt(x => typeOf(x) === 'line'), 'f:chat'], ['ma', TYPE_LABEL.ma, cnt(x => typeOf(x) === 'ma'), 'f:ma'], ['complaint', TYPE_LABEL.complaint, cnt(x => typeOf(x) === 'complaint'), 'f:feedback']])}
       ${grp('cat', 'หมวดงาน', Object.entries(CATEGORIES).map(([k, c]) => [k, c.label, cnt(x => catOf(x) === k), c.icon]))}
       ${grp('prio', 'ความสำคัญ', ['urgent', 'high', 'medium', 'low'].map(k => [k, PRIORITY_LABEL[k], cnt(x => x.priority === k), '']))}
       <div class="jf-foot"><button type="button" class="btn sm" onclick="jfClear()" ${n ? '' : 'disabled'}>ล้างทั้งหมด</button><span class="sp"></span><button type="button" class="btn sm primary" onclick="document.getElementById('jfBox').removeAttribute('open')">เสร็จ</button></div>
@@ -4047,8 +4048,8 @@ function purpleDash(chartsOnly = false) {
   const chg = prevDone ? Math.round((done.length - prevDone) / prevDone * 100) : null;
   const doneFoot = !span ? 'ทั้งหมดในระบบ' : chg === null ? (done.length ? 'ช่วงก่อนหน้าไม่มีงาน' : 'ยังไม่มีงานเสร็จ') : chg === 0 ? 'เท่ากับช่วงก่อนหน้า' : `${chg > 0 ? 'เพิ่มขึ้น' : 'ลดลง'} ${Math.abs(chg)}% จากช่วงก่อนหน้า`;
   const card = (cls, title, val, foot, icon) => `<div class="pd-card ${cls}"><div class="pd-ic">${ic(icon, 26, 1.8)}</div><div class="pd-t">${title}</div><div class="pd-v">${val}</div><div class="pd-f">${foot}</div></div>`;
-  // กราฟแท่ง: งานใหม่ 8 เดือนล่าสุด แยกแจ้งเหตุ / MA / ร้องเรียน
-  const TY = [['service', 'แจ้งเหตุ'], ['ma', 'MA'], ['complaint', 'ร้องเรียน']] as const;
+  // กราฟแท่ง: งานใหม่ 8 เดือนล่าสุด แยกแจ้งเหตุ / MA / ร้องเรียน / ทิกเก็ต (LINE)
+  const TY = [['service', 'แจ้งเหตุ'], ['ma', 'MA'], ['complaint', 'ร้องเรียน'], ['line', 'ทิกเก็ต']] as const;
   const months = Array.from({ length: 8 }, (_, i) => { const d = new Date(new Date().getFullYear(), new Date().getMonth() - (7 - i), 1); return { key: d.toLocaleDateString('sv').slice(0, 7), label: d.toLocaleDateString(loc(), { month: 'short' }) }; });
   const cnt = months.map(m => TY.map(([k]) => all.filter(x => typeOf(x) === k && x.history[0].at.toLocaleDateString('sv').slice(0, 7) === m.key).length));
   const raw = Math.max(1, ...cnt.flat()), step = raw <= 5 ? 1 : raw <= 10 ? 2 : raw <= 25 ? 5 : raw <= 50 ? 10 : raw <= 100 ? 20 : Math.pow(10, Math.floor(Math.log10(raw))) , top = Math.ceil(raw / step) * step;
@@ -4056,7 +4057,7 @@ function purpleDash(chartsOnly = false) {
   const Y = v => T + ph - v / top * ph;
   const bar = (x, v, k) => { if (!v) return ''; const h = v / top * ph, r = Math.min(4, h / 2), y = Y(v); return `<path d="M${x},${T + ph}V${y + r}Q${x},${y} ${x + r},${y}H${x + bw - r}Q${x + bw},${y} ${x + bw},${y + r}V${T + ph}Z" class="pd-s${k + 1}"/>`; };
   const grid = Array.from({ length: top / step + 1 }, (_, i) => i * step).map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="pd-grid"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" class="pd-ax">${v}</text>`).join('');
-  const groups = months.map((m, i) => { const x0 = L + i * gw + (gw - (3 * bw + 2 * gap)) / 2;
+  const groups = months.map((m, i) => { const x0 = L + i * gw + (gw - (TY.length * bw + (TY.length - 1) * gap)) / 2;
     return `<g>${cnt[i].map((v, k) => bar(x0 + k * (bw + gap), v, k)).join('')}<text x="${L + i * gw + gw / 2}" y="${H - 8}" text-anchor="middle" class="pd-ax">${esc(m.label)}</text>
       <rect x="${L + i * gw}" y="${T}" width="${gw}" height="${ph}" fill="transparent"><title>${esc(m.label)} · ${TY.map(([, l], k) => `${l} ${cnt[i][k]}`).join(' · ')}</title></rect></g>`; }).join('');
   const legend = TY.map(([, l], k) => `<span class="pd-lg"><i class="pd-d${k + 1}"></i>${l}</span>`).join('');
@@ -4385,7 +4386,7 @@ const csvCell = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? '"' 
 function downloadPayCsv(detail) {
   const ym = payYm || curYm(), head = detail ? ['วันที่', 'เลขงาน', 'บริษัท', 'ช่าง', 'ประเภท', 'ไปหน้างาน', 'เบี้ยเลี้ยง(บาท)', 'ระยะทาง(กม.)'] : ['ช่าง', 'จำนวนงาน', 'ไปหน้างาน(ครั้ง)', 'เบี้ยเลี้ยง(บาท)', 'OT(ครั้ง)', 'OT(บาท)', 'ระยะทาง(กม.)', 'ใบเบิกที่อนุมัติ/จ่ายแล้ว(บาท)'];
   const rows = detail
-    ? [...payRows(ym).flatMap(x => x.jobs.map(t => [new Date(t.report.at).toLocaleDateString('sv'), t.id, custName(t.customer), x.name, isMAJob(t) ? 'MA' : 'แจ้งเหตุ', t.mode === 'remote' ? 'ไม่ใช่ (รีโมท)' : 'ใช่', t.mode !== 'remote' ? (customers[t.customer]?.onsiteFee || 0) : 0, t.report.km || 0])),
+    ? [...payRows(ym).flatMap(x => x.jobs.map(t => [new Date(t.report.at).toLocaleDateString('sv'), t.id, custName(t.customer), x.name, TYPE_LABEL[typeOf(t)], t.mode === 'remote' ? 'ไม่ใช่ (รีโมท)' : 'ใช่', t.mode !== 'remote' ? (customers[t.customer]?.onsiteFee || 0) : 0, t.report.km || 0])),
       ...(otsYm === ym ? ots.filter(o => o.status === 'approved').map(o => [o.date, o.ticketId || '', o.ticketId ? custName(tickets.find(t => t.id === o.ticketId)?.customer) : '', nameOf(o.user), 'OT', '', o.amount, '']) : [])]
     : payRows(ym).map(x => [x.name, x.jobs.length, x.visits, x.fee, x.ot.n, x.ot.amt, Math.round(x.km * 10) / 10, claimSum(x.id, ['approved', 'paid'])]);
   const csv = '\uFEFF' + [head, ...rows].map(rw => rw.map(csvCell).join(',')).join('\r\n');
@@ -4530,7 +4531,7 @@ function openRptFilter(keep = false) {
     </div><div class="rfm-c">
     ${sec('บริษัทลูกค้า', `<label class="rfm-sel big${rpt.partner !== 'all' ? ' on' : ''}">${ic('building', 16, 2)}<select onchange="rfSet('partner',this.value)"><option value="all">ทุกบริษัท</option>${custs.map(x => `<option value="${x.id}" ${rpt.partner === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`)}
     ${techs.length ? sec('ช่าง', `<div class="rfm-g">${t(rpt.tech === 'all', `rfSet('tech','all')`, ic('team', 16, 2), 'ช่างทุกคน')}${techs.map(x => t(rpt.tech === x.id, `rfSet('tech','${x.id}')`, avatarHtml(x, 20), x.name)).join('')}</div>`) : ''}
-    ${sec('ประเภทงาน <small class="rfm-hint">เลือกได้หลายอย่าง · ไม่เลือก = ทุกงาน</small>', `<div class="rfm-g">${[['service', 'f:warn'], ['ma', 'f:ma'], ['complaint', 'f:feedback']].map(([k, i]) => t(f.type.includes(k), `rfJob('type','${k}')`, ic(i, 16, 2), TYPE_LABEL[k], `${cnt(x => typeOf(x) === k)}`)).join('')}</div>`)}
+    ${sec('ประเภทงาน <small class="rfm-hint">เลือกได้หลายอย่าง · ไม่เลือก = ทุกงาน</small>', `<div class="rfm-g">${[['service', 'f:warn'], ['line', 'f:chat'], ['ma', 'f:ma'], ['complaint', 'f:feedback']].map(([k, i]) => t(f.type.includes(k), `rfJob('type','${k}')`, ic(i, 16, 2), TYPE_LABEL[k], `${cnt(x => typeOf(x) === k)}`)).join('')}</div>`)}
     ${sec('ความสำคัญ', `<div class="rfm-g">${['urgent', 'high', 'medium', 'low'].map(k => t(f.prio.includes(k), `rfJob('prio','${k}')`, `<i class="rfm-dot prio-${k}"></i>`, PRIORITY_LABEL[k], `${cnt(x => x.priority === k)}`)).join('')}</div>`)}
     </div></div><div class="row end rfm-foot"><button class="btn" onclick="rfReset()">ล้างทั้งหมด</button><button class="btn primary" onclick="closeModal()">ดูผล</button></div>`);
   $('modalCard').classList.add('rfm'); if (sc) $('modalCard').scrollTop = sc;
@@ -5371,8 +5372,9 @@ function partnerSheet(id) {
   const md = maDue.find(x => x.customerId === id), thisMonth = new Date().toLocaleDateString('sv').slice(0, 7);
   const maBadge = md ? (md.next.slice(0, 7) === thisMonth ? `<div class="card"><b><span class="mdot" aria-hidden="true"></span>เดือนนี้ยังไม่ได้ไป</b><small>ต้องไปวันที่ ${fmtD(new Date(md.next + 'T00:00'))}</small></div>` : `<div class="card"><b>เดือนนี้ไปแล้ว</b><small>ครั้งถัดไป ${fmtD(new Date(md.next + 'T00:00'))}</small></div>`) : '';
   // ประวัติงาน: แยก งาน MA กับ แจ้งเหตุ เป็นแท็บย่อย (งานค้างอยู่ด้านบนของแต่ละกลุ่ม)
-  const histMA = tks.filter(isMAJob), histSvc = tks.filter(t => !isMAJob(t)), histTabNow = histTab === 'svc' ? 'svc' : 'ma';
-  const histBody = `<div class="tbar tk-tabs">${textTabs([['ma', MA_NAME(), histMA.length], ['svc', 'แจ้งเหตุ', histSvc.length]], histTabNow, 'setHistTab')}</div>${(histTabNow === 'svc' ? histSvc : histMA).length ? list(histTabNow === 'svc' ? histSvc : histMA) : empty(histTabNow === 'svc' ? 'ยังไม่มีงานแจ้งเหตุ' : 'ยังไม่มีงาน MA', 'list')}`;
+  const histMA = tks.filter(isMAJob), histSvc = tks.filter(t => !isMAJob(t) && !t.line), histLine = tks.filter(t => !isMAJob(t) && t.line);
+  const histTabNow = ['svc', 'line'].includes(histTab) ? histTab : 'ma', histNow = histTabNow === 'svc' ? histSvc : histTabNow === 'line' ? histLine : histMA;
+  const histBody = `<div class="tbar tk-tabs">${textTabs([['ma', MA_NAME(), histMA.length], ['svc', 'แจ้งเหตุ', histSvc.length], ['line', 'ทิกเก็ต', histLine.length]], histTabNow, 'setHistTab')}</div>${histNow.length ? list(histNow) : empty(histTabNow === 'svc' ? 'ยังไม่มีงานแจ้งเหตุ' : histTabNow === 'line' ? 'ยังไม่มีทิกเก็ต' : 'ยังไม่มีงาน MA', 'list')}`;
   const info = `<div class="card">
       <div class="badges"><span class="tag">${CONTRACT_LABEL[c.contract] || '-'}</span><span class="sp"></span>${manage ? `<button class="btn sm" onclick="openPartnerForm('${id}')">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm ghost-red" onclick="openCompanyDelete('${id}')">${ic('trash', 15, 2)}ลบ</button>` : ''}</div>
       <h3 class="tk-title">${esc(c.name)}</h3>
