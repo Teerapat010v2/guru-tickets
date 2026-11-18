@@ -29,6 +29,8 @@ export async function trashRoutes(req: http.IncomingMessage, res: http.ServerRes
   const { rows: [x] } = await pool.query(kind === 'customers' ? 'select id, name as label, deleted_at from customers where id = $1' : 'select id, subject as label, deleted_at from tickets where id = $1', [id]);
   if (!x) return send(res, 404, { error: 'not_found' });
   const label = `${kind === 'customers' ? 'บริษัท' : 'งาน'} ${x.label}`;
+  // บริษัทพักของงาน LINE เป็นของระบบ ลบแล้วงานจาก LINE ที่ยังไม่รู้บริษัทเปิดไม่ได้ (เกิดจริง 16–18/11)
+  if (kind === 'customers' && id === 'C-LINE-UNKNOWN' && act !== 'restore') return send(res, 409, { error: 'system_customer' });
   if (act === 'trash') {
     if (x.deleted_at) return send(res, 409, { error: 'already_trashed' });
     await inTx(async c => {

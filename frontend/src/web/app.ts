@@ -592,7 +592,7 @@ function ticketCard(tk, opts: any = {}) {
     <div class="tc-h">${ticketIcon(tk)}<div class="tc-t"><b>${esc(tk.subject)}</b><small>${tk.id} · <span class="tc-when" title="แจ้งเมื่อ">${ic('clock', 12, 2)}${fmtW(openedAt(tk))}</span> · ${esc(custName(tk.customer))}</small></div>
       ${['urgent', 'high'].includes(tk.priority) ? `<span class="prio prio-${tk.priority}">${PRIORITY_LABEL[tk.priority]}</span>` : ''}</div>
     <div class="tc-f">${complaintTag(tk)}<span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>
-      ${tk.line && !tk.assignee && !isOpen(tk) ? '' : isManager(u) || tk.line ? `<span class="tag ${tk.assignee ? '' : 'warn'}">${ic('user', 13, 2)}${tk.assignee ? esc(shortOf(tk.assignee)) : tk.line ? 'ยังไม่มีคนรับ' : 'ยังไม่มอบหมาย'}</span>` : `<span class="tag">${esc(siteOf(tk)?.name || '-')}</span>`}
+      ${tk.line && !tk.assignee && !isOpen(tk) ? '' : isManager(u) || tk.line ? `<span class="tag ${tk.assignee ? '' : 'warn'}">${ic('user', 13, 2)}${tk.assignee ? esc(shortOf(tk.assignee)) : tk.line ? 'ยังไม่มีคนรับ' : 'รอมอบหมาย'}</span>` : `<span class="tag">${esc(siteOf(tk)?.name || '-')}</span>`}
       ${jobFee(tk) ? `<span class="tag fee">฿ ${num(jobFee(tk))}</span>` : ''}${tk.plan ? `<span class="tag">${ic('clock', 13, 2)}${tk.plan.date.slice(5)} ${tk.plan.from}–${tk.plan.to}</span>` : ''}${sourceTag(tk) || (tk.mode === 'remote' ? `<span class="tag">${ic('globe', 13, 2)}รีโมท</span>` : '')}
       ${tk.rating ? starsHtml(tk.rating.score, 12) : ''}<span class="sp"></span>${qbtn}</div>
   </div>`;
@@ -642,7 +642,7 @@ const jfEmpty = (): JobF => ({ type: [], cat: [], prio: [] });
 function jobF(): JobF {
   if (!jf || jfUid !== currentUser?.id) {
     const v = store.get(jfKey(), null), arr = x => Array.isArray(x) ? x.map(String) : [];
-    jf = { type: arr(v?.type), cat: arr(v?.cat), prio: arr(v?.prio) }; jfUid = currentUser?.id;
+    jf = { type: arr(v?.type), cat: [], prio: arr(v?.prio) };   // หมวดงานเอาออกจากตัวกรองแล้ว (ค่าที่เคยเลือกไว้ไม่ใช้) jfUid = currentUser?.id;
   }
   return jf;
 }
@@ -1861,7 +1861,9 @@ const thDate = d => new Date(d + 'T00:00').toLocaleDateString(loc(), { day: 'num
 /* ปฏิทินรายเดือน: ตารางเดือน (จุดบอกวันที่มีนัด) + รายการนัดของวันที่เลือกอยู่ใต้ตาราง */
 let calMonth = null, calSel = null;   // calMonth = วันที่ 1 ของเดือนที่แสดง · calSel = 'YYYY-MM-DD'
 const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-const calRow = t => `<button class="trow k-${calKind(t)}" onclick="closeModal();openTicket('${t.id}')"><div class="tr-m"><b>${t.plan.from === t.plan.to ? t.plan.from : t.plan.from + '–' + t.plan.to} · ${esc(t.subject)}</b><small>${isMAJob(t) ? 'MA' : 'แจ้งเหตุ'} · ${esc(custName(t.customer))} · ${esc(siteLabel(t))}${isManager(currentUser) ? ' · ' + esc(t.assignee ? shortOf(t.assignee) : 'ยังไม่มอบหมาย') : ''}</small></div><span class="ck ck-${calKind(t)}">${CAL_KIND_LABEL[calKind(t)]}</span>${ic('right', 16, 2)}</button>`;
+/* หัวข้อในปฏิทิน: งาน MA ตัดคำนำ "IT Maintenance Service ·" ที่เหมือนกันทุกงานออก ให้เห็นชื่อบริษัททันที (บรรทัดล่างไม่ซ้ำชื่อบริษัท) */
+const calTitle = t => (isMAJob(t) ? t.subject.replace(/^(?:ตรวจเช็ก MA|IT Maintenance Service)\s*·?\s*/, '') || t.subject : t.subject);
+const calRow = t => `<button class="trow k-${calKind(t)}" onclick="closeModal();openTicket('${t.id}')"><div class="tr-m"><b>${t.plan.from === t.plan.to ? t.plan.from : t.plan.from + '–' + t.plan.to} · ${esc(calTitle(t))}</b><small>${isMAJob(t) ? 'MA' : 'แจ้งเหตุ'}${calTitle(t).includes(custName(t.customer)) ? '' : ' · ' + esc(custName(t.customer))}${calTitle(t).includes(siteLabel(t)) ? '' : ' · ' + esc(siteLabel(t))}${isManager(currentUser) ? ' · ' + esc(t.assignee ? shortOf(t.assignee) : 'ยังไม่มอบหมาย') : ''}</small></div><span class="ck ck-${calKind(t)}">${CAL_KIND_LABEL[calKind(t)]}</span>${ic('right', 16, 2)}</button>`;
 /* นัดส่วนตัวของทีมงาน (ช่าง/หัวหน้า/ผู้ดูแล): เลือกวันในปฏิทินก่อน แล้วค่อยใส่รายละเอียด + เตือนความจำ
    shortcut: เก็บในเบราว์เซอร์เครื่องนี้ (เหมือนโน้ตส่วนตัว) และเตือนได้เฉพาะตอนเปิดหน้าเว็บค้างไว้ — เพิ่มลงปฏิทินในเครื่อง (.ics) เพื่อให้มือถือเตือนแม้ปิดเว็บ; ย้ายไปเก็บที่ server + Web Push เมื่อมีโดเมน HTTPS */
 const evKey = () => `gitsd-events-${currentUser.id}`, firedKey = () => `gitsd-events-fired-${currentUser.id}`;
@@ -2052,6 +2054,17 @@ const lineTickets = () => tickets.filter(t => t.line);
 const lineBadge = () => lineCases.length + lineTickets().filter(t => t.status === 'new').length;
 const setLineView = k => { lineView = k; lineSumCo = ''; renderAll(); };
 const setLineFilter = k => { lineFilter = k; renderAll(); };
+/* เลือกวันที่จะดู (หน้าทิกเก็ต · งานทั้งหมด): งานที่ลูกค้าแจ้ง / นัด / เสร็จ ในวันนั้น · ว่าง = ทุกวัน */
+let lineDay = '';
+const lineOnDay = t => [openedAt(t).toLocaleDateString('sv'), t.plan?.date, isNaN(tkDoneT(t)) ? '' : new Date(tkDoneT(t)).toLocaleDateString('sv')].includes(lineDay);
+function setLineDay(v) { lineDay = v || ''; renderAll(); }
+function lineDayStep(n) { const b = lineDay ? new Date(lineDay + 'T00:00') : new Date(); b.setDate(b.getDate() + n); setLineDay(b.toLocaleDateString('sv')); }
+const lineDayCtl = () => { const today = new Date().toLocaleDateString('sv');
+  const lbl = !lineDay ? 'ทุกวัน' : lineDay === today ? 'วันนี้' : new Date(lineDay + 'T00:00').toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
+  return `<span class="ldp${lineDay ? ' on' : ''}"><button type="button" class="ldp-s" onclick="lineDayStep(-1)" aria-label="วันก่อนหน้า" title="วันก่อนหน้า">${ic('back', 15, 2)}</button>
+    <label class="ldp-d" title="เลือกวัน">${ic('calendar', 15, 2)}<span>${esc(lbl)}</span><input type="date" value="${lineDay}" aria-label="เลือกวัน" onchange="setLineDay(this.value)" onclick="try{this.showPicker()}catch{}"></label>
+    <button type="button" class="ldp-s" onclick="lineDayStep(1)" aria-label="วันถัดไป" title="วันถัดไป">${ic('right', 15, 2)}</button>
+    ${lineDay ? `<button type="button" class="ldp-x" onclick="setLineDay('')">ทุกวัน</button>` : `<button type="button" class="ldp-x" onclick="setLineDay('${today}')">วันนี้</button>`}</span>`; };
 const lineJobs = (cid, ym) => lineTickets().filter(t => t.customer === cid && t.report && ymOf(t.report.at) === ym).sort((a, b) => +new Date(a.report.at) - +new Date(b.report.at));
 /* แถบมุมมอง: ชิปแบบเดียวกับประเภทงานหน้าหลัก (แจ้งเหตุ / MA / ร้องเรียน) */
 const lineChips = (items, cur) => `<div class="tchips lt-views" role="tablist" aria-label="มุมมองทิกเก็ต">${items.map(([k, l, icon, n]) =>
@@ -2074,9 +2087,10 @@ function renderLine() {
   /* ดูง่าย: ตัวกรองเป็นปุ่มตัวเลขแถวเดียว · รายการเป็นแถว เรียงงานใหม่ที่ยังไม่มีคนรับขึ้นก่อน */
   const fNew = t => t.status === 'new', fDoing = t => isOpen(t) && t.status !== 'new', fDone = t => !isOpen(t);
   const F = { all: () => true, new: fNew, doing: fDoing, done: fDone }, fk = F[lineFilter] ? lineFilter : 'all';
-  const all = lt.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
+  const ld = lineDay ? lt.filter(lineOnDay) : lt;
+  const all = ld.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
   /* หน้าตาเดียวกับหน้าหลัก: แท็บสถานะแบบตัวอักษร+ตัวเลข · รายการคอลัมน์เดียว · แผงสรุปเดือนนี้ด้านขวา */
-  const seg = `<div class="tbar">${textTabs([['new', 'ใหม่', lt.filter(fNew).length], ['doing', 'กำลังทำ', lt.filter(fDoing).length], ['done', 'เสร็จแล้ว', lt.filter(fDone).length], ['all', 'ทั้งหมด', lt.length]], fk, 'setLineFilter')}</div>`;
+  const seg = `<div class="tbar">${textTabs([['new', 'ใหม่', ld.filter(fNew).length], ['doing', 'กำลังทำ', ld.filter(fDoing).length], ['done', 'เสร็จแล้ว', ld.filter(fDone).length], ['all', 'ทั้งหมด', ld.length]], fk, 'setLineFilter')}<span class="sp"></span>${lineDayCtl()}</div>`;
   const body = lineView === 'all' ? `<div class="hm-main">${seg}${all.length ? list(all.slice(0, 80), { quick: true, lineClaim: true }) + `${all.length > 80 ? '<p class="hint">แสดง 80 งานล่าสุด · ดูย้อนหลังที่ "สรุปรายเดือน"</p>' : ''}` : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check')}</div>${lineSide(lt)}`
     : lineView === 'new' ? (lineCases.length ? lcCardsHtml() : empty('ไม่มีเรื่องรอยืนยัน — เมื่อบอทส่งเรื่องจากลูกค้าใหม่ จะขึ้นที่นี่', 'check'))
     : lineView === 'active' ? (act.length ? list(act.slice().sort((a, b) => Number(b.status === 'new') - Number(a.status === 'new') || byPriority(a, b)), { quick: true }) : empty('ไม่มีงานค้างจาก LINE', 'check'))
@@ -2219,11 +2233,11 @@ function lineSumHtml() {
 }
 
 function renderLineTech() {
-  const u = currentUser, lt = lineTickets(), mineF = t => techsOf(t).includes(u.id);
+  const u = currentUser, lt = lineDay ? lineTickets().filter(lineOnDay) : lineTickets(), mineF = t => techsOf(t).includes(u.id);
   const fNew = t => t.status === 'new', fDoing = t => isOpen(t) && t.status !== 'new', fDone = t => !isOpen(t);
   const F = { new: fNew, doing: fDoing, mine: t => mineF(t) && isOpen(t), all: () => true }, fk = F[lineFilter] ? lineFilter : 'new';
   const all = lt.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
-  const seg = `<div class="tbar">${textTabs([['new', 'ใหม่', lt.filter(fNew).length], ['doing', 'กำลังทำ', lt.filter(fDoing).length], ['mine', 'งานของฉัน', lt.filter(F.mine).length], ['all', 'ทั้งหมด', lt.length]], fk, 'setLineFilter')}</div>`;
+  const seg = `<div class="tbar">${textTabs([['new', 'ใหม่', lt.filter(fNew).length], ['doing', 'กำลังทำ', lt.filter(fDoing).length], ['mine', 'งานของฉัน', lt.filter(F.mine).length], ['all', 'ทั้งหมด', lt.length]], fk, 'setLineFilter')}<span class="sp"></span>${lineDayCtl()}</div>`;
   const views = lineChips([['all', 'งานทั้งหมด', 'list', 0], ['sum', 'สรุปรายเดือน', 'chart', 0]], lineView === 'sum' ? 'sum' : 'all');
   if (lineView === 'sum') return pageHead('ทิกเก็ต', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้') + views + lineSumHtml();
   return pageHead('ทิกเก็ต', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้') + views
@@ -4500,21 +4514,23 @@ function openRptFilter(keep = false) {
   const techs = canSeeAudit(u) ? staffTechs(u) : [];
   const vis = visibleTickets(u).filter(x => rpt.partner === 'all' || x.customer === rpt.partner), cnt = pred => vis.filter(pred).length;
   const t = (on, fn, icon, label, sub = '') => `<button type="button" class="rfm-t${on ? ' on' : ''}" onclick="${fn}" title="${esc(label)}">${icon}<b>${esc(label)}</b>${sub !== '' ? `<small>${sub}</small>` : ''}</button>`;
+  const c = (on, fn, label) => `<button type="button" class="rfm-t sm${on ? ' on' : ''}" onclick="${fn}"><b>${esc(label)}</b></button>`;
   const sec = (title, body) => `<section class="rfm-s"><h4>${title}</h4>${body}</section>`;
   const dayV = d => d.toLocaleDateString('sv'), dOf = n => new Date(now.getFullYear(), now.getMonth(), now.getDate() - n);
   const quick = [[`d:${dayV(dOf(0))}`, 'วันนี้'], [`d:${dayV(dOf(1))}`, 'เมื่อวาน'], ['7', '7 วัน'], ['28', '28 วัน'], ['90', '90 วัน'], ['365', '1 ปี'], ['all', 'ทั้งหมด']];
   const months = Array.from({ length: 12 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - i, 1)), years = [0, 1, 2].map(i => now.getFullYear() - i);
-  const day = per.startsWith('d:') ? per.slice(2) : '';
+  const mLbl = d => d.toLocaleDateString(loc(), { month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: '2-digit' } : {}) });
+  const day = per.startsWith('d:') ? per.slice(2) : '', dayLbl = day ? new Date(day + 'T00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: '2-digit' }) : 'เลือกวัน…';
   const custs = Object.values(customers).sort((a: any, b: any) => a.name.localeCompare(b.name, 'th')) as any[];
   openModal(`<div class="mh"><h3>ตัวกรอง</h3>${xbtn()}</div><div class="rfm-cols"><div class="rfm-c">
-    ${sec('ช่วงเวลา', `<div class="rfm-g">${quick.map(([v, l]) => t(per === v, `rfSet('period','${v}')`, ic('clock', 16, 2), l)).join('')}</div>
-      <div class="rfm-row"><label class="rfm-sel${/^m:/.test(per) ? ' on' : ''}">${ic('calendar', 16, 2)}<select onchange="rfSet('period',this.value)"><option value="">รายเดือน…</option>${months.map(d => { const v = 'm:' + dayV(d).slice(0, 7); return `<option value="${v}" ${per === v ? 'selected' : ''}>${d.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</option>`; }).join('')}</select></label>
-      <label class="rfm-sel${/^y:/.test(per) ? ' on' : ''}">${ic('calendar', 16, 2)}<select onchange="rfSet('period',this.value)"><option value="">รายปี…</option>${years.map(y => `<option value="y:${y}" ${per === 'y:' + y ? 'selected' : ''}>${new Date(y, 0, 1).toLocaleDateString(loc(), { year: 'numeric' })}</option>`).join('')}</select></label>
-      <label class="rfm-sel${day ? ' on' : ''}">${ic('calendar', 16, 2)}<input type="date" value="${day}" aria-label="เลือกวัน" onchange="this.value && rfSet('period','d:'+this.value)" onclick="try{this.showPicker()}catch{}">${day ? '' : '<span class="rfm-ph">เลือกวัน…</span>'}</label></div>`)}
-    ${sec('บริษัทลูกค้า', `<label class="rfm-sel big${rpt.partner !== 'all' ? ' on' : ''}">${ic('building', 16, 2)}<select onchange="rfSet('partner',this.value)"><option value="all">ทุกบริษัท</option>${custs.map(c => `<option value="${c.id}" ${rpt.partner === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`)}
-    ${techs.length ? sec('ช่าง', `<div class="rfm-g">${t(rpt.tech === 'all', `rfSet('tech','all')`, ic('team', 16, 2), 'ช่างทุกคน')}${techs.map(x => t(rpt.tech === x.id, `rfSet('tech','${x.id}')`, avatarHtml(x, 20), x.name)).join('')}</div>`) : ''}</div><div class="rfm-c">
+    ${sec('ช่วงเวลา', `<div class="rfm-g">${quick.map(([v, l]) => t(per === v, `rfSet('period','${v}')`, ic('clock', 16, 2), l)).join('')}
+      <label class="rfm-t rfm-day${day && !quick.some(q => q[0] === per) ? ' on' : ''}">${ic('calendar', 16, 2)}<b>${esc(dayLbl)}</b><input type="date" value="${day}" aria-label="เลือกวัน" onchange="this.value && rfSet('period','d:'+this.value)" onclick="try{this.showPicker()}catch{}"></label></div>`)}
+    ${sec('รายเดือน', `<div class="rfm-g">${months.map(d => { const v = 'm:' + dayV(d).slice(0, 7); return c(per === v, `rfSet('period','${v}')`, mLbl(d)); }).join('')}</div>`)}
+    ${sec('รายปี', `<div class="rfm-g">${years.map(y => c(per === 'y:' + y, `rfSet('period','y:${y}')`, new Date(y, 0, 1).toLocaleDateString(loc(), { year: 'numeric' }).replace(/^พ\.ศ\.\s*/, ''))).join('')}</div>`)}
+    </div><div class="rfm-c">
+    ${sec('บริษัทลูกค้า', `<label class="rfm-sel big${rpt.partner !== 'all' ? ' on' : ''}">${ic('building', 16, 2)}<select onchange="rfSet('partner',this.value)"><option value="all">ทุกบริษัท</option>${custs.map(x => `<option value="${x.id}" ${rpt.partner === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`)}
+    ${techs.length ? sec('ช่าง', `<div class="rfm-g">${t(rpt.tech === 'all', `rfSet('tech','all')`, ic('team', 16, 2), 'ช่างทุกคน')}${techs.map(x => t(rpt.tech === x.id, `rfSet('tech','${x.id}')`, avatarHtml(x, 20), x.name)).join('')}</div>`) : ''}
     ${sec('ประเภทงาน <small class="rfm-hint">เลือกได้หลายอย่าง · ไม่เลือก = ทุกงาน</small>', `<div class="rfm-g">${[['service', 'f:warn'], ['ma', 'f:ma'], ['complaint', 'f:feedback']].map(([k, i]) => t(f.type.includes(k), `rfJob('type','${k}')`, ic(i, 16, 2), TYPE_LABEL[k], `${cnt(x => typeOf(x) === k)}`)).join('')}</div>`)}
-    ${sec('หมวดงาน', `<div class="rfm-g">${Object.entries(CATEGORIES).map(([k, c]) => t(f.cat.includes(k), `rfJob('cat','${k}')`, ic(c.icon, 16, 2), c.label, `${cnt(x => catOf(x) === k)}`)).join('')}</div>`)}
     ${sec('ความสำคัญ', `<div class="rfm-g">${['urgent', 'high', 'medium', 'low'].map(k => t(f.prio.includes(k), `rfJob('prio','${k}')`, `<i class="rfm-dot prio-${k}"></i>`, PRIORITY_LABEL[k], `${cnt(x => x.priority === k)}`)).join('')}</div>`)}
     </div></div><div class="row end rfm-foot"><button class="btn" onclick="rfReset()">ล้างทั้งหมด</button><button class="btn primary" onclick="closeModal()">ดูผล</button></div>`);
   $('modalCard').classList.add('rfm'); if (sc) $('modalCard').scrollTop = sc;
@@ -4646,15 +4662,15 @@ function simpleOverview(u) {
   const tiles = `<div class="hk-grid so-tiles">
     ${dayAll ? tile(dayKey === today ? 'งานวันนี้' : 'งานวันที่เลือก', dayAll.length, `เสร็จ ${dayAll.filter(x => !isOpen(x)).length} · ค้าง ${dayAll.filter(isOpen).length}`, 'info', "setRptView('tickets')")
       : tile('งานวันนี้', todayJobs.length, 'นัดวันนี้ ยังไม่เสร็จ', 'info', "setRptView('tickets')")}
-    ${tile('งานค้าง', open.length, (free.length ? `ยังไม่มีผู้รับ ${free.length}` : 'มีผู้รับครบ') + (cal ? ' · ' + per : ' · ทั้งหมดตอนนี้'), free.length ? 'warn' : 'info', "setRptView('tickets')")}
+    ${tile('งานค้าง', open.length, (free.length ? `รอมอบหมาย ${free.length}` : 'มอบหมายครบแล้ว') + (cal ? ' · ' + per : ' · นับทุกงานที่ยังค้าง'), free.length ? 'warn' : 'info', "setRptView('tickets')")}
     ${tile('เกินนัด', overdue.length, overdue.length ? 'ต้องรีบตาม' : 'ไม่มี', overdue.length ? 'bad' : 'good', "setRptView('tickets')")}
     ${tile('เสร็จแล้ว', doneN, noRep ? `มีใบรายงาน ${doneN - noRep} · ปิดไม่มีใบรายงาน ${noRep}` : per, 'good', "setRptView('done')")}</div>`;
   const sum = (title, s) => `${title}<small class="so-sum">${s}</small>`;
-  const tkRow = (k, why) => `<div class="rrow"><div class="rr-main" role="button" tabindex="0" onclick="openTicket('${k.id}')"><div class="rr-top"><span class="mono">${k.id}</span><span>${esc(why)}</span></div><b>${esc(k.subject)}</b><small>${esc(custName(k.customer))} · ${esc(techsOf(k).map(shortOf).join(', ') || 'รอมอบหมาย')}</small></div></div>`;
+  const tkRow = (k, why) => `<div class="rrow"><div class="rr-main" role="button" tabindex="0" onclick="openTicket('${k.id}')"><div class="rr-top"><span class="mono">${k.id}</span><span>${esc(why)}</span></div><b>${esc(k.subject)}</b><small>${esc(custName(k.customer))}${techsOf(k).length ? ' · ' + esc(techsOf(k).map(shortOf).join(', ')) : ''}</small></div></div>`;
   const more = (n, fn, label = 'ดูทั้งหมด') => n ? `<p class="so-more"><a class="lnk" onclick="${fn}">${label}${n > 0 ? ` (${n})` : ''}</a></p>` : '';
   // 1) ต้องดูแลตอนนี้
-  const att: any[] = []; [...overdue.map(x => [x, 'เกินนัด ' + fmtD(new Date(x.plan.date + 'T00:00'))]), ...free.map(x => [x, 'ยังไม่มีผู้รับ'])].forEach(e => { if (!att.some(y => y[0] === e[0])) att.push(e); });
-  const s1 = fold('so-att', sum('ต้องดูแลตอนนี้', att.length ? `เกินนัด ${overdue.length} · ไม่มีผู้รับ ${free.length}` : 'ไม่มีงานที่ต้องเร่ง'),
+  const att: any[] = []; [...overdue.map(x => [x, 'เกินนัด ' + fmtD(new Date(x.plan.date + 'T00:00'))]), ...free.map(x => [x, 'รอมอบหมาย'])].forEach(e => { if (!att.some(y => y[0] === e[0])) att.push(e); });
+  const s1 = fold('so-att', sum('ต้องดูแลตอนนี้', att.length ? `เกินนัด ${overdue.length} · รอมอบหมาย ${free.length}` : 'ไม่มีงานที่ต้องเร่ง'),
     att.length ? `<div class="card">${att.slice(0, 10).map(([k, why]) => tkRow(k, why)).join('')}</div>${more(att.length > 10 ? att.length : 0, "goTab('tickets')")}` : '<p class="hint">ทุกอย่างอยู่ในเกณฑ์</p>',
     { count: att.length || null, hot: att.length > 0, start: att.length ? '' : 'closed' });
   // 2) ช่างแต่ละคน
@@ -4820,7 +4836,7 @@ function ticketView(u) {
   const oldest = [...open].sort((a, b) => a.history[0].at - b.history[0].at).slice(0, 8), low = finished.filter(x => x.rating && x.rating.score <= 2).slice(0, 5);
   const li = (k, why) => `<div class="rrow"><div class="rr-main" role="button" tabindex="0" onclick="openTicket('${k.id}')"><div class="rr-top"><span class="mono">${k.id}</span><span>${esc(why)}</span></div><b>${esc(k.subject)}</b><small>${esc(custName(k.customer))} · ${esc(techsOf(k).map(nameOf).join(', ') || 'รอมอบหมาย')}</small></div></div>`;
   const noOwn = open.filter(x => !techsOf(x).length).length, late = open.filter(x => x.plan && x.plan.date < today).length;
-  return `<div class="xkpis">${kp(period.length, 'งานในช่วงนี้')}${kp(open.length, 'ยังไม่เสร็จ')}${kp(noOwn, 'ยังไม่มีผู้รับ', noOwn > 0)}${kp(late, 'เกินกำหนด', late > 0)}${kp(fresh.length, 'เปิดใหม่ในช่วงนี้')}${kp(finished.length, 'เสร็จในช่วงนี้')}</div>
+  return `<div class="xkpis">${kp(period.length, 'งานในช่วงนี้')}${kp(open.length, 'ยังไม่เสร็จ')}${kp(noOwn, 'รอมอบหมาย', noOwn > 0)}${kp(late, 'เกินกำหนด', late > 0)}${kp(fresh.length, 'เปิดใหม่ในช่วงนี้')}${kp(finished.length, 'เสร็จในช่วงนี้')}</div>
   ${tkDayList(all)}
   <h3 style="margin:14px 0 6px">สถานะของงานในช่วงนี้</h3>${barList(Object.keys(STATUS_LABEL).map(k => [STATUS_LABEL[k], st[k] || 0] as [string, number]))}
   <div class="ovr-2"><div><h3 style="margin:6px 0">งานที่ค้างแยกตามความเร่งด่วน</h3>${barList(Object.keys(PRIORITY_LABEL).map(k => [PRIORITY_LABEL[k], pr[k] || 0] as [string, number]))}</div>
@@ -5740,6 +5756,7 @@ loadState().catch(() => {}).finally(() => {
    กล่องหลักก่อน (หน้าต่าง · แผ่นรายละเอียด · หน้า) แล้วค่อยกล่องย่อย · ตัวชี้ที่จะไปซ้อนกับอันที่วางแล้วจะไม่แสดง · หารด้วย zoom ของจอคอม */
 (() => {
   const SEL = '.modal-card,.sheet-body,.scroll,.ag-scroll,.tech-opts,.opts.compact,.paylist-box,.ar-list,.rd-list,.nv-sc,.combo-list,.dm-msgs,.dm-full>.dm-list,.thread,.doc-scroll,.jf-panel';
+  const HSEL = '.ttabs,.tchips,.lt-views,.hk-pipe,.ht-row,.rpt-nav,.phead .tiles,.hd-tiles .tiles,.ys-tabs';
   const map = new Map<HTMLElement, [HTMLElement, HTMLElement]>();
   const mk = cls => { const b = document.createElement('i'); b.className = 'sh-ind ' + cls; b.setAttribute('aria-hidden', 'true'); document.body.appendChild(b); return b; };
   let raf = 0;
@@ -5769,6 +5786,12 @@ loadState().catch(() => {}).finally(() => {
       const x = r.right - 12;
       put(u, el.scrollTop > 4, x, Math.max(r.top, 0) + 6);
       put(d, rest > Math.max(4, pad - 8), x, bottom - 12);
+    }
+    /* แถบเลื่อนแนวนอน (แท็บ · ปุ่มชิป): ด้านที่ยังมีปุ่มต่อ = ขอบจาง บอกว่าปัดได้ */
+    for (const el of document.querySelectorAll<HTMLElement>(HSEL)) {
+      const more = el.scrollWidth > el.clientWidth + 2, l = more && el.scrollLeft > 2, r = more && el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      const v = l && r ? 'lr' : l ? 'l' : r ? 'r' : '';
+      if ((el.dataset.ovx || '') !== v) { if (v) el.dataset.ovx = v; else delete el.dataset.ovx; }
     }
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(upd); };
