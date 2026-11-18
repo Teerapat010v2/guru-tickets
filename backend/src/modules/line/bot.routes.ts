@@ -147,6 +147,11 @@ ${transcript.slice(-3500)}`;
     const j = JSON.parse(String((await r.json()).response ?? '{}'));
     const t = clip(String(j.title ?? '').replace(/^["'“”‘’]+|["'“”‘’.]+$/g, ''), 80);
     const smallTalk = SKIP_TEXT.test(t) || /^(ขอบคุณ|สวัสดี|รับทราบ|โอเค)/.test(t);   // หัวข้อแบบ "ขอบคุณ" ไม่ใช่สรุปงาน ไม่ใช้
+    /* เอไอชอบเดา "เครื่องพิมพ์" จาก "[ส่งรูปภาพ]" (งาน 17/11) — ถ้าในแชทไม่มีใครพูดถึงเครื่องพิมพ์เลย ไม่เชื่อหัวข้อ/สรุป/อุปกรณ์/หมวดที่เดามา */
+    const PRINTER = /ปริ้น|ปริ๊น|พริ้น|พิมพ์|printer|print|สแกน|แสกน|scan|หมึก|toner|โทนเนอร์/i;
+    const guessed = !PRINTER.test(transcript) && (j.category === 'printer' || PRINTER.test(`${t} ${j.summary ?? ''} ${j.device ?? ''}`));
+    if (guessed) return { title: null, summary: '', device: '', category: null, priority: null, mode: ['remote', 'onsite'].includes(j.mode) ? j.mode : null, next: '',
+      state: j.state === 'resolved' ? 'resolved' : 'open', reason: clip(j.reason, 200) };
     return { title: t.length >= 4 && !smallTalk ? t : null, summary: clip(j.summary, 400), device: clip(j.device, 120), category: AI_CATS.includes(j.category) ? j.category : null,
       priority: AI_PRIOS.includes(j.priority) ? j.priority : null, mode: ['remote', 'onsite'].includes(j.mode) ? j.mode : null, next: clip(j.next, 300),
       state: j.state === 'resolved' ? 'resolved' : 'open', reason: clip(j.reason, 200) };
