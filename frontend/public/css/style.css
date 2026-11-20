@@ -4646,3 +4646,19 @@ html:root body .me-money .fold:last-child{border-bottom:0}
 html:root body .me-money .fold-h{padding:0;min-height:0}
 html:root body .me-money .fold-btn{padding:12px 0;min-height:0;font-size:.875rem}
 html:root body .me-money .fold.open .fold-b{padding-bottom:10px}
+/* หน้า ฉัน (ใหม่): ป้ายตัวเลขบนปุ่ม สีคงที่อ่านได้ทั้งโหมดสว่าง/มืด */
+html:root body .me-act>i>b{background:#e5484d;color:#fff;box-shadow:0 0 0 2px var(--card)}
+/* จัดวาง: มือถือคอลัมน์เดียว · คอม 2 คอลัมน์เท่ากัน ซ้าย = ปุ่มทั้งหมด ขวา = เงิน/จัดการ · กว้างสุด 1200px กึ่งกลาง */
+html:root body .pg-me .me-grid.me-flat{display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:0 28px;align-items:start}
+html:root body .pg-me .me-grid.me-flat .me-col{display:flex!important;flex-direction:column;gap:0;min-width:0}
+html:root body .pg-me .me-flat .me-sec:first-child{margin-top:10px}
+html:root body .me-money{padding:0 12px 2px}
+html:root body .me-money>.me-h{margin:10px 0 2px}
+@media (min-width:960px){
+  html:root body .pg-me .me-grid.me-flat{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  html:root body .pg-me:has(.me-flat){max-width:1200px!important;margin-left:auto!important;margin-right:auto!important}
+  html:root body .me-acts{grid-template-columns:repeat(4,minmax(0,1fr))}
+  html:root body .me-act{min-height:88px}
+}
+html:root body .me-card.me-c{align-content:center;row-gap:2px}
+html:root body .me-card.me-c small{line-height:1.35}
