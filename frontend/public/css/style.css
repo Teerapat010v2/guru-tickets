@@ -4684,3 +4684,23 @@ html:root body .pj-chip.none{padding:4px 10px;color:var(--text-2)}
 html:root body .pj-add{gap:8px}
 html:root body .pj-add input{min-width:0;flex:1;min-height:40px}
 html:root body .pj-add .btn{min-height:40px;padding:0 16px}
+/* ===== หน้าทิกเก็ต กระชับ: หมวด (แจ้งเหตุ/ไลน์/งานบริการ) เป็นปุ่มแบ่งช่องเต็มความกว้าง · ระยะห่างแต่ละแถวเล็กลง ===== */
+html:root body .pg-line .tbar.tk-cat{margin:0 0 8px;padding:0;border:0}
+html:root body .pg-line .tbar.tk-cat .ttabs{display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;margin:0!important;padding:3px!important;border:0!important;border-radius:12px;background:var(--card-2);overflow:visible!important;-webkit-mask-image:none;mask-image:none}
+html:root body .pg-line .tbar.tk-cat .ttabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 6px!important;margin:0;border:0!important;border-radius:9px;font-size:.875rem!important;font-weight:500;color:var(--text-2);background:none;white-space:nowrap}
+html:root body .pg-line .tbar.tk-cat .ttabs button.on{background:var(--card);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+html:root body .pg-line .tbar.tk-cat .ttabs button .tn{min-width:18px;height:18px;padding:0 5px;border-radius:9px;font-size:.6875rem;line-height:18px;background:var(--primary);color:#fff}
+html:root[data-theme=dark] body .pg-line .tbar.tk-cat .ttabs button .tn{background:#e5484d}
+html:root body .pg-line .tchips.lt-views{margin:0 0 8px!important}
+/* สรุปรายเดือน: รายบริษัท/ตาราง + เลือกเดือน อยู่แถวเดียว ชิดกัน */
+html:root body .pg-line .tbar.ls-head{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:0;border:0}
+html:root body .pg-line .tbar.ls-head .ttabs{flex:1 1 auto;margin:0!important;gap:14px}
+html:root body .pg-line .tbar.ls-head .ttabs button{padding:6px 0 8px!important;font-size:.875rem!important}
+html:root body .pg-line .ls-mnav{margin-left:auto}
+html:root body .pg-line .ls-mnav b{font-size:.8125rem}
+html:root body .pg-line .ls-mnav .ibtn{width:30px;height:30px;min-height:30px}
+html:root body .pg-line .empty{padding:28px 0}
+html:root body .pg-line .ls-co .trow{min-height:0;padding:10px 12px}
+@media (max-width:599px){html:root body .pg-line .tbar.lt-bar .ttabs{margin:0 0 6px!important}}
+html:root body .pg-line .tbar.tk-cat .ttabs button.on{background:var(--card)!important;color:var(--text)!important}
+html:root:not([data-theme=dark]) body .pg-line .tbar.tk-cat .ttabs button.on{background:#fff!important;color:var(--primary)!important}
