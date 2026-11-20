@@ -4332,7 +4332,7 @@ function inviteDraft(id) {
   const ids = [tk.assignee, ...techsOf(tk).filter(x => x !== tk.assignee)];
   const side = customerRecipients(tk).filter(Boolean);
   const techMails = [...new Set(ids.map(x => users[x]?.email).filter(Boolean))].filter(e => !side.includes(e));
-  const to = side.length ? side : techMails, cc = side.length ? techMails : [];
+  const to = side.length ? side : techMails, cc = side.length ? techMails : [], noCust = !side.length;   // ถึง = ลูกค้า · สำเนา = ช่าง (ไม่มีอีเมลลูกค้า = ส่งถึงช่างอย่างเดียว และเตือนก่อนส่ง)
   if (!to.length) { toast('ไม่พบอีเมลผู้รับของงานนี้'); return null; }
   const s = siteOf(tk), p = tk.plan, ma = isMAJob(tk), co = enCust(tk.customer);   // เมลภาษาอังกฤษ: ชื่อบริษัทภาษาอังกฤษ
   const nameCase = n => /^[A-Z][A-Z .'-]*$/.test(n) ? n.toLowerCase().replace(/(^|[\s.'-])([a-z])/g, (_, q, ch) => q + ch.toUpperCase()) : n;   // GUN → Gun
@@ -4355,7 +4355,7 @@ function inviteDraft(id) {
     `Date: ${dateText}`, ...(p ? [`Time: ${timeText}`] : []), `Service: ${service}`, `${engs.length > 1 ? 'Engineers' : 'Engineer'}: ${engList}`, ...(place ? [`Location: ${place}`] : []),
     ...(map ? ['', `Google Maps: ${map}`] : []), '',
     p ? 'If the proposed schedule is not convenient, please let us know an alternative date and time and we will be glad to rearrange.' : 'We will confirm the exact date and time shortly.'].join('\n');
-  return { to: to.join(','), cc: cc.join(','), body, start: p ? `${p.date}T${p.from}` : '', end: p ? `${p.date}T${p.to}` : '', location: place.slice(0, 250),
+  return { to: to.join(','), cc: cc.join(','), noCust, body, start: p ? `${p.date}T${p.from}` : '', end: p ? `${p.date}T${p.to}` : '', location: place.slice(0, 250),
     subject: `${ma ? 'IT Maintenance Visit' : 'IT Service Visit'} – ${co}${p ? ` – ${d} ${EN_MONTHS[m - 1]} ${y}` : ''}` };
 }
 /* หลังมอบหมาย / วางนัด / ส่งเมลซ้ำ: อีเมลของระบบพร้อม (ตั้ง SMTP แล้วและล็อกอินผ่าน) → ระบบส่งคำเชิญนัดหมายถึงลูกค้า+ช่างเอง ไม่ต้องกดอะไร ไม่ต้องติดตั้งอะไร
@@ -4402,7 +4402,9 @@ async function offerInvite(id) {
   let st = null; if (tk.plan) { try { st = (await api('/mail/status')).state; } catch { /* ออฟไลน์ */ } }
   const auto = st === 'ok';
   openModal(`<div class="mh"><h3>ส่งเมลนัดหมาย${isMAJob(tk) ? ' MA' : ''}</h3>${xbtn()}</div>
-    <p class="hint" style="margin:0 0 4px">${esc(tk.subject)}${tk.plan ? ` · ${tk.plan.date} ${tk.plan.from}–${tk.plan.to}` : ' · ยังไม่มีวันเวลา'}<br>ถึง: ${esc(d.to.split(',').join(', '))}${d.cc ? ` · สำเนา: ${esc(d.cc.split(',').join(', '))}` : ''}</p>
+    <p class="hint" style="margin:0 0 4px">${esc(tk.subject)}${tk.plan ? ` · ${tk.plan.date} ${tk.plan.from}–${tk.plan.to}` : ' · ยังไม่มีวันเวลา'}</p>
+    <div class="inv-to"><div><b>ถึง (ลูกค้า)</b><span>${d.noCust ? '<em class="redt">ยังไม่มีอีเมลลูกค้า</em>' : esc(d.to.split(',').join(', '))}</span></div><div><b>สำเนา (ช่าง)</b><span>${esc((d.noCust ? d.to : d.cc).split(',').filter(Boolean).join(', ') || '-')}</span></div></div>
+    ${d.noCust ? `<p class="hint redt" style="margin:6px 0 0">${ic('alert', 14, 2)} บริษัทนี้ยังไม่มีอีเมลของลูกค้า (Contact Person หรืออีเมลบริษัท) — ถ้าส่งตอนนี้ จะส่งถึงช่างอย่างเดียว${isManager(currentUser) ? ` · <a class="lnk" onclick="closeModal();openPartner('${tk.customer}')">เพิ่มอีเมลที่หน้าบริษัท</a>` : ''}</p>` : ''}
     ${tk.plan ? inviteKindPick() : '<p class="hint">ยังไม่มีวันเวลานัด — ส่งได้เฉพาะอีเมลปกติ</p>'}
     <p class="hint" style="margin:8px 0 0">${auto ? 'ระบบส่งจากอีเมลของบริษัทให้เลย ไม่ต้องเปิด Outlook' : 'ระบบเขียนข้อความภาษาอังกฤษให้ แล้วเปิด Outlook บนเครื่องนี้ทันที — ตรวจแล้วกดส่งใน Outlook'}</p>
     <div class="row end"><button class="btn" onclick="closeModal()">ข้าม</button><button class="btn primary" onclick="sendInviteNow('${id}', ${auto})">${ic('send', 16, 2)}${auto ? 'ส่งเลย' : 'เปิดใน Outlook'}</button></div>`);
@@ -4453,7 +4455,9 @@ function openMeetingInvite(id) {
   if (/Windows/.test(navigator.userAgent) && !isPhone() && !EMBEDDED) {
     toast('กำลังเปิด Outlook…', 5000);
     const url = meeting ? `guru-outlook://meeting?${mailQuery(d)}&start=${encodeURIComponent(d.start)}&end=${encodeURIComponent(d.end)}&location=${encodeURIComponent(d.location)}` : `guru-outlook://compose?${mailQuery(d)}`;
-    launchHelper(url, () => toast(meeting ? 'เปิดคำเชิญนัดประชุมใน Outlook แล้ว — กด "ส่ง" (Send) แล้วนัดจะขึ้นในปฏิทิน' : 'เปิดร่างอีเมลใน Outlook แล้ว — ตรวจแล้วกด "ส่ง"', 7000), why => inviteHelperModal(id, why));
+    launchHelper(url, () => { const v = +store.get(helperKey(), 0);
+      if (v && v < HELPER_VERSION) return helperOldModal(v);   // ตัวช่วยรุ่นเก่า: เปิดได้ แต่มีทติ้งไม่มีลายเซ็น/รูปแบบ และเปิดช้ากว่า
+      toast(meeting ? 'เปิดคำเชิญนัดประชุมใน Outlook แล้ว — กด "ส่ง" (Send) แล้วนัดจะขึ้นในปฏิทิน' : 'เปิดร่างอีเมลใน Outlook แล้ว — ตรวจแล้วกด "ส่ง"', 7000); }, why => inviteHelperModal(id, why));
     return;
   }
   if (meeting) outlookCalendarInvite(id); else location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`;
@@ -4471,6 +4475,11 @@ async function saveFee(id) {
   const v = $('feeIn').value.trim();
   if (v !== '' && !(Number(v) >= 0 && Number(v) <= 1000000)) { $('feeErr').textContent = 'ใส่จำนวนเงิน 0–1,000,000 บาท'; return; }
   if (await call(`/tickets/${id}/fee`, { fee: v === '' ? null : Number(v) }, 'feeErr')) { closeModal(); toast('บันทึกเบี้ยเลี้ยงแล้ว'); renderAll(); if (sheetStack.length) renderSheet(); }
+}
+function helperOldModal(v) {
+  openModal(`<div class="mh"><h3>อัปเดตตัวช่วย Outlook</h3>${xbtn()}</div>
+    <p class="hint">เครื่องนี้ใช้ตัวช่วย Outlook รุ่น ${v} (ล่าสุดรุ่น ${HELPER_VERSION}) — รุ่นเก่ายังเปิด Outlook ได้ แต่เปิดช้ากว่า และคำเชิญมีทติ้งจะไม่มีลายเซ็นและรูปแบบเหมือนอีเมลปกติ · อัปเดตครั้งเดียวต่อเครื่อง ไม่ต้องเป็นผู้ดูแลระบบ</p>
+    <div class="row end"><button class="btn" onclick="closeModal()">ไว้ทีหลัง</button><button class="btn primary" onclick="installHelper()">${ic('download', 16, 2)}อัปเดตตัวช่วย</button></div>`);
 }
 /* เปิด Outlook ไม่ได้: ส่วนใหญ่ = เครื่องนี้ยังไม่ได้ติดตั้งตัวช่วย Outlook (ติดตั้งครั้งเดียวต่อเครื่อง ไม่ต้องเป็นผู้ดูแลระบบ) → ติดตั้งแล้วเปิดต่อให้ทันที */
 function inviteHelperModal(id, why = '') {

@@ -4759,3 +4759,8 @@ html:root body .pj-sorting .pj-step{transition:transform .18s var(--ease-out,eas
 html:root body .pj-sorting .pj-step.pj-dragging{transition:none;position:relative;z-index:5;background:var(--card)!important;box-shadow:0 10px 24px -8px rgba(15,35,65,.35)!important;border-radius:12px;cursor:grabbing}
 html:root body .pj-sorting,html:root body .pj-sorting *{user-select:none;-webkit-user-select:none}
 html:root body .pjc .pj-step .pj-ib.pj-grip{opacity:.75}
+/* หน้าต่างส่งเมลนัดหมาย: ผู้รับ (ลูกค้า) และสำเนา (ช่าง) */
+html:root body .inv-to{display:flex;flex-direction:column;gap:4px;margin:8px 0 2px;font-size:.8125rem}
+html:root body .inv-to>div{display:flex;gap:8px;min-width:0}
+html:root body .inv-to b{flex:none;width:92px;color:var(--text-2);font-weight:500}
+html:root body .inv-to span{min-width:0;overflow-wrap:anywhere}
