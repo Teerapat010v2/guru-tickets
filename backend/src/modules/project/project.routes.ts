@@ -139,16 +139,18 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
     return ok ? send(res, 200, { ok: true }) : send(res, 404, { error: 'not_found' });
   }
   // สลับลำดับขั้นตอน: {move: -1} ขึ้น · {move: 1} ลง (สลับตำแหน่งกับขั้นที่ติดกัน · เรียงเลขใหม่ 1..n ทั้งโปรเจกต์ กันเลขซ้ำของข้อมูลเก่า)
-  if (b.move === -1 || b.move === 1) {
+  // ลากไปวาง: {moveTo: ลำดับใหม่ เริ่ม 0}
+  if (b.move === -1 || b.move === 1 || (Number.isInteger(b.moveTo) && b.moveTo >= 0 && b.moveTo < 500)) {
     const ok = await inTx(async c => {
       await c.query('select 1 from projects where id = $1 for update', [pid]);
       const { rows } = await c.query('select id::text as id, text from project_tasks where project_id = $1 order by position, id', [pid]);
-      const i = rows.findIndex(r => r.id === String(taskId)), j = i + b.move;
+      const i = rows.findIndex(r => r.id === String(taskId));
       if (i < 0) return false;
-      if (j < 0 || j >= rows.length) return true;   // อยู่บนสุด/ล่างสุดแล้ว
-      [rows[i], rows[j]] = [rows[j], rows[i]];
+      const j = Math.min(Math.max(Number.isInteger(b.moveTo) ? b.moveTo : i + b.move, 0), rows.length - 1);
+      if (j === i) return true;   // ที่เดิม / อยู่บนสุด-ล่างสุดแล้ว
+      const [t] = rows.splice(i, 1); rows.splice(j, 0, t);
       for (let k = 0; k < rows.length; k++) await c.query('update project_tasks set position = $2 where id = $1', [rows[k].id, k + 1]);
-      await audit(c, me, `โปรเจกต์ ${p.name}`, `ย้ายขั้นตอน${b.move < 0 ? 'ขึ้น' : 'ลง'}: ${rows[j].text}`);
+      await audit(c, me, `โปรเจกต์ ${p.name}`, `ย้ายขั้นตอนไปลำดับที่ ${j + 1}: ${t.text}`);
       return true;
     });
     return ok ? send(res, 200, { ok: true }) : send(res, 404, { error: 'not_found' });

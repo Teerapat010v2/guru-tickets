@@ -37,8 +37,7 @@ const IC = {
   pin: '<path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   shield: '<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
-  up: '<path d="M6 15l6-6 6 6"/>',
-  down: '<path d="M6 9l6 6 6-6"/>',
+  grip: '<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>',
   chat: '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   right: '<path d="M9 5l7 7-7 7"/>',
@@ -1817,11 +1816,11 @@ function projectSheet(id) {
   const steps = p.tasks.map((x, i) => {
     const at = x.done && x.doneAt ? `${ic('clock', 12, 2)}เสร็จ ${fmt(new Date(x.doneAt))}${x.doneBy ? ` · ${esc(shortOf(x.doneBy))}` : ''}` : '';
     const img = x.proof && PHOTOS[x.proof] ? `<button type="button" class="proof-img" onclick="openLightbox('${x.proof}')" aria-label="ดูรูปหลักฐานขั้นตอนที่ ${i + 1}"><img src="${PHOTOS[x.proof]}" alt=""></button>` : '';
-    return `<div class="pj-step ${x.done ? 'done' : ''}">
+    return `<div class="pj-step ${x.done ? 'done' : ''}" data-i="${i}">
         <label class="pj-step-main"><input type="checkbox" ${x.done ? 'checked' : ''} ${edit ? `onchange="toggleTask('${id}',${i})"` : 'disabled'}>
           <span class="pj-step-no">${x.done ? ic('check', 13, 3) : i + 1}</span><span class="pj-step-t">${esc(x.text)}</span></label>
         ${at ? (edit ? `<button type="button" class="pj-step-at" onclick="editDoneAt('${id}',${i})" aria-label="แก้เวลาเสร็จของขั้นตอนที่ ${i + 1}">${at}${ic('pen', 11, 2)}</button>` : `<small class="pj-step-at">${at}</small>`) : ''}
-        <div class="pj-step-act">${img}${edit ? `<label class="pj-ib" title="${x.proof ? 'เปลี่ยนรูปหลักฐาน' : 'แนบรูปหลักฐาน'}">${ic('camera', 16, 2)}<span class="sr">${x.proof ? 'เปลี่ยนรูปหลักฐาน' : 'แนบรูปหลักฐาน'}</span><input type="file" accept="image/*" hidden onchange="attachProof('${id}',${i},this)"></label>${x.proof ? `<button type="button" class="pj-ib danger" onclick="removeProof('${id}',${i})" title="ลบรูปหลักฐาน" aria-label="ลบรูปหลักฐาน">${ic('trash', 15, 2)}</button>` : ''}${total > 1 ? `<button type="button" class="pj-ib" onclick="moveTask('${id}',${i},-1)" title="ย้ายขึ้น" aria-label="ย้ายขั้นตอนที่ ${i + 1} ขึ้น" ${i === 0 ? 'disabled' : ''}>${ic('up', 16, 2)}</button><button type="button" class="pj-ib" onclick="moveTask('${id}',${i},1)" title="ย้ายลง" aria-label="ย้ายขั้นตอนที่ ${i + 1} ลง" ${i === total - 1 ? 'disabled' : ''}>${ic('down', 16, 2)}</button>` : ''}<button type="button" class="pj-ib" onclick="delTask('${id}',${i})" title="ลบขั้นตอน" aria-label="ลบขั้นตอนที่ ${i + 1}">${ic('x', 16, 2)}</button>` : ''}</div></div>`;
+        <div class="pj-step-act">${img}${edit ? `<label class="pj-ib" title="${x.proof ? 'เปลี่ยนรูปหลักฐาน' : 'แนบรูปหลักฐาน'}">${ic('camera', 16, 2)}<span class="sr">${x.proof ? 'เปลี่ยนรูปหลักฐาน' : 'แนบรูปหลักฐาน'}</span><input type="file" accept="image/*" hidden onchange="attachProof('${id}',${i},this)"></label>${x.proof ? `<button type="button" class="pj-ib danger" onclick="removeProof('${id}',${i})" title="ลบรูปหลักฐาน" aria-label="ลบรูปหลักฐาน">${ic('trash', 15, 2)}</button>` : ''}${total > 1 ? `<button type="button" class="pj-ib pj-grip" onpointerdown="pjDragStart(event,'${id}',${i})" onkeydown="pjGripKey(event,'${id}',${i})" title="ลากเพื่อย้ายลำดับ (หรือกดลูกศรขึ้น/ลง)" aria-label="ลากเพื่อย้ายขั้นตอนที่ ${i + 1}">${ic('grip', 18, 2)}</button>` : ''}<button type="button" class="pj-ib" onclick="delTask('${id}',${i})" title="ลบขั้นตอน" aria-label="ลบขั้นตอนที่ ${i + 1}">${ic('x', 16, 2)}</button>` : ''}</div></div>`;
   }).join('');
   const place = [siteById(p.siteId)?.name && esc(siteById(p.siteId).name), p.location && (isUrl(p.location) ? `<a class="lnk" href="${esc(p.location)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์แผนที่</a>` : esc(p.location))].filter(Boolean).join(' · ') || '-';
   const pc = pct(p), fin = total > 0 && done === total, reps = p.reports ?? [], last = reps[0];
@@ -2119,12 +2118,39 @@ function delTask(id, i) {
     renderAll();
   });
 }
-/* สลับลำดับขั้นตอน: ขึ้น/ลงทีละขั้น (บันทึกที่ server) */
-async function moveTask(id, i, dir) {
+/* ย้ายลำดับขั้นตอน: ลากที่จับ (เมาส์/นิ้ว) ไปวางตำแหน่งใหม่ · คีย์บอร์ด: ที่จับ + ลูกศรขึ้น/ลง (บันทึกที่ server) */
+async function moveTaskTo(id, i, to) {
   const p = projects.find(x => x.id === id), t = p?.tasks[i];
-  if (!t || !canEditProject(currentUser, p) || !p.tasks[i + dir]) return;
-  await call(`/projects/${id}/tasks/${t.id}`, { move: dir });
+  if (!t || !canEditProject(currentUser, p) || to === i || to < 0 || to >= p.tasks.length) return;
+  const [m] = p.tasks.splice(i, 1); p.tasks.splice(to, 0, m); renderAll();   // แสดงผลทันที ไม่รอ server
+  await call(`/projects/${id}/tasks/${t.id}`, { moveTo: to });
   renderAll();
+}
+function pjGripKey(e, id, i) {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  e.preventDefault(); const to = i + (e.key === 'ArrowUp' ? -1 : 1);
+  moveTaskTo(id, i, to).then(() => setTimeout(() => (document.querySelector(`.pj-step[data-i="${to}"] .pj-grip`) as HTMLElement)?.focus(), 0));
+}
+function pjDragStart(e: PointerEvent, id, i) {
+  const grip = e.currentTarget as HTMLElement, row = grip.closest('.pj-step') as HTMLElement, list = row?.parentElement;
+  if (!row || !list || e.button > 0) return;
+  e.preventDefault();
+  const rows = [...list.querySelectorAll<HTMLElement>(':scope > .pj-step')], h = row.getBoundingClientRect().height + (parseFloat(getComputedStyle(row).marginBottom) || 0);
+  const mids = rows.map(r => { const b = r.getBoundingClientRect(); return b.top + b.height / 2; });
+  const y0 = e.clientY; let to = i;
+  row.classList.add('pj-dragging'); list.classList.add('pj-sorting'); grip.setPointerCapture(e.pointerId);
+  const move = (ev: PointerEvent) => {
+    const dy = ev.clientY - y0, y = mids[i] + dy;
+    row.style.transform = `translateY(${dy}px)`;
+    to = i; for (let k = 0; k < rows.length; k++) { if (k < i && y < mids[k]) { to = k; break; } if (k > i && y > mids[k]) to = k; }
+    rows.forEach((r, k) => { if (k === i) return; r.style.transform = k >= Math.min(i, to) && k <= Math.max(i, to) && to !== i ? `translateY(${to > i ? -h : h}px)` : ''; });
+  };
+  const end = () => {
+    grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end);
+    rows.forEach(r => { r.style.transform = ''; }); row.classList.remove('pj-dragging'); list.classList.remove('pj-sorting');
+    if (to !== i) moveTaskTo(id, i, to);
+  };
+  grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
 }
 async function addTask(id) {
   const p = projects.find(x => x.id === id), t = $('newTask').value.trim();
