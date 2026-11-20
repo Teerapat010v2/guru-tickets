@@ -1,10 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { pushLine } from '../line/line.ts';
 import { pushToUsers } from '../push/push.service.ts';
+import { LINE_VIEWERS } from '../../config.ts';
 
 // การแจ้งเตือน: server สร้างเองตามการกระทำ (ผู้ใช้ส่งแจ้งเตือนหาคนอื่นตรง ๆ ไม่ได้) · ข้ามบัญชีที่ปิดแล้ว
 export async function notify(q, toIds, title, body, ticketId = null, go = null, pushUrl: string | null = null) {
-  const to = [...new Set(toIds.filter(Boolean))];
+  let to = [...new Set(toIds.filter(Boolean))];
+  // งานจาก LINE / เรื่องรอยืนยันจาก LINE: แจ้งเฉพาะบัญชีที่เห็นงาน LINE ได้ (LINE_VIEWERS)
+  if (to.length && (go === 'linecases' || (ticketId && (await q.query("select 1 from line_cases where ticket_id = $1 union all select 1 from ticket_history where ticket_id = $1 and by_user = 'ubot-line' limit 1", [ticketId])).rowCount))) to = to.filter(id => LINE_VIEWERS.includes(String(id)));
   if (!to.length) return;
   const { rows } = await q.query("select id, to_jsonb(users)->>'line_user_id' as line from users where id = any($1) and removed = false", [to]);
   for (const { id, line } of rows) {

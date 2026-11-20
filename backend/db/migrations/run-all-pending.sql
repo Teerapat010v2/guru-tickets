@@ -265,3 +265,49 @@ CREATE INDEX IF NOT EXISTS overtime_logs_day_idx ON overtime_logs(worked_on);
 CREATE UNIQUE INDEX IF NOT EXISTS overtime_logs_once_idx ON overtime_logs(user_id, worked_on, coalesce(ticket_id, '')) WHERE status <> 'rejected';
 GRANT SELECT, INSERT, UPDATE, DELETE ON overtime_logs TO guru_app;
 ALTER TABLE overtime_logs DISABLE ROW LEVEL SECURITY;
+
+-- ===== 037_project_optional_customer.sql =====
+-- 037: โปรเจกต์ไม่ต้องระบุบริษัทลูกค้า และใส่ที่อยู่/ลิงก์แผนที่เองได้ — รันด้วยบัญชี postgres รันซ้ำได้
+ALTER TABLE projects ALTER COLUMN customer_id DROP NOT NULL;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS location text;
+
+-- ===== 038_project_team_and_times.sql =====
+-- 038: โปรเจกต์มีช่างได้หลายคน · ประเภทงานไม่บังคับ · บันทึกเวลา/คนที่ติ๊กเสร็จแต่ละขั้นตอน — รันด้วยบัญชี postgres รันซ้ำได้
+ALTER TABLE projects ALTER COLUMN category DROP NOT NULL;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS tech_ids text[] NOT NULL DEFAULT '{}';
+UPDATE projects SET tech_ids = ARRAY[owner_id] WHERE owner_id IS NOT NULL AND cardinality(tech_ids) = 0;
+CREATE INDEX IF NOT EXISTS projects_tech_ids_idx ON projects USING gin (tech_ids);
+ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS done_at timestamptz;
+ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS done_by text REFERENCES users(id);
+
+-- ===== 040_project_daily_reports.sql =====
+-- 040: รายงานความคืบหน้าประจำวันของโปรเจกต์ (วันละหนึ่งฉบับต่อโปรเจกต์ · ส่งแล้วแจ้งลูกค้าของบริษัทและหัวหน้าทีม) — รันด้วยบัญชี postgres รันซ้ำได้
+CREATE TABLE IF NOT EXISTS project_reports (
+  id          bigserial PRIMARY KEY,
+  project_id  text NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  day         date NOT NULL,
+  pct         int NOT NULL DEFAULT 0,
+  done_text   text NOT NULL DEFAULT '',
+  issue       text NOT NULL DEFAULT '',
+  next_text   text NOT NULL DEFAULT '',
+  photos      text[] NOT NULL DEFAULT '{}',
+  by_user     text REFERENCES users(id),
+  at          timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (project_id, day)
+);
+GRANT SELECT, INSERT, UPDATE, DELETE ON project_reports TO guru_app;
+GRANT USAGE, SELECT ON SEQUENCE project_reports_id_seq TO guru_app;
+ALTER TABLE project_reports DISABLE ROW LEVEL SECURITY;
+
+-- ===== 041_project_report_mail.sql =====
+-- 041: บันทึกการส่งอีเมลรายงานความคืบหน้าโปรเจกต์ (PDF) ถึงผู้ติดต่อลูกค้า — รันด้วยบัญชี postgres รันซ้ำได้
+ALTER TABLE project_reports ADD COLUMN IF NOT EXISTS mailed_at timestamptz;
+ALTER TABLE project_reports ADD COLUMN IF NOT EXISTS mailed_to text[] NOT NULL DEFAULT '{}';
+
+-- ===== 042_ticket_fee.sql =====
+-- 042: เบี้ยเลี้ยงต่องาน (บาท ต่อช่างหนึ่งคน) ที่แอดมินระบุเองตอนมอบหมายงานที่ไม่ใช่ MA · ว่าง = ไม่มีเบี้ยเลี้ยง — รันด้วยบัญชี postgres รันซ้ำได้
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS fee integer CHECK (fee IS NULL OR (fee >= 0 AND fee <= 1000000));
+
+-- ===== 043_project_day_fee.sql =====
+-- 043: ค่าเดินทาง/เบี้ยเลี้ยงโปรเจกต์ วันละกี่บาท (ต่อช่าง 1 คน ต่อวันที่ไปทำงานโปรเจกต์) แอดมินระบุเอง · ว่าง = ไม่มี — รันด้วยบัญชี postgres รันซ้ำได้
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS day_fee integer CHECK (day_fee IS NULL OR (day_fee >= 0 AND day_fee <= 1000000));

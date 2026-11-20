@@ -3,7 +3,7 @@ import { isManager } from './rules.ts';
 import { pool } from '../database/pool.ts';
 import { schemaHas } from './schema.ts';
 import { sessionToken } from './http.ts';
-import { SESSION_HOURS } from '../config.ts';
+import { SESSION_HOURS, lineViewer } from '../config.ts';
 
 export const scopeOf = u => (isManager(u) ? 'all' : u.role);
 
@@ -28,8 +28,9 @@ export async function visibleTicket(me, id) {
     `select t.id, t.status, case when $2 = 'technician' and ${isCo} then $3 else t.assignee_id end as assignee_id, t.customer_id from tickets t
      where t.id = $1 and to_jsonb(t)->>'deleted_at' is null
         and not exists (select 1 from customers c where c.id = t.customer_id and to_jsonb(c)->>'deleted_at' is not null)   -- งาน/บริษัทในถังขยะ = ไม่มีสิทธิ์เห็น
+        and ($5::boolean or not exists (select 1 from line_cases lc where lc.ticket_id = t.id))   -- งานจาก LINE: เฉพาะบัญชีที่กำหนด (LINE_VIEWERS) เท่านั้น
         and (($2 = 'all')
-        or ($2 = 'technician' and (t.assignee_id = $3 or ${isCo} or exists (select 1 from line_cases lc where lc.ticket_id = t.id)))
-        or ($2 = 'customer' and t.customer_id = $4))`, [id, scopeOf(me), me.id, me.customer_id]);
+        or ($2 = 'technician' and (t.assignee_id = $3 or ${isCo}))
+        or ($2 = 'customer' and t.customer_id = $4))`, [id, scopeOf(me), me.id, me.customer_id, lineViewer(me)]);
   return t ?? null;
 }

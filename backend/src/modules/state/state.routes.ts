@@ -4,6 +4,7 @@ import { isStaff, isManager } from '../../common/rules.ts';
 import { pool } from '../../database/pool.ts';
 import { send } from '../../common/http.ts';
 import { scopeOf, currentUser } from '../../common/session.ts';
+import { lineViewer } from '../../config.ts';
 import { PHOTO_ID } from '../photo/photo.service.ts';
 import { techMaCustomers } from '../asset/asset.scope.ts';
 import { schemaHas } from '../../common/schema.ts';
@@ -34,9 +35,10 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       select t.* from tickets t
       where to_jsonb(t)->>'deleted_at' is null   -- งาน/บริษัทที่อยู่ในถังขยะไม่แสดง
         and not exists (select 1 from customers c where c.id = t.customer_id and to_jsonb(c)->>'deleted_at' is not null)
-        and (($1 = 'all') or ($1 = 'technician' and (t.assignee_id = $2${co ? ' or exists (select 1 from ticket_techs x where x.ticket_id = t.id and x.user_id = $2)' : ''}
-          or exists (select 1 from line_cases lc where lc.ticket_id = t.id))) or ($1 = 'customer' and t.customer_id = $3))   -- งานจาก LINE: ช่างทุกคนเห็นทุกงาน และกดรับ/ร่วมทำได้
-      order by t.created_at desc`, [scopeOf(me), me.id, me.customer_id])));
+        and ($4::boolean or not exists (select 1 from line_cases lc where lc.ticket_id = t.id))   -- งานจาก LINE: เห็นเฉพาะบัญชีที่กำหนด (LINE_VIEWERS) เท่านั้น
+        and (($1 = 'all') or ($1 = 'technician' and (t.assignee_id = $2${co ? ' or exists (select 1 from ticket_techs x where x.ticket_id = t.id and x.user_id = $2)' : ''}))
+          or ($1 = 'customer' and t.customer_id = $3))
+      order by t.created_at desc`, [scopeOf(me), me.id, me.customer_id, lineViewer(me)])));
     const usP = early(pool.query('select id, name, role, team, phone, email, customer_id, site_id, approver, skills, removed, to_jsonb(users)->>\'nickname\' as nickname, to_jsonb(users)->>\'eng_name\' as eng_name, (to_jsonb(users)->>\'line_user_id\') is not null as line_linked from users order by name'));
     const csP = early(pool.query("select id, name, contract, contact, phone, email, to_jsonb(customers)->>'eng_name' as eng_name, to_jsonb(customers)->>'short_name' as short_name, to_jsonb(customers)->>'website' as website, to_jsonb(customers)->>'onsite_fee' as onsite_fee from customers where to_jsonb(customers)->>'deleted_at' is null order by name"));
     const ssP = early(pool.query("select id, customer_id, name, address, contact, phone, lat, lng, to_jsonb(s)->>'map_url' as map_url from sites s where not exists (select 1 from customers c where c.id = s.customer_id and to_jsonb(c)->>'deleted_at' is not null) order by id"));
@@ -45,7 +47,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const auditP = early(isManager(me) ? pool.query('select at, actor_name as actor, role, action, detail from audit_log order by at desc, id desc limit 300') : Promise.resolve(none));
     // โปรเจกต์: หัวหน้าทีม/ผู้ดูแลเห็นทั้งหมด · ช่างเห็นที่ตัวเองรับผิดชอบ · ลูกค้าเห็นของบริษัทตัวเอง (กฎเดียวกับ canSeeProject)
     // รูปหลักฐานขั้นตอน ใช้ได้เมื่อรัน migration 014 แล้วเท่านั้น (ยังไม่รัน = ไม่มีรูป ข้อมูลอื่นยังขึ้น)
-    const pjsP = early(Promise.all([proofColP, pjLocP]).then(([proofCol, pjLoc]) => pool.query(`select p.id, p.name, p.category, p.customer_id, p.site_id, p.owner_id, to_char(p.due, 'YYYY-MM-DD') as due, p.created_at, ${pjLoc ? 'p.location' : 'null::text'} as location,
+    const pjsP = early(Promise.all([proofColP, pjLocP]).then(([proofCol, pjLoc]) => pool.query(`select p.id, p.name, p.category, to_jsonb(p)->>'day_fee' as day_fee, p.customer_id, p.site_id, p.owner_id, to_char(p.due, 'YYYY-MM-DD') as due, p.created_at, ${pjLoc ? 'p.location' : 'null::text'} as location,
                          coalesce(to_jsonb(p)->'tech_ids', '[]'::jsonb) as tech_ids,
                          coalesce(json_agg(json_build_object('id', t.id, 'text', t.text, 'done', t.done, 'proof', ${proofCol ? 't.proof' : 'null'}, 'doneAt', to_jsonb(t)->'done_at', 'doneBy', to_jsonb(t)->'done_by') order by t.position, t.id) filter (where t.id is not null), '[]') as tasks
                   from projects p left join project_tasks t on t.project_id = p.id
@@ -77,8 +79,16 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const ids = tks.map(t => t.id);
     const TT: Record<string, string[]> = {};
     const LN: Record<string, any> = {};   // งานที่บอท LINE ส่งเข้ามา (แท็บ LINE ของหัวหน้าทีม/ผู้ดูแล)
-    for (const r of (await tolerant(pool.query('select ticket_id, line_user_id, group_id, display_name, group_name, company_text, by_bot, solution, detail, ai_note, to_jsonb(line_cases) -> \'ai\' as ai_json, created_at, (select url from line_chat_links k where k.line_id = coalesce(group_id, line_user_id)) as chat_url from line_cases where ticket_id = any($1)', [ids]), none as any)).rows ?? [])
-      LN[r.ticket_id] = me.role === 'customer' ? { name: r.display_name } : { name: r.display_name, uid: r.line_user_id, gid: r.group_id, chat: r.chat_url, group: r.group_name, claimed: r.company_text, byBot: !!r.by_bot, solution: r.solution, msg: r.detail, ai: r.ai_note, analysis: r.ai_json ?? null, at: r.created_at };
+    /* งานเดียวมีได้หลายรอบบทสนทนา (line_cases หลายแถว): เวลาแจ้ง = รอบแรก · ผลวิเคราะห์/สรุป = รอบล่าสุดที่มีสรุป · วิธีแก้/ข้อความรวมทุกรอบ
+       (เดิมไม่เรียงลำดับ แถวไหนมาทีหลังก็ทับ — บางงานขึ้นสรุปว่างหรือเวลาแจ้งผิด) */
+    for (const r of (await tolerant(pool.query('select ticket_id, line_user_id, group_id, display_name, group_name, company_text, by_bot, solution, detail, ai_note, to_jsonb(line_cases) -> \'ai\' as ai_json, created_at, (select url from line_chat_links k where k.line_id = coalesce(group_id, line_user_id)) as chat_url from line_cases where ticket_id = any($1) order by created_at, id', [ids]), none as any)).rows ?? []) {
+      const p = LN[r.ticket_id];
+      if (me.role === 'customer') { LN[r.ticket_id] = { name: p?.name ?? r.display_name }; continue; }
+      const hasSum = r.ai_json && r.ai_json.summary;
+      LN[r.ticket_id] = { name: p?.name ?? r.display_name, uid: p?.uid ?? r.line_user_id, gid: p?.gid ?? r.group_id, chat: p?.chat ?? r.chat_url, group: p?.group ?? r.group_name, claimed: r.company_text ?? p?.claimed ?? null,
+        byBot: !!(p?.byBot || r.by_bot), solution: r.solution ?? p?.solution ?? null, msg: [p?.msg, r.detail].filter(Boolean).join('\n') || null,
+        ai: hasSum ? r.ai_note : p?.ai ?? r.ai_note, analysis: hasSum ? r.ai_json : p?.analysis ?? r.ai_json ?? null, at: p?.at ?? r.created_at };
+    }
     if (await coP) for (const r of (await pool.query('select ticket_id, user_id from ticket_techs where ticket_id = any($1) order by user_id', [ids])).rows) (TT[r.ticket_id] ??= []).push(r.user_id);
     const [us, joinsR] = await Promise.all([usP, joinsP]);
     const joins = joinsR.rows;
@@ -89,7 +99,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       pool.query(`select id, ticket_id, by_user, vis, text, at, to_jsonb(comments) ->> 'author' as author from comments where ticket_id = any($1) ${staff ? '' : "and vis = 'public'"} order by at, id`, [ids]),
       staff ? pool.query('select id, ticket_id, by_user, text, photo_ids, at from worklogs where ticket_id = any($1) order by at, id', [ids]) : Promise.resolve(none),
       pool.query(`select r.ticket_id, r.no, r.summary, r.parts, r.hours, r.by_user, r.at, to_jsonb(r) -> 'checklist' as checklist, to_jsonb(r) -> 'devices' as devices, to_jsonb(r) ->> 'mailed_at' as mailed_at, to_jsonb(r) ->> 'km' as km,
-                         s.name as s_name, s.position as s_position, s.via as s_via, s.by_user as s_by, s.at as s_at, s.signature,
+                         s.name as s_name, s.position as s_position, s.via as s_via, s.by_user as s_by, s.at as s_at,
                          rt.score, rt.comment as r_comment, rt.by_user as r_by, rt.via as r_via, rt.at as r_at
                   from reports r left join signoffs s on s.ticket_id = r.ticket_id left join ratings rt on rt.ticket_id = r.ticket_id
                   where r.ticket_id = any($1)`, [ids]),
@@ -105,14 +115,14 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const tickets = tks.map(t => {
       const r = R[t.id], history = (H[t.id] ?? []).map(h => ({ from: h.from_status, to: h.to_status, by: h.by_user, at: h.at, reason: h.reason }));
       return {
-        id: t.id, type: t.type, customer: t.customer_id, siteId: t.site_id, location: t.location ?? '', subject: t.subject, mode: t.work_mode ?? 'onsite',
+        id: t.id, type: t.type, customer: t.customer_id, siteId: t.site_id, location: t.location ?? '', subject: t.subject, mode: t.work_mode ?? 'onsite', fee: t.fee ?? null,
         category: t.category, priority: t.priority, status: t.status, assignee: me.role === 'technician' && TT[t.id]?.includes(me.id) ? me.id : t.assignee_id, techs: TT[t.id] ?? (t.assignee_id ? [t.assignee_id] : []), version: t.version, line: t.id in LN ? LN[t.id] : null,
         plan: t.planned_on ? { date: t.planned_on.toLocaleDateString('sv-SE'), from: t.planned_from.slice(0, 5), to: t.planned_to.slice(0, 5) } : null, missionId: null, photos: P[`${t.id}:t`] ?? [],
         history, comments: (C[t.id] ?? []).map(c => ({ by: c.by_user, vis: c.vis, text: c.text, at: c.at, ...(c.author ? { author: c.author } : {}), photos: P[`${t.id}:c${c.id}`] ?? [] })),
         worklogs: (W[t.id] ?? []).map(w => ({ by: w.by_user, text: w.text, at: w.at, photos: w.photo_ids })),
         report: r ? {
           no: r.no, summary: r.summary, parts: r.parts, hours: Number(r.hours), by: r.by_user, at: r.at, photos: P[`${t.id}:r`] ?? [], checklist: r.checklist ?? null, devices: r.devices ?? null, mailedAt: r.mailed_at ?? null, km: r.km == null ? null : Number(r.km),
-          signoff: r.s_via ? { name: r.s_name, position: r.s_position ?? '', via: r.s_via, by: r.s_by, at: r.s_at, sig: r.signature } : null,
+          signoff: r.s_via ? { name: r.s_name, position: r.s_position ?? '', via: r.s_via, by: r.s_by, at: r.s_at, sig: `/api/tickets/${r.ticket_id}/signature?v=${new Date(r.s_at).getTime()}` } : null,
           // ปิดงานโดยไม่มีลายเซ็น: เหตุผลอยู่ในประวัติการเปลี่ยนสถานะครั้งล่าสุด
           closedNoSign: !r.s_via && t.status === 'closed' ? history.findLast(h => h.to === 'closed')?.reason ?? '' : undefined,
         } : null,
@@ -138,15 +148,21 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       users[u.id].photo = P[`${u.id}:u`]?.at(-1) ?? null;
     }
     const [pjs, notes, auditRows] = await Promise.all([pjsP, notesP, auditP]);
+    // รายงานความคืบหน้าประจำวันของโปรเจกต์ที่เห็นได้ (migration 040) — ล่าสุด 90 วันต่อโปรเจกต์
+    const RP = {};
+    if (pjs.rows.length && await schemaHas('project_reports', 'day'))
+      for (const r of (await pool.query(`select * from (select id, project_id, to_char(day, 'YYYY-MM-DD') as day, pct, done_text, issue, next_text, photos, by_user, at, to_jsonb(project_reports)->>'mailed_at' as mailed_at, coalesce(to_jsonb(project_reports)->'mailed_to', '[]'::jsonb) as mailed_to,
+          row_number() over (partition by project_id order by day desc) as n from project_reports where project_id = any($1)) x where n <= 90 order by day desc`, [pjs.rows.map(p => p.id)])).rows)
+        (RP[r.project_id] ??= []).push({ id: r.id, day: r.day, pct: r.pct, done: r.done_text, issue: r.issue, next: r.next_text, photos: r.photos, by: r.by_user, at: r.at, mailedAt: r.mailed_at, mailedTo: r.mailed_to });
     const projects = pjs.rows.map(p => ({ id: p.id, name: p.name, category: p.category, customer: p.customer_id, siteId: p.site_id,
-      owner: p.owner_id, techs: p.tech_ids?.length ? p.tech_ids : p.owner_id ? [p.owner_id] : [], due: p.due, createdAt: p.created_at, location: p.location ?? '', tasks: p.tasks }));
+      owner: p.owner_id, techs: p.tech_ids?.length ? p.tech_ids : p.owner_id ? [p.owner_id] : [], due: p.due, createdAt: p.created_at, location: p.location ?? '', dayFee: p.day_fee != null ? Number(p.day_fee) : null, tasks: p.tasks, reports: RP[p.id] ?? [] }));
     const notifs = notes.rows.map(n => ({ id: n.id, to: me.id, title: n.title, body: n.body, ticketId: n.ticket_id, go: n.go, read: n.read, at: n.at }));
     const joinRequests = joins.map(j => ({ id: j.id, customer: j.customer_id, siteId: j.site_id, name: j.name, email: j.email, phone: j.phone,
       photo: j.photo_id, at: j.at, status: 'pending' }));
     // รูปทั้งหมดที่หน้าเว็บอ้างถึงได้ (ตรงกับที่ /api/photos/:id ยอมให้โหลด)
     const photoIds = [...tickets.flatMap(t => [...t.photos, ...t.comments.flatMap(c => c.photos), ...t.worklogs.flatMap(w => w.photos), ...(t.report?.photos ?? [])]),
       ...Object.values<any>(users).map(u => u.photo).filter(Boolean), ...joinRequests.map(j => j.photo).filter(Boolean),
-      ...projects.flatMap(p => p.tasks.map(t => t.proof)).filter(Boolean)];
+      ...projects.flatMap(p => p.tasks.map(t => t.proof)).filter(Boolean), ...projects.flatMap(p => p.reports.flatMap(r => r.photos))];
     // เปิดบังคับ "ส่งอีเมลยืนยัน" หลังจบงานได้ก็ต่อเมื่อรัน migration 008 แล้ว (ไม่งั้นทุกใบรายงานเก่าจะค้างส่ง)
     const mailGate = await mailGateP;
     const partners = (await partnersP).rows;
@@ -154,7 +170,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const maDue = (await maDueP).rows
       .map(r => ({ customerId: r.customer_id, next: r.last_ym === ym && !['resolved', 'closed'].includes(r.cur_status) ? dueDateThisMonth(now, r.day_of_month) : nextDueDate(now, r.day_of_month, r.last_ym) }));
     const dmUnread = staff && (await schemaHas('dm_messages', 'text')) ? (await pool.query('select count(*)::int as n from dm_messages where to_user = $1 and read_at is null', [me.id])).rows[0].n : 0;
-    return send(res, 200, { dmUnread, me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners, assets, maDue, lineChat: me.role === 'customer' ? null : (process.env.LINE_OA_CHAT || 'https://chat.line.biz/'), maCust: me.role === 'technician' ? await maCustP : [] });
+    return send(res, 200, { dmUnread, me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners, assets, maDue, lineChat: me.role === 'customer' ? null : (process.env.LINE_OA_CHAT || 'https://chat.line.biz/'), maCust: me.role === 'technician' ? await maCustP : [], lineOk: lineViewer(me) });
   }
   return false;
 }

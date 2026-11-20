@@ -7,6 +7,8 @@ import { currentUser } from '../../common/session.ts';
 import { notify, dispatchers, companyUsers } from '../notification/notification.service.ts';
 import { parsePhotos } from '../photo/photo.service.ts';
 import { schemaHas } from '../../common/schema.ts';
+import { EMAIL } from '../../config.ts';
+import { mailStatus, sendProjectReportMail } from '../mail/mail.ts';
 
 // ประเภทงานโปรเจกต์: cctv กล้องวงจรปิด · server เซิร์ฟเวอร์ · computer คอมพิวเตอร์ · appdev พัฒนาแอป · หรือพิมพ์เอง (อื่นๆ) เก็บเป็นข้อความ
 // ค่าจากฟอร์มโปรเจกต์ (สร้าง/แก้ไขใช้ชุดเดียวกัน) · บริษัท สถานที่ ประเภท ไม่บังคับ · ช่างอย่างน้อย 1 คน (คนแรก = ผู้รับผิดชอบหลัก)
@@ -17,10 +19,12 @@ function readProjectForm(b) {
   const techIds = [...new Set(raw.map(x => String(x ?? '')).filter(Boolean))];
   const err = !name || name.length > 120 ? 'invalid_name'
     : category.length > 60 ? 'invalid_category'
-    : !/^\d{4}-\d\d-\d\d$/.test(due) || Number.isNaN(Date.parse(due)) ? 'invalid_date'
+    : !/^\d{4}-\d\d-\d\d$/.test(due) || Number.isNaN(Date.parse(due)) || due < '2000-01-01' || due > '2100-12-31' ? 'invalid_date'   // กันปี พ.ศ. ที่หลุดมาเป็น ค.ศ. (เช่น 2569)
     : location.length > 300 ? 'invalid_text'
     : !techIds.length || techIds.length > 20 ? 'invalid_assignee' : '';
-  return { err, name, due, category, customerId, siteId, location, techIds };
+  const dayFee = b.dayFee === undefined || b.dayFee === null || b.dayFee === '' ? null : Math.round(Number(b.dayFee));
+  const feeErr = dayFee !== null && (!Number.isFinite(dayFee) || dayFee < 0 || dayFee > 1_000_000) ? 'invalid_amount' : '';
+  return { err: err || feeErr, name, due, category, customerId, siteId, location, techIds, dayFee };
 }
 
 // ตรวจบริษัท/สถานที่/ช่างในฐานข้อมูล → คืนชื่อบริษัท ('' = ไม่ระบุ) หรือรหัสข้อผิดพลาด
@@ -40,6 +44,8 @@ async function checkRefs(c, f) {
 export async function projectRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   // โปรเจกต์: POST /api/projects = สร้าง (หัวหน้าทีม/ผู้ดูแล) · /api/projects/:id = แก้ไข · /api/projects/:id/tasks = เพิ่มขั้นตอน
   //           /tasks/:tid = ติ๊กเสร็จ/ยกเลิก (บันทึกเวลาที่ติ๊ก) · แนบ/ลบรูป · {delete:true} ลบขั้นตอน
+  const rpUrl = req.method === 'POST' && req.url.match(/^\/api\/projects\/([\w-]{1,40})\/reports(\/mail)?$/);
+  if (rpUrl) return rpUrl[2] ? mailDailyReport(req, res, rpUrl[1]) : dailyReport(req, res, rpUrl[1]);
   const pjUrl = req.method === 'POST' && req.url.match(/^\/api\/projects(?:\/([\w-]{1,40})(?:\/tasks(?:\/(\d{1,18}))?)?)?$/);
   if (!pjUrl) return false;
   const me = await currentUser(req);
@@ -68,6 +74,7 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
         [id, f.name, f.category || 'other', f.customerId, f.siteId || null, owner, f.due]);
       for (let i = 0; i < tasks.length; i++) await c.query('insert into project_tasks (project_id, position, text) values ($1, $2, $3)', [id, i + 1, tasks[i]]);
       await notify(c, f.techIds, 'ได้รับมอบหมายโปรเจกต์', r.cust ? `${f.name} · ${r.cust}` : f.name, null, 'projects');
+      if (f.dayFee !== null && await schemaHas('projects', 'day_fee')) await c.query('update projects set day_fee = $2 where id = $1', [id, f.dayFee]);
       await audit(c, me, 'สร้างโปรเจกต์', f.name);
       return { id };
     });
@@ -84,6 +91,7 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
       if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });   // ลบโปรเจกต์ได้เฉพาะผู้ดูแลระบบ
       await inTx(async c => {
         await c.query('delete from photos where id in (select proof from project_tasks where project_id = $1 and proof is not null)', [pid]);
+        if (await schemaHas('project_reports', 'photos')) await c.query('delete from photos where id in (select unnest(photos) from project_reports where project_id = $1)', [pid]);
         await c.query('delete from project_tasks where project_id = $1', [pid]);
         await c.query('delete from projects where id = $1', [pid]);
         const techs = [...new Set([p.owner_id, ...(p.tech_ids ?? [])])].filter(x => x && x !== me.id);
@@ -102,6 +110,7 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
         [pid, f.name, f.category || null, f.customerId || null, f.siteId || null, f.techIds[0], f.due, f.location || null, f.techIds]);
       const added = f.techIds.filter(x => !(p.tech_ids ?? []).includes(x) && x !== p.owner_id);
       if (added.length) await notify(c, added, 'ได้รับมอบหมายโปรเจกต์', r.cust ? `${f.name} · ${r.cust}` : f.name, null, 'projects');
+      if (await schemaHas('projects', 'day_fee')) await c.query('update projects set day_fee = $2 where id = $1', [pid, f.dayFee]);   // ว่าง = ไม่มี
       await audit(c, me, 'แก้ไขโปรเจกต์', f.name);
       return { ok: true };
     });
@@ -145,6 +154,15 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
     });
     return ok ? send(res, 200, { ok: true }) : send(res, 404, { error: 'not_found' });
   }
+  // แก้เวลาที่ทำเสร็จของขั้นตอนที่ติ๊กแล้ว (ติ๊กช้ากว่าที่ทำจริง): {doneAt: ISO}
+  if (b.doneAt !== undefined) {
+    const at = new Date(typeof b.doneAt === 'string' ? b.doneAt : NaN);
+    if (!team || isNaN(+at) || at.getFullYear() < 2000 || +at > Date.now() + 5 * 60000) return send(res, 400, { error: 'invalid_date' });
+    const { rows: [t] } = await pool.query('update project_tasks set done_at = $3 where id = $1 and project_id = $2 and done returning text', [taskId, pid, at]);
+    if (!t) return send(res, 404, { error: 'not_found' });
+    await audit(pool, me, `โปรเจกต์ ${p.name}`, `แก้เวลาเสร็จ: ${t.text} → ${at.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' })}`);
+    return send(res, 200, { ok: true });
+  }
   const done = b.done === true;
   const ok = await inTx(async c => {
     // ติ๊กเสร็จ = บันทึกเวลาและคนที่ติ๊ก · ยกเลิก = ล้างเวลา
@@ -160,4 +178,87 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
     return true;
   });
   return ok ? send(res, 200, { ok: true }) : send(res, 404, { error: 'not_found' });
+}
+
+/* รายงานความคืบหน้าประจำวัน: POST /api/projects/:id/reports
+   {day, done, issue, next, photos: [dataURL ใหม่], keep: [รหัสรูปเดิมที่เก็บไว้]} = ส่ง/แก้รายงานของวันนั้น (วันละหนึ่งฉบับต่อโปรเจกต์) · {day, delete: true} = ลบ
+   ช่างในโปรเจกต์และหัวหน้าทีม/ผู้ดูแลส่งได้ · ส่งแล้วแจ้งลูกค้าของบริษัท หัวหน้าทีม และช่างคนอื่นในโปรเจกต์ */
+const clip = (v, n) => String(v ?? '').trim().slice(0, n);
+async function dailyReport(req, res, pid) {
+  const me = await currentUser(req);
+  if (!me) return send(res, 401, { error: 'not_signed_in' });
+  if (!(await schemaHas('project_reports', 'day'))) return send(res, 400, { error: 'migration_needed' });
+  const b = await readJson(req, PHOTO_BODY);
+  const { rows: [p] } = await pool.query("select id, name, customer_id, owner_id, coalesce(tech_ids, '{}') as tech_ids from projects where id = $1", [pid]);
+  if (!p) return send(res, 404, { error: 'not_found' });
+  if (!canEditProject(me, p)) return send(res, 403, { error: 'forbidden' });
+  const day = String(b.day ?? ''), today = new Date().toLocaleDateString('sv', { timeZone: 'Asia/Bangkok' });
+  if (!/^\d{4}-\d\d-\d\d$/.test(day) || Number.isNaN(Date.parse(day)) || day < '2000-01-01' || day > today) return send(res, 400, { error: 'invalid_date' });
+  const { rows: [old] } = await pool.query('select id, photos from project_reports where project_id = $1 and day = $2', [pid, day]);
+  if (b.delete === true) {
+    if (!old) return send(res, 404, { error: 'not_found' });
+    await inTx(async c => {
+      if (old.photos.length) await c.query('delete from photos where id = any($1)', [old.photos]);
+      await c.query('delete from project_reports where id = $1', [old.id]);
+      await audit(c, me, `โปรเจกต์ ${p.name}`, `ลบรายงานประจำวัน ${day}`);
+    });
+    return send(res, 200, { ok: true });
+  }
+  const done = clip(b.done, 3000), issue = clip(b.issue, 2000), next = clip(b.next, 2000);
+  if (!done) return send(res, 400, { error: 'invalid_text' });
+  const keep = (Array.isArray(b.keep) ? b.keep : []).map(String).filter(x => old?.photos.includes(x));
+  const add = Array.isArray(b.photos) && b.photos.length ? parsePhotos(b.photos, 4 - keep.length) : [];
+  if (!add) return send(res, 400, { error: 'invalid_photo' });
+  const out = await inTx(async c => {
+    const { rows: [{ total, fin }] } = await c.query('select count(*)::int as total, count(*) filter (where done)::int as fin from project_tasks where project_id = $1', [pid]);
+    const pct = total ? Math.round(fin * 100 / total) : 0;
+    const { rows: [r] } = await c.query(`insert into project_reports (project_id, day, pct, done_text, issue, next_text, by_user) values ($1,$2,$3,$4,$5,$6,$7)
+      on conflict (project_id, day) do update set pct = excluded.pct, done_text = excluded.done_text, issue = excluded.issue, next_text = excluded.next_text, by_user = excluded.by_user, at = now()
+      returning id`, [pid, day, pct, done, issue, next, me.id]);
+    const drop = (old?.photos ?? []).filter(x => !keep.includes(x));
+    if (drop.length) await c.query('delete from photos where id = any($1)', [drop]);
+    const ids = [...keep];
+    for (const data of add) {   // รหัส = โปรเจกต์:d<รหัสรายงาน>:สุ่ม — ให้ /api/photos ตรวจสิทธิ์ได้
+      const id = `${pid}:d${r.id}:${randomBytes(6).toString('hex')}`;
+      await c.query('insert into photos (id, data) values ($1, $2)', [id, data]);
+      ids.push(id);
+    }
+    await c.query('update project_reports set photos = $2 where id = $1', [r.id, ids]);
+    await audit(c, me, `โปรเจกต์ ${p.name}`, `${old ? 'แก้' : 'ส่ง'}รายงานประจำวัน ${day} · ${pct}%`);
+    const dTh = new Date(day + 'T12:00:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Bangkok' });
+    const to = [...(p.customer_id ? await companyUsers(c, p.customer_id) : []), ...await dispatchers(c), p.owner_id, ...p.tech_ids].filter(x => x && x !== me.id);
+    if (!old) await notify(c, to, 'รายงานความคืบหน้าประจำวัน', `${p.name} · ${dTh} · ${pct}%`, null, `pj:${pid}`);
+    return { ok: true, id: r.id, pct };
+  });
+  return send(res, 200, out);
+}
+
+/* ส่งรายงานประจำวันทางอีเมลพร้อม PDF (หน้าเว็บสร้าง PDF แล้วส่งมา): POST /api/projects/:id/reports/mail {day, to: [อีเมล], pdf: dataURL}
+   ช่างในโปรเจกต์และหัวหน้าทีม/ผู้ดูแล · สำเนาถึง Support เสมอ · ตอบกลับเข้าอีเมลคนส่ง · อีเมลระบบยังไม่ตั้ง = mail_off (หน้าเว็บเปิดร่างใน Outlook แทน) */
+async function mailDailyReport(req, res, pid) {
+  const me = await currentUser(req);
+  if (!me) return send(res, 401, { error: 'not_signed_in' });
+  if (!(await schemaHas('project_reports', 'mailed_at'))) return send(res, 400, { error: 'migration_needed' });
+  const b = await readJson(req, 12_000_000);
+  const { rows: [p] } = await pool.query("select p.id, p.name, p.customer_id, p.owner_id, coalesce(p.tech_ids, '{}') as tech_ids, c.name as cust, to_jsonb(c)->>'eng_name' as eng from projects p left join customers c on c.id = p.customer_id where p.id = $1", [pid]);
+  if (!p) return send(res, 404, { error: 'not_found' });
+  if (!canEditProject(me, p)) return send(res, 403, { error: 'forbidden' });
+  const { rows: [r] } = await pool.query("select id, to_char(day, 'YYYY-MM-DD') as day, pct, done_text, issue, next_text from project_reports where project_id = $1 and day = $2", [pid, String(b.day ?? '')]);
+  if (!r) return send(res, 404, { error: 'not_found' });
+  const to = [...new Set((Array.isArray(b.to) ? b.to : []).map(x => String(x ?? '').trim().toLowerCase()).filter(Boolean))];
+  if (!to.length || to.length > 10 || to.some(x => x.length > 120 || !EMAIL.test(x))) return send(res, 400, { error: 'invalid_email' });
+  const m = /^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.pdf ?? '')), pdf = m ? Buffer.from(m[1], 'base64') : null;
+  if (!pdf || pdf.length < 100 || pdf.length > 9_000_000 || pdf.subarray(0, 5).toString() !== '%PDF-') return send(res, 400, { error: 'invalid_file' });
+  if ((await mailStatus()).state !== 'ok') return send(res, 503, { error: 'mail_off' });
+  const { rows: [sender] } = await pool.query('select name, email, phone from users where id = $1', [me.id]);
+  const safe = String(p.name).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'Project';
+  try {
+    await sendProjectReportMail(to, { project: p.name, customer: p.eng || p.cust || '', day: r.day, pct: r.pct, done: r.done_text, issue: r.issue, next: r.next_text }, pdf, `Progress Report - ${safe} - ${r.day}.pdf`, sender);
+  } catch (err) {
+    console.error('project mail:', err.message);
+    return send(res, 502, { error: 'mail_failed' });
+  }
+  await pool.query('update project_reports set mailed_at = now(), mailed_to = $2 where id = $1', [r.id, to]);
+  await audit(pool, me, `โปรเจกต์ ${p.name}`, `ส่งอีเมลรายงานประจำวัน ${r.day} → ${to.join(', ')}`.slice(0, 300));
+  return send(res, 200, { ok: true, to });
 }

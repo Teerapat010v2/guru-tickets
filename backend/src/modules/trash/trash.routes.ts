@@ -3,6 +3,7 @@ import { isManager } from '../../common/rules.ts';
 import { audit, inTx, pool } from '../../database/pool.ts';
 import { send, readJson } from '../../common/http.ts';
 import { currentUser } from '../../common/session.ts';
+import { lineViewer } from '../../config.ts';
 import { schemaHas } from '../../common/schema.ts';
 import { purgeCustomer, purgeTicket, TRASH_DAYS } from './trash.service.ts';
 
@@ -19,7 +20,7 @@ export async function trashRoutes(req: http.IncomingMessage, res: http.ServerRes
   if (!m[1]) {
     const [cs, ts] = await Promise.all([
       pool.query(`select id, name, deleted_at, ${left}, (select count(*)::int from tickets t where t.customer_id = customers.id) as tickets from customers where deleted_at is not null order by deleted_at desc`),
-      pool.query(`select t.id, t.subject, c.name as customer, t.deleted_at, ${left.replace(/deleted_at/g, 't.deleted_at')} from tickets t join customers c on c.id = t.customer_id where t.deleted_at is not null order by t.deleted_at desc`)]);
+      pool.query(`select t.id, t.subject, c.name as customer, t.deleted_at, ${left.replace(/deleted_at/g, 't.deleted_at')} from tickets t join customers c on c.id = t.customer_id where t.deleted_at is not null and ($1::boolean or not exists (select 1 from line_cases lc where lc.ticket_id = t.id)) order by t.deleted_at desc`, [lineViewer(me)])]);
     return send(res, 200, { days: TRASH_DAYS, customers: cs.rows, tickets: ts.rows });
   }
   const [, kind, id, act] = m, tbl = kind;
@@ -27,7 +28,7 @@ export async function trashRoutes(req: http.IncomingMessage, res: http.ServerRes
   if (act === 'purge' && me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
   const b = act === 'purge' || act === 'trash' ? await readJson(req) : {};
   const { rows: [x] } = await pool.query(kind === 'customers' ? 'select id, name as label, deleted_at from customers where id = $1' : 'select id, subject as label, deleted_at from tickets where id = $1', [id]);
-  if (!x) return send(res, 404, { error: 'not_found' });
+  if (!x || (kind === 'tickets' && !lineViewer(me) && (await pool.query('select 1 from line_cases where ticket_id = $1 limit 1', [id])).rowCount)) return send(res, 404, { error: 'not_found' });   // งาน LINE: เฉพาะ LINE_VIEWERS
   const label = `${kind === 'customers' ? 'บริษัท' : 'งาน'} ${x.label}`;
   // บริษัทพักของงาน LINE เป็นของระบบ ลบแล้วงานจาก LINE ที่ยังไม่รู้บริษัทเปิดไม่ได้ (เกิดจริง 16–18/11)
   if (kind === 'customers' && id === 'C-LINE-UNKNOWN' && act !== 'restore') return send(res, 409, { error: 'system_customer' });

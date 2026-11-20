@@ -1,5 +1,5 @@
 import type http from 'node:http';
-import { sendReportMail, sendInvite, mailStatus } from '../mail/mail.ts';
+import { sendReportMail, sendInvite, mailStatus, SERVICE_EN } from '../mail/mail.ts';
 import { splitEmails } from '../../common/emails.ts';
 import { isStaff, isManager, canTransition, canCreateTicket, canAssign, canAssignTech, canWorklog, canResolve, canSignOff, canRate, canReject } from '../../common/rules.ts';
 import { CATEGORIES, PRIORITIES, ROUTES, STATUS_TH } from '../../config.ts';
@@ -11,12 +11,32 @@ import { notify, dispatchers, byRole, companyUsers } from '../notification/notif
 import { schemaHas } from '../../common/schema.ts';
 import { purgeTicket } from '../trash/trash.service.ts';
 import { openTicketTx, reMail, senderOf, reportRecipients, setTechs, validTechs } from './ticket.service.ts';
+
+// ช่างทุกคนในงาน (ช่างหลัก + ช่างร่วม) — ใช้แจ้งเตือนตอนแก้ไข/เลื่อนนัด/ลบ ให้ช่างร่วมรู้ด้วย ไม่ใช่แค่ช่างหลัก
+async function techsOfTicket(q, id: string, assignee: string | null): Promise<string[]> {
+  const co = (await schemaHas('ticket_techs', 'user_id')) ? (await q.query('select user_id from ticket_techs where ticket_id = $1', [id])).rows.map(r => r.user_id) : [];
+  return [...new Set([assignee, ...co].filter(Boolean))];
+}
 import { lineStaffReply } from '../line/bot.routes.ts';
 
 // สิ่งที่ทำกับเครื่องในใบรายงาน (ตรงกับ DEV_ACTS ฝั่งหน้าเว็บ)
 const DEV_ACTS = ['check', 'fix', 'clean', 'disk', 'win', 'virus', 'soft', 'os', 'mail', 'net', 'backup', 'part'];
 
 export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
+  // รูปลายเซ็นลูกค้าในใบรายงาน: โหลดเฉพาะตอนเปิดใบรายงาน (เดิมส่งมาใน /api/state ทุกครั้ง ~8KB ต่อใบ = ครึ่งหนึ่งของข้อมูลทั้งหมด)
+  // ?v= = เวลาที่เซ็น (เซ็นใหม่ = ลิงก์ใหม่) จึงให้เบราว์เซอร์เก็บไว้ได้ · สิทธิ์เดียวกับการเห็นงาน
+  const sigUrl = req.method === 'GET' ? req.url.match(/^\/api\/tickets\/(T-\d{1,10})\/signature(?:\?v=\d{1,15})?$/) : null;
+  if (sigUrl) {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (!(await visibleTicket(me, sigUrl[1]))) return send(res, 404, { error: 'not_found' });
+    const { rows: [s] } = await pool.query('select signature from signoffs where ticket_id = $1', [sigUrl[1]]);
+    const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(s?.signature ?? '');
+    if (!m) return send(res, 404, { error: 'not_found' });
+    res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
+    res.end(Buffer.from(m[1], 'base64'));
+    return true;
+  }
   if (req.method === 'POST' && req.url === '/api/tickets') {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
@@ -62,6 +82,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         await audit(c, me, `มอบหมาย ${id}`, `→ ${names}`);
         await notify(c, techs.map(x => x.id).filter(x => x !== me.id), `ได้รับมอบหมาย${/^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(t.subject) ? ' MA' : 'งาน'}แล้ว`, t.subject, id);
       });
+      if (b.kind !== 'ma' && b.fee !== undefined && b.fee !== null && b.fee !== '') { const bad = await setJobFee(me, id, b.fee); if (bad && bad !== 'migration_needed') return send(res, 200, { id, feeError: bad }); }   // เบี้ยเลี้ยงงานบริการที่ระบุตอนสร้าง
       return send(res, 200, { id });
     } catch (err) {
       if (err.code === '23503') return send(res, 400, { error: 'invalid_company' });   // บริษัทไม่มีอยู่จริง
@@ -69,7 +90,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
     }
   }
   // การกระทำกับงาน: ตรวจสิทธิ์ทุกครั้งที่ server
-  const act = req.method === 'POST' ? req.url.match(/^\/api\/tickets\/(T-\d{1,10})\/(status|assign|comments|worklog|resolve|signoff|rating|schedule|mode|emailreport|mailed|edit|delete|invite)$/) : null;
+  const act = req.method === 'POST' ? req.url.match(/^\/api\/tickets\/(T-\d{1,10})\/(status|assign|comments|worklog|resolve|signoff|rating|schedule|mode|emailreport|mailed|edit|delete|invite|fee)$/) : null;
   if (act) {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
@@ -103,6 +124,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
     }
     if (action === 'assign') {
       if (!canAssign(me, t)) return send(res, 403, { error: 'forbidden' });
+      if (body.fee !== undefined) { const bad = await setJobFee(me, id, body.fee); if (bad) return send(res, 400, { error: bad }); }   // เบี้ยเลี้ยงงานที่ไม่ใช่ MA: แอดมินระบุเอง (ไม่บังคับ)
       // หัวหน้าทีม/ผู้ดูแลรับงานเองได้ (สร้างงานในปฏิทินให้ตัวเอง) · ที่เหลือต้องเป็นช่าง
       if (Array.isArray(body.techIds) && body.techIds.length > 1) {   // งาน MA ไปหลายคน
         const subj = (await pool.query('select subject from tickets where id = $1', [id])).rows[0]?.subject ?? '';
@@ -261,7 +283,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         await pool.query('update tickets set planned_on = null, planned_from = null, planned_to = null where id = $1', [id]);
         return send(res, 200, { ok: true });
       }
-      if (!/^\d{4}-\d\d-\d\d$/.test(date) || new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) !== date) return send(res, 400, { error: 'invalid_date' });
+      if (!/^\d{4}-\d\d-\d\d$/.test(date) || new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) !== date || date < '2000-01-01' || date > '2100-12-31') return send(res, 400, { error: 'invalid_date' });   // กันปี พ.ศ. ที่หลุดมาเป็น ค.ศ.
       const hm = /^([01]\d|2[0-3]):[0-5]\d$/;
       if (!hm.test(from) || !hm.test(to)) return send(res, 400, { error: 'invalid_time' });
       if (from >= to) return send(res, 400, { error: 'invalid_range' });
@@ -270,7 +292,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       // แจ้งเตือนในแอป: พนักงานของบริษัทนั้นรู้ว่าช่างจะเข้า · ช่างที่รับงานเห็นนัดใหม่
       const when = `${date} ${from}–${to}`;
       await notify(pool, await companyUsers(pool, t.customer_id), 'ช่างจะเข้าไปที่สถานที่ของคุณ', `${m?.subject} · ${when}`, id);
-      await notify(pool, [t.assignee_id], 'มีนัดหมายงาน', `${m?.subject} · ${when}`, id);
+      await notify(pool, (await techsOfTicket(pool, id, t.assignee_id)).filter(u => u !== me.id), 'มีนัดหมายงาน', `${m?.subject} · ${when}`, id);
       await audit(pool, me, `วางแผนงาน ${id}`, `${date} ${from}-${to}`);
       return send(res, 200, { ok: true });
     }
@@ -311,9 +333,12 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       if (!PRIORITIES.includes(priority)) return send(res, 400, { error: 'invalid_priority' });
       if (cust !== t.customer_id && !(await pool.query("select 1 from customers where id = $1 and to_jsonb(customers)->>'deleted_at' is null", [cust])).rowCount) return send(res, 400, { error: 'invalid_company' });
       if (siteId && !(await pool.query('select 1 from sites where id = $1 and customer_id = $2', [siteId, cust])).rowCount) return send(res, 400, { error: 'invalid_site' });
+      const prevMode = (await pool.query('select work_mode from tickets where id = $1', [id])).rows[0]?.work_mode ?? 'remote';
       await pool.query('update tickets set subject = $2, category = $3, priority = $4, location = $5, site_id = $6, customer_id = $7, work_mode = coalesce($8, work_mode), version = version + 1 where id = $1', [id, subject, category, priority, location, siteId, cust, mode]);
+      if (body.fee !== undefined) { const bad = await setJobFee(me, id, body.fee); if (bad) return send(res, 400, { error: bad }); }
       await audit(pool, me, `แก้ไขงาน ${id}`, subject + (cust !== t.customer_id ? ` · ย้ายบริษัท ${t.customer_id} → ${cust}` : ''));
-      if (t.assignee_id && t.assignee_id !== me.id) await notify(pool, [t.assignee_id], 'งานถูกแก้ไข', subject, id);
+      if (mode && mode !== prevMode) await audit(pool, me, `รูปแบบงาน ${id}`, mode);   // ทีมเลือกรูปแบบงานเอง = เอไอ/การนำเข้าจาก LINE จะไม่เปลี่ยนทับ
+      await notify(pool, (await techsOfTicket(pool, id, t.assignee_id)).filter(u => u !== me.id), 'งานถูกแก้ไข', subject, id);
       return send(res, 200, { ok: true });
     }
     if (action === 'delete') {
@@ -328,23 +353,29 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         if (bin) await c.query('update tickets set deleted_at = now() where id = $1', [id]);
         else await purgeTicket(c, id);
         await audit(c, me, `ลบงาน ${id}${bin ? ' (ย้ายเข้าถังขยะ)' : ''}`, `${x.subject} · ${x.customer}`);
-        if (t.assignee_id && t.assignee_id !== me.id) await notify(c, [t.assignee_id], 'งานถูกลบ', x.subject);
+        await notify(c, (await techsOfTicket(c, id, t.assignee_id)).filter(u => u !== me.id), 'งานถูกลบ', x.subject);
       });
       return send(res, 200, { ok: true });
+    }
+    if (action === 'fee') {   // แก้เบี้ยเลี้ยงของงาน (ไม่ใช่ MA) ภายหลัง: หัวหน้าทีม/ผู้ดูแล
+      if (!isManager(me) || t.status === 'closed') return send(res, 403, { error: 'forbidden' });
+      const bad = await setJobFee(me, id, body.fee ?? null);
+      return bad ? send(res, 400, { error: bad }) : send(res, 200, { ok: true });
     }
     if (action === 'invite') {
       // ระบบส่งคำเชิญนัดหมาย (ไฟล์ปฏิทิน .ics) เองในนาม Support — ถึง = ลูกค้า · สำเนา (ผู้เข้าร่วมเสริม) = ช่างทุกคนในงาน — หัวหน้าทีม/ผู้ดูแล · ต้องมีช่างและวันเวลา · ต้องตั้งอีเมลของระบบ (SMTP) ให้ใช้ได้
       // ผู้รับฝั่งลูกค้าใช้กติกาเดียวกับเมลใบรายงาน: งาน MA → Contact Person (ไม่มี → อีเมลบริษัท) · งานอื่น → ผู้แจ้ง · ไม่มีอีเมลลูกค้าเลย → ส่งถึงช่างแทน
       if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
-      const { rows: [x] } = await pool.query(`select t.subject, t.location, t.customer_id, t.assignee_id, t.planned_on, t.planned_from, t.planned_to, coalesce(nullif(to_jsonb(c)->>'eng_name', ''), c.name) as customer, c.email as cemail,
+      const { rows: [x] } = await pool.query(`select t.subject, t.category, t.location, t.customer_id, t.assignee_id, t.planned_on, t.planned_from, t.planned_to, coalesce(nullif(to_jsonb(c)->>'eng_name', ''), c.name) as customer, c.email as cemail,
           s.name as site, s.address, s.lat, s.lng, to_jsonb(s)->>'map_url' as map_url,
-          (select u2.email from ticket_history h join users u2 on u2.id = h.by_user where h.ticket_id = t.id and h.from_status is null order by h.id limit 1) as reporter
+          (select u2.email from ticket_history h join users u2 on u2.id = h.by_user where h.ticket_id = t.id and h.from_status is null and u2.role = 'customer' order by h.id limit 1) as reporter
         from tickets t join customers c on c.id = t.customer_id left join sites s on s.id = t.site_id where t.id = $1`, [id]);
+      if (!x) return send(res, 404, { error: 'not_found' });   // งานถูกลบระหว่างกด
       if (!x.assignee_id) return send(res, 400, { error: 'no_assignee' });
       if (!x.planned_on) return send(res, 400, { error: 'no_plan' });
       // ช่างทุกคนในงาน (ช่างหลักก่อน) · ชื่อเล่น (ภาษาอังกฤษ) → ชื่ออังกฤษ → ชื่อจริง
       const co = await schemaHas('ticket_techs', 'user_id');
-      const { rows: engs } = await pool.query(`select coalesce(nullif(to_jsonb(u)->>'nickname', ''), nullif(to_jsonb(u)->>'eng_name', ''), u.name) as eng, u.email from users u
+      const { rows: engs } = await pool.query(`select to_jsonb(u)->>'nickname' as nick, to_jsonb(u)->>'eng_name' as engn, u.name, u.email from users u
           where u.id = $2${co ? ' or u.id in (select user_id from ticket_techs where ticket_id = $1)' : ''} order by (u.id = $2) desc, u.name`, [id, x.assignee_id]);
       const { rows: apprs } = await pool.query("select email from users where customer_id = $1 and role = 'customer' and approver and removed = false and email is not null", [x.customer_id]);
       const ma = /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(x.subject);
@@ -362,11 +393,11 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       const map = x.map_url || (link(x.address) ? x.address.trim() : '') || (x.lat && x.lng ? `https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}` : addr ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}` : '');
       const place = [x.site && x.site !== 'ที่ตั้งหลัก' ? x.site : '', x.location].filter(Boolean).join(' – ');
       try {
-        await sendInvite({ ticketId: id, subject: x.subject, customer: x.customer, engineers: engs.map(e => e.eng), place, address: addr, mapUrl: map, sender: { name: snd?.name || me.name, phone: snd?.phone ?? '', email: snd?.email ?? '' }, date: x.planned_on.toLocaleDateString('sv-SE'),
-          from: String(x.planned_from).slice(0, 5), to: String(x.planned_to).slice(0, 5), required, optional });
+        await sendInvite({ ticketId: id, subject: x.subject, customer: x.customer, engineers: engs.map(e => e.engn || (/^[\x20-\x7E]+$/.test(e.name) ? e.name : '') || e.name || e.nick), service: SERVICE_EN[x.category] ?? SERVICE_EN.other, place, address: addr, mapUrl: map, sender: { name: snd?.name || me.name, phone: snd?.phone ?? '', email: snd?.email ?? '' }, date: x.planned_on.toLocaleDateString('sv-SE'),
+          from: String(x.planned_from).slice(0, 5), to: String(x.planned_to).slice(0, 5), required, optional }, body.meeting === true);
       } catch (err) { console.error('invite:', err.message); return send(res, 502, { error: 'mail_failed' }); }
-      await audit(pool, me, `ส่งคำเชิญนัดหมาย ${id}`, `ถึง ${required.length} · สำเนา ${optional.length}`);
-      return send(res, 200, { ok: true, to: required, cc: optional });
+      await audit(pool, me, `ส่งคำเชิญนัดหมาย ${id}`, `${body.meeting === true ? 'แบบมีทติ้ง' : 'อีเมลปกติ'} · ถึง ${required.length} · สำเนา ${optional.length}`);
+      return send(res, 200, { ok: true, to: required, cc: optional, meeting: body.meeting === true });
     }
     if (action === 'mode') {
       // ไปหน้างานหรือรีโมท: หัวหน้าทีม/ผู้ดูแล หรือช่างที่รับงานนั้น
@@ -413,4 +444,16 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
     }
   }
   return false;
+}
+
+/* เบี้ยเลี้ยงต่องาน (บาท ต่อช่างหนึ่งคน): ว่าง/null = ไม่มี · เฉพาะงานที่ไม่ใช่ MA (งาน MA ใช้ค่า On-site ของบริษัท) · คืนรหัสข้อผิดพลาด หรือ '' ถ้าสำเร็จ */
+async function setJobFee(me, id: string, v: unknown) {
+  if (!(await schemaHas('tickets', 'fee'))) return 'migration_needed';
+  const fee = v === null || v === '' ? null : Math.round(Number(v));
+  if (fee !== null && (!Number.isFinite(fee) || fee < 0 || fee > 1_000_000)) return 'invalid_amount';
+  const { rows: [t] } = await pool.query('select subject, fee from tickets where id = $1', [id]);
+  if (!t || /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(t.subject) || (t.fee ?? null) === fee) return '';
+  await pool.query('update tickets set fee = $2, version = version + 1 where id = $1', [id, fee]);
+  await audit(pool, me, `เบี้ยเลี้ยงงาน ${id}`, fee === null ? 'ไม่มี' : `${fee} บาท/ช่าง`);
+  return '';
 }

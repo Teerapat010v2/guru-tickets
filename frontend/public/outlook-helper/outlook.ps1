@@ -14,7 +14,7 @@ $q = [System.Web.HttpUtility]::ParseQueryString($uri.Query)
 # The web page passes cb=<server>/api/helper/ack and t=<one-time code> in "ping" links and in compose/meeting links. We answer by calling the server
 # back with our version so the page knows the helper is installed and working (no UI). The callback must be an http(s) address ending in
 # /api/helper/ack and the code a 24-char hex string: nothing else is ever requested.
-$HelperVersion = 6
+$HelperVersion = 7
 $cb = $q['cb']; $t = $q['t']
 function Ack {
   if ($cb -match '^https?://[A-Za-z0-9.:\[\]-]+/api/helper/ack$' -and $t -match '^[0-9a-f]{24}$') {
@@ -23,6 +23,26 @@ function Ack {
   }
 }
 if ($uri.Host -eq 'ping') { Ack; exit 0 }
+# guru-outlook://openeml?file=ชื่อ.eml : เปิดร่างอีเมล (.eml ที่หน้าเว็บเพิ่งดาวน์โหลดไว้ใน Downloads) ใน Outlook คลาสสิกทันที (รุ่น 7)
+if ($uri.Host -eq 'openeml') {
+  $f = $q['file']
+  if ($f -notmatch '^[A-Za-z0-9._-]{1,80}\.eml$') { Fail 'ชื่อไฟล์ร่างอีเมลไม่ถูกต้อง' }
+  Ack
+  $dl = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
+  $p = Join-Path $dl $f
+  for ($i = 0; $i -lt 40; $i++) {
+    if (Test-Path $p) { try { [IO.File]::Open($p, 'Open', 'Read', 'None').Close(); break } catch { } }
+    Start-Sleep -Milliseconds 500
+  }
+  if (-not (Test-Path $p)) { Fail "ไม่พบไฟล์ $f ในโฟลเดอร์ Downloads" }
+  if ($DryRun) { "mode=openeml"; "file=$p"; exit 0 }
+  $exe = $null
+  foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\OUTLOOK.EXE', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\OUTLOOK.EXE') {
+    try { $exe = (Get-ItemProperty $k -ErrorAction Stop).'(default)'; if ($exe -and (Test-Path $exe)) { break } else { $exe = $null } } catch { }
+  }
+  if ($exe) { Start-Process -FilePath $exe -ArgumentList @('/eml', ('"' + $p + '"')) } else { Fail 'ไม่พบ Outlook คลาสสิกในเครื่องนี้ (ตัวช่วยนี้ใช้กับ Outlook แบบ Desktop เท่านั้น)' }
+  exit 0
+}
 $to = $q['to']; $cc = $q['cc']; $subject = $q['subject']; $body = $q['body']; $files = @($q['file'], $q['file2']) | Where-Object { $_ }
 $start = $q['start']; $end = $q['end']; $loc = $q['location']
 $meeting = $uri.Host -eq 'meeting'

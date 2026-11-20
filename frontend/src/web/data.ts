@@ -30,7 +30,7 @@ const PRIORITY_ORDER = { urgent: 0, high: 1, medium: 2, low: 3 };
 /* ประเภทงาน (ไม่มี type = งานบริการ) — โปรเจกต์แยกเป็นข้อมูลของตัวเองใน projects */
 /* บนคอม (จอกว้าง) เรียกเต็มว่า "งานบำรุงรักษา (MA)" · บนมือถือใช้ "งาน MA" ให้พอดีจอ */
 const MA_NAME = () => (matchMedia('(min-width:900px)').matches ? 'งานบำรุงรักษา (MA)' : 'งาน MA');
-const TYPE_LABEL = { service: 'แจ้งเหตุ', line: 'ทิกเก็ต', get ma() { return MA_NAME(); }, complaint: 'ร้องเรียน' };   // ทิกเก็ต = งานที่มาจาก LINE (แยกจากแจ้งเหตุ)
+const TYPE_LABEL = { service: 'เซอร์วิส', incident: 'แจ้งเหตุ', line: 'ทิกเก็ต', get ma() { return MA_NAME(); }, complaint: 'ร้องเรียน' };   // ทิกเก็ต = งานที่มาจาก LINE (แยกจากแจ้งเหตุ)
 
 const CUST_STATUS = {
   new: 'ได้รับเรื่องแล้ว', assigned: 'มอบหมายช่างแล้ว', in_progress: 'ช่างกำลังแก้ไข',
@@ -114,6 +114,7 @@ let nextProjectNo = db0.nextProjectNo || 1;
 
 /* การแจ้งเตือน: ส่งถึงผู้ใช้แต่ละคน (to) — แสดงในกระดิ่ง + แจ้งเตือนของเครื่องเมื่อคนนั้นเปิดแอป */
 let notifs = db0.notifs || [];
+let lineOk = false;   // บัญชีนี้เห็นงานจาก LINE ได้ไหม (server กำหนด: LINE_VIEWERS)
 let dmUnread = 0;   // ข้อความส่วนตัวที่ยังไม่อ่าน (ทีมงาน)
 let nextNotifNo = db0.nextNotifNo || 1;
 

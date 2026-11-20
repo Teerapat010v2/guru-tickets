@@ -1,6 +1,7 @@
 // ส่งอีเมลผ่าน SMTP ใน .env: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM
 // ยังไม่ตั้งค่า SMTP_HOST = ไม่ส่งและไม่ทำให้งานหลักล้ม
 import nodemailer from 'nodemailer';
+import { fileURLToPath } from 'node:url';
 
 const transport = process.env.SMTP_HOST ? nodemailer.createTransport({
   host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), requireTLS: true,
@@ -17,8 +18,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 // เช็กลิสต์ MA เป็นตารางในอีเมล (ถ้ามี)
 const tick = ok => (ok ? '&#10003;' : '&ndash;');
 const th = 'style="border:1px solid #cfd8e3;padding:4px 8px;background:#eef3fa;text-align:left"', td = 'style="border:1px solid #cfd8e3;padding:4px 8px"';
-const checklistHtml = c => !c ? '' : `<h3 style="margin:16px 0 6px">MA Checklist</h3>
-  <table style="border-collapse:collapse;font-size:13px"><tr><th ${th}>Hardware</th><th ${th}>Check</th><th ${th}>Note</th></tr>
+const checklistHtml = c => !c ? '' : `<table style="border-collapse:collapse;font-size:13px"><tr><th ${th}>Hardware</th><th ${th}>Check</th><th ${th}>Note</th></tr>
   ${(c.hw ?? []).map(x => `<tr><td ${td}>${esc(x.item)}</td><td ${td} align="center">${tick(x.ok)}</td><td ${td}>${esc(x.note)}</td></tr>`).join('')}</table>
   ${(c.pc ?? []).length ? `<table style="border-collapse:collapse;font-size:13px;margin-top:10px"><tr><th ${th}>User</th><th ${th}>Disk Clean</th><th ${th}>Windows update</th><th ${th}>Virus Scan</th></tr>
   ${c.pc.map(x => `<tr><td ${td}>${esc(x.name)}</td><td ${td} align="center">${tick(x.disk)}</td><td ${td} align="center">${tick(x.win)}</td><td ${td} align="center">${tick(x.virus)}</td></tr>`).join('')}</table>` : ''}
@@ -30,33 +30,65 @@ const signature = u => !u ? '' : `<p style="margin:18px 0 0;color:#18212d">Best 
 const sentFrom = u => (u?.name ? `"${u.name.replace(/["\\]/g, '')}" <${from()}>` : from());
 
 const noAbbr = (v) => String(v).replace(/ตรวจเช็[กค]\s*MA\b/g, 'IT Maintenance Service').replace(/\bMA\b/g, 'IT Maintenance Service').replace(/ตรวจเช็[กค]/g, 'Inspection');  // ในอีเมลไม่ใช้คำย่อ MA
+/* โครงอีเมลแบบมีแบรนด์ (โลโก้ · แถบหัวเรื่องสีเทา · เนื้อหาในกรอบกลาง 600px · ท้ายเมลบริษัท) ใช้กับเมลใบรายงาน */
+/* โลโก้บริษัทฝังในเมลเป็นไฟล์แนบอินไลน์ (cid) — แสดงทันที ไม่ถูกบล็อกรูปภายนอกของ Outlook */
+const LOGO = new URL('../../../../frontend/public/img/logo.png', import.meta.url);
+const logoAttachment = () => ({ filename: 'guru-it-logo.png', path: fileURLToPath(LOGO), cid: 'guru-logo', contentDisposition: 'inline' as const });
+export const brandedMail = (title: string, ref: string, inner: string) => {
+  const F = "font-family:Calibri,'Segoe UI',Arial,sans-serif";
+  return `<table width="100%" cellpadding="0" cellspacing="0" bgcolor="#f3f5f8" style="width:100%;background:#f3f5f8"><tr><td align="center" style="padding:14px 8px">
+  <table width="600" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="width:600px;background:#ffffff">
+    <tr><td align="center" style="padding:16px 20px 4px"><img src="cid:guru-logo" alt="Guru IT Solution" width="116" height="34" style="width:116px;height:34px;border:0"></td></tr>
+    <tr><td style="padding:6px 24px 0"><table width="100%" cellpadding="0" cellspacing="0" bgcolor="#0668d3" style="width:100%;background:#0668d3"><tr><td align="center" style="padding:12px 10px;${F};font-size:13pt;font-weight:bold;color:#ffffff">${esc(title)}${ref ? `<br><table cellpadding="0" cellspacing="0" align="center" style="margin-top:6px"><tr><td bgcolor="#ffffff" style="padding:3px 14px;background:#ffffff;color:#0668d3;font-size:9pt;font-weight:bold;${F}">${esc(ref)}</td></tr></table>` : ''}</td></tr></table></td></tr>
+    <tr><td style="padding:14px 24px 6px;${F};font-size:10pt;line-height:1.45;color:#1f2937">${inner}</td></tr>
+    <tr><td style="padding:0 24px 14px"><table width="100%" cellpadding="0" cellspacing="0" style="width:100%"><tr><td style="border-top:1px solid #eceff3;padding-top:8px;font-size:8pt;line-height:1.5;color:#8a929e;text-align:center;${F}"><b style="color:#0f2a5c">Guru IT Solution Co., Ltd.</b> · 206/120 Metro Park Sathorn-Kanlapaphruek Village, Bang Wa, Phasi Charoen, Bangkok 10160<br>Tel 02 114 7328 · <a href="mailto:${SUPPORT_CC}" style="color:#0668d3;text-decoration:none">${SUPPORT_CC}</a> · www.guru-itsolution.com</td></tr></table></td></tr>
+  </table></td></tr></table>`;
+};
 export function reportMail({ no, subject: rawSubject, summary, parts, hours, signName, checklist }, sender) {
   const subject = noAbbr(rawSubject);
-  const row = (l, v) => `<tr><td style="padding:5px 16px 5px 0;color:#6b7480;vertical-align:top;white-space:nowrap">${l}</td><td style="padding:5px 0;color:#18212d">${v}</td></tr>`;
   const hrs = Number(hours), time = `${hrs} ${hrs === 1 ? 'hour' : 'hours'}`;
+  const rows: [string, string][] = [['Service', esc(subject)], ['Work done', esc(summary).replace(/\n/g, '<br>')], ...(parts ? [['Parts used', esc(parts)] as [string, string]] : []), ['Time spent', esc(time)], ['Signed off by', esc(signName)]];
+  const h = (s: string) => `<div style="font-size:8.5pt;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#0f2a5c;margin:14px 0 4px">${s}</div>`;
+  const inner = `<p style="margin:0 0 6px"><b>Dear Valued Customer,</b></p>
+    <p style="margin:0 0 4px">Thank you for choosing Guru IT Solution. The service below has been completed and signed off. A signed copy of the service report is attached as a PDF for your records.</p>
+    ${h('Service details')}
+    <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:9.5pt">${rows.map(([k, v]) => `<tr><td width="120" valign="top" style="width:120px;padding:5px 10px 5px 0;color:#6b7480;border-bottom:1px solid #eceff3">${k}</td><td valign="top" style="padding:5px 0;color:#111827;font-weight:bold;border-bottom:1px solid #eceff3">${v}</td></tr>`).join('')}</table>
+    ${checklist ? h('Maintenance checklist') + checklistHtml(checklist) : ''}
+    ${h('Good to know')}
+    <ul style="margin:0 0 6px;padding-left:20px;font-size:14px;color:#374151"><li>The signed service report is attached to this email as a PDF.</li><li>If anything in this report looks incorrect, simply reply to this email and we will follow up.</li></ul>
+    ${signature(sender)}`;
   return {
     subject: `Service Report ${no} — ${subject}`,
-    html: `<div style="font-family:Calibri,Segoe UI,Arial,sans-serif;color:#1f2937;max-width:620px;font-size:15px;line-height:1.55">
-      <p style="margin:0 0 14px">Dear Valued Customer,</p>
-      <p style="margin:0 0 16px">Thank you for choosing Guru IT Solution. The service below has been completed and signed off. A summary is provided for your records.</p>
-      <div style="border-left:3px solid #0f2a5c;padding:2px 0 2px 14px;margin:0 0 18px">
-        <div style="font-size:12px;color:#6b7480;letter-spacing:.4px">SERVICE REPORT ${esc(no)}</div>
-        <div style="font-family:Cambria,Georgia,serif;font-size:18px;font-weight:700;color:#0f2a5c;margin-top:2px">${esc(subject)}</div></div>
-      <table style="border-collapse:collapse;font-size:14px">
-        ${row('Work done', esc(summary).replace(/\n/g, '<br>'))}
-        ${parts ? row('Parts used', esc(parts)) : ''}
-        ${row('Time spent', time)}
-        ${row('Signed off by', esc(signName))}</table>
-      ${checklistHtml(checklist)}
-      <p style="margin:20px 0 0">Should you have any questions, please reply to this email and we will follow up.</p>
-      ${signature(sender)}
-      <p style="color:#8a929e;font-size:12px;margin:22px 0 0">Sent by Guru IT Service Desk</p></div>`,
+    html: brandedMail(`${subject.split(' · ')[0]} Report`, no, inner),
   };
 }
 
 export async function sendReportMail(to, report, sender?) {
   if (!transport || !to) return false;
-  await transport.sendMail({ from: sentFrom(sender), ...(sender?.email ? { replyTo: sender.email } : {}), to, cc: SUPPORT_CC, ...reportMail(report, sender) });
+  await transport.sendMail({ from: sentFrom(sender), ...(sender?.email ? { replyTo: sender.email } : {}), to, cc: SUPPORT_CC, ...reportMail(report, sender), attachments: [logoAttachment()] });
+  return true;
+}
+
+// ---------- รายงานความคืบหน้าโปรเจกต์ (แนบ PDF ที่หน้าเว็บสร้าง) ----------
+export function projectReportMail({ project, customer, day, pct, done, issue, next }, sender?) {
+  const [y, m, d] = String(day).split('-').map(Number), when = `${d} ${MONTHS[m - 1]} ${y}`;
+  const items = (v: string) => String(v ?? '').split('\n').map(x => x.replace(/^[•\-✓\s]+/, '').trim()).filter(Boolean);
+  const list = (v: string) => `<ul style="margin:0 0 4px;padding-left:20px;font-size:10pt;line-height:1.5">${items(v).map(x => `<li style="margin:0 0 3px">${esc(x)}</li>`).join('')}</ul>`;
+  const h = (s: string, c = '#0f2a5c') => `<p style="margin:14px 0 4px;font-size:8.5pt;font-weight:bold;letter-spacing:.5px;color:${c}">${s}</p>`;
+  const P = Math.max(0, Math.min(100, Number(pct) || 0));
+  const row = (k: string, v: string) => `<tr><td width="120" valign="top" style="width:120px;padding:5px 10px 5px 0;color:#6b7480;border-bottom:1px solid #eceff3">${k}</td><td valign="top" style="padding:5px 0;color:#111827;font-weight:bold;border-bottom:1px solid #eceff3">${v}</td></tr>`;
+  const inner = `<p style="margin:0 0 6px"><b>${customer ? `Dear ${esc(customer)} Team,` : 'Dear Valued Customer,'}</b></p>
+    <p style="margin:0 0 4px">Please find below the progress update for your project. The full report is attached as a PDF for your records.</p>
+    <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:9.5pt;margin-top:10px">${row('Project', esc(project))}${row('Date', esc(when))}${row('Progress', `${P}%`)}</table>
+    <table width="100%" cellpadding="0" cellspacing="0" style="width:100%;margin:8px 0 2px"><tr><td bgcolor="#dfe6ef" style="background:#dfe6ef;height:8px;line-height:8px;font-size:1px">${P > 0 ? `<table width="${P}%" cellpadding="0" cellspacing="0" style="width:${P}%"><tr><td bgcolor="#0668d3" style="background:#0668d3;height:8px;line-height:8px;font-size:1px">&nbsp;</td></tr></table>` : '&nbsp;'}</td></tr></table>
+    ${h('COMPLETED TODAY')}${list(done)}${issue ? h('ISSUES / BLOCKERS', '#b42318') + list(issue) : ''}${next ? h('NEXT STEPS') + list(next) : ''}
+    <p style="margin:14px 0 0">Should you have any questions, please reply to this email and we will follow up.</p>${signature(sender)}`;
+  return { subject: `Project Progress Report — ${project} (${when})`, html: brandedMail('Project Progress Report', project, inner) };
+}
+export async function sendProjectReportMail(to: string[], info, pdf: Buffer, filename: string, sender?) {
+  if (!transport || !to.length) return false;
+  await transport.sendMail({ from: sentFrom(sender), ...(sender?.email ? { replyTo: sender.email } : {}), to: to.join(','), cc: SUPPORT_CC, ...projectReportMail(info, sender),
+    attachments: [{ filename, content: pdf, contentType: 'application/pdf' }, logoAttachment()] });
   return true;
 }
 
@@ -134,47 +166,51 @@ export async function mailStatus() {
 // ผู้ส่ง/ผู้จัด = Support (MAIL_FROM) · ถึง (ผู้เข้าร่วมหลัก) = ลูกค้า · สำเนา (ผู้เข้าร่วมเสริม) = ช่างทุกคนในงาน · ฉบับเดียวถึงทุกคน
 // UID คงที่ต่อใบงาน + SEQUENCE เพิ่มทุกครั้ง: เลื่อนวัน/ส่งซ้ำแล้ว Outlook แทนนัดเดิม ไม่ซ้ำเป็นหลายนัด
 // รูปแบบตามเมลนัด MA ที่ทีมส่งลูกค้าเดิม: "Friday 27th    Full-day visit  (Head Office)    |    Engineer Name is Gun" + Google map
-export interface InviteInfo { ticketId: string; subject: string; customer: string; engineers: string[]; place: string; address?: string; mapUrl: string; date: string; from: string; to: string; required: string[]; optional: string[]; sender?: { name: string; phone?: string; email?: string } }
+export interface InviteInfo { ticketId: string; subject: string; customer: string; engineers: string[]; place: string; address?: string; mapUrl: string; date: string; from: string; to: string; required: string[]; optional: string[]; service?: string; sender?: { name: string; phone?: string; email?: string } }
 const hmMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 const nameCase = (n: string) => /^[A-Z][A-Z .'-]*$/.test(n) ? n.toLowerCase().replace(/(^|[\s.'-])([a-z])/g, (_, p, ch) => p + ch.toUpperCase()) : n;   // GUN → Gun
 const andList = (a: string[]) => a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
+/* ชื่อบริการภาษาอังกฤษตามหมวดงาน (ไม่ดึงหัวข้องานภาษาไทยลงเมลลูกค้า) */
+export const SERVICE_EN: Record<string, string> = { printer: 'printer and scanner support', network: 'network and Wi-Fi support', account: 'user account and email support', install: 'software and equipment installation', repair: 'hardware repair', cctv: 'CCTV camera installation and service', other: 'IT support' };
+const ordinalDay = (d: number) => `${d}${ordinal(d).slice(String(d).length)}`;
 export function inviteContent(i: InviteInfo, organizer = (from() ?? '').replace(/^.*<([^>]+)>.*$/, '$1')) {
   const [y, m, d] = i.date.split('-').map(Number), dayName = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
   const ma = /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(i.subject);
-  const intro = ma ? 'Kindly note our engineer will attend your office as per regular IT MA on the following date.' : `Kindly note our engineer will attend your office on the following date for: ${i.subject}.`;
-  const sfx = ordinal(d).slice(String(d).length);
-  const visit = hmMin(i.to) - hmMin(i.from) >= 7 * 60 ? 'Full-day visit' : `Visit ${i.from}–${i.to}`;   // 7 ชม.ขึ้นไป = ทั้งวัน
-  const names = i.engineers.map(nameCase);
-  const eng = names.length > 1 ? `Engineer Names are ${andList(names)}` : `Engineer Name is ${names[0] ?? '-'}`;
-  const when = `${dayName} ${d}${sfx}    ${visit}${i.place ? `  (${i.place})` : ''}    |    ${eng}`;
-  const close = 'Should the suggested time be convenient please suggest an alternative.';
+  const service = i.service || 'IT support';
+  const names = i.engineers.map(nameCase), eng = andList(names) || '-';
+  const full = hmMin(i.to) - hmMin(i.from) >= 7 * 60, time = `${i.from} – ${i.to}${full ? ' (full day)' : ''}`;
+  const dateText = `${dayName}, ${ordinalDay(d)} ${MONTHS[m - 1]} ${y}`;
+  const intro = ma ? 'We would like to inform you that our engineer will visit your office for the regular IT Maintenance service as scheduled below.'
+    : `We would like to inform you that our engineer will visit your office to provide ${service} as scheduled below.`;
+  const place = [i.place, i.address].filter(Boolean).join(', ');
+  const rows: [string, string][] = [['Date', dateText], ['Time', time], ['Service', ma ? 'IT Maintenance (MA)' : service.charAt(0).toUpperCase() + service.slice(1)], [names.length > 1 ? 'Engineers' : 'Engineer', eng], ...(place ? [['Location', place] as [string, string]] : [])];
+  const close = 'If the proposed schedule is not convenient, please let us know an alternative date and time and we will be glad to rearrange.';
+  const greet = i.customer ? `Dear ${i.customer} Team,` : 'Dear Valued Customer,';
   const sig = i.sender ? ['', 'Best regards,', i.sender.name, 'Guru IT Solution Co., Ltd.', ...(i.sender.phone ? [`Tel ${i.sender.phone}`] : []), ...(i.sender.email ? [i.sender.email] : [])] : [];
-  const lines = ['Dear All,', '', intro, '', when, ...(ma ? [] : [`Job: ${i.subject} (${i.ticketId})`]), '', close, ...(i.mapUrl ? ['', '', `Google map: ${i.mapUrl}`] : []), ...sig];
+  const lines = [greet, '', intro, '', ...rows.map(([k, v]) => `${k}: ${v}`), ...(i.mapUrl ? ['', `Google Maps: ${i.mapUrl}`] : []), '', close, ...sig];
   const text = lines.join('\n');
-  const subject = `${ma ? 'IT Maintenance Onsite Operation' : 'IT Service Onsite Operation'} ${i.customer} on ${d} ${MONTHS[m - 1]} ${y} (${i.ticketId})`;
-  const loc = [i.place, i.address].filter(Boolean).join(', ');
+  const subject = `${ma ? 'IT Maintenance Visit' : 'IT Service Visit'} – ${i.customer || 'Guru IT'} – ${d} ${MONTHS[m - 1]} ${y}`;
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   const ics = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Guru IT Service Desk//TH', 'METHOD:REQUEST', 'BEGIN:VEVENT',
     `UID:${i.ticketId}@guru-service-desk`, `DTSTAMP:${stamp}`, `SEQUENCE:${Math.floor(Date.now() / 1000)}`,
     `DTSTART:${utc(i.date, i.from)}`, `DTEND:${utc(i.date, i.to)}`, `SUMMARY:${ical(subject)}`, `DESCRIPTION:${ical(text)}`,
-    ...(loc ? [`LOCATION:${ical(loc)}`] : []), ...(i.mapUrl ? [`URL:${ical(i.mapUrl)}`] : []),
+    ...(place ? [`LOCATION:${ical(place)}`] : []), ...(i.mapUrl ? [`URL:${ical(i.mapUrl)}`] : []),
     ...(organizer ? [`ORGANIZER;CN=Guru IT Support:mailto:${organizer}`] : []),
     ...i.required.map(a => `ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:${a}`), ...i.optional.map(a => `ATTENDEE;ROLE=OPT-PARTICIPANT;RSVP=FALSE:mailto:${a}`),
     'STATUS:CONFIRMED', 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR',
   ].join('\r\n');
-  const sp = '&nbsp;&nbsp;&nbsp;&nbsp;';
-  const html = `<div style="font-family:Calibri,'Segoe UI',Arial,sans-serif;font-size:15px;line-height:1.5;color:#000">
-    <p style="margin:0 0 16px">Dear All,</p>
+  const html = `<div style="font-family:Calibri,'Segoe UI',Arial,sans-serif;font-size:15px;line-height:1.55;color:#1f2937;max-width:620px">
+    <p style="margin:0 0 14px">${esc(greet)}</p>
     <p style="margin:0 0 16px">${esc(intro)}</p>
-    <p style="margin:0 0 16px"><b>${esc(dayName)} ${d}<sup>${sfx}</sup></b>${sp}${esc(visit)}${i.place ? `&nbsp;&nbsp;(${esc(i.place)})` : ''}${sp}|${sp}${esc(eng)}${ma ? '' : `<br>Job: ${esc(i.subject)} (${esc(i.ticketId)})`}</p>
-    <p style="margin:0 0 16px">${close}</p>
-    ${i.mapUrl ? `<p style="margin:32px 0 0">Google map: <a href="${esc(i.mapUrl)}">${esc(i.mapUrl)}</a></p>` : ''}${signature(i.sender)}</div>`;
+    <table style="border-collapse:collapse;margin:0 0 18px;border-left:3px solid #0f2a5c">${rows.map(([k, v]) => `<tr><td style="padding:5px 18px 5px 14px;color:#6b7480;white-space:nowrap;vertical-align:top">${esc(k)}</td><td style="padding:5px 0;color:#111827;font-weight:600">${esc(v)}</td></tr>`).join('')}</table>
+    ${i.mapUrl ? `<p style="margin:0 0 16px">Google Maps: <a href="${esc(i.mapUrl)}" style="color:#0668d3">${esc(i.mapUrl)}</a></p>` : ''}
+    <p style="margin:0">${esc(close)}</p>${signature(i.sender)}</div>`;
   return { subject, text, html, ics };
 }
-export async function sendInvite(i: InviteInfo) {
+export async function sendInvite(i: InviteInfo, meeting = false) {
   if (!transport) return false;
   const c = inviteContent(i);
-  await transport.sendMail({ from: `"Guru IT Support" <${from().replace(/^.*<([^>]+)>.*$/, '$1')}>`, to: i.required.join(','), ...(i.optional.length ? { cc: i.optional.join(',') } : {}), subject: c.subject, text: c.text, html: c.html, icalEvent: { method: 'REQUEST', content: c.ics } });
+  await transport.sendMail({ from: `"Guru IT Support" <${from().replace(/^.*<([^>]+)>.*$/, '$1')}>`, to: i.required.join(','), ...(i.optional.length ? { cc: i.optional.join(',') } : {}), subject: c.subject, text: c.text, html: c.html, ...(meeting ? { icalEvent: { method: 'REQUEST', content: c.ics } } : {}) });
   return true;
 }
