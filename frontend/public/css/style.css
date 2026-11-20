@@ -4613,3 +4613,4 @@ html:root body .tcard .tc-f .tag.pj-who{flex:1 1 100%;min-width:0;max-width:100%
 html:root body .tcard .tc-f .tag.pj-who svg{flex:none;margin-top:2px}
 /* หน้า ฉัน (ช่าง): หัวข้อส่วนเงินแบบพับ — ยอดสั้น ๆ ต่อท้ายหัวข้อ */
 html:root body .me-fsub{font-weight:500;color:var(--text-2);font-size:.8125rem;margin-left:6px;white-space:nowrap}
+html:root body .pg-line>.tk-cat{grid-column:1/-1}   /* แท็บหมวดทิกเก็ตกินเต็มแถว ไม่ดันรายการ/แผงข้างสลับที่ */

@@ -636,7 +636,7 @@ function homeCustomer(u) {
 /* ---------- ประเภทงานสำหรับทีมงาน: งานบริการ · ร้องเรียน · โปรเจกต์ (ลูกค้าเห็นรายการเดียว ไม่ต้องเลือก) ---------- */
 const isMAJob = tk => /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(tk.subject) || !!tk.report?.checklist;
 /* งานที่มาจาก LINE = "ทิกเก็ต" แยกจาก "แจ้งเหตุ" (งานที่ลูกค้า/ทีมเปิดเองในระบบ) ทั้งชิปหน้างาน ตัวกรอง กราฟ และรายงาน */
-/* เซอร์วิส = งานที่ทีมสั่งให้ช่างไปทำ (รวมงานที่ไปทำให้ลูกค้าแล้ว) · แจ้งเหตุ = เรื่องจาก LINE ที่เอไอคิดว่าต้องไปหน้างาน และยังไม่มีช่างรับ · ทิกเก็ต = เรื่องจาก LINE ที่แก้รีโมท */
+/* งานบริการ = งานที่ทีมสั่งให้ช่างไปทำ (รวมงานที่ไปทำให้ลูกค้าแล้ว) · แจ้งเหตุ = เรื่องจาก LINE ที่เอไอคิดว่าต้องไปหน้างาน และยังไม่มีช่างรับ · ทิกเก็ต = เรื่องจาก LINE ที่แก้รีโมท */
 const typeOf = tk => tk.type === 'complaint' ? 'complaint' : isMAJob(tk) ? 'ma' : tk.line && tk.mode !== 'onsite' ? 'line' : tk.line && !tk.assignee && isOpen(tk) ? 'incident' : 'service';   // ทิกเก็ต LINE = งานรีโมท · ต้องลงพื้นที่ (เอไอหรือทีมเปลี่ยน) = อยู่หมวดแจ้งเหตุ
 /* ป้ายประเภทงานให้ทีมงานแยกออกทันที: MA (น้ำเงินเข้ม) · แจ้งเหตุ (เทา) · ทิกเก็ต (จาก LINE) · ร้องเรียนมีป้ายของตัวเอง */
 /* ป้ายประเภทงานใช้ typeOf เดียวกับทุกหน้า: ทิกเก็ต (LINE รีโมท) · แจ้งเหตุ (ลงพื้นที่ รวม LINE ที่ต้องลงพื้นที่) · MA · ร้องเรียนมีป้ายของตัวเอง */
@@ -1486,7 +1486,7 @@ function payRangeCard(id: string) {
   const cells = [...Array(first).fill('<i></i>'), ...Array.from({ length: days }, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`, inR = d >= f && d <= e, edge = d === f || d === e;
     return `<button type="button" class="rc-d${inR ? ' in' : ''}${edge ? ' edge' : ''}${d === tdy ? ' today' : ''}${busy.has(d) ? ' hasw' : ''}" ${d > tdy ? 'disabled' : ''} onclick="payDay('${d}')" aria-label="${i + 1}">${i + 1}</button>`; })];
   const jobs = m.jobs.slice().sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)).slice(0, 40).map(t => { const fee = jobFee(t) || 0;
-    return `<button class="paylist" onclick="openTicket('${t.id}')"><span><b>${esc(t.subject)}</b><small>${new Date(t.report.at).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })} · ${isMAJob(t) ? 'MA' : 'เซอร์วิส'} · ${esc(custName(t.customer))}</small></span><span class="paynum">${fee ? num(fee) + ' ฿' : '–'}</span></button>`; }).join('');
+    return `<button class="paylist" onclick="openTicket('${t.id}')"><span><b>${esc(t.subject)}</b><small>${new Date(t.report.at).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })} · ${isMAJob(t) ? 'MA' : 'งานบริการ'} · ${esc(custName(t.customer))}</small></span><span class="paynum">${fee ? num(fee) + ' ฿' : '–'}</span></button>`; }).join('');
   const tb = (k: 'ma' | 'pj' | 'sv', l: string) => `<button type="button" class="pt-chk${payTypes[k] ? ' on' : ''}" role="checkbox" aria-checked="${payTypes[k]}" onclick="payType('${k}')"><i>${payTypes[k] ? ic('check', 13, 3) : ''}</i>${l}</button>`;
   return `<div class="card paycard prc">
     <div class="rc-top"><div class="rc-sum"><small>${payPick === 'end' ? 'แตะวันสิ้นสุดในปฏิทิน' : 'ช่วงที่เลือก'}</small><b>${esc(rngLabel(f, e))}</b></div>
@@ -1494,7 +1494,7 @@ function payRangeCard(id: string) {
     <div class="rc"${payCalOpen ? '' : ' hidden'}><div class="rc-h"><button class="ibtn" onclick="payMonthGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${new Date(y, mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><button class="ibtn" onclick="payMonthGo(1)" aria-label="เดือนถัดไป" ${ym >= tdy.slice(0, 7) ? 'disabled' : ''}>${ic('right', 18, 2)}</button></div>
       <div class="rc-g">${(lang === 'en' ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']).map(w => `<span>${w}</span>`).join('')}${cells.join('')}</div>
       <div class="rc-f"><small>แตะวันเริ่มต้น แล้วแตะวันสิ้นสุด · จุด = วันที่มีงาน</small><button class="btn link sm" onclick="payWholeMonth()">ทั้งเดือน</button></div></div>
-    <div class="pt-row"><small>นับงานประเภท</small>${tb('ma', 'MA')}${tb('pj', 'โปรเจกต์')}${tb('sv', 'เซอร์วิส')}</div>
+    <div class="pt-row"><small>นับงานประเภท</small>${tb('ma', 'MA')}${tb('pj', 'โปรเจกต์')}${tb('sv', 'งานบริการ')}</div>
     <div class="paysum"><div><b>${m.jobs.length}</b><span>งาน</span></div><div><b>${num(m.fee + pf.total)}</b><span>เบี้ยเลี้ยง${pf.total ? ` (โปรเจกต์ ${num(pf.total)})` : ''}</span></div><div><b>${num(ot.amt)}</b><span>OT${ot.n ? ` (${ot.n})` : ''}</span></div><div class="pr-tot"><b>${num(m.fee + pf.total + ot.amt)}</b><span>รวม (บาท)</span></div></div>
     ${jobs ? `<div class="paylist-box">${jobs}</div>` : '<p class="hint" style="margin:8px 0 0;text-align:center">ไม่มีงานที่ออกใบรายงานในช่วงนี้</p>'}
     <div class="row sq" style="margin-top:12px"><button class="btn primary" style="flex:1" onclick="openRangeReport('${id}')">${ic('doc', 16, 2)}ดูรายงานช่วงนี้</button><button class="btn" style="flex:1" onclick="downloadRangePdf('${id}')">${ic('download', 16, 2)}ดาวน์โหลด PDF</button></div></div>`;
@@ -1522,7 +1522,7 @@ function workReportHtml(id: string, f: string, e: string, title: string, en: str
   const d2 = d => new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
   const pf = payTypes.pj ? projFee(id, f, e) : { rows: [], total: 0 }, total = m.fee + pf.total + (ot ? ot.amt : 0), nSteps = pw.reduce((a, x) => a + x.steps.length, 0), nReps = pw.reduce((a, x) => a + x.reps.length, 0);
   return `${paperHead(title, en, periodHtml)}
-    <table class="p-grid"><tr><th>ชื่อพนักงาน</th><td>${esc(nameOf(id))}</td></tr><tr><th>ประเภทงานที่นับ</th><td>${[payTypes.ma && 'งาน MA', payTypes.pj && 'งานโปรเจกต์', payTypes.sv && 'งานเซอร์วิส (แจ้งเหตุ/ทิกเก็ต)'].filter(Boolean).join(' · ')}</td></tr></table>
+    <table class="p-grid"><tr><th>ชื่อพนักงาน</th><td>${esc(nameOf(id))}</td></tr><tr><th>ประเภทงานที่นับ</th><td>${[payTypes.ma && 'งาน MA', payTypes.pj && 'งานโปรเจกต์', payTypes.sv && 'งานงานบริการ (แจ้งเหตุ/ทิกเก็ต)'].filter(Boolean).join(' · ')}</td></tr></table>
     <h2>1. สรุปผลการปฏิบัติงาน</h2>
     <div class="mr-kpi"><div><span>จำนวนงาน</span><b>${jobs.length} งาน</b></div><div><span>หน้างาน / รีโมท</span><b>${m.visits} / ${nRemote}</b></div><div><span>ชั่วโมงรวม</span><b>${num(sumH)} ชม.</b></div>
       <div><span>เบี้ยเลี้ยง (งาน)</span><b>${num(m.fee)} บาท</b></div><div><span>ค่าเดินทางโปรเจกต์</span><b>${num(pf.total)} บาท</b></div><div><span>OT ที่อนุมัติ</span><b>${ot ? `${num(ot.amt)} บาท (${ot.n})` : '-'}</b></div><div class="tot"><span>รวมเป็นเงิน</span><b>${num(total)} บาท</b></div>
@@ -2227,7 +2227,7 @@ let calMonth = null, calSel = null;   // calMonth = วันที่ 1 ขอ�
 const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 /* หัวข้อในปฏิทิน: งาน MA ตัดคำนำ "IT Maintenance Service ·" ที่เหมือนกันทุกงานออก ให้เห็นชื่อบริษัททันที (บรรทัดล่างไม่ซ้ำชื่อบริษัท) */
 const calTitle = t => (isMAJob(t) ? t.subject.replace(/^(?:ตรวจเช็ก MA|IT Maintenance Service)\s*·?\s*/, '') || t.subject : t.subject);
-const calRow = t => `<button class="trow k-${calKind(t)}${dueNotStarted(t) ? ' tkun' : ''}" onclick="closeModal();openTicket('${t.id}')"><div class="tr-m"><b>${t.plan.from === t.plan.to ? t.plan.from : t.plan.from + '–' + t.plan.to} · ${esc(calTitle(t))}</b><small>${TYPE_LABEL[typeOf(t)] || 'เซอร์วิส'}${calTitle(t).includes(custName(t.customer)) ? '' : ' · ' + esc(custName(t.customer))}${calTitle(t).includes(siteLabel(t)) ? '' : ' · ' + esc(siteLabel(t))}${isManager(currentUser) ? ' · ' + esc(t.assignee ? shortOf(t.assignee) : 'ยังไม่มอบหมาย') : ''}</small></div><span class="ck ck-${calKind(t)}">${CAL_KIND_LABEL[calKind(t)]}</span>${ic('right', 16, 2)}</button>`;
+const calRow = t => `<button class="trow k-${calKind(t)}${dueNotStarted(t) ? ' tkun' : ''}" onclick="closeModal();openTicket('${t.id}')"><div class="tr-m"><b>${t.plan.from === t.plan.to ? t.plan.from : t.plan.from + '–' + t.plan.to} · ${esc(calTitle(t))}</b><small>${TYPE_LABEL[typeOf(t)] || 'งานบริการ'}${calTitle(t).includes(custName(t.customer)) ? '' : ' · ' + esc(custName(t.customer))}${calTitle(t).includes(siteLabel(t)) ? '' : ' · ' + esc(siteLabel(t))}${isManager(currentUser) ? ' · ' + esc(t.assignee ? shortOf(t.assignee) : 'ยังไม่มอบหมาย') : ''}</small></div><span class="ck ck-${calKind(t)}">${CAL_KIND_LABEL[calKind(t)]}</span>${ic('right', 16, 2)}</button>`;
 /* นัดส่วนตัวของทีมงาน (ช่าง/หัวหน้า/ผู้ดูแล): เลือกวันในปฏิทินก่อน แล้วค่อยใส่รายละเอียด + เตือนความจำ
    shortcut: เก็บในเบราว์เซอร์เครื่องนี้ (เหมือนโน้ตส่วนตัว) และเตือนได้เฉพาะตอนเปิดหน้าเว็บค้างไว้ — เพิ่มลงปฏิทินในเครื่อง (.ics) เพื่อให้มือถือเตือนแม้ปิดเว็บ; ย้ายไปเก็บที่ server + Web Push เมื่อมีโดเมน HTTPS */
 const evKey = () => `gitsd-events-${currentUser.id}`, firedKey = () => `gitsd-events-fired-${currentUser.id}`;
@@ -2417,10 +2417,10 @@ async function openLineCases() { lineView = 'new'; goTab('line'); }
 let lineView = 'all', lineFilter = 'all', lineCo = '', lineYm = '';
 const lineTickets = () => tickets.filter(t => t.line);
 /* หน้าทิกเก็ต แยกหมวดตามที่มาของงาน (เก็บประวัติทุกงานรวมที่เสร็จแล้ว · ไม่รวมงาน MA):
-   งานจากไลน์ = มาจาก LINE · แจ้งเหตุ = ลูกค้าแจ้งเองในระบบ · เซอร์วิส = แอดมิน/หัวหน้าทีมสร้างสั่งงาน */
+   งานจากไลน์ = มาจาก LINE · แจ้งเหตุ = ลูกค้าแจ้งเองในระบบ · งานบริการ = แอดมิน/หัวหน้าทีมสร้างสั่งงาน */
 let tkCat = store.get('gitsd-tkcat', 'line');
 const tkCatOf = t => { if (t.line) return 'line'; if (isMAJob(t)) return ''; const by = users[t.history?.[0]?.by]; return by && isStaff(by) ? 'service' : 'incident'; };
-const TK_CATS = (): [string, string][] => [['incident', 'แจ้งเหตุ'], ...(lineOk ? [['line', 'งานจากไลน์'] as [string, string]] : []), ['service', 'เซอร์วิส']];
+const TK_CATS = (): [string, string][] => [['incident', 'แจ้งเหตุ'], ...(lineOk ? [['line', 'งานจากไลน์'] as [string, string]] : []), ['service', 'งานบริการ']];
 const curTkCat = () => (TK_CATS().some(([k]) => k === tkCat) ? tkCat : TK_CATS()[0][0]);
 const tkTickets = () => { const k = curTkCat(); return tickets.filter(t => tkCatOf(t) === k); };
 function setTkCat(k) { tkCat = k; store.set('gitsd-tkcat', k); lineSumCo = ''; lineFilter = 'all'; if (k !== 'line' && ['new', 'ai', 'active'].includes(lineView)) lineView = 'all'; renderAll(); }
@@ -4587,7 +4587,7 @@ function purpleDash(chartsOnly = false) {
   const doneFoot = !span ? 'ทั้งหมดในระบบ' : chg === null ? (done.length ? 'ช่วงก่อนหน้าไม่มีงาน' : 'ยังไม่มีงานเสร็จ') : chg === 0 ? 'เท่ากับช่วงก่อนหน้า' : `${chg > 0 ? 'เพิ่มขึ้น' : 'ลดลง'} ${Math.abs(chg)}% จากช่วงก่อนหน้า`;
   const card = (cls, title, val, foot, icon) => `<div class="pd-card ${cls}"><div class="pd-ic">${ic(icon, 26, 1.8)}</div><div class="pd-t">${title}</div><div class="pd-v">${val}</div><div class="pd-f">${foot}</div></div>`;
   // กราฟแท่ง: งานใหม่ 8 เดือนล่าสุด แยกแจ้งเหตุ / MA / ร้องเรียน / ทิกเก็ต (LINE)
-  const TY = [['service', 'เซอร์วิส'], ['incident', 'แจ้งเหตุ'], ['ma', 'MA'], ['complaint', 'ร้องเรียน'], ['line', 'ทิกเก็ต']] as const;
+  const TY = [['service', 'งานบริการ'], ['incident', 'แจ้งเหตุ'], ['ma', 'MA'], ['complaint', 'ร้องเรียน'], ['line', 'ทิกเก็ต']] as const;
   const months = Array.from({ length: 8 }, (_, i) => { const d = new Date(new Date().getFullYear(), new Date().getMonth() - (7 - i), 1); return { key: d.toLocaleDateString('sv').slice(0, 7), label: d.toLocaleDateString(loc(), { month: 'short' }) }; });
   const cnt = months.map(m => TY.map(([k]) => all.filter(x => typeOf(x) === k && x.history[0].at.toLocaleDateString('sv').slice(0, 7) === m.key).length));
   const raw = Math.max(1, ...cnt.flat()), step = raw <= 5 ? 1 : raw <= 10 ? 2 : raw <= 25 ? 5 : raw <= 50 ? 10 : raw <= 100 ? 20 : Math.pow(10, Math.floor(Math.log10(raw))) , top = Math.ceil(raw / step) * step;
@@ -5889,7 +5889,7 @@ function partnerSheet(id) {
   // ประวัติงาน: แยก งาน MA กับ แจ้งเหตุ เป็นแท็บย่อย (งานค้างอยู่ด้านบนของแต่ละกลุ่ม)
   const histMA = tks.filter(isMAJob), histSvc = tks.filter(t => !isMAJob(t) && typeOf(t) !== 'line'), histLine = tks.filter(t => typeOf(t) === 'line');   // แยกตาม typeOf เดียวกับทุกหน้า
   const histTabNow = ['svc', 'line'].includes(histTab) ? histTab : 'ma', histNow = histTabNow === 'svc' ? histSvc : histTabNow === 'line' ? histLine : histMA;
-  const histBody = `<div class="tbar tk-tabs">${textTabs([['ma', MA_NAME(), histMA.length], ['svc', 'เซอร์วิส', histSvc.length], ['line', 'ทิกเก็ต', histLine.length]], histTabNow, 'setHistTab')}</div>${histNow.length ? list(histNow) : empty(histTabNow === 'svc' ? 'ยังไม่มีงานแจ้งเหตุ' : histTabNow === 'line' ? 'ยังไม่มีทิกเก็ต' : 'ยังไม่มีงาน MA', 'list')}`;
+  const histBody = `<div class="tbar tk-tabs">${textTabs([['ma', MA_NAME(), histMA.length], ['svc', 'งานบริการ', histSvc.length], ['line', 'ทิกเก็ต', histLine.length]], histTabNow, 'setHistTab')}</div>${histNow.length ? list(histNow) : empty(histTabNow === 'svc' ? 'ยังไม่มีงานแจ้งเหตุ' : histTabNow === 'line' ? 'ยังไม่มีทิกเก็ต' : 'ยังไม่มีงาน MA', 'list')}`;
   const info = `<div class="card">
       <div class="badges"><span class="tag">${CONTRACT_LABEL[c.contract] || '-'}</span><span class="sp"></span>${manage ? `<button class="btn sm" onclick="openPartnerForm('${id}')">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm ghost-red" onclick="openCompanyDelete('${id}')">${ic('trash', 15, 2)}ลบ</button>` : ''}</div>
       <h3 class="tk-title">${esc(c.name)}</h3>
