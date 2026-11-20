@@ -4723,3 +4723,7 @@ html:root body .pg-line .tbar.tk-cat .ttabs button .tn{display:inline-block;min-
   html:root body .tabbar .tab{min-height:52px!important;padding:6px 0!important;justify-content:center}
   html:root body .tabbar .tab i{padding:5px 18px!important}
 }
+/* หมวดทิกเก็ตย้ายเข้าแถวหัวหน้า: บรรทัดของตัวเองเหนือปุ่มมุมมอง เต็มความกว้าง */
+html:root body .phead.has-cat .ph-t{flex-wrap:wrap!important;row-gap:8px}
+html:root body .phead.has-cat .ph-t>.tk-cat{flex:1 1 100%;order:-1;margin:0!important;max-width:560px}
+html:root body .phead.has-cat .ph-t{display:flex!important;align-items:center}

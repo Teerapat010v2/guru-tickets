@@ -6198,6 +6198,9 @@ function renderAll() {
   /* แท็บประเภทบนสุดของหน้า (แจ้งเหตุ/MA/ร้องเรียน ฯลฯ) ย้ายขึ้นไปอยู่แถวเดียวกับปุ่มสร้างงาน */
   const phT = document.querySelector('#screen .page > .phead.notitle .ph-t'), topChips = document.querySelector('#screen .page > .tchips:not(.dim), #screen .page > .hm-main > .tchips:not(.dim)');
   if (phT && topChips && !phT.querySelector('.tchips')) { phT.appendChild(topChips); phT.closest('.phead')!.classList.add('has-chips'); }
+  /* หน้าทิกเก็ต: หมวด (แจ้งเหตุ/งานจากไลน์/งานบริการ) เป็นแถวบนสุด อยู่เหนือปุ่มมุมมอง */
+  const tkc = document.querySelector('#screen .page > .tk-cat');
+  if (phT && tkc) { phT.insertBefore(tkc, phT.querySelector('.tchips') || null); phT.closest('.phead')!.classList.add('has-chips', 'has-cat'); }
   renderFab();
   if (sheetStack.length) renderSheet();
 }
