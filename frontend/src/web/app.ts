@@ -37,6 +37,8 @@ const IC = {
   pin: '<path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   shield: '<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  up: '<path d="M6 15l6-6 6 6"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
   chat: '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   right: '<path d="M9 5l7 7-7 7"/>',
@@ -1819,7 +1821,7 @@ function projectSheet(id) {
         <label class="pj-step-main"><input type="checkbox" ${x.done ? 'checked' : ''} ${edit ? `onchange="toggleTask('${id}',${i})"` : 'disabled'}>
           <span class="pj-step-no">${x.done ? ic('check', 13, 3) : i + 1}</span><span class="pj-step-t">${esc(x.text)}</span></label>
         ${at ? (edit ? `<button type="button" class="pj-step-at" onclick="editDoneAt('${id}',${i})" aria-label="แก้เวลาเสร็จของขั้นตอนที่ ${i + 1}">${at}${ic('pen', 11, 2)}</button>` : `<small class="pj-step-at">${at}</small>`) : ''}
-        <div class="pj-step-act">${img}${edit ? `<label class="pj-ib" title="${x.proof ? 'เปลี่ยนรูปหลักฐาน' : 'แนบรูปหลักฐาน'}">${ic('camera', 16, 2)}<span class="sr">${x.proof ? 'เปลี่ยนรูปหลักฐาน' : 'แนบรูปหลักฐาน'}</span><input type="file" accept="image/*" hidden onchange="attachProof('${id}',${i},this)"></label>${x.proof ? `<button type="button" class="pj-ib danger" onclick="removeProof('${id}',${i})" title="ลบรูปหลักฐาน" aria-label="ลบรูปหลักฐาน">${ic('trash', 15, 2)}</button>` : ''}<button type="button" class="pj-ib" onclick="delTask('${id}',${i})" title="ลบขั้นตอน" aria-label="ลบขั้นตอนที่ ${i + 1}">${ic('x', 16, 2)}</button>` : ''}</div></div>`;
+        <div class="pj-step-act">${img}${edit ? `<label class="pj-ib" title="${x.proof ? 'เปลี่ยนรูปหลักฐาน' : 'แนบรูปหลักฐาน'}">${ic('camera', 16, 2)}<span class="sr">${x.proof ? 'เปลี่ยนรูปหลักฐาน' : 'แนบรูปหลักฐาน'}</span><input type="file" accept="image/*" hidden onchange="attachProof('${id}',${i},this)"></label>${x.proof ? `<button type="button" class="pj-ib danger" onclick="removeProof('${id}',${i})" title="ลบรูปหลักฐาน" aria-label="ลบรูปหลักฐาน">${ic('trash', 15, 2)}</button>` : ''}${total > 1 ? `<button type="button" class="pj-ib" onclick="moveTask('${id}',${i},-1)" title="ย้ายขึ้น" aria-label="ย้ายขั้นตอนที่ ${i + 1} ขึ้น" ${i === 0 ? 'disabled' : ''}>${ic('up', 16, 2)}</button><button type="button" class="pj-ib" onclick="moveTask('${id}',${i},1)" title="ย้ายลง" aria-label="ย้ายขั้นตอนที่ ${i + 1} ลง" ${i === total - 1 ? 'disabled' : ''}>${ic('down', 16, 2)}</button>` : ''}<button type="button" class="pj-ib" onclick="delTask('${id}',${i})" title="ลบขั้นตอน" aria-label="ลบขั้นตอนที่ ${i + 1}">${ic('x', 16, 2)}</button>` : ''}</div></div>`;
   }).join('');
   const place = [siteById(p.siteId)?.name && esc(siteById(p.siteId).name), p.location && (isUrl(p.location) ? `<a class="lnk" href="${esc(p.location)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์แผนที่</a>` : esc(p.location))].filter(Boolean).join(' · ') || '-';
   const pc = pct(p), fin = total > 0 && done === total, reps = p.reports ?? [], last = reps[0];
@@ -2116,6 +2118,13 @@ function delTask(id, i) {
     if (await call(`/projects/${id}/tasks/${p.tasks[i].id}`, { delete: true })) { closeModal(); toast('ลบขั้นตอนแล้ว'); }
     renderAll();
   });
+}
+/* สลับลำดับขั้นตอน: ขึ้น/ลงทีละขั้น (บันทึกที่ server) */
+async function moveTask(id, i, dir) {
+  const p = projects.find(x => x.id === id), t = p?.tasks[i];
+  if (!t || !canEditProject(currentUser, p) || !p.tasks[i + dir]) return;
+  await call(`/projects/${id}/tasks/${t.id}`, { move: dir });
+  renderAll();
 }
 async function addTask(id) {
   const p = projects.find(x => x.id === id), t = $('newTask').value.trim();
@@ -4335,10 +4344,7 @@ function readInviteKind() {
   if (v === 'mail' || v === 'meeting') { inviteKind = v; try { localStorage.setItem('inviteKind', v); } catch { /* ไม่เก็บก็ได้ */ } }
 }
 /* ส่งเมลซ้ำ: ถามรูปแบบก่อนส่ง */
-function askInviteKind(id) {
-  openModal(`<div class="mh"><h3>ส่งเมลนัดหมาย ${id}</h3>${xbtn()}</div>${inviteKindPick()}
-    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="readInviteKind();closeModal();offerInvite('${id}')">${ic('send', 16, 2)}ส่ง</button></div>`);
-}
+function askInviteKind(id) { offerInvite(id); }
 /* Outlook เว็บ: สร้างนัดประชุมในปฏิทิน (กรอกผู้เข้าร่วม เวลา สถานที่ให้ · เปิด Teams ได้ในหน้านั้น) */
 /* ร่างอีเมลนัดหมายเป็นไฟล์ .eml (ไม่ใช่เว็บ) ให้ Outlook Classic บนเครื่องเปิด · แบบมีทติ้ง: แนบส่วนปฏิทิน (text/calendar REQUEST) ให้เปิดเป็นคำเชิญนัดประชุม */
 function inviteIcs(d) {
@@ -4362,21 +4368,28 @@ function outlookCalendarInvite(id) {
   const q = { path: '/calendar/action/compose', rru: 'addevent', subject: d.subject, body: d.body, startdt: d.start + ':00+07:00', enddt: d.end + ':00+07:00', location: d.location, to: [d.to, d.cc].filter(Boolean).join(',') };
   window.open('https://outlook.office.com/calendar/deeplink/compose?' + Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&'), '_blank', 'noopener');
 }
+/* ส่งเมลนัดหมาย (หลังมอบหมาย/วางนัด/กดส่งซ้ำ): ถามทุกครั้งว่า "มีทติ้ง" (คำเชิญนัดประชุม ขึ้นในปฏิทิน Outlook) หรือ "อีเมลปกติ" · จำค่าที่เลือกล่าสุด
+   อีเมลของระบบพร้อม (SMTP) → ระบบส่งให้เลย · ไม่พร้อม → เปิดใน Outlook บนเครื่องนี้ทันที แล้วกดส่งเอง */
 async function offerInvite(id) {
-  const t0 = tickets.find(x => x.id === id);
-  if (t0?.plan && t0.assignee) {
-    let st = null; try { st = (await api('/mail/status')).state; } catch { /* ออฟไลน์ */ }
-    if (st === 'ok') {
-      try { const r = await api(`/tickets/${id}/invite`, { meeting: inviteKind === 'meeting' }); toast(`ระบบส่ง${inviteKind === 'meeting' ? 'คำเชิญนัดประชุม' : 'อีเมลนัดหมาย'}แล้ว → ${r.to.join(', ')}${r.cc?.length ? ` (สำเนา ${r.cc.join(', ')})` : ''}`, 8000); return; }
-      catch (e) { toast(`ระบบส่งคำเชิญเองไม่สำเร็จ (${e.message}) — เปิดร่างใน Outlook แทน`, 6000); }
-    }
-  }
   const d = inviteDraft(id), tk = tickets.find(x => x.id === id);
-  if (!d) return;
-  openModal(`<div class="mh"><h3>${inviteKind === 'meeting' ? 'ส่งคำเชิญนัดประชุม' : 'ส่งเมลนัดหมาย'}</h3>${xbtn()}</div>
-    <p class="hint">${esc(tk.subject)} · มอบหมายให้ ${esc(nameOf(tk.assignee))}${tk.plan ? ` · ${tk.plan.date} ${tk.plan.from}–${tk.plan.to}` : ' · ยังไม่มีวันเวลา (จะเปิดเป็นร่างอีเมลแจ้งผู้รับผิดชอบ)'}<br>
-    ระบบเขียนข้อความภาษาอังกฤษให้ — ถึง: ${esc(d.to.split(',').join(', '))}${d.cc ? ` · สำเนา: ${esc(d.cc.split(',').join(', '))}` : ''} ส่งจากกล่อง Support (ลายเซ็นของ Outlook ใส่ให้เอง) ตรวจแล้วกดส่งใน Outlook เอง</p>
-    <div class="row end"><button class="btn" onclick="closeModal()">ข้าม</button><button class="btn primary" onclick="openMeetingInvite('${id}')">${ic('send', 16, 2)}เปิดใน Outlook</button></div>`);
+  if (!d || !tk) return;
+  let st = null; if (tk.plan) { try { st = (await api('/mail/status')).state; } catch { /* ออฟไลน์ */ } }
+  const auto = st === 'ok';
+  openModal(`<div class="mh"><h3>ส่งเมลนัดหมาย${isMAJob(tk) ? ' MA' : ''}</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 4px">${esc(tk.subject)}${tk.plan ? ` · ${tk.plan.date} ${tk.plan.from}–${tk.plan.to}` : ' · ยังไม่มีวันเวลา'}<br>ถึง: ${esc(d.to.split(',').join(', '))}${d.cc ? ` · สำเนา: ${esc(d.cc.split(',').join(', '))}` : ''}</p>
+    ${tk.plan ? inviteKindPick() : '<p class="hint">ยังไม่มีวันเวลานัด — ส่งได้เฉพาะอีเมลปกติ</p>'}
+    <p class="hint" style="margin:8px 0 0">${auto ? 'ระบบส่งจากอีเมลของบริษัทให้เลย ไม่ต้องเปิด Outlook' : 'ระบบเขียนข้อความภาษาอังกฤษให้ แล้วเปิด Outlook บนเครื่องนี้ทันที — ตรวจแล้วกดส่งใน Outlook'}</p>
+    <div class="row end"><button class="btn" onclick="closeModal()">ข้าม</button><button class="btn primary" onclick="sendInviteNow('${id}', ${auto})">${ic('send', 16, 2)}${auto ? 'ส่งเลย' : 'เปิดใน Outlook'}</button></div>`);
+}
+async function sendInviteNow(id, auto) {
+  const tk = tickets.find(x => x.id === id);
+  if (tk?.plan) readInviteKind(); else inviteKind = 'mail';
+  closeModal();
+  if (auto) {
+    try { const r = await api(`/tickets/${id}/invite`, { meeting: inviteKind === 'meeting' }); toast(`ระบบส่ง${inviteKind === 'meeting' ? 'คำเชิญนัดประชุม' : 'อีเมลนัดหมาย'}แล้ว → ${r.to.join(', ')}${r.cc?.length ? ` (สำเนา ${r.cc.join(', ')})` : ''}`, 8000); return; }
+    catch (e) { toast(`ระบบส่งเองไม่สำเร็จ (${e.message}) — เปิดใน Outlook แทน`, 6000); }
+  }
+  openMeetingInvite(id);
 }
 async function mailStatusCheck() {
   toast('กำลังตรวจอีเมลของระบบ…', 4000);
@@ -4408,9 +4421,16 @@ function outlookWebInvite(id) {
   window.open(`https://outlook.office.com/mail/deeplink/compose?${mailQuery(d)}`, '_blank', 'noopener');
 }
 function openMeetingInvite(id) {
-  if (!inviteDraft(id)) return;
+  const d = inviteDraft(id); if (!d) return;
   closeModal();
-  if (inviteKind === 'meeting') { if (/Windows/.test(navigator.userAgent) && !isPhone()) downloadInviteDraft(id, true); else outlookCalendarInvite(id); } else launchInvite(id);   // Windows: เปิดในโปรแกรม Outlook Classic (ไฟล์ .eml) ไม่ใช้เว็บ
+  const meeting = inviteKind === 'meeting' && !!d.start;
+  if (/Windows/.test(navigator.userAgent) && !isPhone() && !EMBEDDED) {
+    toast('กำลังเปิด Outlook…', 5000);
+    const url = meeting ? `guru-outlook://meeting?${mailQuery(d)}&start=${encodeURIComponent(d.start)}&end=${encodeURIComponent(d.end)}&location=${encodeURIComponent(d.location)}` : `guru-outlook://compose?${mailQuery(d)}`;
+    launchHelper(url, () => toast(meeting ? 'เปิดคำเชิญนัดประชุมใน Outlook แล้ว — กด "ส่ง" (Send) แล้วนัดจะขึ้นในปฏิทิน' : 'เปิดร่างอีเมลใน Outlook แล้ว — ตรวจแล้วกด "ส่ง"', 7000), why => inviteHelperModal(id, why));
+    return;
+  }
+  if (meeting) outlookCalendarInvite(id); else location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`;
 }
 /* แก้เบี้ยเลี้ยงของงาน (ไม่ใช่ MA) ภายหลัง */
 function openFeeEdit(id) {
@@ -4426,18 +4446,12 @@ async function saveFee(id) {
   if (v !== '' && !(Number(v) >= 0 && Number(v) <= 1000000)) { $('feeErr').textContent = 'ใส่จำนวนเงิน 0–1,000,000 บาท'; return; }
   if (await call(`/tickets/${id}/fee`, { fee: v === '' ? null : Number(v) }, 'feeErr')) { closeModal(); toast('บันทึกเบี้ยเลี้ยงแล้ว'); renderAll(); if (sheetStack.length) renderSheet(); }
 }
-function launchInvite(id) {
-  const d = inviteDraft(id);
-  if (!d) return;
-  if (/Windows/.test(navigator.userAgent) && !isPhone()) {
-    downloadInviteDraft(id, false);   // ไฟล์ .eml แบบมีแบรนด์ เปิดใน Outlook Classic
-  } else location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`;
-}
+/* เปิด Outlook ไม่ได้: ส่วนใหญ่ = เครื่องนี้ยังไม่ได้ติดตั้งตัวช่วย Outlook (ติดตั้งครั้งเดียวต่อเครื่อง ไม่ต้องเป็นผู้ดูแลระบบ) → ติดตั้งแล้วเปิดต่อให้ทันที */
 function inviteHelperModal(id, why = '') {
   const emb = why === 'embedded';
-  openModal(`<div class="mh"><h3>${emb ? 'เปิดโปรแกรม Outlook จากเบราว์เซอร์นี้ไม่ได้' : 'Outlook ไม่ตอบสนอง'}</h3>${xbtn()}</div>
-    <p class="hint">${emb ? EMBEDDED_MSG : 'เครื่องนี้ยังไม่ได้ติดตั้งตัวช่วย Outlook (หรือเบราว์เซอร์ไม่ได้รับอนุญาตให้เปิดโปรแกรม — ถามอนุญาตแล้วให้กด "เปิด" และติ๊ก "จำไว้") ใช้ Outlook เว็บได้ทันที ไม่ต้องติดตั้งอะไร (ต้องล็อกอินอีเมลบริษัทในเบราว์เซอร์) หรือติดตั้งตัวช่วยเพื่อเปิดในแอป Outlook โดยตรง'}</p>
-    <div class="row end"><button class="btn" onclick="closeModal();const d=inviteDraft('${id}');if(d)location.href='mailto:'+d.to+'?'+mailQuery(d).replace(/^to=[^&]*&/,'')">อีเมลธรรมดา</button><button class="btn primary" onclick="closeModal();downloadInviteDraft('${id}')">${ic('download', 16, 2)}เปิดใน Outlook (ไฟล์ .eml)</button>${emb ? '' : `<button class="btn" onclick="installHelper(() => launchInvite('${id}'))">ติดตั้งตัวช่วย</button>`}<button class="btn link" onclick="closeModal();outlookWebInvite('${id}')">Outlook เว็บ</button></div>`);
+  openModal(`<div class="mh"><h3>${emb ? 'เปิดโปรแกรม Outlook จากเบราว์เซอร์นี้ไม่ได้' : 'ยังเปิด Outlook บนเครื่องนี้ไม่ได้'}</h3>${xbtn()}</div>
+    <p class="hint">${emb ? EMBEDDED_MSG : 'เครื่องนี้ยังไม่ได้ติดตั้ง <b>ตัวช่วย Outlook</b> — ติดตั้งครั้งเดียวต่อเครื่อง (ไม่ต้องเป็นผู้ดูแลระบบ) จากนั้นกดส่งเมลครั้งต่อไป Outlook จะเปิดขึ้นทันทีพร้อมข้อความ ผู้รับ และวันเวลานัด · ถ้าเบราว์เซอร์ถามว่า "เปิด guru-outlook?" ให้ติ๊ก "อนุญาตเสมอ" แล้วกดเปิด'}</p>
+    <div class="row end">${emb ? '' : `<button class="btn primary" onclick="installHelper(() => openMeetingInvite('${id}'))">${ic('download', 16, 2)}ติดตั้งตัวช่วย Outlook</button>`}<button class="btn" onclick="closeModal();downloadInviteDraft('${id}')">เปิดด้วยไฟล์ .eml</button><button class="btn link" onclick="closeModal();inviteKind === 'meeting' ? outlookCalendarInvite('${id}') : outlookWebInvite('${id}')">Outlook เว็บ</button></div>`);
 }
 const reportMailBtns = id => isStaff(currentUser) ? `<button class="btn alert" onclick="sendConfirmMail('${id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>` : '';
 /* ใบรายงานงาน MA: รูปแบบ Customer Service Report ของบริษัท จบใน A4 หน้าเดียว (รูปประกอบถ้ามีไปต่อหน้าสอง) */

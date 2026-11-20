@@ -138,6 +138,21 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
     });
     return ok ? send(res, 200, { ok: true }) : send(res, 404, { error: 'not_found' });
   }
+  // สลับลำดับขั้นตอน: {move: -1} ขึ้น · {move: 1} ลง (สลับตำแหน่งกับขั้นที่ติดกัน · เรียงเลขใหม่ 1..n ทั้งโปรเจกต์ กันเลขซ้ำของข้อมูลเก่า)
+  if (b.move === -1 || b.move === 1) {
+    const ok = await inTx(async c => {
+      await c.query('select 1 from projects where id = $1 for update', [pid]);
+      const { rows } = await c.query('select id::text as id, text from project_tasks where project_id = $1 order by position, id', [pid]);
+      const i = rows.findIndex(r => r.id === String(taskId)), j = i + b.move;
+      if (i < 0) return false;
+      if (j < 0 || j >= rows.length) return true;   // อยู่บนสุด/ล่างสุดแล้ว
+      [rows[i], rows[j]] = [rows[j], rows[i]];
+      for (let k = 0; k < rows.length; k++) await c.query('update project_tasks set position = $2 where id = $1', [rows[k].id, k + 1]);
+      await audit(c, me, `โปรเจกต์ ${p.name}`, `ย้ายขั้นตอน${b.move < 0 ? 'ขึ้น' : 'ลง'}: ${rows[j].text}`);
+      return true;
+    });
+    return ok ? send(res, 200, { ok: true }) : send(res, 404, { error: 'not_found' });
+  }
   // หลักฐาน: {photo: dataURL} แนบรูปแทนรูปเดิม · {photo: null} ลบรูป
   if (b.photo !== undefined) {
     if (b.photo !== null && !parsePhotos([b.photo], 1)) return send(res, 400, { error: 'invalid_photo' });
