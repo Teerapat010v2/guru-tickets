@@ -4702,3 +4702,19 @@ html:root body .pg-line .ls-co .trow{min-height:0;padding:10px 12px}
 }
 html:root body .pg-line .tbar.lt-vbar{margin:0 0 4px}
 html:root body .pg-line .tbar.lt-vbar .ttabs{margin:6px 0 0!important}
+
+/* ===== ทั้งเว็บ: ไม่ซ้อนกรอบ/พื้นหลังหลายชั้น — กล่องที่ห่อรายการ/การ์ดอีกที ต้องไม่มีกรอบหรือพื้นของตัวเอง ===== */
+/* 1) รายการทิกเก็ตแบ่งตามวัน: เลิกกล่องห่อทั้งก้อน หัววันเป็นตัวหนังสือธรรมดา แต่ละแถวเป็นการ์ดของตัวเอง */
+html:root body .ltl{background:none!important;border:0!important;border-radius:0!important;overflow:visible!important;box-shadow:none!important;display:flex;flex-direction:column;gap:6px}
+html:root body .ltl-d{background:none!important;border:0!important;padding:10px 2px 0!important;margin:0}
+html:root body .ltl-d:first-child{padding-top:0!important}
+html:root body .ltl .ltr{margin:0!important;width:100%!important;border-top:0!important;background:var(--card)}
+html:root body .ltl .ltr:not([class*=" s-"]){box-shadow:inset 0 0 0 1px var(--line)!important;border-radius:12px}
+/* 2) การ์ดในการ์ด: การ์ดด้านในไม่มีพื้น/ขอบ (เช่น ยอดเงินในหน้า ฉัน, การ์ดในแผงพับ, การ์ดในหน้าต่าง) */
+html:root body :is(.card,.me-money,.fold-b>.card) .card,html:root body .me-money .paycard{background:none!important;box-shadow:none!important;border:0!important;padding-left:0!important;padding-right:0!important}
+/* 3) ช่องตัวเลขในการ์ด: ไม่มีพื้นซ้อน ใช้เส้นคั่นแนวตั้งบาง ๆ แทน */
+html:root body .card :is(.pj-st,.paysum>div){background:none!important;box-shadow:none!important;border:0!important;border-radius:0!important;padding:4px 10px!important}
+html:root body .card .pj-stats>*+*{border-left:1px solid var(--line)!important}
+html:root body .card .pj-stats>*:first-child{padding-left:0!important}
+html:root body .card .paysum>div{padding:4px 0!important}
+html:root body .card .pj-stats{gap:0}
