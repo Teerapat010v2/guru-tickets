@@ -652,7 +652,7 @@ const EN_MORE: Record<string, string> = {
  "ลงพื้นที่": "Field visit",
  "ไม่ได้ยินเสียง — แตะไมค์เพื่อลองใหม่": "No sound heard — tap the mic to try again",
  "ไม่พบไมโครโฟนในเครื่องนี้": "No microphone found on this device",
- "ค้างส่งอีเมลยืนยัน": "Confirmation email pending",
+ "ค้างส่งอีเมลยืนยัน": "Confirmation email pending", "ส่งอีเมลถึงลูกค้า (ไม่บังคับ)": "Email the customer (optional)",
  "ต้องส่งอีเมลยืนยัน": "Confirmation email required",
  "ส่งโดยไม่แนบไฟล์": "Send without attachment",
  "สำเนา:": "Cc:",

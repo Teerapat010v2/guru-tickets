@@ -2892,7 +2892,7 @@ function reportCard(tk) {
   const u = currentUser, r = tk.report; if (!r || !canSeeReport(u, tk)) return '';
   const s = signState(tk), cust = u.role === 'customer';
   // ปุ่มส่งอีเมลยืนยัน: ใหญ่ สีแดง เต็มความกว้าง ไว้บนสุดของการ์ด จนกว่าจะส่ง (กันลืม)
-  const mailBtn = !isStaff(u) ? '' : mailGateOn && r.mailedAt
+  const mailBtn = !isStaff(u) ? '' : !mailRequired(tk) && !r.mailedAt ? `<button class="btn block" onclick="sendConfirmMail('${tk.id}')">${ic('send', 16, 2)}ส่งอีเมลถึงลูกค้า (ไม่บังคับ)</button>` : mailGateOn && r.mailedAt
     ? `<button class="btn block" onclick="sendConfirmMail('${tk.id}')">${ic('check', 16, 2)}ส่งอีเมลยืนยันแล้ว · ส่งอีกครั้ง</button>`
     : `<button class="btn big alert block" onclick="sendConfirmMail('${tk.id}')">${ic('send', 20, 2)}ส่งอีเมลยืนยันถึงลูกค้า${mailGateOn ? ' — ยังไม่ได้ส่ง' : ''}</button>`;
   const buttons = [];
@@ -4090,7 +4090,9 @@ function sendPlain(id) { mailtoReport(id); markMailed(id); }
 
 /* ---- บังคับส่งอีเมลหลังจบงาน ---- */
 let modalLock = false, gateChecked = false;
-const pendingMail = u => (mailGateOn && u && isStaff(u) ? tickets.filter(t => t.report && !t.report.mailedAt && (isManager(u) || t.report.by === u.id || t.assignee === u.id)) : []);
+/* งานบริการ (แอดมิน/หัวหน้าทีมสั่ง) ไม่บังคับส่งอีเมลยืนยัน — ส่งเองได้ถ้าต้องการ */
+const mailRequired = t => tkCatOf(t) !== 'service';
+const pendingMail = u => (mailGateOn && u && isStaff(u) ? tickets.filter(t => t.report && !t.report.mailedAt && mailRequired(t) && (isManager(u) || t.report.by === u.id || t.assignee === u.id)) : []);
 const myPendingMail = u => pendingMail(u).filter(t => t.report.by === u.id || t.assignee === u.id);
 /* หน้าต่างบังคับส่งอีเมล: กดส่งไม่ได้ (เช่น ไม่มีอินเทอร์เน็ต) → "ส่งทีหลัง" ได้ 3 ครั้งต่องาน ครั้งละ 30 นาที · แบนเนอร์ค้างส่งยังอยู่ตลอด */
 const MD_KEY = 'mail-defer';
@@ -4633,7 +4635,7 @@ function execHtml() {
     ['ยังไม่มอบหมายช่าง', all.filter(x => x.status === 'new').length],
     ['เกินกำหนด', overdue.length],
     ['รอลูกค้าเซ็นรับ', all.filter(x => x.status === 'resolved').length],
-    ['ใบรายงานยังไม่ได้ส่งอีเมล', mailGateOn ? all.filter(x => x.report && !x.report.mailedAt).length : 0],
+    ['ใบรายงานยังไม่ได้ส่งอีเมล', mailGateOn ? all.filter(x => x.report && !x.report.mailedAt && mailRequired(x)).length : 0],
     ['ตาราง MA ยังไม่มีช่างประจำ', maSchedules.filter(x => x.active && !x.assignee).length],
   ];
   const weeks = Array.from({ length: 8 }, (_, i) => {
