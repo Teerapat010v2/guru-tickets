@@ -4608,3 +4608,6 @@ html:root body :is(.cal-day,.ag-r) .ck.ck-today::before{background:transparent;b
 html:root body .trow.k-today{--kc:var(--s-prog)}   /* กรอบ/พื้นแถวงานวันนี้ที่ยังไม่กดรับเป็นสีส้ม */
 /* รอรับงาน: เฉพาะกรอบส้ม การ์ดพื้นขาว (กำลังทำ ยังเป็นพื้นส้มเหมือนเดิม) */
 html:root body :is(.ag-d.today .ag-r,.cal-day) .trow.k-today{background:var(--card)!important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--s-prog) 70%,transparent)!important}
+/* การ์ดโปรเจกต์: รายชื่อช่างยาวขึ้นบรรทัดใหม่ในการ์ด ไม่ล้นขอบ */
+html:root body .tcard .tc-f .tag.pj-who{flex:1 1 100%;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;align-items:flex-start;line-height:1.45}
+html:root body .tcard .tc-f .tag.pj-who svg{flex:none;margin-top:2px}
