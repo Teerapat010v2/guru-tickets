@@ -389,7 +389,7 @@ function renderTabbar() {
   const list = tabsFor(currentUser);
   if (!screensFor(currentUser).has(tab)) tab = 'home';
   const item = x => { const b = tabBadge(currentUser, x.id);
-    return `<button class="tab ${x.id === tab ? 'on' : ''}" onclick="goTab('${x.id}')" ${x.id === tab ? 'aria-current="page"' : ''}>
+    return `<button class="tab ${x.id === tab ? 'on' : ''}" onclick="goTab('${x.id}')" aria-label="${x.label}" title="${x.label}" ${x.id === tab ? 'aria-current="page"' : ''}>
       <i>${ic(x.icon, 24, 1.7)}${b ? `<span class="bdg" aria-label="${b} รายการ">${b}</span>` : ''}</i><span>${x.label}</span></button>`; };
   $('tabbar').innerHTML = `<button class="rail-hb" onclick="toggleNav()" aria-label="เมนู" title="เมนู">${hbIcon}</button>`
     + list.map(item).join('')
