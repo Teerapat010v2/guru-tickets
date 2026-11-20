@@ -2696,6 +2696,19 @@ async function ensureMyOt() {
   try { const d = await api(`/overtime?ym=${ym}`); amt = d.items.filter(o => o.user === u.id && o.status === 'approved').reduce((a, o) => a + o.amount, 0); } catch { /* ยังไม่ได้รัน migration OT → นับเป็น 0 */ }
   myOt = { uid: u.id, ym, amt, busy: false }; renderAll();
 }
+/* หน้า ฉัน (ช่าง): ส่วนเงินพับไว้เป็นแถวหัวข้อ + ยอดสั้น ๆ ไม่ให้รก · แตะเพื่อขยาย (จำการพับ/ขยายไว้ในเครื่อง) */
+const meFold = (key: string, html: string, sub = '') => {
+  const m = html.match(/^\s*<h4 class="sec-h">([\s\S]*?)<\/h4>/);
+  return fold(key, `${m ? m[1] : ''}${sub ? ` <small class="me-fsub">${sub}</small>` : ''}`, m ? html.slice(m[0].length) : html, { start: 'closed' });
+};
+function meMoneyFolds(u) {
+  ensureMyOt(); ensureOts(); ensureClaims();
+  const fee = techMonth(u.id, curYm()).fee, ot = myOt.uid === u.id && myOt.ym === curYm() ? myOt.amt : 0, o = otOf(u.id), pend = claimSum(u.id, ['pending']);
+  return fold('me-pay', `ยอดเงินและระยะทางของฉัน <small class="me-fsub">เดือนนี้ ฿${num(fee + ot)}</small>`, payRangeCard(u.id), { start: 'closed' })
+    + meFold('me-pj', projHistoryCard(u.id))
+    + meFold('me-ot', otCard(), `${o.n} ครั้ง · ฿${num(o.amt)}${o.pend ? ` · รออนุมัติ ${o.pend}` : ''}`)
+    + meFold('me-claim', claimCard(), pend ? `รออนุมัติ ฿${num(pend)}` : '');
+}
 function monthTotalChip(u) {
   ensureMyOt();
   const fee = techMonth(u.id, curYm()).fee, ot = myOt.uid === u.id && myOt.ym === curYm() ? myOt.amt : 0;
@@ -2724,9 +2737,7 @@ function renderMe() {
   ${u.role === 'technician' ? `<div class="tbar me-tabs">${textTabs([['work', 'งานของฉัน'], ['set', 'เครื่องมือ']], meTab, 'setMeTab')}</div>` : ''}
   <div class="me-grid${u.role === 'technician' ? ' me-tabbed' : ''}${isManager(u) ? ' me-mgr' : ''}" data-tab="${meTab}"><div class="me-col">
   ${u.role === 'technician' ? '<div data-p="work">' : ''}
-  ${u.role === 'technician' ? `<h4 class="sec-h">ยอดเงินและระยะทางของฉัน</h4>${payRangeCard(u.id)}${projHistoryCard(u.id)}` : ''}
-  ${u.role === 'technician' ? otCard() : ''}
-  ${u.role === 'technician' ? claimCard() : ''}
+  ${u.role === 'technician' ? meMoneyFolds(u) : ''}
   ${u.role === 'technician' ? `<div class="sgroup">${row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`)}${row('clock', 'ประวัติการทำงาน', "goTab('history')", 'แยกตามเดือน')}</div></div>` : ''}
   ${u.role !== 'technician' ? `  <div class="sgroup g-gen"><h4>ทั่วไป</h4>
     ${['technician', 'team_leader'].includes(u.role) ? row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`) : ''}

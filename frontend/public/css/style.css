@@ -4611,3 +4611,5 @@ html:root body :is(.ag-d.today .ag-r,.cal-day) .trow.k-today{background:var(--ca
 /* การ์ดโปรเจกต์: รายชื่อช่างยาวขึ้นบรรทัดใหม่ในการ์ด ไม่ล้นขอบ */
 html:root body .tcard .tc-f .tag.pj-who{flex:1 1 100%;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;align-items:flex-start;line-height:1.45}
 html:root body .tcard .tc-f .tag.pj-who svg{flex:none;margin-top:2px}
+/* หน้า ฉัน (ช่าง): หัวข้อส่วนเงินแบบพับ — ยอดสั้น ๆ ต่อท้ายหัวข้อ */
+html:root body .me-fsub{font-weight:500;color:var(--text-2);font-size:.8125rem;margin-left:6px;white-space:nowrap}
