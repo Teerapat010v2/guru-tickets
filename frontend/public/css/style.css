@@ -4704,3 +4704,16 @@ html:root body .pg-line .ls-co .trow{min-height:0;padding:10px 12px}
 @media (max-width:599px){html:root body .pg-line .tbar.lt-bar .ttabs{margin:0 0 6px!important}}
 html:root body .pg-line .tbar.tk-cat .ttabs button.on{background:var(--card)!important;color:var(--text)!important}
 html:root:not([data-theme=dark]) body .pg-line .tbar.tk-cat .ttabs button.on{background:#fff!important;color:var(--primary)!important}
+/* หน้าทิกเก็ต (มือถือ): ปุ่มมุมมอง งาน/รอยืนยัน/สรุป/เอไอ เป็นเม็ดยาเล็กชิดซ้าย (ไม่ใช่บล็อกสีเต็มแถว) — 3 แถวหน้าตาต่างกันชัด:
+   มุมมอง = เม็ดยาเล็ก · หมวด = ปุ่มแบ่งช่อง · สถานะ = แท็บขีดเส้นใต้ */
+@media (max-width:640px){
+  html:root body .pg-line .tchips.lt-views{display:flex!important;flex-wrap:nowrap;gap:6px;width:auto;padding:0!important;margin:0 0 10px!important;background:none!important;box-shadow:none!important;border:0!important;overflow-x:auto;scrollbar-width:none}
+  html:root body .pg-line .tchips.lt-views button{flex:0 0 auto;min-height:32px!important;height:32px;padding:0 12px 0 10px!important;gap:5px;font-size:.8125rem!important;font-weight:500;border-radius:999px!important;background:transparent!important;color:var(--text-2)!important;box-shadow:inset 0 0 0 1px var(--line)!important}
+  html:root body .pg-line .tchips.lt-views button svg{width:15px!important;height:15px!important}
+  html:root body .pg-line .tchips.lt-views button.on{background:color-mix(in srgb,var(--primary) 12%,transparent)!important;color:var(--primary)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary) 45%,transparent)!important;font-weight:600}
+  html:root[data-theme=dark] body .pg-line .tchips.lt-views button.on{background:rgba(255,255,255,.1)!important;color:#fff!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)!important}
+  html:root body .pg-line .tchips.lt-views button b{min-width:18px;height:18px;padding:0 5px;border-radius:9px;font-size:.6875rem;line-height:18px;background:#e5484d;color:#fff}
+  html:root body .pg-line .phead.has-chips .tchips.lt-views{margin:0!important}
+}
+@media (max-width:640px){html:root body .pg-line .tchips.lt-views button:not(.on){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 18%,transparent)!important}}
+html:root body .pg-line .tbar.tk-cat .ttabs button .tn{display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:9px;font-size:.6875rem!important;line-height:18px;background:#e5484d!important;color:#fff!important;font-weight:600}
