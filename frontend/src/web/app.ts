@@ -4177,7 +4177,7 @@ function helperModal(id, why = '') {
 // หน้าต่างเบราว์เซอร์ในแอป Claude (Electron) ส่งลิงก์ guru-outlook:// ให้ Windows ไม่ได้ — รู้ล่วงหน้าไม่ต้องรอ 12 วินาที
 const EMBEDDED = /Electron|Claude\//.test(navigator.userAgent);
 const EMBEDDED_MSG = 'เบราว์เซอร์ที่ใช้อยู่ตอนนี้ (หน้าต่างในแอป Claude) เปิดโปรแกรมบน Windows ไม่ได้ — เปิดหน้านี้ใน Edge หรือ Chrome แล้วกดอีกครั้ง หรือใช้ Outlook เว็บไปก่อน';
-const HELPER_VERSION = 8;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
+const HELPER_VERSION = 9;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
 const helperKey = () => `gitsd-helper-v-${currentUser?.id}`;
 const helperCached = () => +store.get(helperKey(), 0) >= HELPER_VERSION;
 const helperAck = () => location.origin + '/api/helper/ack';
@@ -4278,7 +4278,8 @@ const SUPPORT_CC = 'Support@guru-itsolution.com';   // ทุกเมลใบ�
 function customerRecipients(tk) {
   const ru = users[tk.history[0]?.by], reporter = ru?.role === 'customer' ? ru.email : '';   // ผู้แจ้งต้องเป็นลูกค้า (ทีมงาน/บอทเปิดงานแทน = ใช้อีเมล Contact Person/บริษัท)
   const apprs = Object.values(users).filter(u => u.role === 'customer' && u.customer === tk.customer && u.approver && !u.removed && u.email).map(u => u.email);
-  return [...new Set(isMAJob(tk) || !reporter ? (apprs.length ? apprs : splitEmails(customers[tk.customer]?.email)) : [reporter])];
+  // งาน MA / งานที่ทีมเปิด: อีเมลบริษัทลูกค้า + Contact Person ทุกคน (เดิมใช้อีเมลบริษัทเฉพาะตอนไม่มี Contact Person)
+  return [...new Set(isMAJob(tk) || !reporter ? [...splitEmails(customers[tk.customer]?.email), ...apprs.map(e => e.toLowerCase())] : [reporter])];
 }
 function mailDraft(id) {
   const tk = tickets.find(x => x.id === id), r = tk?.report;

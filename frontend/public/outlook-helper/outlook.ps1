@@ -14,7 +14,7 @@ $q = [System.Web.HttpUtility]::ParseQueryString($uri.Query)
 # The web page passes cb=<server>/api/helper/ack and t=<one-time code> in "ping" links and in compose/meeting links. We answer by calling the server
 # back with our version so the page knows the helper is installed and working (no UI). The callback must be an http(s) address ending in
 # /api/helper/ack and the code a 24-char hex string: nothing else is ever requested.
-$HelperVersion = 8
+$HelperVersion = 9
 $cb = $q['cb']; $t = $q['t']
 # ตอบกลับแบบไม่รอ (เดิมรอสูงสุด 5 วินาทีก่อนเปิด Outlook) — เปิด Outlook ไปพร้อมกัน แล้วรอให้ส่งเสร็จตอนท้าย (AckWait)
 $script:ackTask = $null
@@ -69,22 +69,12 @@ foreach ($f in $files) {
 }
 if ($DryRun) { "mode=$($uri.Host)"; "to=$to"; "cc=$cc"; "subject=$subject"; "start=$start"; "end=$end"; "location=$loc"; "files=$($paths -join ';')"; "body=$body"; exit 0 }
 
-# จัดรูปแบบข้อความเป็น HTML แบบทางการ: ย่อหน้าที่ทุกบรรทัดเป็น "หัวข้อ: ค่า" = กล่องรายละเอียด (หัวข้อตัวหนา มีเส้นสีน้ำเงินด้านซ้าย) · บรรทัดสั้น ๆ ที่ไม่มีเครื่องหมาย = หัวข้อย่อยตัวหนา
-# Non-ASCII (Thai) is written as numeric entities so Outlook cannot mangle it through the signature's code page.
 # ใช้ทั้งอีเมลปกติและนัดประชุม (มีทติ้ง) ให้หน้าตาเหมือนกัน
 function BodyHtml($body) {
+  # ย่อหน้าธรรมดา (ใช้ฟอนต์เริ่มต้นของ Outlook เหมือนพิมพ์เอง) — เว้นบรรทัดว่าง = ขึ้นย่อหน้าใหม่ · ภาษาไทยเป็น &#...; กัน Outlook แปลงรหัสอักษรผิด
   $enc = { param($t) $h = [System.Net.WebUtility]::HtmlEncode($t); $sb = New-Object System.Text.StringBuilder; for ($i = 0; $i -lt $h.Length; $i++) { $c = $h[$i]; if ([int]$c -lt 128) { [void]$sb.Append($c) } elseif ([char]::IsHighSurrogate($c) -and $i + 1 -lt $h.Length) { [void]$sb.Append('&#' + [char]::ConvertToUtf32($c, $h[$i + 1]) + ';'); $i++ } else { [void]$sb.Append('&#' + [int]$c + ';') } }; $sb.ToString() }
-  $parts = foreach ($para in (($body -replace "`r", '') -split "`n[ `t]*`n")) {
-    $ls = @($para -split "`n")
-    if (($ls | Where-Object { $_ -notmatch '^[A-Za-z][A-Za-z ]{1,24}:\s' }).Count -eq 0) {
-      '<div style="margin:0 0 16px;padding:3px 0 3px 12px;border-left:3px solid #0f2a5c">' + (($ls | ForEach-Object { $i = $_.IndexOf(':'); '<b>' + (& $enc $_.Substring(0, $i + 1)) + '</b>' + (& $enc $_.Substring($i + 1)) }) -join '<br>') + '</div>'
-    } elseif ($ls[0].Length -le 24 -and $ls[0] -notmatch '[,.:]') {
-      '<p style="margin:0 0 4px;font-family:Cambria,Georgia,serif;font-size:12pt;font-weight:bold;color:#0f2a5c">' + (& $enc $ls[0]) + '</p>' + $(if ($ls.Count -gt 1) { '<p style="margin:0 0 16px">' + ((& $enc ($ls[1..($ls.Count - 1)] -join "`n")) -replace "`n", '<br>') + '</p>' } else { '' })
-    } else {
-      '<p style="margin:0 0 16px">' + ((& $enc $para) -replace "`n", '<br>') + '</p>'
-    }
-  }
-  '<div style="font-family:Calibri,Segoe UI,sans-serif;font-size:11pt;line-height:1.5;color:#1f2937">' + ($parts -join '') + '</div>'
+  $parts = foreach ($para in (($body -replace "`r", '') -split "`n[ `t]*`n")) { '<p class=MsoNormal>' + ((& $enc $para) -replace "`n", '<br>') + '</p><p class=MsoNormal>&nbsp;</p>' }
+  ($parts -join '')
 }
 # แทรกข้อความไว้ต้นเนื้อความ (ก่อนลายเซ็นที่ Outlook ใส่ให้)
 function InsertBody($item, $html) {
