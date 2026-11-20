@@ -1,4 +1,4 @@
-/* นำเข้าแชท LINE OA (ส่งออกจาก Claude ใน Edge เป็น JSON) เข้าระบบทริกเก็ต — ใช้ซ้ำได้ทุกวัน
+/* นำเข้าแชท LINE OA (ส่งออกจาก Claude ใน Edge เป็น JSON) เข้าระบบทิกเก็ต — ใช้ซ้ำได้ทุกวัน
    ใช้: sudo -n -u guru bash -c 'cd /opt/guru-service/backend && node --env-file=.env ../tools/import-oa.mjs /path/chats.json [--dry]'
    รูปแบบ JSON: { "date":"2026-11-17", "chats":[ { "name":"…", "group":null|"…", "company":"…"|null, "room":"https://chat.line.biz/U…/chat/U…|C…",
                   "done":true|false, "summary":"…", "messages":[ { "time":"HH:MM", "from":"customer"|"team", "text":"…" } ] } ] }
@@ -13,6 +13,7 @@ const { pool, inTx, audit } = await import('/opt/guru-service/backend/src/databa
 const { __test: T } = await import('/opt/guru-service/backend/src/modules/line/bot.routes.ts');
 const { randomBytes } = await import('node:crypto');
 const q = async (s, p = []) => (await pool.query(s, p)).rows;
+
 const BOT = 'ubot-line', TEAM = 'uline-team', DAY = String(data.date ?? '').slice(0, 10);
 if (!/^\d{4}-\d{2}-\d{2}$/.test(DAY)) { console.log('date ต้องเป็น YYYY-MM-DD'); process.exit(1); }
 const norm = t => String(t ?? '').trim().replace(/^\[(รูปภาพ|รูป)\]$/, '[ส่งรูปภาพ]').replace(/^\[วิดีโอ\]$/, '[ส่งวิดีโอ]').replace(/^\[ไฟล์\]$/, '[ส่งไฟล์]').replace(/^\[สติกเกอร์\]$/, '[ส่งสติกเกอร์]');
@@ -21,7 +22,7 @@ const OPEN = "t.status not in ('resolved','closed') and to_jsonb(t)->>'deleted_a
 const report = [];
 
 for (const c of data.chats ?? []) {
-  const room = roomOf(c.room), msgs = (c.messages ?? []).map(m => ({ time: String(m.time ?? '').slice(0, 5), from: m.from === 'team' ? 'team' : 'customer', text: norm(m.text) })).filter(m => m.text);
+  const room = roomOf(c.room), msgs = (c.messages ?? []).map(m => ({ time: String(m.time ?? '').slice(0, 5), from: m.from === 'team' ? 'team' : 'customer', who: m.by, text: norm(m.text) })).filter(m => m.text);
   if (!room || !msgs.length) { report.push(`ข้าม ${c.name}: ไม่มีลิงก์ห้องหรือข้อความ`); continue; }
   const url = `https://chat.line.biz/${(/chat\.line\.biz\/(U[0-9a-f]{32})/.exec(c.room) ?? [])[1]}/chat/${room}`;
   // หางานเดิมที่ยังไม่เสร็จ
@@ -62,8 +63,8 @@ for (const c of data.chats ?? []) {
     if ((have.get(key) ?? 0) > 0) { have.set(key, have.get(key) - 1); continue; }
     const hm = m.time || '09:00'; seq[hm] = (seq[hm] ?? 0) + 1;
     const at = new Date(new Date(`${DAY}T${hm}:00+07:00`).getTime() + seq[hm] * 1000);
-    await q("insert into comments (ticket_id, by_user, vis, text, at) values ($1,$2,'public',$3,$4)", [target.ticket_id, by, m.text, at]);
-    added++; if (by === TEAM && !/^\[ตอบอัตโนมัติ/.test(m.text)) team++;
+    await q("insert into comments (ticket_id, by_user, vis, text, at, author) values ($1,$2,'public',$3,$4,$5)", [target.ticket_id, by, m.text, at, m.from === 'team' ? String(m.who ?? '').trim().slice(0, 60) || null : null]);   // ชื่อคนตอบตามที่เห็นใน LINE OA
+    added++; if (m.from === 'team' && !/^\[ตอบอัตโนมัติ/.test(m.text)) team++;
     if (by === BOT) await q("update line_cases set detail = left(coalesce(detail,'') || E'\\n' || $2, 4000) where id = $1", [target.id, m.text]);
   }
   await q('insert into line_chat_links (line_id, url, updated_by) values ($1,$2,$3) on conflict (line_id) do update set url = excluded.url', [target.lid, url, BOT]);

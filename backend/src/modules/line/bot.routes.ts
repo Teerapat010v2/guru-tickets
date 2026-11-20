@@ -2,7 +2,8 @@ import type http from 'node:http';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { pool, audit, inTx } from '../../database/pool.ts';
 import { send, readJson, PHOTO_BODY, clientIp } from '../../common/http.ts';
-import { currentUser } from '../../common/session.ts';
+import { currentUser, visibleTicket } from '../../common/session.ts';
+import { lineViewer } from '../../config.ts';
 import { isManager } from '../../common/rules.ts';
 import { parsePhotos, savePhotos } from '../photo/photo.service.ts';
 import { openTicketTx } from '../ticket/ticket.service.ts';
@@ -110,7 +111,7 @@ async function fillCompany(caseId: string, said: string, quiet = false) {
   if (!cid) {
     if (!quiet) {
       await pool.query('update line_cases set company_text = $2 where id = $1', [cs.id, said]);
-      if (cs.ticket_id) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [cs.ticket_id, BOT.id, `ลูกค้าแจ้งว่าเป็นบริษัท: ${said} (ไม่พบในระบบ — กดเปลี่ยนบริษัทลูกค้าเพื่อเลือก)`]);
+      if (cs.ticket_id) await audit(pool, BOT, `บริษัทจากคำตอบลูกค้า ${cs.ticket_id}`, `ลูกค้าแจ้งว่าเป็นบริษัท: ${said} (ไม่พบในระบบ)`.slice(0, 200));   // ไม่ใส่ข้อความระบบลงแชท (แชทมีแต่บทสนทนาจริง)
     }
     return { matched: false };
   }
@@ -118,7 +119,7 @@ async function fillCompany(caseId: string, said: string, quiet = false) {
   await pool.query('update line_cases set customer_id = $2, company_text = $3 where id = $1', [cs.id, cid, said]);
   if (cs.ticket_id) {
     await pool.query("update tickets set customer_id = $2, site_id = null, version = version + 1 where id = $1 and customer_id = 'C-LINE-UNKNOWN'", [cs.ticket_id, cid]);
-    await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [cs.ticket_id, BOT.id, `ใส่บริษัทจากคำตอบของลูกค้า: "${said}" → ${x.name}`]);
+    await audit(pool, BOT, `บริษัทจากคำตอบลูกค้า ${cs.ticket_id}`, `"${said}" → ${x.name}`.slice(0, 200));   // ไม่ใส่ข้อความระบบลงแชท
   }
   return { matched: true, customer: x.name };
 }
@@ -133,6 +134,7 @@ async function aiAnalyze(transcript: string): Promise<any | null> {
   const prompt = `คุณเป็นหัวหน้าช่าง IT Helpdesk ของบริษัท Guru IT อ่านบทสนทนา LINE ระหว่างลูกค้ากับทีมช่าง (แต่ละบรรทัดขึ้นต้นด้วย "ลูกค้า:" หรือ "ช่าง:") แล้ววิเคราะห์งาน
 ตอบเป็น JSON อย่างเดียว ตามรูปแบบนี้:
 {"title":"หัวข้องานภาษาไทยสั้น ๆ ไม่เกิน 50 ตัวอักษร บอกว่าเจอปัญหาอะไร/ต้องการอะไร ไม่ใส่ชื่อคน","summary":"สรุปปัญหาของลูกค้า 1-2 ประโยค","device":"อุปกรณ์หรือโปรแกรมที่เกี่ยวข้อง ถ้าไม่รู้ใส่ \\"\\"","category":"printer|network|account|install|repair|cctv|other","priority":"urgent|high|medium|low","mode":"remote|onsite|unknown","next":"สิ่งที่ช่างควรทำต่อ 1 ประโยค","state":"open|resolved","reason":"เหตุผลสั้น ๆ ของ state"}
+mode: remote=แก้ผ่านรีโมทได้ (ตั้งค่าโปรแกรม อีเมล รหัสผ่าน บัญชี ลิขสิทธิ์/ต่ออายุ Microsoft ติดตั้งซอฟต์แวร์ VPN สอบถามวิธีใช้) · onsite=ต้องไปที่หน้างานจริง (ฮาร์ดแวร์เสีย คอมเปิดไม่ติด/จอดับ เดินสาย LAN/ไฟ ติดตั้งหรือย้ายอุปกรณ์ เครื่องพิมพ์กระดาษติด/ชิ้นส่วนเสีย กล้องวงจรปิดเสีย/ติดตั้ง อินเทอร์เน็ตทั้งออฟฟิศล่มที่ต้องดูอุปกรณ์ ลูกค้าขอให้ช่างเข้าไป/นัดวันเข้าไป) · ถ้าไม่แน่ใจให้ตอบ "remote" (งาน LINE ส่วนใหญ่เป็นงานรีโมท)
 หมวด: printer=เครื่องพิมพ์/สแกน, network=อินเทอร์เน็ต/WiFi/เครือข่าย, account=อีเมล/รหัสผ่าน/บัญชีผู้ใช้, install=ติดตั้ง/ตั้งค่าโปรแกรม, repair=ฮาร์ดแวร์เสีย/คอมเปิดไม่ติด, cctv=กล้องวงจรปิด, other=อื่น ๆ
 ความเร่งด่วน: urgent=ทั้งบริษัททำงานไม่ได้/ระบบหลักล่ม, high=มีคนทำงานไม่ได้, medium=ใช้งานได้แต่มีปัญหา, low=สอบถาม/ขอเพิ่มเติม
 state="resolved" เฉพาะเมื่อ ลูกค้ายืนยันว่าใช้ได้แล้ว/ไม่ต้องการความช่วยเหลือแล้ว หรือช่างแจ้งว่าแก้เสร็จแล้วและลูกค้าไม่ได้แย้ง หรือบทสนทนาจบลงชัดเจน
@@ -144,7 +146,7 @@ ${transcript.slice(-3500)}`;
     const r = await fetch(`${base.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ model: process.env.OLLAMA_MODEL || 'gemma3:12b', prompt, stream: false, format: 'json', options: { temperature: 0.1, num_predict: 400 } }), signal: AbortSignal.timeout(90000) });
     if (!r.ok) return null;
-    const j = JSON.parse(String((await r.json()).response ?? '{}'));
+    const j = JSON.parse(String(((await r.json()) as any).response ?? '{}'));
     const t = clip(String(j.title ?? '').replace(/^["'“”‘’]+|["'“”‘’.]+$/g, ''), 80);
     const smallTalk = SKIP_TEXT.test(t) || /^(ขอบคุณ|สวัสดี|รับทราบ|โอเค)/.test(t);   // หัวข้อแบบ "ขอบคุณ" ไม่ใช่สรุปงาน ไม่ใช้
     /* เอไอชอบเดา "เครื่องพิมพ์" จาก "[ส่งรูปภาพ]" (งาน 17/11) — ถ้าในแชทไม่มีใครพูดถึงเครื่องพิมพ์เลย ไม่เชื่อหัวข้อ/สรุป/อุปกรณ์/หมวดที่เดามา */
@@ -172,7 +174,6 @@ async function autoClose(tid: string, reason: string) {
     if (!t) return null;
     await c.query("update tickets set status = 'closed', version = version + 1 where id = $1", [tid]);
     await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,$2,$3,$4,$5)', [tid, t.status, 'closed', BOT.id, `ปิดอัตโนมัติ: ${reason}`.slice(0, 500)]);
-    await c.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [tid, BOT.id, `ปิดงานอัตโนมัติ — ${reason}\n(ถ้ายังไม่เสร็จ กดเปิดงานใหม่ได้)`]);
     await audit(c, BOT, `ปิดงาน LINE อัตโนมัติ ${tid}`, reason.slice(0, 200));
     await notify(c, t.assignee_id ? [t.assignee_id] : await dispatchers(c), 'ปิดงาน LINE อัตโนมัติ', `${t.subject} · ${reason}`.slice(0, 200), tid);
     return true;
@@ -194,6 +195,16 @@ async function analyze(caseId: string) {
     }
     if (a.category && c.tcat === c.category && a.category !== c.tcat) { await pool.query('update tickets set category = $2 where id = $1 and category = $3', [c.ticket_id, a.category, c.tcat]); await pool.query('update line_cases set category = $2 where id = $1', [c.id, a.category]); }
     if (a.priority && c.status === 'new' && c.tprio === c.priority && a.priority !== c.tprio) { await pool.query('update tickets set priority = $2 where id = $1 and priority = $3', [c.ticket_id, a.priority, c.tprio]); await pool.query('update line_cases set priority = $2 where id = $1', [c.id, a.priority]); }
+    // ต้องลงพื้นที่: เปลี่ยนงานเป็น "ลงพื้นที่" (ย้ายไปหมวดแจ้งเหตุในหน้าเว็บ ให้หัวหน้ามอบช่าง/นัดวัน) — ทำครั้งเดียวต่องาน ถ้าทีมเปลี่ยนกลับเป็นรีโมท เอไอจะไม่เปลี่ยนซ้ำ
+    // ทำครั้งเดียวต่องาน และไม่ทับถ้าทีมเปลี่ยนรูปแบบงานเอง (บันทึกตรวจสอบ "รูปแบบงาน T-xxxx") · ไม่ใส่ข้อความลงแชท (แชทมีแต่บทสนทนาจริง)
+    if (a.mode === 'onsite' && a.state !== 'resolved' && !(await pool.query('select 1 from audit_log where action = any($1) limit 1', [[`รูปแบบงาน ${c.ticket_id}`, `เอไอย้ายไปแจ้งเหตุ ${c.ticket_id}`]])).rowCount
+        && !(await pool.query("select 1 from comments where ticket_id = $1 and by_user = $2 and text like 'เอไอวิเคราะห์ว่างานนี้ต้องลงพื้นที่%'", [c.ticket_id, BOT.id])).rowCount) {
+      const r = await pool.query("update tickets set work_mode = 'onsite', version = version + 1 where id = $1 and work_mode = 'remote' and status not in ('resolved', 'closed') returning subject", [c.ticket_id]);
+      if (r.rowCount) {
+        await audit(pool, BOT, `เอไอย้ายไปแจ้งเหตุ ${c.ticket_id}`, (a.reason ? String(a.reason) : 'ต้องลงพื้นที่').slice(0, 200));
+        await notify(pool, await dispatchers(pool), 'งาน LINE ต้องลงพื้นที่', `${r.rows[0].subject} · มอบช่างและนัดวัน`, c.ticket_id);
+      }
+    }
     if (a.state === 'resolved') await autoClose(c.ticket_id, `เอไอวิเคราะห์ว่าจบงานแล้ว${a.reason ? ` (${a.reason})` : ''}`);
   } else if (a.title) await pool.query('update line_cases set subject = $2 where id = $1', [c.id, a.title]);
   bumpRev();
@@ -332,7 +343,7 @@ const SKIP_TEXT = /^(สวัสดี(ครับ|ค่ะ|คะ|จ้า)
 const MEDIA_TH = { image: 'ส่งรูปภาพ', video: 'ส่งวิดีโอ', file: 'ส่งไฟล์', audio: 'ส่งข้อความเสียง', location: 'ส่งตำแหน่ง' };
 async function lineName(path) {
   const tok = process.env.LINE_CHANNEL_TOKEN; if (!tok) return null;
-  try { const r = await fetch(`https://api.line.me/v2/bot/${path}`, { headers: { authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(5000) }); if (!r.ok) return null; const d = await r.json(); return d.displayName ?? d.groupName ?? null; } catch { return null; }
+  try { const r = await fetch(`https://api.line.me/v2/bot/${path}`, { headers: { authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(5000) }); if (!r.ok) return null; const d = (await r.json()) as any; return d.displayName ?? d.groupName ?? null; } catch { return null; }
 }
 async function captureEvent(e) {
   if (e.type !== 'message' || !e.source?.userId) return;
@@ -533,7 +544,6 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
         else await c.query('delete from line_groups where group_id = $1', [t.group_id]);
       } else if (remember) await c.query("insert into line_contacts (line_user_id, customer_id, display_name, created_by) values ($1,$2,$3,$4) on conflict (line_user_id) do update set customer_id = excluded.customer_id, created_by = excluded.created_by", [t.line_user_id, cid, t.display_name, me.id]);
       else await c.query('delete from line_contacts where line_user_id = $1', [t.line_user_id]);
-      await c.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [t.id, me.id, `เปลี่ยนบริษัทลูกค้า: ${t.old ?? '-'} → ${x.name}${remember ? '' : ' (ไม่จำบัญชี LINE นี้ ครั้งหน้าถามบริษัทใหม่)'}`]);
       await audit(c, me, `เปลี่ยนบริษัทงาน LINE ${t.id}`, `${t.old ?? '-'} → ${x.name}`);
       return { code: 200, body: { ok: true } };
     });
@@ -545,6 +555,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
     if (me.role !== 'technician' && !isManager(me)) return send(res, 403, { error: 'forbidden' });
+    if (!(await visibleTicket(me, cl[1]))) return send(res, 404, { error: 'not_found' });
     const out = await inTx(async c => {
       const { rows: [prev] } = await c.query('select status from tickets where id = $1', [cl[1]]);
       const r = await c.query(`update tickets t set assignee_id = $2, status = 'in_progress', version = version + 1
@@ -576,6 +587,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
     if (me.role !== 'technician' && !isManager(me)) return send(res, 403, { error: 'forbidden' });
+    if (!(await visibleTicket(me, dn[1]))) return send(res, 404, { error: 'not_found' });
     const out = await inTx(async c => {
       const { rows: [t] } = await c.query(`select t.status, t.assignee_id, t.subject, exists (select 1 from ticket_techs x where x.ticket_id = t.id and x.user_id = $2) as co
         from tickets t where t.id = $1 and to_jsonb(t)->>'deleted_at' is null and exists (select 1 from line_cases lc where lc.ticket_id = t.id) for update`, [dn[1], me.id]);
@@ -595,7 +607,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
   if (url === '/api/line-cases' || url.startsWith('/api/line-cases/')) {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
-    if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
+    if (!isManager(me) || !lineViewer(me)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET' && url === '/api/line-cases') {
       const { rows } = await pool.query(`select ${CASE_COLS} from line_cases where status = 'pending' order by created_at`);
       return send(res, 200, rows);

@@ -146,14 +146,14 @@ const vis = await q(`select t.id from tickets t where to_jsonb(t)->>'deleted_at'
 const mine = (await casesOf('Utst6'))[0].ticket_id;
 ok(vis.some(v => v.id === mine), 'ช่างเห็นงาน LINE ที่ไม่ใช่ของตัวเอง');
 
-console.log('\n[11] ช่างตอบจากทริกเก็ต → กำลังทำ · ลูกค้ายืนยัน → ปิดงานอัตโนมัติ · แชทเงียบ → ปิดงาน');
+console.log('\n[11] ช่างตอบจากทิกเก็ต → กำลังทำ · ลูกค้ายืนยัน → ปิดงานอัตโนมัติ · แชทเงียบ → ปิดงาน');
 delete process.env.LINE_CHANNEL_TOKEN;
 const techU = (await q("select id, name, role from users where role = 'technician' and not removed limit 1"))[0];
 const tst = tid => q('select status, assignee_id from tickets where id = $1', [tid]).then(r => r[0]);
 await T.captureEvent(ev('Utst20', 'Outlook ส่งเมลไม่ออกครับ'));
 const k20 = (await casesOf('Utst20'))[0];
 await q("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [k20.ticket_id, techU.id, 'ลองปิดเปิด Outlook ใหม่แล้วส่งอีกทีครับ']);
-ok(await T.lineStaffReply(k20.ticket_id, techU, 'ลองปิดเปิด Outlook ใหม่แล้วส่งอีกทีครับ') === 'not_configured', 'ยังไม่มี LINE_CHANNEL_TOKEN = บันทึกในทริกเก็ตอย่างเดียว');
+ok(await T.lineStaffReply(k20.ticket_id, techU, 'ลองปิดเปิด Outlook ใหม่แล้วส่งอีกทีครับ') === 'not_configured', 'ยังไม่มี LINE_CHANNEL_TOKEN = บันทึกในทิกเก็ตอย่างเดียว');
 let s20 = await tst(k20.ticket_id);
 ok(s20.status === 'in_progress' && s20.assignee_id === techU.id, 'ช่างตอบลูกค้า = "กำลังทำ" + เป็นผู้รับงานอัตโนมัติ', JSON.stringify(s20));
 ok((await T.transcriptOf({ ticket_id: k20.ticket_id })).includes('ช่าง: ลองปิดเปิด'), 'บทสนทนาให้เอไอมีทั้งฝั่งลูกค้าและช่าง');

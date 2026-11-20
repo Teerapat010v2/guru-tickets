@@ -1,4 +1,4 @@
-/* นำเข้าแชท LINE OA วันที่ 16 พ.ย. 2026 (สรุปจากหน้า chat.line.biz) เข้าระบบทริกเก็ต
+/* นำเข้าแชท LINE OA วันที่ 16 พ.ย. 2026 (สรุปจากหน้า chat.line.biz) เข้าระบบทิกเก็ต
    ข้อความลูกค้า = แชทสาธารณะในงาน · ข้อความทีมงาน = บันทึกภายใน · เอไอวิเคราะห์ · ปิดงานที่จบแล้ว · ผูกลิงก์ห้องแชท */
 const { pool, inTx, audit } = await import('/opt/guru-service/backend/src/database/pool.ts');
 const { __test: T } = await import('/opt/guru-service/backend/src/modules/line/bot.routes.ts');
