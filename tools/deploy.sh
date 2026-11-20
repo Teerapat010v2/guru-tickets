@@ -9,12 +9,19 @@ cd "$(dirname "$0")/.."
 
 [ -z "$(git status --porcelain -- backend frontend/src frontend/public tools deploy)" ] || { echo "มีไฟล์ที่ยังไม่ได้ commit — commit ก่อน"; git status --short; exit 1; }
 
+# commit ที่ deploy ครั้งล่าสุด เก็บใน .git (ไม่ขึ้น git) — เทียบเนื้อหาไฟล์บนเซิร์ฟเวอร์กับ commit นั้น ต่างกัน = มีคนแก้บนเซิร์ฟเวอร์
+LASTF=.git/guru-last-deploy
 if [ "${FORCE:-0}" != 1 ]; then
-  changed=$("${SSH[@]}" "cd /opt/guru-service && find backend frontend/src frontend/public/css tools -path '*/node_modules' -prune -o -type f -newer frontend/public/js/app.js -print")
-  if [ -n "$changed" ]; then echo "หยุด: ไฟล์บนเซิร์ฟเวอร์ถูกแก้หลัง deploy ครั้งล่าสุด (ดึงมารวมก่อน):"; echo "$changed"; exit 2; fi
+  LAST=$(cat "$LASTF" 2>/dev/null) || { echo "ไม่รู้ว่า deploy ครั้งล่าสุดคือ commit ไหน — ตั้งด้วย: git rev-parse <commit> > $LASTF"; exit 1; }
+  paths=$(git ls-tree -r --name-only "$LAST" -- backend frontend/src frontend/public tools deploy | grep -vx 'frontend/public/index.html')
+  remote=$(printf '%s\n' "$paths" | "${SSH[@]}" "cd /opt/guru-service && while read p; do if [ -f \"\$p\" ]; then echo \"\$p\"; else echo /dev/null; fi; done | git -c safe.directory='*' hash-object --stdin-paths")
+  local_=$(git ls-tree -r "$LAST" -- $(printf '%s\n' "$paths") | awk '{print $3}')
+  changed=$(paste -d' ' <(printf '%s\n' "$paths") <(printf '%s\n' "$local_") <(printf '%s\n' "$remote") | awk '$2!=$3{print $1}')
+  if [ -n "$changed" ]; then echo "หยุด: ไฟล์บนเซิร์ฟเวอร์ต่างจากที่ deploy ครั้งล่าสุด ($LAST) — ดึงมารวมก่อน:"; echo "$changed"; exit 2; fi
 fi
 
 tar=$(mktemp); git archive --format=tar HEAD -o "$tar"
 scp -q -i "$KEY" -o BatchMode=yes -o IdentitiesOnly=yes "$tar" "$SERVER:/tmp/guru-src.tar"; rm -f "$tar"
 "${SSH[@]}" "sudo -n /usr/local/bin/guru-deploy-apply" 2>&1 | grep -vE "^npm (warn|notice)" | tail -15
+git rev-parse HEAD > "$LASTF"
 echo "deploy: $(git log -1 --format='%h %s')"
