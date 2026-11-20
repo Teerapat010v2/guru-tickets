@@ -2430,7 +2430,10 @@ const TK_CATS = (): [string, string][] => [['incident', 'แจ้งเหต�
 const curTkCat = () => (TK_CATS().some(([k]) => k === tkCat) ? tkCat : TK_CATS()[0][0]);
 const tkTickets = () => { const k = curTkCat(); return tickets.filter(t => tkCatOf(t) === k); };
 function setTkCat(k) { tkCat = k; store.set('gitsd-tkcat', k); lineSumCo = ''; lineFilter = 'all'; if (k !== 'line' && ['new', 'ai', 'active'].includes(lineView)) lineView = 'all'; renderAll(); }
-const tkCatTabs = () => `<div class="tbar tk-cat">${textTabs(TK_CATS().map(([k, l]) => [k, l, tickets.filter(t => tkCatOf(t) === k && isOpen(t)).length]), curTkCat(), 'setTkCat')}</div>`;
+const TK_CAT_IC = { incident: 'siren', line: 'ticket', service: 'tool' };
+/* ชิปหมวดหน้าตาเดียวกับชิปประเภทงานหน้าหลัก/หน้างาน (typeChips) — ระบบย้ายชิปชุดแรกของหน้าขึ้นไปแถวหัวให้เอง */
+const tkCatTabs = () => { const cur = curTkCat(); return `<div class="tchips tk-cat" role="tablist" aria-label="หมวดทิกเก็ต">${TK_CATS().map(([k, l]) => { const n = tickets.filter(t => tkCatOf(t) === k && isOpen(t)).length;
+  return `<button role="tab" aria-selected="${cur === k}" class="${cur === k ? 'on' : ''}" onclick="setTkCat('${k}')">${ic(TK_CAT_IC[k], 18, 1.9)}<span class="tc-l">${l}${n ? ` <b>${n}</b>` : ''}</span></button>`; }).join('')}</div>`; };
 const lineBadge = () => lineCases.length + lineTickets().filter(t => t.status === 'new').length;
 const setLineView = k => { lineView = k; lineSumCo = ''; renderAll(); };
 const setLineFilter = k => { lineFilter = k; renderAll(); };
@@ -2447,8 +2450,8 @@ const lineDayCtl = () => { const today = new Date().toLocaleDateString('sv');
     ${lineDay ? `<button type="button" class="ldp-x" onclick="setLineDay('')">ทุกวัน</button>` : `<button type="button" class="ldp-x" onclick="setLineDay('${today}')">วันนี้</button>`}</span>`; };
 const lineJobs = (cid, ym) => tkTickets().filter(t => t.customer === cid && t.report && ymOf(t.report.at) === ym).sort((a, b) => +new Date(a.report.at) - +new Date(b.report.at));
 /* แถบมุมมอง: ชิปแบบเดียวกับประเภทงานหน้าหลัก (แจ้งเหตุ / MA / ร้องเรียน) */
-const lineChips = (items, cur) => `<div class="tchips lt-views" role="tablist" aria-label="มุมมองทิกเก็ต">${items.map(([k, l, icon, n]) =>
-  `<button role="tab" data-k="${k}" aria-selected="${cur === k}" class="${cur === k ? 'on' : ''}" onclick="setLineView('${k}')">${ic(icon, 18, 1.9)}<span class="lv-f">${l}</span><span class="lv-s">${LV_SHORT[l] ?? l}</span>${n ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>`;
+/* แถบมุมมองทิกเก็ต: แท็บตัวอักษร+ตัวเลข แบบเดียวกับแท็บอื่นในเว็บ */
+const lineChips = (items, cur) => `<div class="tbar lt-vbar">${textTabs(items.map(([k, l, , n]) => [k, LV_SHORT[l] ?? l, n || null]), cur, 'setLineView')}</div>`;
 const LV_SHORT = { 'งานทั้งหมด': 'งาน', 'สรุปรายเดือน': 'สรุป', 'ตั้งค่าเอไอ': 'เอไอ' };   // มือถือ: ป้ายสั้น ให้ 4 ปุ่มพอดีจอ
 /* แผงข้าง "เดือนนี้": จำนวนเรื่อง เสร็จ/ค้าง และบริษัทที่แจ้งบ่อย — กดบริษัทดูงานของเดือน */
 function lineSide(lt) {
@@ -6198,9 +6201,6 @@ function renderAll() {
   /* แท็บประเภทบนสุดของหน้า (แจ้งเหตุ/MA/ร้องเรียน ฯลฯ) ย้ายขึ้นไปอยู่แถวเดียวกับปุ่มสร้างงาน */
   const phT = document.querySelector('#screen .page > .phead.notitle .ph-t'), topChips = document.querySelector('#screen .page > .tchips:not(.dim), #screen .page > .hm-main > .tchips:not(.dim)');
   if (phT && topChips && !phT.querySelector('.tchips')) { phT.appendChild(topChips); phT.closest('.phead')!.classList.add('has-chips'); }
-  /* หน้าทิกเก็ต: หมวด (แจ้งเหตุ/งานจากไลน์/งานบริการ) เป็นแถวบนสุด อยู่เหนือปุ่มมุมมอง */
-  const tkc = document.querySelector('#screen .page > .tk-cat');
-  if (phT && tkc) { phT.insertBefore(tkc, phT.querySelector('.tchips') || null); phT.closest('.phead')!.classList.add('has-chips', 'has-cat'); }
   renderFab();
   if (sheetStack.length) renderSheet();
 }

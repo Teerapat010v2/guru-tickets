@@ -4684,14 +4684,6 @@ html:root body .pj-chip.none{padding:4px 10px;color:var(--text-2)}
 html:root body .pj-add{gap:8px}
 html:root body .pj-add input{min-width:0;flex:1;min-height:40px}
 html:root body .pj-add .btn{min-height:40px;padding:0 16px}
-/* ===== หน้าทิกเก็ต กระชับ: หมวด (แจ้งเหตุ/ไลน์/งานบริการ) เป็นปุ่มแบ่งช่องเต็มความกว้าง · ระยะห่างแต่ละแถวเล็กลง ===== */
-html:root body .pg-line .tbar.tk-cat{margin:0 0 8px;padding:0;border:0}
-html:root body .pg-line .tbar.tk-cat .ttabs{display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;margin:0!important;padding:3px!important;border:0!important;border-radius:12px;background:var(--card-2);overflow:visible!important;-webkit-mask-image:none;mask-image:none}
-html:root body .pg-line .tbar.tk-cat .ttabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 6px!important;margin:0;border:0!important;border-radius:9px;font-size:.875rem!important;font-weight:500;color:var(--text-2);background:none;white-space:nowrap}
-html:root body .pg-line .tbar.tk-cat .ttabs button.on{background:var(--card);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
-html:root body .pg-line .tbar.tk-cat .ttabs button .tn{min-width:18px;height:18px;padding:0 5px;border-radius:9px;font-size:.6875rem;line-height:18px;background:var(--primary);color:#fff}
-html:root[data-theme=dark] body .pg-line .tbar.tk-cat .ttabs button .tn{background:#e5484d}
-html:root body .pg-line .tchips.lt-views{margin:0 0 8px!important}
 /* สรุปรายเดือน: รายบริษัท/ตาราง + เลือกเดือน อยู่แถวเดียว ชิดกัน */
 html:root body .pg-line .tbar.ls-head{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:0;border:0}
 html:root body .pg-line .tbar.ls-head .ttabs{flex:1 1 auto;margin:0!important;gap:14px}
@@ -4702,28 +4694,11 @@ html:root body .pg-line .ls-mnav .ibtn{width:30px;height:30px;min-height:30px}
 html:root body .pg-line .empty{padding:28px 0}
 html:root body .pg-line .ls-co .trow{min-height:0;padding:10px 12px}
 @media (max-width:599px){html:root body .pg-line .tbar.lt-bar .ttabs{margin:0 0 6px!important}}
-html:root body .pg-line .tbar.tk-cat .ttabs button.on{background:var(--card)!important;color:var(--text)!important}
-html:root:not([data-theme=dark]) body .pg-line .tbar.tk-cat .ttabs button.on{background:#fff!important;color:var(--primary)!important}
-/* หน้าทิกเก็ต (มือถือ): ปุ่มมุมมอง งาน/รอยืนยัน/สรุป/เอไอ เป็นเม็ดยาเล็กชิดซ้าย (ไม่ใช่บล็อกสีเต็มแถว) — 3 แถวหน้าตาต่างกันชัด:
-   มุมมอง = เม็ดยาเล็ก · หมวด = ปุ่มแบ่งช่อง · สถานะ = แท็บขีดเส้นใต้ */
-@media (max-width:640px){
-  html:root body .pg-line .tchips.lt-views{display:flex!important;flex-wrap:nowrap;gap:6px;width:auto;padding:0!important;margin:0 0 10px!important;background:none!important;box-shadow:none!important;border:0!important;overflow-x:auto;scrollbar-width:none}
-  html:root body .pg-line .tchips.lt-views button{flex:0 0 auto;min-height:32px!important;height:32px;padding:0 12px 0 10px!important;gap:5px;font-size:.8125rem!important;font-weight:500;border-radius:999px!important;background:transparent!important;color:var(--text-2)!important;box-shadow:inset 0 0 0 1px var(--line)!important}
-  html:root body .pg-line .tchips.lt-views button svg{width:15px!important;height:15px!important}
-  html:root body .pg-line .tchips.lt-views button.on{background:color-mix(in srgb,var(--primary) 12%,transparent)!important;color:var(--primary)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary) 45%,transparent)!important;font-weight:600}
-  html:root[data-theme=dark] body .pg-line .tchips.lt-views button.on{background:rgba(255,255,255,.1)!important;color:#fff!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)!important}
-  html:root body .pg-line .tchips.lt-views button b{min-width:18px;height:18px;padding:0 5px;border-radius:9px;font-size:.6875rem;line-height:18px;background:#e5484d;color:#fff}
-  html:root body .pg-line .phead.has-chips .tchips.lt-views{margin:0!important}
-}
-@media (max-width:640px){html:root body .pg-line .tchips.lt-views button:not(.on){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 18%,transparent)!important}}
-html:root body .pg-line .tbar.tk-cat .ttabs button .tn{display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:9px;font-size:.6875rem!important;line-height:18px;background:#e5484d!important;color:#fff!important;font-weight:600}
 /* แถบเมนูล่าง (มือถือ) แบบ YouTube: ไอคอนอย่างเดียว ไม่มีตัวหนังสือ (ชื่อเมนูอยู่ใน aria-label/title) · แท็บที่เลือก = ไอคอนมีพื้นเม็ดยา */
 @media (max-width:959px){
   html:root body .tabbar .tab>span{display:none!important}
   html:root body .tabbar .tab{min-height:52px!important;padding:6px 0!important;justify-content:center}
   html:root body .tabbar .tab i{padding:5px 18px!important}
 }
-/* หมวดทิกเก็ตย้ายเข้าแถวหัวหน้า: บรรทัดของตัวเองเหนือปุ่มมุมมอง เต็มความกว้าง */
-html:root body .phead.has-cat .ph-t{flex-wrap:wrap!important;row-gap:8px}
-html:root body .phead.has-cat .ph-t>.tk-cat{flex:1 1 100%;order:-1;margin:0!important;max-width:560px}
-html:root body .phead.has-cat .ph-t{display:flex!important;align-items:center}
+html:root body .pg-line .tbar.lt-vbar{margin:0 0 4px}
+html:root body .pg-line .tbar.lt-vbar .ttabs{margin:6px 0 0!important}
