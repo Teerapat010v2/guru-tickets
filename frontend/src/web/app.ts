@@ -2262,10 +2262,14 @@ new MutationObserver(() => document.querySelectorAll('.ag-scroll:not([data-i])')
 function agendaInner(pl) {
   const now = new Date(), today = ymd(now.getFullYear(), now.getMonth(), now.getDate()), canAdd = isStaff(currentUser);
   const by = {}; pl.forEach(t => (by[t.plan.date] ||= []).push(t)); myEvents().forEach(e => (by[e.date] ||= []).push({ ev: e })); calProjects().forEach(p => (by[pjDay(p)] ||= []).push({ pj: p })); by[today] ||= [];
-  const days = Object.keys(by).sort();
+  /* ทุกวันต่อเนื่อง ตั้งแต่ต้นเดือนก่อน ถึงสิ้นเดือนถัดไปอีก 2 เดือน (วันว่างเป็นแถวบาง) + วันที่มีนัดนอกช่วงนี้ */
+  const all = new Set(Object.keys(by));
+  for (let d = new Date(now.getFullYear(), now.getMonth() - 1, 1), end = new Date(now.getFullYear(), now.getMonth() + 3, 0); d <= end; d.setDate(d.getDate() + 1)) all.add(d.toLocaleDateString('sv'));
+  const days = [...all].sort();
   const body = days.map(d => {
-    const dt = new Date(d + 'T00:00'), rows = by[d].sort((p, q) => (calKey(p) < calKey(q) ? -1 : 1)).map(calRowX).join('');
-    return `<section class="ag-d${d === today ? ' today' : ''}${d < today ? ' past' : ''}" data-d="${d}" data-l="${dt.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}"><div class="ag-h"><span class="ag-n">${dt.getDate()}</span><span class="ag-w">${dt.toLocaleDateString(loc(), { weekday: 'long' })}${d === today ? ' · วันนี้' : ''}</span></div><div class="ag-r">${rows || '<p class="hint cal-none">ไม่มีนัดในวันนี้</p>'}</div></section>`;
+    const dt = new Date(d + 'T00:00'), rows = (by[d] || []).sort((p, q) => (calKey(p) < calKey(q) ? -1 : 1)).map(calRowX).join(''), wk = dt.getDay() === 0 || dt.getDay() === 6;
+    const none = canAdd ? `<button class="ag-none" onclick="openEvForm('${d}')">ว่าง · เพิ่มนัด</button>` : '<span class="ag-none">ว่าง</span>';
+    return `<section class="ag-d${d === today ? ' today' : ''}${d < today ? ' past' : ''}${rows ? '' : ' free'}${wk ? ' wkend' : ''}" data-d="${d}" data-l="${dt.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}"><div class="ag-h"><span class="ag-n">${dt.getDate()}</span><span class="ag-w">${dt.toLocaleDateString(loc(), { weekday: 'long' })}${d === today ? ' · วันนี้' : ''}</span>${rows ? '' : none}</div>${rows ? `<div class="ag-r">${rows}</div>` : ''}</section>`;
   }).join('');
   return `<div class="cal-h"><b class="ag-month">${now.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><span class="cal-r"><button class="btn sm ag-today" onclick="calToday()">วันนี้</button>${calViewBtn()}${canAdd ? `<button class="ibtn" onclick="openEvForm('${today}')" aria-label="เพิ่มนัดของฉัน">${ic('plus', 18, 2)}</button><button class="ibtn cal-imp" onclick="openCalImport()" title="นำเข้านัดจาก Outlook" aria-label="นำเข้านัดจาก Outlook">${ic('download', 18, 2)}</button>` : ''}</span></div>
     <div class="cal-leg">${Object.entries(CAL_KIND_LABEL).map(([k, l]) => `<span class="ck ck-${k}">${l}</span>`).join('')}</div>
@@ -2728,45 +2732,32 @@ function renderSettings() {
     <button class="srow" onclick="setDense(${!dense})"><i>${ic(dense ? 'rows' : 'cards', 20, 1.8)}</i><span>มุมมองรายการ<small>${dense ? 'แบบย่อ — แถวเดียว' : 'แบบเต็ม — แสดงรายละเอียด'}</small></span><span class="switch ${dense ? 'on' : ''}" aria-hidden="true"></span></button>
   </div>`}</div></div>`;
 }
+/* หน้า ฉัน: ทุกรายการเป็นปุ่มไอคอนตาราง 4 ช่อง (มือถือ) เห็นครบในจอเดียวไม่ต้องเลื่อนหา · ส่วนเงินของช่างพับไว้ด้านล่าง */
+const meAct = (icon: string, label: string, fn: string, badge: string | number = '') => `<button class="me-act" onclick="${fn}"><i>${ic(icon, 22, 1.8)}${badge ? `<b>${badge}</b>` : ''}</i><span>${label}</span></button>`;
+const meActs = (title: string, items: string[]) => { const xs = items.filter(Boolean); return xs.length ? `<section class="me-sec">${title ? `<h4 class="me-h">${title}</h4>` : ''}<div class="me-acts">${xs.join('')}</div></section>` : ''; };
 function renderMe() {
-  const u = currentUser;
-  const row = (icon, label, fn, sub = '') => `<button class="srow" onclick="${fn}"><i>${ic(icon, 20, 1.8)}</i><span>${label}${sub ? `<small>${sub}</small>` : ''}</span>${ic('right', 16, 2)}</button>`;
-  return pageHead('ฉัน', '', u.role === 'technician' ? monthTotalChip(u) : '')
-  + `<div class="me-card">${avatarHtml(u, 76)}<b>${esc(u.name)}</b><small>${ROLE_LABEL[u.role]} · ${u.customer ? esc(custName(u.customer)) : (u.team && teams[u.team]) || 'Guru IT Solution'}</small><small>${esc(u.email || '')}</small>
-    <button class="btn soft sm" onclick="openProfile()" aria-label="แก้ไขข้อมูลของฉัน" title="แก้ไขข้อมูลของฉัน">${ic('pen', 16, 2)}<span class="lbl">แก้ไขข้อมูลของฉัน</span></button></div>
-  ${u.role === 'technician' ? `<div class="tbar me-tabs">${textTabs([['work', 'งานของฉัน'], ['set', 'เครื่องมือ']], meTab, 'setMeTab')}</div>` : ''}
-  <div class="me-grid${u.role === 'technician' ? ' me-tabbed' : ''}${isManager(u) ? ' me-mgr' : ''}" data-tab="${meTab}"><div class="me-col">
-  ${u.role === 'technician' ? '<div data-p="work">' : ''}
-  ${u.role === 'technician' ? meMoneyFolds(u) : ''}
-  ${u.role === 'technician' ? `<div class="sgroup">${row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`)}${row('clock', 'ประวัติการทำงาน', "goTab('history')", 'แยกตามเดือน')}</div></div>` : ''}
-  ${u.role !== 'technician' ? `  <div class="sgroup g-gen"><h4>ทั่วไป</h4>
-    ${['technician', 'team_leader'].includes(u.role) ? row('clock', 'ปฏิทินงาน', 'openCalendar()', `${plannedTickets(u).length} นัดหมายที่ยังไม่ถึง/ยังไม่เสร็จ`) : ''}
-    ${u.role === 'technician' ? row('clock', 'ประวัติการทำงาน', "goTab('history')", 'แยกตามเดือน') : ''}
-    ${row('gear', 'ตั้งค่า', "goTab('settings')", 'การแจ้งเตือน โหมดสี ภาษา')}
-    ${row('help', 'วิธีใช้งาน', 'openHelp()', 'ขั้นตอนหลักตามบทบาทของคุณ')}
-    ${isStaff(u) ? row('tool', 'เครื่องมือ', 'openTools()', 'ลิงก์และไฟล์ไว้ใช้งาน · ส่วนกลางของทีมและส่วนตัว') : ''}
-    ${row('note', 'โน้ตส่วนตัว', 'openNotes()', `${store.get(notesKey(), []).length} โน้ต · เห็นเฉพาะคุณ`)}
-  </div>
-  ` : ''}
-  </div><div class="me-col" data-p="set">
-  ${u.role === 'technician' ? `  <div class="sgroup">
-    ${row('gear', 'ตั้งค่า', "goTab('settings')", 'การแจ้งเตือน โหมดสี ภาษา')}
-    ${row('help', 'วิธีใช้งาน', 'openHelp()', 'ขั้นตอนหลักตามบทบาทของคุณ')}
-    ${isStaff(u) ? row('tool', 'เครื่องมือ', 'openTools()', 'ลิงก์และไฟล์ไว้ใช้งาน · ส่วนกลางของทีมและส่วนตัว') : ''}
-    ${row('note', 'โน้ตส่วนตัว', 'openNotes()', `${store.get(notesKey(), []).length} โน้ต · เห็นเฉพาะคุณ`)}
-  </div>
-  ` : ''}
-  ${canApproveMembers(u, u.customer) ? `<div class="sgroup">${row('team', 'จัดการพนักงาน', 'openStaffHub()', `${companyStaff(u).length} คน · ชวน เพิ่ม แก้ไข`)}${row('devices', 'อุปกรณ์ของบริษัท', 'openInventory()', `${assets.length} รายการ · ดูอย่างเดียว`)}</div>` : ''}
-  ${isManager(u) ? `<div class="sgroup g-mgmt"><h4>จัดการ</h4>
-    ${canManageUsers(u) ? row('team', 'ผู้ใช้และสิทธิ์', "goTab('users')") : ''}
-    ${canSeeMissions(u) ? row('pin', 'ติดตามช่างภาคสนาม', "goTab('mission')") : ''}
-    ${row('building', 'บริษัทลูกค้าและสถานที่', "goTab('partners')")}
-    ${row('chart', 'แดชบอร์ด', "rpt.view='summary';goTab('reports')")}
-    ${row('clock', 'อนุมัติ OT', "rpt.view='ot';goTab('reports')")}
-    ${row('shield', 'บันทึกตรวจสอบ', "rpt.view='audit';goTab('reports')")}
-    ${row('trash', 'ถังขยะ', 'openTrash()', 'กู้คืนบริษัทและงานที่ลบ · ลบถาวรเองใน 30 วัน')}</div>` : ''}
-  <div class="sgroup g-acct"><h4>บัญชี</h4>${row('lock', 'เปลี่ยนรหัสผ่าน', 'openPassword()')}${row('logout', 'ออกจากระบบ', 'logout()')}</div>
-  </div></div>
+  const u = currentUser, tech = u.role === 'technician', notes = store.get(notesKey(), []).length, plan = ['technician', 'team_leader'].includes(u.role) ? plannedTickets(u).length : 0;
+  const head = `<div class="me-card me-c">${avatarHtml(u, 48)}<b>${esc(u.name)}</b><small>${ROLE_LABEL[u.role]} · ${u.customer ? esc(custName(u.customer)) : (u.team && teams[u.team]) || 'Guru IT Solution'}</small><small>${esc(u.email || '')}</small>
+    <button class="btn soft sm" onclick="openProfile()" aria-label="แก้ไขข้อมูลของฉัน" title="แก้ไขข้อมูลของฉัน">${ic('pen', 16, 2)}<span class="lbl">แก้ไขข้อมูลของฉัน</span></button></div>`;
+  const work = tech ? meActs('', [meAct('clock', 'ขอ OT', 'openOtForm()'), meAct('camera', 'ยื่นใบเบิก', 'openClaimForm()'), meAct('calendar', 'ปฏิทินงาน', 'openCalendar()', plan), meAct('doc', 'ประวัติการทำงาน', "goTab('history')")]) : '';
+  const gen = meActs('ทั่วไป', [
+    !tech && u.role === 'team_leader' ? meAct('calendar', 'ปฏิทินงาน', 'openCalendar()', plan) : '',
+    isStaff(u) ? meAct('tool', 'เครื่องมือ', 'openTools()') : '',
+    meAct('note', 'โน้ตส่วนตัว', 'openNotes()', notes),
+    meAct('gear', 'ตั้งค่า', "goTab('settings')"),
+    meAct('help', 'วิธีใช้งาน', 'openHelp()')]);
+  const cust = canApproveMembers(u, u.customer) ? meActs('บริษัทของฉัน', [meAct('team', 'จัดการพนักงาน', 'openStaffHub()', companyStaff(u).length), meAct('devices', 'อุปกรณ์ของบริษัท', 'openInventory()', assets.length)]) : '';
+  const mgmt = isManager(u) ? meActs('จัดการ', [
+    canManageUsers(u) ? meAct('team', 'ผู้ใช้และสิทธิ์', "goTab('users')") : '',
+    canSeeMissions(u) ? meAct('pin', 'ติดตามช่าง', "goTab('mission')") : '',
+    meAct('building', 'บริษัทลูกค้า', "goTab('partners')"),
+    meAct('chart', 'แดชบอร์ด', "rpt.view='summary';goTab('reports')"),
+    meAct('clock', 'อนุมัติ OT', "rpt.view='ot';goTab('reports')"),
+    meAct('shield', 'บันทึกตรวจสอบ', "rpt.view='audit';goTab('reports')"),
+    meAct('trash', 'ถังขยะ', 'openTrash()')]) : '';
+  const acct = meActs('บัญชี', [meAct('lock', 'เปลี่ยนรหัสผ่าน', 'openPassword()'), meAct('logout', 'ออกจากระบบ', 'logout()')]);
+  return pageHead('ฉัน', '', tech ? monthTotalChip(u) : '') + head
+    + `<div class="me-grid me-flat${isManager(u) ? ' me-mgr' : ''}"><div class="me-col">${work}${tech ? `<section class="me-sec me-money">${meMoneyFolds(u)}</section>` : ''}${cust}${mgmt}</div><div class="me-col">${gen}${acct}</div></div>
   <p class="about">${footLogo}</p>`;
 }
 

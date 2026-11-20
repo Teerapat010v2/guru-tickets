@@ -4614,3 +4614,35 @@ html:root body .tcard .tc-f .tag.pj-who svg{flex:none;margin-top:2px}
 /* หน้า ฉัน (ช่าง): หัวข้อส่วนเงินแบบพับ — ยอดสั้น ๆ ต่อท้ายหัวข้อ */
 html:root body .me-fsub{font-weight:500;color:var(--text-2);font-size:.8125rem;margin-left:6px;white-space:nowrap}
 html:root body .pg-line>.tk-cat{grid-column:1/-1}   /* แท็บหมวดทิกเก็ตกินเต็มแถว ไม่ดันรายการ/แผงข้างสลับที่ */
+/* ปฏิทินมุมมองรายการ: แสดงทุกวัน · วันว่างเป็นแถวบางแถวเดียว (ตัวเลข + วัน + "ว่าง · เพิ่มนัด" ชิดขวา) */
+html:root body .ag-d.free{padding-top:0;padding-bottom:0}
+html:root body .ag-d.free .ag-h{padding:2px 2px;min-height:0}
+html:root body .ag-d.free .ag-n{width:22px;height:22px;font-size:.75rem;font-weight:500;opacity:.75}
+html:root body .ag-d.free .ag-w{font-size:.75rem;color:var(--text-2)}
+html:root body .ag-d.free.today .ag-n{opacity:1}
+html:root body .ag-d.wkend .ag-w{color:var(--text-2)}
+html:root body .ag-none{margin-left:auto;font-size:.75rem;color:var(--text-2);background:none;border:0;padding:2px 4px;cursor:pointer;font-family:inherit}
+html:root body button.ag-none:hover{color:var(--primary)}
+html:root body .ag-h{display:flex;align-items:center}
+/* ===== หน้า ฉัน แบบกระชับ: ปุ่มไอคอนตาราง 4 ช่อง (มือถือ) เห็นทุกรายการในจอเดียว ===== */
+html:root body .me-card.me-c{padding:10px 12px;margin-bottom:6px}
+html:root body .me-card.me-c .avatar,html:root body .me-card.me-c>:first-child{width:48px!important;height:48px!important;font-size:1.0625rem}
+html:root body .me-sec{margin:10px 0 0}
+html:root body .me-h{margin:0 2px 6px;font-size:.8125rem;font-weight:600;color:var(--text-2)}
+html:root body .me-acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+html:root body .me-act{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-height:76px;padding:10px 4px 8px;border:0;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);color:var(--text);font:inherit;cursor:pointer;text-align:center}
+html:root body .me-act:hover{background:var(--card-2)}
+html:root body .me-act:active{transform:scale(.97)}
+html:root body .me-act>i{position:relative;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--primary) 10%,transparent);color:var(--primary)}
+html:root body .me-act>i>b{position:absolute;top:-6px;right:-10px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--primary);color:#fff;font-size:.6875rem;font-weight:600;line-height:18px}
+html:root body .me-act>span{font-size:.75rem;font-weight:500;line-height:1.25;overflow-wrap:anywhere}
+html:root body .me-money .fold{margin:8px 0 0}
+html:root body .me-grid.me-flat{margin-top:0}
+@media (min-width:600px){html:root body .me-acts{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}}
+/* ส่วนเงินที่พับไว้: รวมเป็นการ์ดเดียว แถวละหัวข้อ มีเส้นคั่น (ไม่เว้นช่องห่าง) */
+html:root body .me-money{background:var(--card);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);padding:0 12px}
+html:root body .me-money .fold{margin:0!important;border-bottom:1px solid var(--line)}
+html:root body .me-money .fold:last-child{border-bottom:0}
+html:root body .me-money .fold-h{padding:0;min-height:0}
+html:root body .me-money .fold-btn{padding:12px 0;min-height:0;font-size:.875rem}
+html:root body .me-money .fold.open .fold-b{padding-bottom:10px}
