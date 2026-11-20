@@ -821,7 +821,7 @@ const EN_RPT: Record<string, string> = {
   'ช่วงล่าสุด': 'Recent', 'รายเดือน': 'Monthly', 'รายปี': 'Yearly', 'ตลอดเวลา': 'Lifetime', '28 วันล่าสุด': 'Last 28 days', '365 วันล่าสุด': 'Last 365 days',
   'เพิ่มเติม': 'More', 'งานวันนี้': "Today's jobs", 'นัดวันนี้ ยังไม่เสร็จ': 'Booked today, not done', 'มีผู้รับครบ': 'All assigned', 'ต้องรีบตาม': 'Follow up now',
   'งานที่เสร็จล่าสุด': 'Recently completed', 'ดูตาราง MA ทั้งเดือน': 'See the full MA schedule', 'กดชื่อช่างเพื่อดูงานของคนนั้น': 'Tap a technician to see their jobs',
-  'เลยกำหนด': 'past due', 'ไม่มีงาน MA ในช่วงนี้': 'No MA jobs in this period', 'งาน MA เสร็จครบแล้ว': 'All MA jobs done', 'ไม่มีงานในช่วงนี้': 'No jobs in this period',
+  'เลยกำหนด': 'past due', 'รอรับงาน': 'not accepted', 'ไม่มีงาน MA ในช่วงนี้': 'No MA jobs in this period', 'งาน MA เสร็จครบแล้ว': 'All MA jobs done', 'ไม่มีงานในช่วงนี้': 'No jobs in this period',
   'ยังไม่มีงานที่เสร็จในช่วงนี้': 'No completed jobs in this period', 'ยังไม่นัด': 'Not scheduled', 'นัด': 'Booked', 'งานเข้า': 'New', 'ทำงานล่าสุด': 'Last active',
   'ข้อมูลทั้งหมดในระบบ': 'All data', 'ทีมรับงานใหม่': 'the team received', 'และปิดงานได้': 'and closed',
   /* ตัวกรองงาน */

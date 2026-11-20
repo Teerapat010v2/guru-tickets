@@ -2218,8 +2218,9 @@ const hm2 = (d: Date) => String(d.getHours()).padStart(2, '0') + ':' + String(d.
 const calTickets = u => visibleTickets(u).map(t => t.plan ? t : t.report ? { ...t, plan: { date: new Date(t.report.at).toLocaleDateString('sv'), from: hm2(new Date(t.report.at)), to: hm2(new Date(t.report.at)) } } : null)
   .filter(Boolean).sort((a, b) => (a.plan.date + a.plan.from) < (b.plan.date + b.plan.from) ? -1 : 1);
 /* สีปฏิทินตามสถานะจริง: ปิดงาน = เสร็จ · รอเซ็นรับ · พักงาน · กำลังทำ · เลยวันนัด (ยังไม่เริ่ม) = แดง · ที่เหลือ = รอทำ */
-const calKind = t => (!isOpen(t) ? (t.status === 'resolved' ? 'sign' : 'done') : t.status === 'in_progress' ? 'prog' : t.status === 'pending' ? 'hold' : t.plan.date < new Date().toLocaleDateString('sv') ? 'late' : 'open');
-const CAL_KIND_LABEL = { open: 'รอทำ', prog: 'กำลังทำ', hold: 'พักงาน', sign: 'รอเซ็นรับ', late: 'เลยกำหนด', done: 'เสร็จแล้ว' };
+/* งานนัดวันนี้ที่ยังไม่กดรับ (ยังไม่เป็น "กำลังทำ") = today → วงส้มโปร่ง · กดรับแล้ว = prog → จุดส้มทึบ */
+const calKind = t => { const d = new Date().toLocaleDateString('sv'); return !isOpen(t) ? (t.status === 'resolved' ? 'sign' : 'done') : t.status === 'in_progress' ? 'prog' : t.status === 'pending' ? 'hold' : t.plan.date < d ? 'late' : t.plan.date === d ? 'today' : 'open'; };
+const CAL_KIND_LABEL = { today: 'รอรับงาน', open: 'รอทำ', prog: 'กำลังทำ', hold: 'พักงาน', sign: 'รอเซ็นรับ', late: 'เลยกำหนด', done: 'เสร็จแล้ว' };
 const thDate = d => new Date(d + 'T00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'long', year: 'numeric' });   // เช่น 26 ตุลาคม 2569
 /* ปฏิทินรายเดือน: ตารางเดือน (จุดบอกวันที่มีนัด) + รายการนัดของวันที่เลือกอยู่ใต้ตาราง */
 let calMonth = null, calSel = null;   // calMonth = วันที่ 1 ของเดือนที่แสดง · calSel = 'YYYY-MM-DD'
@@ -2237,7 +2238,7 @@ const calKey = x => (x.ev ? x.ev.from : x.pj ? '' : x.plan.from);
 const pjDay = p => (p.due instanceof Date && !isNaN(+p.due) ? p.due.toLocaleDateString('sv') : '');
 const calProjects = () => (currentUser ? projects.filter(p => pjDay(p) && canSeeProject(currentUser, p)) : []);
 const pjKind = p => (pct(p) >= 100 ? 'done' : pjDay(p) < new Date().toLocaleDateString('sv') ? 'late' : 'open');
-const KIND_ORDER = ['late', 'prog', 'open', 'sign', 'hold', 'done', 'ev'];   // จุดในปฏิทินรายเดือน: 1 งาน = 1 จุด (สูงสุด 4 จุด) เรียงงานที่ต้องสนใจก่อน
+const KIND_ORDER = ['late', 'today', 'prog', 'open', 'sign', 'hold', 'done', 'ev'];   // จุดในปฏิทินรายเดือน: 1 งาน = 1 จุด (สูงสุด 4 จุด) เรียงงานที่ต้องสนใจก่อน
 const calKindX = x => (x.pj ? pjKind(x.pj) : calKind(x));
 const pjRow = p => `<button class="trow k-${pjKind(p)}" onclick="closeModal();openProject('${p.id}')"><div class="tr-m"><b>${ic('folder', 14, 2)} กำหนดเสร็จ · ${esc(p.name)}</b><small>โปรเจกต์ · ${pct(p)}%${p.customer ? ' · ' + esc(custName(p.customer)) : ''}${pjTechs(p).length ? ' · ' + esc(pjTechs(p).map(shortOf).join(', ')) : ''}</small></div><span class="ck ck-${pjKind(p)}">${CAL_KIND_LABEL[pjKind(p)]}</span>${ic('right', 16, 2)}</button>`;
 const calRowX = x => (x.ev ? evRow(x.ev) : x.pj ? pjRow(x.pj) : calRow(x));
@@ -2278,7 +2279,7 @@ function calInner(pl) {
   const by = {}; pl.forEach(t => (by[t.plan.date] ||= []).push(t)); evs.forEach(e => (by[e.date] ||= []).push({ ev: e })); calProjects().forEach(p => (by[pjDay(p)] ||= []).push({ pj: p }));
   const inMonth = Object.keys(by).filter(d => d.startsWith(ym)).sort();
   const sel = calSel && calSel.startsWith(ym) ? calSel : (by[today] || (canAdd && today.startsWith(ym)) ? today : inMonth[0] || null);
-  const cells = [...Array(first).fill('<i></i>'), ...Array.from({ length: days }, (_, i) => { const d = ymd(y, m, i + 1), n = by[d]?.length || 0, ks = (by[d] || []).filter(x => !x.ev).map(calKindX), kc = ['late', 'prog', 'open', 'sign', 'hold', 'done'].find(k => ks.includes(k)) || 'ev';
+  const cells = [...Array(first).fill('<i></i>'), ...Array.from({ length: days }, (_, i) => { const d = ymd(y, m, i + 1), n = by[d]?.length || 0, ks = (by[d] || []).filter(x => !x.ev).map(calKindX), kc = ['late', 'today', 'prog', 'open', 'sign', 'hold', 'done'].find(k => ks.includes(k)) || 'ev';
     return `<button class="cal-c${n ? ' has' : ''}${d === today ? ' today' : ''}${d === sel ? ' sel' : ''}" onclick="calPick('${d}')"${isManager(currentUser) ? ` ondblclick="openJobForm('${d}')"` : ''} aria-label="${i + 1} ${base.toLocaleDateString(loc(), { month: 'long' })}${n ? ' มีนัด ' + n + ' งาน' : ''}">${i + 1}${n ? `<span class="cal-dots">${(by[d] || []).map(x => (x.ev ? 'ev' : calKindX(x))).sort((p, q) => KIND_ORDER.indexOf(p) - KIND_ORDER.indexOf(q)).slice(0, 4).map(k => `<u class="k-${k}"></u>`).join('')}${n > 4 ? '<em>+</em>' : ''}</span>` : ''}</button>`; })];
   const rows = sel ? (by[sel] || []).sort((p, q) => (calKey(p) < calKey(q) ? -1 : 1)).map(calRowX).join('') : '';
   return `<div class="cal-h"><button class="ibtn" onclick="calGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${base.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><span class="cal-r">${calViewBtn()}<button class="ibtn" onclick="calGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button>${canAdd ? `<button class="ibtn cal-imp" onclick="openCalImport()" title="นำเข้านัดจาก Outlook" aria-label="นำเข้านัดจาก Outlook">${ic('download', 18, 2)}</button>` : ''}</span></div>
