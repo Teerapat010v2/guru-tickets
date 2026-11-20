@@ -1819,7 +1819,6 @@ function projectSheet(id) {
         <div class="pj-step-act">${img}${edit ? `<label class="pj-ib" title="${x.proof ? 'เปลี่ยนรูปหลักฐาน' : 'แนบรูปหลักฐาน'}">${ic('camera', 16, 2)}<span class="sr">${x.proof ? 'เปลี่ยนรูปหลักฐาน' : 'แนบรูปหลักฐาน'}</span><input type="file" accept="image/*" hidden onchange="attachProof('${id}',${i},this)"></label>${x.proof ? `<button type="button" class="pj-ib danger" onclick="removeProof('${id}',${i})" title="ลบรูปหลักฐาน" aria-label="ลบรูปหลักฐาน">${ic('trash', 15, 2)}</button>` : ''}<button type="button" class="pj-ib" onclick="delTask('${id}',${i})" title="ลบขั้นตอน" aria-label="ลบขั้นตอนที่ ${i + 1}">${ic('x', 16, 2)}</button>` : ''}</div></div>`;
   }).join('');
   const place = [siteById(p.siteId)?.name && esc(siteById(p.siteId).name), p.location && (isUrl(p.location) ? `<a class="lnk" href="${esc(p.location)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์แผนที่</a>` : esc(p.location))].filter(Boolean).join(' · ') || '-';
-  const team = pjTechs(p).map(t => isManager(u) ? `<a class="lnk" onclick="openTech('${t}')">${esc(nameOf(t))}</a>` : esc(nameOf(t))).join(', ') || '-';
   const pc = pct(p), fin = total > 0 && done === total, reps = p.reports ?? [], last = reps[0];
   const days = Math.round((new Date(p.due).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5), late = !fin && days <= 0;
   const dueSub = fin ? 'เสร็จครบแล้ว' : days < 0 ? `เลยกำหนด ${-days} วัน` : days === 0 ? 'ครบกำหนดวันนี้' : `เหลือ ${days} วัน`;
@@ -1830,15 +1829,18 @@ function projectSheet(id) {
         <div class="pjh-t"><h3>${esc(p.name)}</h3>${p.category ? `<span class="pjh3-cat">${esc(pjCatLabel(p.category))}</span>` : ''}</div>
         ${isStaff(u) ? `<div class="pjh-acts"><button class="pj-ib" onclick="exportProjectLog('${id}')" title="ออก PDF บันทึกการทำงาน" aria-label="ออก PDF บันทึกการทำงานของโปรเจกต์">${ic('download', 16, 2)}</button>${isManager(u) ? `<button class="pj-ib" onclick="openProjectForm('${id}')" title="แก้ไขโปรเจกต์" aria-label="แก้ไขโปรเจกต์">${ic('pen', 16, 2)}</button>` : ''}${u.role === 'admin' ? `<button class="pj-ib danger" onclick="delProject('${id}')" title="ลบโปรเจกต์" aria-label="ลบโปรเจกต์">${ic('trash', 16, 2)}</button>` : ''}</div>` : ''}</div>
       <div class="pjh-prog"><div class="pbar pj-bar"><i style="width:${pc}%"></i></div><b>${pc}%</b></div>
-      <div class="pjh3-meta"><span class="${fin ? 'ok' : ''}">${ic('check', 14, 2.2)}ขั้นตอน <b>${total ? `${done}/${total}` : '-'}</b></span>
-        <span class="${late ? 'late' : fin ? 'ok' : ''}">${ic('calendar', 14, 2)}กำหนด <b>${due}</b></span>
-        <span>${ic('doc', 14, 2)}รายงาน <b>${last ? `ล่าสุด ${pjDayShort(last.day)}` : 'ยังไม่มี'}</b></span></div>
-      <div class="pjh3-info"><span title="ลูกค้า">${ic('building', 14, 2)}${cust}</span><span title="สถานที่">${ic('pin', 14, 2)}${place}</span><span title="ช่าง">${ic('team', 14, 2)}${team}</span></div>
+      <div class="pj-stats">
+        <div class="pj-st ${late ? 'late' : fin ? 'ok' : ''}"><small>${ic('calendar', 13, 2)}กำหนดเสร็จ</small><b>${p.due.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: '2-digit' })}</b><span>${dueSub}</span></div>
+        <div class="pj-st ${fin ? 'ok' : ''}"><small>${ic('check', 13, 2.2)}ขั้นตอน</small><b>${done}/${total}</b><span>${total ? (fin ? 'ครบแล้ว' : `เหลือ ${total - done}`) : 'ยังไม่มี'}</span></div>
+        <div class="pj-st"><small>${ic('doc', 13, 2)}รายงาน</small><b>${reps.length}</b><span>${last ? `ล่าสุด ${pjDayShort(last.day)}` : 'ยังไม่มี'}</span></div>
+      </div>
+      ${p.customer || place !== '-' ? `<div class="pj-rows">${p.customer ? `<div class="pj-row">${ic('building', 15, 2)}<span>${cust}</span></div>` : ''}${place !== '-' ? `<div class="pj-row">${ic('pin', 15, 2)}<span>${place}</span></div>` : ''}</div>` : ''}
+      <div class="pj-team"><small>${ic('team', 13, 2)}ทีมช่าง${pjTechs(p).length ? ` · ${pjTechs(p).length} คน` : ''}</small><div class="pj-chips">${pjTechs(p).length ? pjTechs(p).map(t => { const n = nameOf(t), av = esc([...String(n).replace(/^[^p{L}p{N}]+/u, '')][0] || '•'); return isManager(u) ? `<button type="button" class="pj-chip" onclick="openTech('${t}')"><i>${av}</i>${esc(n)}</button>` : `<span class="pj-chip"><i>${av}</i>${esc(n)}</span>`; }).join('') : '<span class="pj-chip none">ยังไม่มอบหมาย</span>'}</div></div>
     </section>`;
   return [p.name, `<div class="pj-grid"><div class="pj-col">${hero}
     <section class="card pjc"><header class="pjc-h">${ic('list', 18, 2)}<h4>ขั้นตอนงาน</h4><span class="pjc-n">${done}/${total}</span>${edit && total ? '<span class="pjc-hint">ติ๊กเมื่อเสร็จ · แตะเวลาเพื่อแก้</span>' : ''}</header>
       <div class="pj-steps">${steps || `<p class="pjc-empty">${ic('list', 20, 1.8)}<span>ยังไม่มีขั้นตอน${edit ? ' — พิมพ์ขั้นตอนแรกด้านล่าง' : ''}</span></p>`}</div>
-      ${edit ? `<div class="pj-add">${ic('plus', 16, 2.2)}<input id="newTask" placeholder="เพิ่มขั้นตอน แล้วกด Enter" maxlength="120" aria-label="ขั้นตอนใหม่" onkeydown="if(event.key==='Enter')addTask('${id}')"><button class="btn sm" onclick="addTask('${id}')">เพิ่ม</button></div>` : ''}</section></div>
+      ${edit ? `<div class="pj-add">${ic('plus', 16, 2.2)}<input id="newTask" placeholder="เพิ่มขั้นตอน แล้วกด Enter" maxlength="120" aria-label="ขั้นตอนใหม่" onkeydown="if(event.key==='Enter')addTask('${id}')"><button class="btn primary sm" onclick="addTask('${id}')">เพิ่ม</button></div>` : ''}</section></div>
     <div class="pj-col">${pjDailyFold(p, edit)}</div></div>`];
 }
 const pjDayShort = day => new Date(day + 'T12:00').toLocaleDateString(loc(), { day: 'numeric', month: 'short' });

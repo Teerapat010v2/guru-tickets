@@ -4662,3 +4662,25 @@ html:root body .me-money>.me-h{margin:10px 0 2px}
 }
 html:root body .me-card.me-c{align-content:center;row-gap:2px}
 html:root body .me-card.me-c small{line-height:1.35}
+/* ===== หน้าโปรเจกต์ (มือถือก่อน): ตัวเลขสรุป 3 ช่อง · แถวบริษัท/สถานที่ (ซ่อนถ้าไม่มี) · ทีมช่างเป็นชิปชื่อ ===== */
+html:root body .pj-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+html:root body .pj-st{display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:12px;background:var(--card-2);min-width:0}
+html:root body .pj-st small{display:flex;align-items:center;gap:4px;font-size:.6875rem;color:var(--text-2);white-space:nowrap}
+html:root body .pj-st b{font-size:1rem;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root body .pj-st span{font-size:.75rem;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root body .pj-st.late b,html:root body .pj-st.late span{color:var(--s-late,#d92d20)}
+html:root body .pj-st.ok b{color:var(--ok,#12805c)}
+html:root body .pj-rows{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+html:root body .pj-row{display:flex;align-items:flex-start;gap:8px;font-size:.875rem;min-width:0}
+html:root body .pj-row svg{flex:none;margin-top:2px;color:var(--text-2)}
+html:root body .pj-row span{min-width:0;overflow-wrap:anywhere}
+html:root body .pj-team{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+html:root body .pj-team>small{display:flex;align-items:center;gap:4px;font-size:.75rem;color:var(--text-2);margin-bottom:8px}
+html:root body .pj-chips{display:flex;flex-wrap:wrap;gap:6px}
+html:root body .pj-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:4px 10px 4px 4px;border-radius:999px;background:var(--card-2);border:0;color:var(--text);font:inherit;font-size:.8125rem;line-height:1.3}
+html:root body button.pj-chip{cursor:pointer}
+html:root body .pj-chip i{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary);font-style:normal;font-size:.75rem;font-weight:600}
+html:root body .pj-chip.none{padding:4px 10px;color:var(--text-2)}
+html:root body .pj-add{gap:8px}
+html:root body .pj-add input{min-width:0;flex:1;min-height:40px}
+html:root body .pj-add .btn{min-height:40px;padding:0 16px}
