@@ -86,23 +86,6 @@ function BodyHtml($body) {
   }
   '<div style="font-family:Calibri,Segoe UI,sans-serif;font-size:11pt;line-height:1.5;color:#1f2937">' + ($parts -join '') + '</div>'
 }
-# ไฟล์ลายเซ็นเริ่มต้นสำหรับข้อความใหม่ (ตั้งใน Outlook: ไฟล์ > ตัวเลือก > จดหมาย > ลายเซ็น) จาก registry ของโปรไฟล์ Outlook
-# (เร็วกว่าเปิดอีเมลซ่อนให้ Outlook ใส่ลายเซ็น ซึ่งใช้เวลาหลายวินาที)
-function SignatureFile {
-  $dirName = 'Signatures'
-  try { $v = (Get-ItemProperty 'HKCU:\Software\Microsoft\Office\16.0\Common\General' -ErrorAction Stop).Signatures; if ($v) { $dirName = $v } } catch { }
-  $dir = Join-Path $env:APPDATA "Microsoft\$dirName"
-  foreach ($pr in @(Get-ChildItem 'HKCU:\Software\Microsoft\Office\16.0\Outlook\Profiles' -ErrorAction SilentlyContinue)) {
-    foreach ($ac in @(Get-ChildItem (Join-Path $pr.PSPath '9375CFF0413111d3B88A00104B2A6676') -ErrorAction SilentlyContinue)) {
-      $ns = (Get-ItemProperty $ac.PSPath -ErrorAction SilentlyContinue).'New Signature'
-      if (-not $ns) { continue }
-      $name = if ($ns -is [byte[]]) { [Text.Encoding]::Unicode.GetString($ns).TrimEnd([char]0) } else { [string]$ns }
-      $p = Join-Path $dir "$name.htm"
-      if (Test-Path -LiteralPath $p) { return $p }
-    }
-  }
-  $null
-}
 # แทรกข้อความไว้ต้นเนื้อความ (ก่อนลายเซ็นที่ Outlook ใส่ให้)
 function InsertBody($item, $html) {
   $cur = $item.HTMLBody; $b = $cur.IndexOf('<body'); $at = if ($b -ge 0) { $cur.IndexOf('>', $b) + 1 } else { 0 }
@@ -120,34 +103,20 @@ if ($meeting) {
   $a.RequiredAttendees = $to.Replace(',', ';')
   if ($cc) { $a.OptionalAttendees = $cc.Replace(',', ';') }
   $a.Display()
-  # เนื้อหาเหมือนอีเมลปกติ + ลายเซ็นเริ่มต้นของ Outlook: นัดประชุมใส่ HTML/ลายเซ็นเองไม่ได้ จึงประกอบไฟล์ HTML (ข้อความ + ไฟล์ลายเซ็น)
-  # วางไฟล์ชั่วคราวไว้ในโฟลเดอร์ลายเซ็น (รูปในลายเซ็นอ้างที่อยู่แบบ relative) แล้วแทรกเข้าตัวแก้ไขของนัดประชุม · ทำไม่ได้ = ข้อความธรรมดา
-  $ok = $false; $tmp = $null
+  # เนื้อหาเหมือนอีเมลปกติ + ลายเซ็นของ Outlook: นัดประชุมใส่ HTML/ลายเซ็นเองไม่ได้ จึงสร้างในอีเมลชั่วคราว (ไม่แสดง ไม่บันทึก)
+  # แล้วคัดลอกทั้งเนื้อหา (รวมรูปในลายเซ็น) มาแทนเนื้อความของนัดประชุม (รวมลิงก์ Teams ที่ add-in ใส่ให้ — นัดหน้างานไม่ต้องใช้) · ทำไม่ได้ = ข้อความธรรมดา
+  $ok = $false
   try {
-    $html = BodyHtml $body
-    $sig = SignatureFile
-    if ($sig) {
-      $raw = [IO.File]::ReadAllBytes($sig); $cs = 'utf-8'
-      $head = [Text.Encoding]::ASCII.GetString($raw, 0, [Math]::Min(4000, $raw.Length))
-      if ($head -match 'charset=["'']?([A-Za-z0-9_-]+)') { $cs = $Matches[1] }
-      try { $encS = [Text.Encoding]::GetEncoding($cs) } catch { $encS = [Text.Encoding]::UTF8 }
-      $txt = $encS.GetString($raw); $bi = $txt.IndexOf('<body'); $at = if ($bi -ge 0) { $txt.IndexOf('>', $bi) + 1 } else { 0 }
-      $txt = $txt.Insert($at, $html)   # ข้อความเป็น ASCII ล้วน (ตัวอักษรไทยเป็น &#...;) ใช้รหัสอักษรเดียวกับไฟล์ลายเซ็นได้
-      $tmp = Join-Path (Split-Path $sig) ('~guru-invite-' + [guid]::NewGuid().ToString('N') + '.htm')
-      [IO.File]::WriteAllBytes($tmp, $encS.GetBytes($txt))
-    } else {
-      $tmp = Join-Path $env:TEMP ('guru-invite-' + [guid]::NewGuid().ToString('N') + '.htm')
-      [IO.File]::WriteAllText($tmp, '<html><head><meta charset="utf-8"></head><body>' + $html + '</body></html>', [Text.Encoding]::UTF8)
-    }
-    # Teams add-in ใส่ลิงก์ประชุมออนไลน์ทับเนื้อความหลังเปิดหน้าต่าง: รอให้ใส่เสร็จก่อน (สูงสุด 4 วินาที) แล้วแทนที่ทั้งเนื้อความ — นัดหน้างานไม่ต้องมีลิงก์ Teams
+    $mi = $ol.CreateItem(0); $mins = $mi.GetInspector   # เปิดตัวแก้ไขแบบไม่แสดง = Outlook ใส่ลายเซ็นเริ่มต้นให้
+    InsertBody $mi (BodyHtml $body)
+    # Teams add-in ใส่ลิงก์ประชุมทับเนื้อความหลังเปิดหน้าต่าง: รอให้ใส่เสร็จก่อน (สูงสุด 4 วินาที) แล้วค่อยวางทับ
     $teams = $false; try { foreach ($ad in $ol.COMAddIns) { if ($ad.Connect -and $ad.ProgId -match 'Teams') { $teams = $true } } } catch { }
-    $doc = $a.GetInspector.WordEditor
-    if ($teams) { for ($k = 0; $k -lt 40 -and $a.Body -notmatch 'teams\.microsoft\.com'; $k++) { Start-Sleep -Milliseconds 100 } ; Start-Sleep -Milliseconds 150 }
-    $doc.Content.Delete() | Out-Null
-    $doc.Range(0, 0).InsertFile($tmp)
+    if ($teams) { for ($k = 0; $k -lt 40 -and $a.Body -notmatch 'teams\.microsoft\.com'; $k++) { Start-Sleep -Milliseconds 100 } }
+    $mins.WordEditor.Content.Copy()
+    $a.GetInspector.WordEditor.Content.Paste()
+    $mi.Close(1)   # olDiscard: ไม่บันทึกอีเมลชั่วคราว
     $ok = $true
   } catch { }
-  if ($tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
   if (-not $ok) { $a.Body = $body -replace "`r?`n", "`r`n" }
   AckWait; exit 0
 }
