@@ -556,9 +556,12 @@ function pageHead(title, sub = '', actions = '', opt: any = {}) {
     <div class="ph-a">${actions}${isManager(currentUser) && ['home', 'tickets', 'projects', 'reports', 'line', 'mission'].includes(tab) ? `<button class="btn primary sm hd-create" onclick="openCreate()">${ic('plus', 16, 2.2)}สร้างงาน</button>` : ''}${isStaff(currentUser) ? `<button class="ibtn cal-btn${tickets.some(dueToday) ? ' has-dot' : ''}" onclick="calView='agenda';openCalendar()" title="ปฏิทินงาน (เลื่อนดูรายวัน)" aria-label="ปฏิทินงาน${tickets.some(dueToday) ? ' · มีงานถึงวันทำที่ยังไม่เริ่ม' : ''}">${ic('calendar', 22, 1.9)}</button>` : ''}${isStaff(currentUser) ? `<button class="ibtn bell" onclick="openDm()" title="แชทส่วนตัว" aria-label="แชทส่วนตัว${dmUnread ? ` ยังไม่อ่าน ${dmUnread}` : ''}">${ic('chat', 24, 1.9)}${dmUnread ? `<b class="tbdg">${dmUnread}</b>` : ''}</button>` : ''}<button class="ibtn bell" onclick="openNotifs()" title="การแจ้งเตือน" aria-label="การแจ้งเตือน${unread ? ` ยังไม่อ่าน ${unread}` : ''}">${ic('bell', 24, 1.9)}${unread ? `<b class="tbdg">${unread}</b>` : ''}</button></div></header>${hdt && !inl ? `<div class="hd-tiles">${hdt}</div>` : ''}${banner ? `<div class="banrow">${banner}</div>` : ''}`;
 }
 const tiles = (items, cls = '') => `<div class="tiles ${cls}" style="--n:${items.filter(Boolean).length}">${items.filter(Boolean).map(t => `<button class="tile" onclick="${t.fn}"><i>${ic(t.icon, 26, 1.7)}${t.badge ? `<b class="tbdg">${t.badge}</b>` : ''}</i><span>${t.label}</span>${t.sub ? `<small>${t.sub}</small>` : ''}</button>`).join('')}</div>`;
+/* เปลี่ยนแท็บ/หมวดภายในหน้า: เนื้อหาเฟดเข้านุ่ม ๆ ครั้งถัดไปที่วาดหน้า (ไม่ใช่ทุกครั้งที่ระบบรีเฟรชข้อมูลเอง) */
+let swapAnim = false;
+const animSwap = () => { swapAnim = true; };
 function textTabs(items, cur, setter) {
   /* ปุ่มเม็ดยา: ตัวเลขอยู่ในวงกลม · เลข 0 = ปุ่มจาง ไม่แสดงเลข (ยังกดได้ ตำแหน่งปุ่มไม่ขยับ) */
-  return `<div class="ttabs" role="tablist">${items.map(([k, l, n]) => `<button role="tab" data-k="${k}" aria-selected="${cur === k}" class="${cur === k ? 'on' : ''}${n === 0 ? ' z' : ''}" onclick="${setter}('${k}')">${l}${n ? `<span class="tn">${n}</span>` : ''}</button>`).join('')}</div>`;
+  return `<div class="ttabs" role="tablist">${items.map(([k, l, n]) => `<button role="tab" data-k="${k}" aria-selected="${cur === k}" class="${cur === k ? 'on' : ''}${n === 0 ? ' z' : ''}" onclick="animSwap();${setter}('${k}')">${l}${n ? `<span class="tn">${n}</span>` : ''}</button>`).join('')}</div>`;
 }
 const densityBtn = () => ibtn(dense ? 'cards' : 'rows', dense ? 'ขยายรายการ (แสดงรายละเอียด)' : 'ย่อรายการ (แสดงแบบสั้น)', `setDense(${!dense})`);
 const empty = (msg, icon = 'check') => `<div class="empty">${ic(icon, 30, 1.5)}<div>${msg}</div></div>`;
@@ -651,7 +654,7 @@ function typeChips(u) {
   if (jobType === 'complaint') jobType = 'incident';
   const items = [['service', TYPE_LABEL.service, 'tool', open('service')], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'siren', open('incident')], ...(lineOk ? [['line', TYPE_LABEL.line, 'ticket', open('line')]] : []), ['ma', TYPE_LABEL.ma, 'ma', open('ma')]];
   return `<div class="tchips" role="tablist" aria-label="ประเภทงาน">${items.map(([k, l, icon, n]) =>
-    `<button role="tab" aria-selected="${jobType === k}" class="${jobType === k ? 'on' : ''}" onclick="setJobType('${k}')">${ic(icon, 18, 1.9)}<span class="tc-l">${k === 'ma' ? `<span class="tl-f">${l}</span><span class="tl-s">งาน MA</span>` : k === 'incident' ? `<span class="tl-f">${l}</span><span class="tl-s">แจ้งเหตุ/ร้องเรียน</span>` : l}${n ? ` <b>${n}</b>` : ''}</span></button>`).join('')}</div>`;
+    `<button role="tab" aria-selected="${jobType === k}" class="${jobType === k ? 'on' : ''}" onclick="animSwap();setJobType('${k}')">${ic(icon, 18, 1.9)}<span class="tc-l">${k === 'ma' ? `<span class="tl-f">${l}</span><span class="tl-s">งาน MA</span>` : k === 'incident' ? `<span class="tl-f">${l}</span><span class="tl-s">แจ้งเหตุ/ร้องเรียน</span>` : l}${n ? ` <b>${n}</b>` : ''}</span></button>`).join('')}</div>`;
 }
 /* ค่าตัวกรองงานของแดชบอร์ด (ประเภทงาน · ความสำคัญ) — ตั้งในหน้าต่างตัวกรอง (openRptFilter) · ไม่เลือก = ทุกงาน · จำค่าไว้ในเครื่องของแต่ละคน */
 type JobF = { type: string[]; cat: string[]; prio: string[] };
@@ -2438,7 +2441,7 @@ const tkLineTabs = () => `<div class="tbar lt-vbar">${textTabs([['all', 'งา�
 const TK_CAT_IC = { incident: 'siren', line: 'ticket', service: 'tool' };
 /* ชิปหมวดหน้าตาเดียวกับชิปประเภทงานหน้าหลัก/หน้างาน (typeChips) — ระบบย้ายชิปชุดแรกของหน้าขึ้นไปแถวหัวให้เอง */
 const tkCatTabs = () => { const cur = curTkCat(); const on = k => (k === 'sum' ? lineView === 'sum' : lineView !== 'sum' && cur === k);
-  const btn = (k, l, icon, n, fn) => `<button role="tab" aria-selected="${on(k)}" class="${on(k) ? 'on' : ''}" onclick="${fn}">${ic(icon, 18, 1.9)}<span class="tc-l">${l}${n ? ` <b>${n}</b>` : ''}</span></button>`;
+  const btn = (k, l, icon, n, fn) => `<button role="tab" aria-selected="${on(k)}" class="${on(k) ? 'on' : ''}" onclick="animSwap();${fn}">${ic(icon, 18, 1.9)}<span class="tc-l">${l}${n ? ` <b>${n}</b>` : ''}</span></button>`;
   return `<div class="tchips tk-cat" role="tablist" aria-label="ประเภทงาน">${TK_CATS().map(([k, l]) => btn(k, l, TK_CAT_IC[k], tickets.filter(t => tkCatOf(t) === k && isOpen(t)).length, `setTkCat('${k}')`)).join('')}${btn('sum', 'สรุป', 'chart', 0, "setLineView('sum')")}</div>`; };
 const lineBadge = () => lineCases.length + lineTickets().filter(t => t.status === 'new').length;
 const setLineView = k => { lineView = k; lineSumCo = ''; renderAll(); };
@@ -6199,7 +6202,8 @@ function renderAll() {
   const home = { customer: homeCustomer, technician: homeTech, team_leader: homeLead, admin: homeAdmin }[u.role];
   const screens = { home: () => home(u), tickets: renderTickets, mission: renderMission, partners: renderPartners, reports: renderReports, users: renderUsers, me: renderMe, settings: renderSettings, projects: renderProjects, line: renderLine, team: renderTeam, history: renderHistory };
   const enter = tab !== lastShownTab; lastShownTab = tab;   // แอนิเมชันเข้าหน้าเฉพาะตอนเปลี่ยนหน้า ไม่ใช่ทุกครั้งที่ระบบรีเฟรช
-  $('screen').innerHTML = `<div class="page pg-${tab}${enter ? ' pg-enter' : ''}">${screens[tab]()}</div>`;
+  $('screen').innerHTML = `<div class="page pg-${tab}${enter ? ' pg-enter' : swapAnim ? ' pg-swap' : ''}">${screens[tab]()}</div>`;
+  swapAnim = false;
   /* แท็บประเภทบนสุดของหน้า (แจ้งเหตุ/MA/ร้องเรียน ฯลฯ) ย้ายขึ้นไปอยู่แถวเดียวกับปุ่มสร้างงาน */
   const phT = document.querySelector('#screen .page > .phead.notitle .ph-t'), topChips = document.querySelector('#screen .page > .tchips:not(.dim), #screen .page > .hm-main > .tchips:not(.dim)');
   if (phT && topChips && !phT.querySelector('.tchips')) { phT.appendChild(topChips); phT.closest('.phead')!.classList.add('has-chips'); }

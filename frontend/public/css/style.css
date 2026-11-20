@@ -4718,3 +4718,34 @@ html:root body .card .pj-stats>*+*{border-left:1px solid var(--line)!important}
 html:root body .card .pj-stats>*:first-child{padding-left:0!important}
 html:root body .card .paysum>div{padding:4px 0!important}
 html:root body .card .pj-stats{gap:0}
+
+/* ===== การเคลื่อนไหว: นุ่ม สั้น สบายตา (ปิดเองเมื่อเครื่องตั้ง "ลดการเคลื่อนไหว") ===== */
+:root{--ease-out:cubic-bezier(.22,1,.36,1)}
+/* 1) เอาเมาส์ชี้ปุ่ม = ปุ่มขยายเล็กน้อย (เฉพาะเครื่องที่มีเมาส์ · มือถือไม่มีผล) */
+@media (hover:hover) and (pointer:fine){
+  html:root body :is(.btn,.ibtn,.tchips button,.me-act,.tile,.fab,.pj-chip,.pj-ib,.ag-none,.cal-c,.me-av,.hd-create,.tab i,.rail-hb){transition:transform .24s var(--ease-out),background-color .2s ease,box-shadow .24s var(--ease-out),color .2s ease,opacity .2s ease}
+  html:root body :is(.ibtn,.tchips button,.me-act,.tile,.fab,.pj-chip,.pj-ib,.cal-c,.me-av,.tab i,.rail-hb):not(:disabled):hover{transform:scale(1.06)}
+  html:root body .btn:not(:disabled):not(.block):hover{transform:scale(1.04)}
+  html:root body .btn.block:not(:disabled):hover{transform:scale(1.015)}
+  html:root body .ttabs button{transition:color .2s ease,transform .24s var(--ease-out)}
+  html:root body .ttabs button:hover{transform:translateY(-1px)}
+  /* การ์ด/แถวรายการ: ยกขึ้นนิด ๆ พร้อมเงานุ่ม แทนการขยาย (ไม่ให้ตัวหนังสือสั่น) */
+  html:root body :is(.trow,.ltr,.tcard,.mcard,.srow,.paylist,.pj-step){transition:transform .24s var(--ease-out),box-shadow .24s var(--ease-out),background-color .2s ease}
+  html:root body :is(.trow,.ltr,.tcard,.mcard,.srow,.paylist):hover{transform:translateY(-2px)}
+  html:root body :is(.ltr,.tcard,.mcard):hover{filter:drop-shadow(0 6px 12px rgba(15,35,65,.10))}
+  /* กดค้าง = ยุบลง (ให้ความรู้สึกกดจริง) */
+  html:root body :is(.btn,.ibtn,.tchips button,.me-act,.tile,.fab,.pj-chip,.pj-ib,.cal-c):not(:disabled):active{transform:scale(.96);transition-duration:.08s}
+}
+/* 2) เปลี่ยนแท็บ/หมวดในหน้าเดิม: เนื้อหาเฟดขึ้นมานุ่ม ๆ (หัวหน้าไม่ขยับ) */
+.pg-swap>:not(.phead):not(.banrow){animation:swapIn .28s var(--ease-out) both}
+.pg-swap .list>*,.pg-swap .ltl>*{animation:swapItem .32s var(--ease-out) both}
+.pg-swap .list>:nth-child(2),.pg-swap .ltl>:nth-child(2){animation-delay:30ms}
+.pg-swap .list>:nth-child(3),.pg-swap .ltl>:nth-child(3){animation-delay:60ms}
+.pg-swap .list>:nth-child(4),.pg-swap .ltl>:nth-child(4){animation-delay:90ms}
+.pg-swap .list>:nth-child(n+5),.pg-swap .ltl>:nth-child(n+5){animation-delay:120ms}
+@keyframes swapIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes swapItem{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* 3) เปลี่ยนหน้า: เฟด + เลื่อนขึ้นสั้นลง นุ่มกว่าเดิม */
+.pg-enter{animation:pgIn .32s var(--ease-out) backwards}
+@keyframes pgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.pg-swap>*,.pg-swap .list>*,.pg-swap .ltl>*,.pg-enter{animation:none!important}html:root body *:hover{transform:none!important}}
