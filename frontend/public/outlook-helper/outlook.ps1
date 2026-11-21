@@ -14,7 +14,7 @@ $q = [System.Web.HttpUtility]::ParseQueryString($uri.Query)
 # The web page passes cb=<server>/api/helper/ack and t=<one-time code> in "ping" links and in compose/meeting links. We answer by calling the server
 # back with our version so the page knows the helper is installed and working (no UI). The callback must be an http(s) address ending in
 # /api/helper/ack and the code a 24-char hex string: nothing else is ever requested.
-$HelperVersion = 9
+$HelperVersion = 10
 $cb = $q['cb']; $t = $q['t']
 # ตอบกลับแบบไม่รอ (เดิมรอสูงสุด 5 วินาทีก่อนเปิด Outlook) — เปิด Outlook ไปพร้อมกัน แล้วรอให้ส่งเสร็จตอนท้าย (AckWait)
 $script:ackTask = $null
@@ -86,6 +86,7 @@ try { $ol = New-Object -ComObject Outlook.Application } catch { Fail 'ไม่�
 if ($meeting) {
   $a = $ol.CreateItem(1)   # olAppointmentItem
   $a.MeetingStatus = 1     # olMeeting: ใส่ผู้เข้าร่วมแล้วเป็นคำเชิญ (ยังไม่ส่ง จนกว่าผู้ใช้กดส่ง)
+  $a.BusyStatus = 1        # olTentative: แสดงในปฏิทินเป็นสีจางลายเส้น (แบบนัด MA อื่น ๆ) ไม่ทึบเป็น "ไม่ว่าง"
   $a.Subject = $subject
   $fmt = "yyyy-MM-dd'T'HH:mm"; $inv = [Globalization.CultureInfo]::InvariantCulture
   $a.Start = [datetime]::ParseExact($start, $fmt, $inv); $a.End = [datetime]::ParseExact($end, $fmt, $inv)
