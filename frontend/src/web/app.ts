@@ -2928,7 +2928,7 @@ function reportCard(tk) {
   const u = currentUser, r = tk.report; if (!r || !canSeeReport(u, tk)) return '';
   const s = signState(tk), cust = u.role === 'customer';
   // ปุ่มส่งอีเมลยืนยัน: ใหญ่ สีแดง เต็มความกว้าง ไว้บนสุดของการ์ด จนกว่าจะส่ง (กันลืม)
-  const mailBtn = !isStaff(u) ? '' : !mailRequired(tk) && !r.mailedAt ? `<button class="btn block" onclick="sendConfirmMail('${tk.id}')">${ic('send', 16, 2)}ส่งอีเมลถึงลูกค้า (ไม่บังคับ)</button>` : mailGateOn && r.mailedAt
+  const mailBtn = !isStaff(u) ? '' : !mailRequired(tk) && !r.mailedAt ? (!isMAJob(tk) ? '' : `<button class="btn block" onclick="sendConfirmMail('${tk.id}')">${ic('send', 16, 2)}ส่งอีเมลถึงลูกค้า (ไม่บังคับ)</button>`) : mailGateOn && r.mailedAt
     ? `<button class="btn block" onclick="sendConfirmMail('${tk.id}')">${ic('check', 16, 2)}ส่งอีเมลยืนยันแล้ว · ส่งอีกครั้ง</button>`
     : `<button class="btn big alert block" onclick="sendConfirmMail('${tk.id}')">${ic('send', 20, 2)}ส่งอีเมลยืนยันถึงลูกค้า${mailGateOn ? ' — ยังไม่ได้ส่ง' : ''}</button>`;
   const buttons = [];
