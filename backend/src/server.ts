@@ -19,6 +19,7 @@ import { photoRoutes } from './modules/photo/photo.routes.ts';
 import { notificationRoutes } from './modules/notification/notification.routes.ts';
 import { projectRoutes } from './modules/project/project.routes.ts';
 import { payReportRoutes } from './modules/payreport/payreport.routes.ts';
+import { branchRoutes } from './modules/branch/branch.routes.ts';
 import { joinRoutes } from './modules/join/join.routes.ts';
 import { helperRoutes } from './modules/helper/helper.routes.ts';
 import { mailRoutes } from './modules/mail/mail.routes.ts';
@@ -31,7 +32,7 @@ import { pushRoutes } from './modules/push/push.routes.ts';
 import { overtimeRoutes } from './modules/overtime/overtime.routes.ts';
 
 // ลำดับไม่มีผล: แต่ละบล็อกจับคู่ method + path ของตัวเอง ไม่ซ้อนกัน
-const routes = [systemRoutes, authRoutes, lineRoutes, botRoutes, stateRoutes, ticketRoutes, maRoutes, userRoutes, assetRoutes, partnerRoutes, customerRoutes, photoRoutes, notificationRoutes, projectRoutes, payReportRoutes, joinRoutes, helperRoutes, mailRoutes, pushRoutes, trashRoutes, dmRoutes, expenseRoutes, overtimeRoutes, toolRoutes, auditRoutes];
+const routes = [systemRoutes, authRoutes, lineRoutes, botRoutes, stateRoutes, ticketRoutes, maRoutes, userRoutes, assetRoutes, partnerRoutes, customerRoutes, photoRoutes, notificationRoutes, projectRoutes, payReportRoutes, branchRoutes, joinRoutes, helperRoutes, mailRoutes, pushRoutes, trashRoutes, dmRoutes, expenseRoutes, overtimeRoutes, toolRoutes, auditRoutes];
 
 http.createServer(async (req, res) => {
   if (req.method === 'POST') res.on('finish', () => { if (res.statusCode < 300) bumpRev(); });

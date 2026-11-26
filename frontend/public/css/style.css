@@ -4815,3 +4815,10 @@ html:root body .pj-step.locked input{opacity:.55}
 html:root body .pj-step-at svg{vertical-align:-1px;margin-left:3px}
 html:root body .pj-newbr{margin:-4px 0 8px}
 .paper .p-table.wr-sum{background:#fff;color:#111827}
+/* หน้าทิกเก็ต (จอกว้าง): แถบชิป/แท็บย่อยต้องกินเต็มแถว — ไม่งั้นรายการงานถูกดันไปอยู่คอลัมน์แคบด้านขวา */
+@media (min-width:960px){.pg-line:has(.hm-side)>:not(.hm-main):not(.hm-side){grid-column:1/-1}.pg-line:has(.hm-side)>.hm-main{grid-column:1}.pg-line:has(.hm-side)>.hm-side{grid-column:2}}
+/* สาขา: รายการในหน้าต่าง "สาขา" */
+html:root body .br-list{display:flex;flex-direction:column}
+html:root body .br-list .trow{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+html:root body .br-list .trow+.trow{border-top:1px solid var(--line)}
+html:root body .br-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--primary-s);color:var(--primary)}

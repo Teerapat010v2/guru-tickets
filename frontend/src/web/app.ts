@@ -413,6 +413,7 @@ function renderNav() {
     <div class="nv-sc">
     ${list.map(x => row(x.icon, x.label, `goTab('${x.id}')`, x.id === tab, '', tabBadge(u, x.id))).join('')}
     ${sc.length ? `<div class="nv-sep"></div><div class="nv-t">ทางลัด</div>${sc.map(t => row(t.icon, t.label, t.fn.replace(/"/g, "'"), false, t.sub || '', t.badge)).join('')}` : ''}
+    ${isStaff(u) ? `<div class="nv-sep"></div>${row('building', 'จัดการสาขา', 'openBranches()', false, branches.length ? `${branches.length} สาขา` : '')}` : ''}
     <div class="nv-sep"></div>
     ${row('f:user', 'คุณ', "goTab('me')", tab === 'me')}
     ${row('f:gear', 'ตั้งค่า', "goTab('settings')", tab === 'settings')}
@@ -1915,11 +1916,61 @@ function delNote(i) {
 const pct = p => p.tasks.length ? Math.round(p.tasks.filter(x => x.done).length / p.tasks.length * 100) : 0;
 const pjTechs = p => (p.techs?.length ? p.techs : p.owner ? [p.owner] : []);
 const isUrl = v => /^https?:\/\/\S+$/i.test(v || '');
-const pjPlace = p => (siteById(p.siteId)?.name ? 'สาขา ' + siteById(p.siteId).name : '') || (p.location ? (isUrl(p.location) ? 'ลิงก์แผนที่' : p.location) : '');
+const pjPlace = p => siteById(p.siteId)?.name || (p.location ? (isUrl(p.location) ? 'ลิงก์แผนที่' : p.location) : '');
 const projCard = p => `<div class="tcard" onclick="openProject('${p.id}')" role="group" tabindex="0">
-  <div class="tc-h"><i class="tc-ic cat-${CATEGORIES[p.category] ? p.category : 'other'}">${ic(pjCatIcon(p.category), 22, 1.7)}</i><div class="tc-t"><b>${esc(p.name)}</b><small>${esc([pjCatLabel(p.category), p.customer ? custName(p.customer) : '', pjPlace(p)].filter(Boolean).join(' · ') || 'ไม่ระบุสถานที่')}</small></div><b class="pct">${pct(p)}%</b></div>
+  <div class="tc-h"><i class="tc-ic cat-${CATEGORIES[p.category] ? p.category : 'other'}">${ic(pjCatIcon(p.category), 22, 1.7)}</i><div class="tc-t"><b>${esc(p.name)}</b><small>${esc([brOf(p) ? brLabel(brOf(p)) : '', pjCatLabel(p.category), p.customer ? custName(p.customer) : '', pjPlace(p)].filter(Boolean).join(' · ') || 'ไม่ระบุสถานที่')}</small></div><b class="pct">${pct(p)}%</b></div>
   <div class="pbar" role="progressbar" aria-label="ความคืบหน้า ${pct(p)}%" aria-valuenow="${pct(p)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct(p)}%"></i></div>
   <div class="tc-f"><span class="tag pj-who">${ic('user', 13, 2)}${esc(pjTechs(p).map(shortOf).join(', ') || '-')}</span><span class="tag ${p.due < new Date() && pct(p) < 100 ? 'warn' : ''}">${ic('clock', 13, 2)}กำหนด ${fmtD(p.due)}</span></div></div>`;
+/* ---------- สาขา (ทั่วไป ไม่ผูกบริษัท): เมนูสามขีด → จัดการสาขา · โปรเจกต์เลือกสาขาได้ แตะชื่อสาขาเพื่อดูโปรเจกต์ของสาขานั้น ---------- */
+const brOf = p => (p?.branch ? branches.find(b => b.id === p.branch) : null);
+const brLabel = (b: any) => (/^สาขา/.test(b.name.trim()) ? b.name.trim() : `สาขา ${b.name.trim()}`);   // ชื่อที่ขึ้นต้นด้วย "สาขา" อยู่แล้ว ไม่ต้องเติมซ้ำ
+const brProjects = (id: string) => projects.filter(p => p.branch === id && canSeeProject(currentUser, p));
+function openBranches() {
+  const u = currentUser, mgr = isManager(u), none = projects.filter(p => !p.branch && canSeeProject(u, p)).length;
+  openModal(`<div class="mh"><h3>สาขา</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 8px">${branches.length} สาขา · แตะเพื่อดูโปรเจกต์ของสาขา${mgr ? ' · เลือกสาขาให้โปรเจกต์ได้ที่ฟอร์มโปรเจกต์' : ''}</p>
+    ${branches.length ? `<div class="br-list">${branches.map(b => { const ps = brProjects(b.id), act = ps.filter(p => pct(p) < 100).length;
+      return `<button class="trow" onclick="closeModal();openBranch('${b.id}')"><i class="br-ic">${ic('f:flag', 18, 2)}</i><div class="tr-m"><b>${esc(b.name)}</b><small>${ps.length ? `โปรเจกต์ ${ps.length}${act ? ` · กำลังทำ ${act}` : ''}` : 'ยังไม่มีโปรเจกต์'}${b.address ? ' · ' + esc(b.address) : ''}</small></div>${ic('right', 16, 2)}</button>`; }).join('')}</div>`
+      : empty('ยังไม่มีสาขา' + (mgr ? ' — กด "เพิ่มสาขา"' : ''), 'f:flag')}
+    ${none ? `<p class="hint" style="margin:8px 0 0">โปรเจกต์ที่ยังไม่ระบุสาขา ${none} โปรเจกต์</p>` : ''}
+    <div class="row end" style="margin-top:12px"><button class="btn" onclick="closeModal()">ปิด</button>${mgr ? `<button class="btn primary" onclick="openBranchForm()">${ic('plus', 16, 2.2)}เพิ่มสาขา</button>` : ''}</div>`);
+}
+function openBranch(id: string) { if (branches.some(b => b.id === id)) pushSheet({ t: 'branch', id }); }
+function branchSheet(id: string) {
+  const b = branches.find(x => x.id === id); if (!b) return [id, empty('ไม่พบสาขา', 'search')];
+  const ps = brProjects(id), act = ps.filter(p => pct(p) < 100), done = ps.filter(p => pct(p) === 100), mgr = isManager(currentUser);
+  return [brLabel(b), `<section class="card pjh"><div class="pjh3-top"><span class="pjh-ic">${ic('f:flag', 20, 1.8)}</span><div class="pjh-t"><h3>${esc(b.name)}</h3></div>
+      ${mgr ? `<div class="pjh-acts"><button class="pj-ib" onclick="openBranchForm('${id}')" title="แก้ไขสาขา" aria-label="แก้ไขสาขา">${ic('pen', 16, 2)}</button><button class="pj-ib danger" onclick="delBranch('${id}')" title="ลบสาขา" aria-label="ลบสาขา">${ic('trash', 16, 2)}</button></div>` : ''}</div>
+      ${b.address || b.note ? `<div class="pj-rows">${b.address ? `<div class="pj-row">${ic('pin', 15, 2)}<span>${esc(b.address)}</span></div>` : ''}${b.note ? `<div class="pj-row">${ic('note', 15, 2)}<span>${esc(b.note)}</span></div>` : ''}</div>` : ''}
+      <div class="pj-stats"><div class="pj-st"><small>โปรเจกต์</small><b>${ps.length}</b></div><div class="pj-st"><small>กำลังทำ</small><b>${act.length}</b></div><div class="pj-st ok"><small>เสร็จแล้ว</small><b>${done.length}</b></div></div></section>
+    ${mgr ? `<div class="row" style="margin:12px 0"><button class="btn primary sm" onclick="openProjectForm('', '', '${id}')">${ic('plus', 15, 2.2)}สร้างโปรเจกต์ในสาขานี้</button></div>` : ''}
+    ${act.length ? `<h4 class="sec-h">กำลังทำ</h4><div class="list">${act.map(projCard).join('')}</div>` : ''}
+    ${done.length ? `<h4 class="sec-h">เสร็จแล้ว</h4><div class="list">${done.map(projCard).join('')}</div>` : ''}
+    ${ps.length ? '' : empty('ยังไม่มีโปรเจกต์ในสาขานี้', 'folder')}`];
+}
+function openBranchForm(id = '') {
+  if (!isManager(currentUser)) return; const b = id ? branches.find(x => x.id === id) : null;
+  openModal(`<div class="mh"><h3>${b ? 'แก้ไขสาขา' : 'เพิ่มสาขา'}</h3>${xbtn()}</div>
+    <label class="fl">ชื่อสาขา <em>*</em><input id="brName" maxlength="100" placeholder="เช่น สาขาบางนา" value="${esc(b?.name || '')}"></label>
+    <label class="fl">ที่อยู่<input id="brAddr" maxlength="300" placeholder="ไม่บังคับ" value="${esc(b?.address || '')}"></label>
+    <label class="fl">หมายเหตุ<input id="brNote" maxlength="300" placeholder="ไม่บังคับ" value="${esc(b?.note || '')}"></label>
+    <div class="err" id="brErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="${b ? 'closeModal()' : 'openBranches()'}">ยกเลิก</button><button class="btn primary" onclick="saveBranch('${id}')">${b ? 'บันทึก' : 'เพิ่มสาขา'}</button></div>`);
+  focusLater('brName');
+}
+async function saveBranch(id = '') {
+  const name = ($('brName') as HTMLInputElement).value.trim(); if (!name) { $('brErr').textContent = 'กรุณากรอกชื่อสาขา'; return; }
+  const r = await call(id ? `/branches/${id}` : '/branches', { name, address: ($('brAddr') as HTMLInputElement).value.trim(), note: ($('brNote') as HTMLInputElement).value.trim() }, 'brErr');
+  if (!r) return; toast(id ? 'บันทึกสาขาแล้ว' : `เพิ่มสาขา ${name} แล้ว`); renderAll(); renderNav();
+  if (id) { closeModal(); if (sheetStack.length) renderSheet(); } else openBranches();
+}
+function delBranch(id: string) {
+  const b = branches.find(x => x.id === id); if (!b || !isManager(currentUser)) return; const n = brProjects(id).length;
+  confirmDo(`ลบสาขา "${b.name}"?`, n ? `โปรเจกต์ ${n} โปรเจกต์ของสาขานี้จะกลายเป็น "ไม่ระบุสาขา" (โปรเจกต์ไม่ถูกลบ)` : 'ยังไม่มีโปรเจกต์ในสาขานี้', async () => {
+    if (!await call(`/branches/${id}`, { delete: true }, 'cfErr')) return;
+    closeModal(); toast('ลบสาขาแล้ว'); if (sheetStack.at(-1)?.id === id) backSheet(); renderAll(); renderNav();
+  });
+}
 let pjFilter = 'active';
 function setPjFilter(k) { pjFilter = k; renderAll(); }
 function renderProjects() {
@@ -1944,7 +1995,7 @@ function projectSheet(id) {
         ${at ? (edit && own ? `<button type="button" class="pj-step-at" onclick="editDoneAt('${id}',${i})" aria-label="แก้เวลาเสร็จของขั้นตอนที่ ${i + 1}">${at}${ic('pen', 11, 2)}</button>` : `<small class="pj-step-at">${at}${lock ? ic('lock', 11, 2) : ''}</small>`) : ''}
         <div class="pj-step-act">${img}${edit ? `<label class="pj-ib" title="${x.proof ? 'เปลี่ยนรูปหลักฐาน' : 'แนบรูปหลักฐาน'}">${ic('camera', 16, 2)}<span class="sr">${x.proof ? 'เปลี่ยนรูปหลักฐาน' : 'แนบรูปหลักฐาน'}</span><input type="file" accept="image/*" hidden onchange="attachProof('${id}',${i},this)"></label>${x.proof ? `<button type="button" class="pj-ib danger" onclick="removeProof('${id}',${i})" title="ลบรูปหลักฐาน" aria-label="ลบรูปหลักฐาน">${ic('trash', 15, 2)}</button>` : ''}${total > 1 ? `<button type="button" class="pj-ib pj-grip" onpointerdown="pjDragStart(event,'${id}',${i})" onkeydown="pjGripKey(event,'${id}',${i})" title="ลากเพื่อย้ายลำดับ (หรือกดลูกศรขึ้น/ลง)" aria-label="ลากเพื่อย้ายขั้นตอนที่ ${i + 1}">${ic('grip', 18, 2)}</button>` : ''}<button type="button" class="pj-ib" onclick="delTask('${id}',${i})" title="ลบขั้นตอน" aria-label="ลบขั้นตอนที่ ${i + 1}">${ic('x', 16, 2)}</button>` : ''}</div></div>`;
   }).join('');
-  const place = [siteById(p.siteId)?.name && `สาขา ${esc(siteById(p.siteId).name)}`, p.location && (isUrl(p.location) ? `<a class="lnk" href="${esc(p.location)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์แผนที่</a>` : esc(p.location))].filter(Boolean).join(' · ') || '-';
+  const place = [siteById(p.siteId)?.name && esc(siteById(p.siteId).name), p.location && (isUrl(p.location) ? `<a class="lnk" href="${esc(p.location)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์แผนที่</a>` : esc(p.location))].filter(Boolean).join(' · ') || '-';
   const pc = pct(p), fin = total > 0 && done === total, reps = p.reports ?? [], last = reps[0];
   const days = Math.round((new Date(p.due).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5), late = !fin && days <= 0;
   const dueSub = fin ? 'เสร็จครบแล้ว' : days < 0 ? `เลยกำหนด ${-days} วัน` : days === 0 ? 'ครบกำหนดวันนี้' : `เหลือ ${days} วัน`;
@@ -1960,7 +2011,7 @@ function projectSheet(id) {
         <div class="pj-st ${fin ? 'ok' : ''}"><small>${ic('check', 13, 2.2)}ขั้นตอน</small><b>${done}/${total}</b><span>${total ? (fin ? 'ครบแล้ว' : `เหลือ ${total - done}`) : 'ยังไม่มี'}</span></div>
         <div class="pj-st"><small>${ic('doc', 13, 2)}รายงาน</small><b>${reps.length}</b><span>${last ? `ล่าสุด ${pjDayShort(last.day)}` : 'ยังไม่มี'}</span></div>
       </div>
-      ${p.customer || place !== '-' ? `<div class="pj-rows">${p.customer ? `<div class="pj-row">${ic('building', 15, 2)}<span>${cust}</span></div>` : ''}${place !== '-' ? `<div class="pj-row">${ic('pin', 15, 2)}<span>${place}</span></div>` : ''}</div>` : ''}
+      ${p.customer || place !== '-' || brOf(p) ? `<div class="pj-rows">${brOf(p) ? `<div class="pj-row">${ic('f:flag', 15, 2)}<span><a class="lnk" onclick="openBranch('${p.branch}')">${esc(brLabel(brOf(p)))}</a></span></div>` : ''}${p.customer ? `<div class="pj-row">${ic('building', 15, 2)}<span>${cust}</span></div>` : ''}${place !== '-' ? `<div class="pj-row">${ic('pin', 15, 2)}<span>${place}</span></div>` : ''}</div>` : ''}
       <div class="pj-team"><small>${ic('team', 13, 2)}ทีมช่าง${pjTechs(p).length ? ` · ${pjTechs(p).length} คน` : ''}</small><div class="pj-chips">${pjTechs(p).length ? pjTechs(p).map(t => { const n = nameOf(t), av = esc([...String(n).replace(/^[^p{L}p{N}]+/u, '')][0] || '•'); return isManager(u) ? `<button type="button" class="pj-chip" onclick="openTech('${t}')"><i>${av}</i>${esc(n)}</button>` : `<span class="pj-chip"><i>${av}</i>${esc(n)}</span>`; }).join('') : '<span class="pj-chip none">ยังไม่มอบหมาย</span>'}</div></div>
     </section>`;
   return [p.name, `<div class="pj-grid"><div class="pj-col">${hero}
@@ -2336,7 +2387,7 @@ let pjNewCust = '';   // ลูกค้าใหม่ที่สร้าง�
 function pjCustChange() {
   const c = $('pjCust').value, isNew = c === '__new';
   $('pjNewBox').hidden = !isNew; $('pjSiteBox').hidden = isNew;
-  $('pjSite').innerHTML = `<option value="">${c && !isNew ? 'ไม่ระบุสาขา' : 'เลือกบริษัทก่อน'}</option>${c && !isNew ? siteOptions(c) + '<option value="__newbr">+ เพิ่มสาขาใหม่</option>' : ''}`;
+  $('pjSite').innerHTML = `<option value="">${c && !isNew ? 'ไม่ระบุ' : 'เลือกบริษัทก่อน'}</option>${c && !isNew ? siteOptions(c) + '<option value="__newbr">+ เพิ่มสถานที่ใหม่</option>' : ''}`;
   $('pjSite').disabled = !c || isNew;
   pjSiteChange();
   if (isNew) $('pjNcName').focus();
@@ -2360,7 +2411,7 @@ function delProject(id) {
     renderAll();
   });
 }
-function openProjectForm(id = '', name = '') {
+function openProjectForm(id = '', name = '', branchId = '') {
   if (!isManager(currentUser)) return;
   const p = id ? projects.find(x => x.id === id) : null;
   if (id && !p) return;
@@ -2380,20 +2431,23 @@ function openProjectForm(id = '', name = '') {
     <div class="fl">ช่าง <em>*</em> <small class="hint">(เลือกได้หลายคน · คนแรกที่เลือกเป็นผู้รับผิดชอบหลัก)</small>
       <details class="techsel" id="pjTechSel" ${p ? '' : 'open'}><summary><span id="pjTechSum">ยังไม่เลือก</span></summary>
       <div class="tech-opts">${techs().map(x => `<label class="tchk"><input type="checkbox" name="pjtech" value="${x.id}" data-name="${esc(x.name)}" ${sel.has(x.id) ? 'checked' : ''} onchange="pjTechSum()">${avatarHtml(x, 26)}<b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิด` : 'ว่าง'}</small></label>`).join('') || '<small class="hint">ยังไม่มีช่างในทีม</small>'}</div></details></div>
+    <label class="fl">สาขา (ไม่บังคับ)<select id="pjBranch" onchange="$('pjBrNewBox').hidden = this.value !== '__new'; if (this.value === '__new') $('pjBrNew').focus()"><option value="">ไม่ระบุสาขา</option>${branches.map(b => `<option value="${b.id}" ${p?.branch === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}<option value="__new">+ เพิ่มสาขาใหม่</option></select></label>
+    <label class="fl" id="pjBrNewBox" hidden>ชื่อสาขาใหม่ <em>*</em><input id="pjBrNew" maxlength="100" placeholder="เช่น สาขาบางนา"></label>
     <label class="fl">ลูกค้า (ไม่บังคับ)<select id="pjCust" onchange="pjCustChange()"><option value="">ไม่ระบุบริษัท</option><option value="__new">+ เพิ่มลูกค้าใหม่ (ลูกค้าโปรเจกต์)</option>${custOpts('ลูกค้าโปรเจกต์', c => c.contract === 'project')}${custOpts('ลูกค้า MA / งานบริการ', c => c.contract !== 'project')}</select></label>
     <div class="card pj-newcust" id="pjNewBox" hidden><p class="hint" style="margin:0 0 8px">ลูกค้าใหม่จะอยู่ในหมวด "ลูกค้าโปรเจกต์" ในหน้าลูกค้า — เข้าไปเพิ่ม/แก้ข้อมูลทีหลังได้</p>
       <label class="fl">ชื่อลูกค้า / บริษัท <em>*</em><input id="pjNcName" maxlength="100" placeholder="เช่น บริษัท เอบีซี จำกัด หรือ คุณสมชาย"></label>
       <label class="fl">ที่อยู่<input id="pjNcAddr" maxlength="300" placeholder="ที่อยู่หน้างาน (ใส่ทีหลังได้)"></label>
       <div class="two"><label class="fl">ผู้ติดต่อ<input id="pjNcContact" maxlength="100"></label><label class="fl">เบอร์โทร<input id="pjNcPhone" maxlength="20" inputmode="tel"></label></div>
       <label class="fl">อีเมล<input id="pjNcEmail" maxlength="300" type="email" inputmode="email"></label></div>
-    <div id="pjSiteBox"><label class="fl">สาขา (ไม่บังคับ)<select id="pjSite" onchange="pjSiteChange()"></select></label>
-      <div class="pj-newbr" id="pjBrBox" hidden><div class="two"><label class="fl">ชื่อสาขาใหม่ <em>*</em><input id="pjBrName" maxlength="100" placeholder="เช่น สาขาบางนา"></label>
-        <label class="fl">ที่อยู่สาขา<input id="pjBrAddr" maxlength="300" placeholder="ใส่ทีหลังได้"></label></div></div></div>
+    <div id="pjSiteBox"><label class="fl">สถานที่ของบริษัท (ไม่บังคับ)<select id="pjSite" onchange="pjSiteChange()"></select></label>
+      <div class="pj-newbr" id="pjBrBox" hidden><div class="two"><label class="fl">ชื่อสถานที่ใหม่ <em>*</em><input id="pjBrName" maxlength="100" placeholder="เช่น โกดังบางนา"></label>
+        <label class="fl">ที่อยู่<input id="pjBrAddr" maxlength="300" placeholder="ใส่ทีหลังได้"></label></div></div></div>
     <label class="fl">สถานที่อื่น / ที่อยู่ / ลิงก์แผนที่ (ไม่บังคับ)<input id="pjAddr" maxlength="300" placeholder="เช่น โกดังบางนา · 99 ถ.สุขุมวิท · หรือวางลิงก์ Google Maps" autocomplete="off" value="${esc(p?.location || '')}"></label>
     ${p ? '' : `<label class="fl">ขั้นตอนงาน (บรรทัดละ 1 ขั้น · เพิ่มทีหลังได้)<textarea id="pjTasks" rows="4" placeholder="สำรวจหน้างาน&#10;เดินสาย&#10;ติดตั้ง&#10;ส่งมอบ"></textarea></label>`}
     <div class="err" id="pjErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="pjGo" onclick="saveProject('${p ? p.id : ''}')">${p ? 'บันทึก' : 'สร้างโปรเจกต์'}</button></div>`);
   pjCustChange();
+  if (branchId) $('pjBranch').value = branchId;
   if (p?.siteId) $('pjSite').value = p.siteId;
   pjTechSum();
   if (!p) $('pjName').focus();
@@ -2405,7 +2459,8 @@ async function saveProject(id = '') {
   const cat = $('pjCat').value === '__other' ? $('pjCatOther').value.trim() : $('pjCat').value;
   const err = !name ? 'กรุณากรอกชื่อโปรเจกต์' : !due ? 'กรุณาเลือกวันกำหนดเสร็จ' : !techIds.length ? 'กรุณาเลือกช่างอย่างน้อย 1 คน'
     : $('pjCat').value === '__other' && !cat ? 'กรุณาพิมพ์ประเภทงาน' : isNew && !pjNewCust && !$('pjNcName').value.trim() ? 'กรุณากรอกชื่อลูกค้าใหม่'
-    : !isNew && $('pjSite').value === '__newbr' && !$('pjBrName').value.trim() ? 'กรุณากรอกชื่อสาขาใหม่' : '';
+    : !isNew && $('pjSite').value === '__newbr' && !$('pjBrName').value.trim() ? 'กรุณากรอกชื่อสถานที่ใหม่'
+    : $('pjBranch').value === '__new' && !$('pjBrNew').value.trim() ? 'กรุณากรอกชื่อสาขาใหม่' : '';
   if (err) { $('pjErr').textContent = err; return; }
   $('pjGo').setAttribute('disabled', '');
   let customer = $('pjCust').value, siteId = customer && !isNew ? $('pjSite').value : '';
@@ -2428,7 +2483,13 @@ async function saveProject(id = '') {
     }
     customer = pjNewCust; siteId = sitesFor(currentUser, customer)[0]?.id || '';
   }
-  const body: any = { name, category: cat, customerId: customer, siteId, techIds, due, location: $('pjAddr').value.trim(), dayFee: $('pjDayFee').value.trim() === '' ? null : Number($('pjDayFee').value) };
+  let branchId = $('pjBranch').value;
+  if (branchId === '__new') {   // เพิ่มสาขาใหม่แล้วใช้กับโปรเจกต์เลย (ชื่อซ้ำ = ใช้สาขาเดิม)
+    const nm = $('pjBrNew').value.trim(), have = branches.find(b => b.name.trim().toLowerCase() === nm.toLowerCase());
+    if (have) branchId = have.id;
+    else { const r = await call('/branches', { name: nm }, 'pjErr'); if (!r) { $('pjGo')?.removeAttribute('disabled'); return; } branchId = r.id; }
+  }
+  const body: any = { branchId, name, category: cat, customerId: customer, siteId, techIds, due, location: $('pjAddr').value.trim(), dayFee: $('pjDayFee').value.trim() === '' ? null : Number($('pjDayFee').value) };
   if (!id) body.tasks = $('pjTasks').value.split('\n').map(s => s.trim()).filter(Boolean);
   const d = await call(id ? `/projects/${id}` : '/projects', body, 'pjErr');
   if (!d) { $('pjGo')?.removeAttribute('disabled'); return; }
@@ -3096,7 +3157,7 @@ function renderSheet() {
   const v = sheetStack.at(-1); if (!v) return;
   const body = $('sheet').querySelector('.sheet-body');
   const keep = body && body.dataset.key === v.t + v.id ? body.scrollTop : 0;
-  const [title, inner] = ({ partner: partnerSheet, tech: techSheet, project: projectSheet }[v.t] || ticketSheet)(v.id);
+  const [title, inner] = ({ partner: partnerSheet, tech: techSheet, project: projectSheet, branch: branchSheet }[v.t] || ticketSheet)(v.id);
   $('sheet').dataset.t = v.t;   // โปรเจกต์ใช้แผงกว้าง (CSS)
   $('sheet').innerHTML = `<div class="sheet-bar"><button class="ibtn" onclick="backSheet()" aria-label="กลับ">${ic('back', 22, 2)}</button><h2>${esc(title)}</h2>
     ${ibtn('fold', 'ย่อ / ขยายทั้งหมด', "toggleAllFolds('sheetInner')")}</div>

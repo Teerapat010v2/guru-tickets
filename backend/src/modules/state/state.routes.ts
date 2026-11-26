@@ -47,7 +47,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const auditP = early(isManager(me) ? pool.query('select at, actor_name as actor, role, action, detail from audit_log order by at desc, id desc limit 300') : Promise.resolve(none));
     // โปรเจกต์: หัวหน้าทีม/ผู้ดูแลเห็นทั้งหมด · ช่างเห็นที่ตัวเองรับผิดชอบ · ลูกค้าเห็นของบริษัทตัวเอง (กฎเดียวกับ canSeeProject)
     // รูปหลักฐานขั้นตอน ใช้ได้เมื่อรัน migration 014 แล้วเท่านั้น (ยังไม่รัน = ไม่มีรูป ข้อมูลอื่นยังขึ้น)
-    const pjsP = early(Promise.all([proofColP, pjLocP]).then(([proofCol, pjLoc]) => pool.query(`select p.id, p.name, p.category, to_jsonb(p)->>'day_fee' as day_fee, p.customer_id, p.site_id, p.owner_id, to_char(p.due, 'YYYY-MM-DD') as due, p.created_at, ${pjLoc ? 'p.location' : 'null::text'} as location,
+    const pjsP = early(Promise.all([proofColP, pjLocP]).then(([proofCol, pjLoc]) => pool.query(`select p.id, p.name, p.category, to_jsonb(p)->>'day_fee' as day_fee, to_jsonb(p)->>'branch_id' as branch_id, p.customer_id, p.site_id, p.owner_id, to_char(p.due, 'YYYY-MM-DD') as due, p.created_at, ${pjLoc ? 'p.location' : 'null::text'} as location,
                          coalesce(to_jsonb(p)->'tech_ids', '[]'::jsonb) as tech_ids,
                          coalesce(json_agg(json_build_object('id', t.id, 'text', t.text, 'done', t.done, 'proof', ${proofCol ? 't.proof' : 'null'}, 'doneAt', to_jsonb(t)->'done_at', 'doneBy', to_jsonb(t)->'done_by') order by t.position, t.id) filter (where t.id is not null), '[]') as tasks
                   from projects p left join project_tasks t on t.project_id = p.id
@@ -163,7 +163,10 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       for (const v of (await pool.query("select project_id, user_id, to_char(day, 'YYYY-MM-DD') as day, note, by_user, at from project_visits where project_id = any($1) and day > current_date - 400 order by day desc, at", [pjs.rows.map(p => p.id)])).rows)
         (VS[v.project_id] ??= []).push({ user: v.user_id, day: v.day, note: v.note, by: v.by_user, at: v.at });
     const projects = pjs.rows.map(p => ({ id: p.id, name: p.name, category: p.category, customer: p.customer_id, siteId: p.site_id,
-      owner: p.owner_id, techs: p.tech_ids?.length ? p.tech_ids : p.owner_id ? [p.owner_id] : [], due: p.due, createdAt: p.created_at, location: p.location ?? '', dayFee: p.day_fee != null ? Number(p.day_fee) : null, tasks: p.tasks, reports: RP[p.id] ?? [], visits: VS[p.id] ?? [] }));
+      owner: p.owner_id, techs: p.tech_ids?.length ? p.tech_ids : p.owner_id ? [p.owner_id] : [], due: p.due, createdAt: p.created_at, location: p.location ?? '', dayFee: p.day_fee != null ? Number(p.day_fee) : null, branch: p.branch_id ?? null, tasks: p.tasks, reports: RP[p.id] ?? [], visits: VS[p.id] ?? [] }));
+    // สาขา (migration 045): ทีมงานเห็นทุกสาขา · ลูกค้าเห็นเฉพาะสาขาของโปรเจกต์ที่เห็นได้
+    const brIds = new Set(projects.map(p => p.branch).filter(Boolean));
+    const branches = (await tolerant(pool.query('select id, name, address, note from branches order by name'), none)).rows.filter(b => staff || brIds.has(b.id));
     const notifs = notes.rows.map(n => ({ id: n.id, to: me.id, title: n.title, body: n.body, ticketId: n.ticket_id, go: n.go, read: n.read, at: n.at }));
     const joinRequests = joins.map(j => ({ id: j.id, customer: j.customer_id, siteId: j.site_id, name: j.name, email: j.email, phone: j.phone,
       photo: j.photo_id, at: j.at, status: 'pending' }));
@@ -178,7 +181,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const maDue = (await maDueP).rows
       .map(r => ({ customerId: r.customer_id, next: r.last_ym === ym && !['resolved', 'closed'].includes(r.cur_status) ? dueDateThisMonth(now, r.day_of_month) : nextDueDate(now, r.day_of_month, r.last_ym) }));
     const dmUnread = staff && (await schemaHas('dm_messages', 'text')) ? (await pool.query('select count(*)::int as n from dm_messages where to_user = $1 and read_at is null', [me.id])).rows[0].n : 0;
-    return send(res, 200, { dmUnread, me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners, assets, maDue, lineChat: me.role === 'customer' ? null : (process.env.LINE_OA_CHAT || 'https://chat.line.biz/'), maCust: me.role === 'technician' ? await maCustP : [], lineOk: lineViewer(me) });
+    return send(res, 200, { branches, dmUnread, me: me.id, users, customers, tickets, audit: auditRows.rows, projects, notifs, joinRequests, photoIds, mailGate, partners, assets, maDue, lineChat: me.role === 'customer' ? null : (process.env.LINE_OA_CHAT || 'https://chat.line.biz/'), maCust: me.role === 'technician' ? await maCustP : [], lineOk: lineViewer(me) });
   }
   return false;
 }

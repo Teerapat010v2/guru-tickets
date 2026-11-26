@@ -24,7 +24,8 @@ function readProjectForm(b) {
     : !techIds.length || techIds.length > 20 ? 'invalid_assignee' : '';
   const dayFee = b.dayFee === undefined || b.dayFee === null || b.dayFee === '' ? null : Math.round(Number(b.dayFee));
   const feeErr = dayFee !== null && (!Number.isFinite(dayFee) || dayFee < 0 || dayFee > 1_000_000) ? 'invalid_amount' : '';
-  return { err: err || feeErr, name, due, category, customerId, siteId, location, techIds, dayFee };
+  const branchId = String(b.branchId ?? '');   // สาขา (migration 045) · ว่าง = ไม่ระบุ
+  return { err: err || feeErr, name, due, category, customerId, siteId, location, techIds, dayFee, branchId };
 }
 
 // ตรวจบริษัท/สถานที่/ช่างในฐานข้อมูล → คืนชื่อบริษัท ('' = ไม่ระบุ) หรือรหัสข้อผิดพลาด
@@ -38,6 +39,7 @@ async function checkRefs(c, f) {
   } else if (f.siteId) return { error: 'invalid_site' };
   const { rows } = await c.query("select id from users where id = any($1) and role = 'technician' and removed = false", [f.techIds]);
   if (rows.length !== f.techIds.length) return { error: 'invalid_assignee' };
+  if (f.branchId && !(await c.query('select 1 from branches where id = $1', [f.branchId])).rowCount) return { error: 'invalid_site' };
   return { cust };
 }
 
@@ -77,6 +79,7 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
       for (let i = 0; i < tasks.length; i++) await c.query('insert into project_tasks (project_id, position, text) values ($1, $2, $3)', [id, i + 1, tasks[i]]);
       await notify(c, f.techIds, 'ได้รับมอบหมายโปรเจกต์', r.cust ? `${f.name} · ${r.cust}` : f.name, null, 'projects');
       if (f.dayFee !== null && await schemaHas('projects', 'day_fee')) await c.query('update projects set day_fee = $2 where id = $1', [id, f.dayFee]);
+      if (await schemaHas('projects', 'branch_id')) await c.query('update projects set branch_id = $2 where id = $1', [id, f.branchId || null]);
       await audit(c, me, 'สร้างโปรเจกต์', f.name);
       return { id };
     });
@@ -113,6 +116,7 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
       const added = f.techIds.filter(x => !(p.tech_ids ?? []).includes(x) && x !== p.owner_id);
       if (added.length) await notify(c, added, 'ได้รับมอบหมายโปรเจกต์', r.cust ? `${f.name} · ${r.cust}` : f.name, null, 'projects');
       if (await schemaHas('projects', 'day_fee')) await c.query('update projects set day_fee = $2 where id = $1', [pid, f.dayFee]);   // ว่าง = ไม่มี
+      if (await schemaHas('projects', 'branch_id')) await c.query('update projects set branch_id = $2 where id = $1', [pid, f.branchId || null]);
       await audit(c, me, 'แก้ไขโปรเจกต์', f.name);
       return { ok: true };
     });

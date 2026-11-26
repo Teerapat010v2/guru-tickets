@@ -20,6 +20,7 @@ const API_ERR = {
   invalid_text: 'กรุณาพิมพ์ข้อความ (ยาวไม่เกิน 2,000 ตัวอักษร)',
   invalid_hours: 'จำนวนชั่วโมงไม่ถูกต้อง (0–999)',
   invalid_name: 'กรุณากรอกชื่อ (ไม่เกิน 100 ตัว)',
+  duplicate_name: 'มีชื่อนี้อยู่แล้ว — ใช้ชื่ออื่น',
   invalid_signature: 'กรุณาเซ็นชื่อในกรอบก่อน',
   invalid_score: 'กรุณาเลือกคะแนน 1–5',
   already_rated: 'งานนี้ให้คะแนนไปแล้ว',
@@ -96,6 +97,7 @@ let mailGateOn = false, partners = [], assets = [];   // assets = อินเ�
 async function loadState() {
   const s: any = await api('/state');
   clearData();
+  branches = s.branches ?? [];   // สาขา (migration 045)
   dmUnread = s.dmUnread || 0; lineOk = !!s.lineOk; mailGateOn = !!s.mailGate; lineChatBase = s.lineChat || ''; partners = s.partners ?? []; assets = s.assets ?? []; maDue = s.maDue ?? []; maCust = s.maCust ?? [];   // เปิดเมื่อรัน migration 008 แล้ว
   Object.assign(users, s.users);
   Object.assign(customers, s.customers);
