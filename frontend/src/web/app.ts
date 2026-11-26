@@ -1566,7 +1566,7 @@ function workReportHtml(id: string, f: string, e: string, title: string, en: str
   return `${paperHead(title, en, `<div class="p-no p-period"><b>ช่วงวันที่</b> <mark>${esc(thRange(f, e))}</mark></div>`)}
     <table class="p-grid"><tr><th>ชื่อพนักงาน</th><td>${esc(nameOf(id))}</td></tr><tr><th>ประเภทงานที่นับ</th><td>${[payTypes.ma && 'งาน MA', payTypes.pj && 'งานโปรเจกต์', payTypes.sv && 'งานบริการ (แจ้งเหตุ/ทิกเก็ต)'].filter(Boolean).join(' · ')}</td></tr></table>
     ${h('สรุปยอดเงินแยกประเภทงาน')}
-    <table class="p-table mr-sum"><colgroup><col><col style="width:26%"><col style="width:24%"></colgroup><thead><tr><th>ประเภท</th><th class="c">จำนวน</th><th class="c">ยอดเงิน (บาท)</th></tr></thead><tbody>
+    <table class="p-table wr-sum"><colgroup><col><col style="width:26%"><col style="width:24%"></colgroup><thead><tr><th>ประเภท</th><th class="c">จำนวน</th><th class="c">ยอดเงิน (บาท)</th></tr></thead><tbody>
       ${payTypes.ma ? `<tr><td>งาน MA</td><td class="c">${m.ma.jobs.length} งาน</td><td class="c">${num(m.ma.fee)}</td></tr>` : ''}
       ${payTypes.pj ? `<tr><td>งานโปรเจกต์ (ค่าเดินทาง)</td><td class="c">${m.pjDays} วัน</td><td class="c">${num(m.pj.total)}</td></tr>` : ''}
       ${payTypes.sv ? `<tr><td>งานบริการ (แจ้งเหตุ / ทิกเก็ต)</td><td class="c">${m.sv.jobs.length} งาน</td><td class="c">${num(m.sv.fee)}</td></tr>` : ''}
