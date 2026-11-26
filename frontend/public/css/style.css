@@ -4764,3 +4764,53 @@ html:root body .inv-to{display:flex;flex-direction:column;gap:4px;margin:8px 0 2
 html:root body .inv-to>div{display:flex;gap:8px;min-width:0}
 html:root body .inv-to b{flex:none;width:92px;color:var(--text-2);font-weight:500}
 html:root body .inv-to span{min-width:0;overflow-wrap:anywhere}
+
+/* ยอดเงิน: แยก MA / โปรเจกต์ / งานบริการ / OT + ยอดรวม (หน้า ฉัน · หน้าข้อมูลช่าง · สรุปเบี้ยเลี้ยง) */
+html:root body .paysum.pay4{grid-template-columns:repeat(4,minmax(0,1fr))}
+html:root body .paysum.pay4 b{font-size:1rem}
+html:root body .paysum.pay4 span{font-size:.6875rem;line-height:1.25;display:block}
+html:root body .paysum .off{opacity:.4}
+@media (max-width:420px){html:root body .paysum.pay4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+html:root body .pay-tot{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:8px;padding:8px 12px;border-radius:12px;background:var(--primary-s)}
+html:root body .pay-tot span{font-size:.8125rem;color:var(--text-2)}
+html:root body .pay-tot b{font-size:1.25rem;color:var(--primary)}
+html:root body .pl-g+.pl-g{margin-top:6px}
+html:root body .pl-g>header{display:flex;justify-content:space-between;gap:8px;padding:8px 2px 4px;font-size:.8125rem}
+html:root body .pl-g>header span{color:var(--text-2);white-space:nowrap}
+html:root body .pl-x{display:flex;align-items:center;gap:2px}
+html:root body .pl-x .paylist{flex:1;min-width:0}
+html:root body .pay-sign{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+html:root body .ps-st{margin:0;display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap;font-size:.8125rem;color:var(--text-2)}
+html:root body .ps-st.ok{color:var(--ok)}
+html:root body .ps-st .warn{color:var(--warn);font-weight:600}
+html:root body .ps-box{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:4px 0 6px}
+html:root body .ps-box small{display:block;font-size:.75rem;color:var(--text-2)}
+html:root body .ps-box b.hl{background:#FFF3A3;color:#1F2937;padding:0 4px;border-radius:4px}
+html:root body .rrow.excl{opacity:.5}
+html:root body .rrow.excl b{text-decoration:line-through}
+/* รายงาน PDF: ช่วงวันที่และยอดรวมไฮไลต์ · ตารางสรุปแยกประเภท */
+.paper .p-period{margin-top:4px;font-size:.8125rem}
+.paper mark{background:#FFF3A3;color:#111827;padding:0 4px;border-radius:2px;font-weight:700}
+.paper .p-table tr.tot td{background:#F5F7FA;font-weight:700}
+.paper .p-table tr.sub td{font-weight:600;background:#FAFBFC}
+.paper .p-table td.r{text-align:right}
+.paper .p-table small{color:#6B7280}
+
+/* โปรเจกต์: ใครมาทำงานบ้าง · ขั้นตอนที่คนอื่นติ๊ก (ล็อก) · เพิ่มสาขาใหม่ */
+html:root body .pv-sum{display:flex;flex-wrap:wrap;gap:4px 12px;padding:10px 16px 4px;font-size:.8125rem;color:var(--text-2)}
+html:root body .pv-sum b{color:var(--text);font-weight:600}
+html:root body .pv-list{list-style:none;margin:0;padding:4px 16px 10px}
+html:root body .pv-list li{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}
+html:root body .pv-list li:first-child{border-top:0}
+html:root body .pv-d{flex:none;width:52px;font-size:.8125rem;color:var(--text-2);padding-top:3px}
+html:root body .pv-ch{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+html:root body .pv-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 6px 3px 10px;border-radius:999px;background:var(--card-2);font-size:.8125rem}
+html:root body .pv-chip small{color:var(--text-2);font-size:.75rem}
+html:root body .pv-chip small::before{content:'· '}
+html:root body .pv-chip button{display:inline-grid;place-items:center;width:20px;height:20px;border:0;border-radius:50%;background:none;color:var(--text-2);cursor:pointer}
+html:root body .pv-chip button:hover{background:var(--line)}
+html:root body .pv-in{display:inline-flex;align-items:center;gap:4px;font-size:.8125rem;color:var(--ok)}
+html:root body .pj-step.locked .pj-step-main{cursor:default}
+html:root body .pj-step.locked input{opacity:.55}
+html:root body .pj-step-at svg{vertical-align:-1px;margin-left:3px}
+html:root body .pj-newbr{margin:-4px 0 8px}

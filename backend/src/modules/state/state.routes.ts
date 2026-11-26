@@ -90,6 +90,9 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
         ai: hasSum ? r.ai_note : p?.ai ?? r.ai_note, analysis: hasSum ? r.ai_json : p?.analysis ?? r.ai_json ?? null, at: p?.at ?? r.created_at };
     }
     if (await coP) for (const r of (await pool.query('select ticket_id, user_id from ticket_techs where ticket_id = any($1) order by user_id', [ids])).rows) (TT[r.ticket_id] ??= []).push(r.user_id);
+    // งานที่แอดมินเอาออกจากประวัติ/ยอดเงินของช่างบางคน (migration 044) — ทีมงานเท่านั้น
+    const EX: Record<string, string[]> = {};
+    if (staff && await schemaHas('ticket_tech_excl', 'user_id')) for (const r of (await pool.query('select ticket_id, user_id from ticket_tech_excl where ticket_id = any($1)', [ids])).rows) (EX[r.ticket_id] ??= []).push(r.user_id);
     const [us, joinsR] = await Promise.all([usP, joinsP]);
     const joins = joinsR.rows;
     // รอบที่ 2: ข้อมูลของแต่ละงาน + รูป (ต้องรู้รหัสงาน/ผู้ใช้ก่อน)
@@ -116,7 +119,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       const r = R[t.id], history = (H[t.id] ?? []).map(h => ({ from: h.from_status, to: h.to_status, by: h.by_user, at: h.at, reason: h.reason }));
       return {
         id: t.id, type: t.type, customer: t.customer_id, siteId: t.site_id, location: t.location ?? '', subject: t.subject, mode: t.work_mode ?? 'onsite', fee: t.fee ?? null,
-        category: t.category, priority: t.priority, status: t.status, assignee: me.role === 'technician' && TT[t.id]?.includes(me.id) ? me.id : t.assignee_id, techs: TT[t.id] ?? (t.assignee_id ? [t.assignee_id] : []), version: t.version, line: t.id in LN ? LN[t.id] : null,
+        category: t.category, priority: t.priority, status: t.status, assignee: me.role === 'technician' && TT[t.id]?.includes(me.id) ? me.id : t.assignee_id, techs: TT[t.id] ?? (t.assignee_id ? [t.assignee_id] : []), excl: EX[t.id] ?? [], version: t.version, line: t.id in LN ? LN[t.id] : null,
         plan: t.planned_on ? { date: t.planned_on.toLocaleDateString('sv-SE'), from: t.planned_from.slice(0, 5), to: t.planned_to.slice(0, 5) } : null, missionId: null, photos: P[`${t.id}:t`] ?? [],
         history, comments: (C[t.id] ?? []).map(c => ({ by: c.by_user, vis: c.vis, text: c.text, at: c.at, ...(c.author ? { author: c.author } : {}), photos: P[`${t.id}:c${c.id}`] ?? [] })),
         worklogs: (W[t.id] ?? []).map(w => ({ by: w.by_user, text: w.text, at: w.at, photos: w.photo_ids })),
@@ -154,8 +157,13 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       for (const r of (await pool.query(`select * from (select id, project_id, to_char(day, 'YYYY-MM-DD') as day, pct, done_text, issue, next_text, photos, by_user, at, to_jsonb(project_reports)->>'mailed_at' as mailed_at, coalesce(to_jsonb(project_reports)->'mailed_to', '[]'::jsonb) as mailed_to,
           row_number() over (partition by project_id order by day desc) as n from project_reports where project_id = any($1)) x where n <= 90 order by day desc`, [pjs.rows.map(p => p.id)])).rows)
         (RP[r.project_id] ??= []).push({ id: r.id, day: r.day, pct: r.pct, done: r.done_text, issue: r.issue, next: r.next_text, photos: r.photos, by: r.by_user, at: r.at, mailedAt: r.mailed_at, mailedTo: r.mailed_to });
+    // ใครมาทำงานโปรเจกต์วันไหน (migration 044) — ย้อนหลัง 400 วัน
+    const VS = {};
+    if (pjs.rows.length && await schemaHas('project_visits', 'day'))
+      for (const v of (await pool.query("select project_id, user_id, to_char(day, 'YYYY-MM-DD') as day, note, by_user, at from project_visits where project_id = any($1) and day > current_date - 400 order by day desc, at", [pjs.rows.map(p => p.id)])).rows)
+        (VS[v.project_id] ??= []).push({ user: v.user_id, day: v.day, note: v.note, by: v.by_user, at: v.at });
     const projects = pjs.rows.map(p => ({ id: p.id, name: p.name, category: p.category, customer: p.customer_id, siteId: p.site_id,
-      owner: p.owner_id, techs: p.tech_ids?.length ? p.tech_ids : p.owner_id ? [p.owner_id] : [], due: p.due, createdAt: p.created_at, location: p.location ?? '', dayFee: p.day_fee != null ? Number(p.day_fee) : null, tasks: p.tasks, reports: RP[p.id] ?? [] }));
+      owner: p.owner_id, techs: p.tech_ids?.length ? p.tech_ids : p.owner_id ? [p.owner_id] : [], due: p.due, createdAt: p.created_at, location: p.location ?? '', dayFee: p.day_fee != null ? Number(p.day_fee) : null, tasks: p.tasks, reports: RP[p.id] ?? [], visits: VS[p.id] ?? [] }));
     const notifs = notes.rows.map(n => ({ id: n.id, to: me.id, title: n.title, body: n.body, ticketId: n.ticket_id, go: n.go, read: n.read, at: n.at }));
     const joinRequests = joins.map(j => ({ id: j.id, customer: j.customer_id, siteId: j.site_id, name: j.name, email: j.email, phone: j.phone,
       photo: j.photo_id, at: j.at, status: 'pending' }));

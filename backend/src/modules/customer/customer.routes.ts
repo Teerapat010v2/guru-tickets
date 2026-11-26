@@ -38,12 +38,15 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
               : await c.query('update sites set name = $3, address = $4, contact = $5, phone = $6 where id = $1 and customer_id = $2', [sid, cid, s.name, s.address, s.contact || null, s.phone || null]);
             if (!r.rowCount) return 'not_found';
           } else {
+            const nid = `S${randomBytes(4).toString('hex')}`;
             if (hasMap) await c.query('insert into sites (id, customer_id, name, address, contact, phone, map_url) values ($1, $2, $3, $4, $5, $6, $7)',
-              [`S${randomBytes(4).toString('hex')}`, cid, s.name, s.address, s.contact || null, s.phone || null, s.mapUrl || null]);
+              [nid, cid, s.name, s.address, s.contact || null, s.phone || null, s.mapUrl || null]);
             else await c.query('insert into sites (id, customer_id, name, address, contact, phone) values ($1, $2, $3, $4, $5, $6)',
-              [`S${randomBytes(4).toString('hex')}`, cid, s.name, s.address, s.contact || null, s.phone || null]);
+              [nid, cid, s.name, s.address, s.contact || null, s.phone || null]);
+            await audit(c, me, 'เพิ่มสถานที่', s.name);
+            return { ok: true, id: nid };   // หน้าเว็บใช้รหัสนี้เลือกสาขาใหม่ต่อได้ทันที (เช่น ฟอร์มโปรเจกต์)
           }
-          await audit(c, me, `${sid ? 'แก้ไข' : 'เพิ่ม'}สถานที่`, s.name);
+          await audit(c, me, 'แก้ไขสถานที่', s.name);
           return 'ok';
         }
         const d = { name: txt(b.name), contract: ['ma', 'oncall', 'project'].includes(b.contract) ? b.contract : null,

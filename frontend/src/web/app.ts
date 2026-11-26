@@ -697,7 +697,7 @@ function workSection(u) {
     ${cur.arr.length ? list(cur.k === 'done' ? cur.arr.slice(0, 40) : cur.arr, { quick: true }) : empty('ไม่มีงานในหมวดนี้ตอนนี้')}${cur.k === 'done' && cur.arr.length > 40 ? `<p class="hint" style="text-align:center">แสดง 40 งานล่าสุด จากทั้งหมด ${cur.arr.length} งาน — ดูทั้งหมดที่แท็บ งาน</p>` : ''}`;
 }
 /* งานที่ช่างคนนี้ออกใบรายงานแล้ว (ใหม่สุดก่อน) */
-const historyRows = u => visibleTickets(u).filter(x => x.report && x.report.by === u.id).sort((x, y) => y.report.at - x.report.at);
+const historyRows = u => visibleTickets(u).filter(x => x.report && x.report.by === u.id && !isExcl(x, u.id)).sort((x, y) => y.report.at - x.report.at);
 const monthKey = d => d.getFullYear() * 12 + d.getMonth();
 /* งานที่ได้รับมอบหมาย: นัดใกล้สุดขึ้นก่อน (เลยกำหนดอยู่บนสุด) · งานที่ยังไม่นัดวันไว้ท้าย เรียงตามความสำคัญ */
 const planKey = x => x.plan?.date ? `${x.plan.date}T${x.plan.from || '00:00'}` : '';
@@ -1275,7 +1275,7 @@ function setNotifTab(k) { notifTab = k; openNotifs(); }
 function openNotif(id) {
   const n = notifs.find(x => x.id === id && x.to === currentUser?.id); if (!n) return;
   n.read = true; api('/notifications/read', { id }).catch(() => {}); closeModal();
-  if (n.go === 'linecases') { closeModal(); lineView = 'new'; goTab('line'); return; } if (n.go?.startsWith('pj:')) { closeModal(); openProject(n.go.slice(3)); return; } if (n.go?.startsWith('dm:')) { closeModal(); openDm(n.go.slice(3)); } else if (n.go) goTab(n.go); else renderAll();
+  if (n.go === 'linecases') { closeModal(); lineView = 'new'; goTab('line'); return; } if (n.go?.startsWith('pay:')) { closeModal(); openPayReport(n.go.slice(4)); return; } if (n.go?.startsWith('pj:')) { closeModal(); openProject(n.go.slice(3)); return; } if (n.go?.startsWith('dm:')) { closeModal(); openDm(n.go.slice(3)); } else if (n.go) goTab(n.go); else renderAll();
   if (n.ticketId) openTicket(n.ticketId);
 }
 // อ่านเฉพาะแท็บที่เปิดอยู่ (แชทหรืองาน) — ทีละรายการ เพราะ server อ่านได้ทีละ id หรือทั้งหมด
@@ -1399,8 +1399,11 @@ const techLoad = id => tickets.filter(t => techsOf(t).includes(id) && isOpen(t))
 const techStats = id => { const done = tickets.filter(t => t.report && (t.report.by === id || techsOf(t).includes(id))); return { open: techLoad(id), done: done.length, avg: avgRating(done) }; };
 /* ยอดเดือนของช่าง: งานที่ออกใบรายงานในเดือนนั้น · เบี้ยเลี้ยง = ค่า On-site ของบริษัท ต่อครั้งที่ไปหน้างาน (ช่างทุกคนในงานได้เต็มจำนวน) · ระยะทาง = กม. ในใบรายงาน (ทุกคนนับเท่ากัน) */
 const ymOf = d => new Date(d).toLocaleDateString('sv').slice(0, 7);
+/* งานที่นับให้ช่างคนนี้: อยู่ในทีมของงาน (หรือเป็นคนออกใบรายงาน) และแอดมินไม่ได้เอางานนี้ออกจากประวัติ/ยอดเงินของช่างคนนั้น */
+const isExcl = (t, id) => (t.excl || []).includes(id);
+const workOf = (t, id) => !isExcl(t, id) && (techsOf(t).includes(id) || (!techsOf(t).length && t.report?.by === id));
 function techMonth(id, ym) {
-  const jobs = tickets.filter(t => t.report && ymOf(t.report.at) === ym && (techsOf(t).includes(id) || (!techsOf(t).length && t.report.by === id)));
+  const jobs = tickets.filter(t => t.report && ymOf(t.report.at) === ym && workOf(t, id));
   const onsite = jobs.filter(t => t.mode !== 'remote');
   return { jobs, visits: onsite.length, fee: onsite.reduce((a, t) => a + (jobFee(t) || 0), 0), km: jobs.reduce((a, t) => a + (t.report.km || 0), 0) };
 }
@@ -1449,7 +1452,7 @@ const typeOK = (t: any) => (isMAJob(t) ? payTypes.ma : payTypes.sv);
 let otR: { key: string; items: any[]; busy: boolean } = { key: '', items: [], busy: false };
 async function ensureOtRange(force = false) {
   const u = currentUser; if (!u || !isStaff(u)) return;
-  const [f, e] = payBounds(), key = `${u.id}|${f}|${e}`;
+  const [f, e] = payBounds(), key = `${f}|${e}`;   // OT ของทุกคนที่เห็นได้ในช่วงนี้ (หัวหน้า/แอดมินเปิดดูช่างคนไหนก็ใช้ชุดเดียวกัน)
   if ((!force && otR.key === key) || otR.busy) return;
   otR.busy = true; const items: any[] = [];
   try {
@@ -1462,36 +1465,68 @@ async function ensureOtRange(force = false) {
   renderAll(); if (sheetStack.length) renderSheet();
 }
 const otIn = (uid: string, f: string, e: string) => { const l = otR.items.filter(o => o.user === uid && o.status === 'approved' && o.date >= f && o.date <= e); return { n: l.length, amt: l.reduce((a, o) => a + o.amount, 0), list: l }; };
-function techRange(id: string, f: string, e: string) {
-  const jobs = tickets.filter(t => t.report && typeOK(t) && dayOf(t.report.at) >= f && dayOf(t.report.at) <= e && (techsOf(t).includes(id) || (!techsOf(t).length && t.report.by === id)));
+const otReady = (f: string, e: string) => otR.key === `${f}|${e}`;
+const ALL_TYPES = { ma: true, pj: true, sv: true };
+function techRange(id: string, f: string, e: string, types = payTypes) {
+  const jobs = tickets.filter(t => t.report && (isMAJob(t) ? types.ma : types.sv) && dayOf(t.report.at) >= f && dayOf(t.report.at) <= e && workOf(t, id));
   const onsite = jobs.filter(t => t.mode !== 'remote');
-  return { jobs, visits: onsite.length, fee: onsite.reduce((a, t) => a + (jobFee(t) || 0), 0), km: jobs.reduce((a, t) => a + (t.report.km || 0), 0) };
+  return { jobs, visits: onsite.length, fee: jobs.reduce((a, t) => a + (jobFee(t) || 0), 0), km: jobs.reduce((a, t) => a + (t.report.km || 0), 0) };
 }
-/* งานโปรเจกต์ที่ช่างทำในช่วงวันที่: ขั้นตอนที่ติ๊กเสร็จโดยช่างคนนี้ + รายงานประจำวันที่ช่างเขียน (แยกตามโปรเจกต์) */
+/* งานโปรเจกต์ที่ช่างทำในช่วงวันที่: ขั้นตอนที่ติ๊กเสร็จโดยช่างคนนี้ + รายงานประจำวันที่ช่างเขียน + วันที่ลงชื่อมาทำงาน (แยกตามโปรเจกต์) · days = วันที่ไปทำงาน (นับวันละครั้ง) */
 function projWork(id: string, f: string, e: string) {
   return projects.filter(p => canSeeProject(currentUser, p)).map(p => {
     const steps = p.tasks.filter(x => x.done && x.doneAt && x.doneBy === id && dayOf(x.doneAt) >= f && dayOf(x.doneAt) <= e).map(x => ({ text: x.text, at: new Date(x.doneAt) })).sort((a, b) => +a.at - +b.at);
     const reps = (p.reports ?? []).filter(r => r.by === id && r.day >= f && r.day <= e).sort((a, b) => (a.day < b.day ? -1 : 1));
-    return { p, steps, reps };
-  }).filter(x => x.steps.length || x.reps.length).sort((a, b) => b.steps.length + b.reps.length - a.steps.length - a.reps.length);
+    const vis = (p.visits ?? []).filter(v => v.user === id && v.day >= f && v.day <= e);
+    const days = [...new Set<string>([...steps.map(s => dayOf(s.at)), ...reps.map(r => r.day), ...vis.map(v => v.day)])].sort();
+    return { p, steps, reps, vis, days };
+  }).filter(x => x.days.length).sort((a, b) => b.days.length - a.days.length || b.steps.length - a.steps.length);
 }
-/* ค่าเดินทางโปรเจกต์: วันละ dayFee × จำนวนวันที่ช่างไปทำงานโปรเจกต์นั้นในช่วง (วันที่ติ๊กขั้นตอนเสร็จ หรือเขียนรายงานประจำวัน นับวันละครั้ง) */
+/* ค่าเดินทางโปรเจกต์: วันละ dayFee × จำนวนวันที่ช่างไปทำงานโปรเจกต์นั้นในช่วง */
 function projFee(id: string, f: string, e: string) {
-  const rows = projWork(id, f, e).filter(x => x.p.dayFee > 0).map(x => { const days = new Set<string>([...x.steps.map(s => dayOf(s.at)), ...x.reps.map(r => r.day)]); return { p: x.p, days: days.size, fee: days.size * x.p.dayFee }; });
+  const rows = projWork(id, f, e).filter(x => x.p.dayFee > 0).map(x => ({ p: x.p, days: x.days.length, fee: x.days.length * x.p.dayFee }));
   return { rows, total: rows.reduce((a, r) => a + r.fee, 0) };
 }
+/* ยอดเงินของช่างในช่วงวันที่ แยก MA / โปรเจกต์ / งานบริการ / OT — หน้า "ฉัน" หน้าข้อมูลช่างของแอดมิน สรุปเบี้ยเลี้ยง และรายงาน PDF ใช้ตัวเดียวกัน ยอดจึงตรงกันทุกที่
+   ot: null = ยังโหลด OT ของช่วงนี้ไม่เสร็จ · otOverride = ใช้ OT ที่โหลดไว้แล้ว (เช่น ของทั้งเดือนในหน้าสรุปเบี้ยเลี้ยง) */
+function techPay(id: string, f: string, e: string, types = payTypes, otOverride: { n: number; amt: number; list?: any[] } | null = null) {
+  const m = techRange(id, f, e, types), ma = m.jobs.filter(isMAJob), sv = m.jobs.filter(t => !isMAJob(t));
+  const sum = (l: any[]) => l.reduce((a, t) => a + (jobFee(t) || 0), 0);
+  const pw = types.pj ? projWork(id, f, e) : [], pj = types.pj ? projFee(id, f, e) : { rows: [], total: 0 };
+  const ot = otOverride ? { list: [], ...otOverride } : otReady(f, e) ? otIn(id, f, e) : null;
+  return { ...m, ma: { jobs: ma, fee: sum(ma) }, sv: { jobs: sv, fee: sum(sv) }, pw, pj, pjDays: pw.reduce((a, x) => a + x.days.length, 0), ot, total: sum(ma) + sum(sv) + pj.total + (ot ? ot.amt : 0) };
+}
 const rngLabel = (f: string, e: string) => f === e ? fmtD(new Date(f + 'T00:00')) : `${fmtD(new Date(f + 'T00:00'))} – ${fmtD(new Date(e + 'T00:00'))}`;
+/* แอดมิน: เอางานที่เสร็จแล้วออกจากประวัติ/ยอดเงินของช่างคนนี้ (งานยังอยู่ ช่างคนอื่นในงานไม่กระทบ) · on=false คืนกลับ */
+function exclJob(tid: string, uid: string, on = true) {
+  const t = tickets.find(x => x.id === tid); if (!t || currentUser.role !== 'admin') return;
+  const go = async () => { if (!await call('/work-excl', { ticketId: tid, user: uid, on }, on ? 'cfErr' : '')) return; closeModal(); t.excl = on ? [...new Set([...(t.excl || []), uid])] : (t.excl || []).filter(x => x !== uid); toast(on ? `เอางานออกจากยอดของ ${nameOf(uid)} แล้ว` : 'คืนงานกลับแล้ว'); renderAll(); if (sheetStack.length) renderSheet(); };
+  if (!on) return go();
+  confirmDo(`เอางานนี้ออกจากประวัติ/ยอดเงินของ ${nameOf(uid)}?`, `${t.id} · ${t.subject} — งานยังอยู่ในระบบ ช่างคนอื่นในงานไม่กระทบ (คืนกลับได้ที่แท็บ "เสร็จแล้ว" ของช่าง)`, go, undefined, 'เอาออก');
+}
+const payJobRow = (t, id) => { const fee = jobFee(t) || 0, adm = currentUser.role === 'admin';
+  const b = `<button class="paylist" onclick="openTicket('${t.id}')"><span><b>${esc(t.subject)}</b><small>${new Date(t.report.at).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })} · ${esc(custName(t.customer))}</small></span><span class="paynum">${fee ? num(fee) + ' ฿' : '–'}</span></button>`;
+  return adm ? `<div class="pl-x">${b}<button type="button" class="pj-ib" onclick="exclJob('${t.id}','${id}')" title="เอาออกจากยอดของช่างคนนี้" aria-label="เอางาน ${t.id} ออกจากยอดของช่างคนนี้">${ic('x', 15, 2)}</button></div>` : b; };
+/* รายการงานในการ์ดยอดเงิน: แยกหัวข้อ MA / โปรเจกต์ / งานบริการ / OT พร้อมยอดของแต่ละหัวข้อ */
+function payGroups(id: string, m: ReturnType<typeof techPay>) {
+  const g = (title: string, sub: string, amt: number, body: string) => body ? `<section class="pl-g"><header><b>${title}</b><span>${sub} · ฿${num(amt)}</span></header>${body}</section>` : '';
+  const desc = (l: any[]) => l.slice().sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)).slice(0, 60);
+  return [payTypes.ma ? g('งาน MA', `${m.ma.jobs.length} งาน`, m.ma.fee, desc(m.ma.jobs).map(t => payJobRow(t, id)).join('')) : '',
+    payTypes.pj ? g('โปรเจกต์', `${m.pjDays} วัน`, m.pj.total, m.pw.map(x => `<button class="paylist" onclick="openProject('${x.p.id}')"><span><b>${esc(x.p.name)}</b><small>${x.days.length} วัน${x.p.dayFee > 0 ? ` × ${num(x.p.dayFee)} บาท` : ' · ไม่มีค่าเดินทาง'}</small></span><span class="paynum">${x.p.dayFee > 0 ? num(x.days.length * x.p.dayFee) + ' ฿' : '–'}</span></button>`).join('')) : '',
+    payTypes.sv ? g('งานบริการ', `${m.sv.jobs.length} งาน`, m.sv.fee, desc(m.sv.jobs).map(t => payJobRow(t, id)).join('')) : '',
+    m.ot?.n ? g('OT', `${m.ot.n} ครั้ง`, m.ot.amt, (m.ot.list || []).map(o => `<div class="paylist"><span><b>${otDay(o.date)}${o.subject ? ' · ' + esc(o.subject) : ''}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><span class="paynum">${num(o.amount)} ฿</span></div>`).join('')) : ''].join('');
+}
 function payRangeCard(id: string) {
-  ensureOtRange(); const [f, e] = payBounds(), m = techRange(id, f, e), pf = payTypes.pj ? projFee(id, f, e) : { rows: [], total: 0 }, ot = otR.key === `${id}|${f}|${e}` ? otIn(id, f, e) : { n: 0, amt: 0, list: [] }, tdy = todayS();
+  ensureOtRange(); ensurePayReps(); const [f, e] = payBounds(), m = techPay(id, f, e), tdy = todayS();
   const ym = payCal || f.slice(0, 7), [y, mo] = ym.split('-').map(Number), first = new Date(y, mo - 1, 1).getDay(), days = new Date(y, mo, 0).getDate();
-  // วันที่มีงาน (จุดใต้เลข): งานที่ออกใบรายงาน + งานโปรเจกต์ที่ช่างทำ
-  const busy = new Set<string>(); tickets.filter(t => t.report && (techsOf(t).includes(id) || t.report.by === id)).forEach(t => busy.add(dayOf(t.report.at)));
-  projects.filter(p => canSeeProject(currentUser, p)).forEach(p => { p.tasks.filter(x => x.done && x.doneBy === id && x.doneAt).forEach(x => busy.add(dayOf(x.doneAt))); (p.reports ?? []).filter(r => r.by === id).forEach(r => busy.add(r.day)); });
+  // วันที่มีงาน (จุดใต้เลข): งานที่ออกใบรายงาน + งานโปรเจกต์ที่ช่างทำ/มาทำงาน
+  const busy = new Set<string>(); tickets.filter(t => t.report && workOf(t, id)).forEach(t => busy.add(dayOf(t.report.at)));
+  projects.filter(p => canSeeProject(currentUser, p)).forEach(p => { p.tasks.filter(x => x.done && x.doneBy === id && x.doneAt).forEach(x => busy.add(dayOf(x.doneAt))); (p.reports ?? []).filter(r => r.by === id).forEach(r => busy.add(r.day)); (p.visits ?? []).filter(v => v.user === id).forEach(v => busy.add(v.day)); });
   const cells = [...Array(first).fill('<i></i>'), ...Array.from({ length: days }, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`, inR = d >= f && d <= e, edge = d === f || d === e;
     return `<button type="button" class="rc-d${inR ? ' in' : ''}${edge ? ' edge' : ''}${d === tdy ? ' today' : ''}${busy.has(d) ? ' hasw' : ''}" ${d > tdy ? 'disabled' : ''} onclick="payDay('${d}')" aria-label="${i + 1}">${i + 1}</button>`; })];
-  const jobs = m.jobs.slice().sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)).slice(0, 40).map(t => { const fee = jobFee(t) || 0;
-    return `<button class="paylist" onclick="openTicket('${t.id}')"><span><b>${esc(t.subject)}</b><small>${new Date(t.report.at).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })} · ${isMAJob(t) ? 'MA' : 'งานบริการ'} · ${esc(custName(t.customer))}</small></span><span class="paynum">${fee ? num(fee) + ' ฿' : '–'}</span></button>`; }).join('');
   const tb = (k: 'ma' | 'pj' | 'sv', l: string) => `<button type="button" class="pt-chk${payTypes[k] ? ' on' : ''}" role="checkbox" aria-checked="${payTypes[k]}" onclick="payType('${k}')"><i>${payTypes[k] ? ic('check', 13, 3) : ''}</i>${l}</button>`;
+  const cell = (on: boolean, v: number, l: string) => `<div${on ? '' : ' class="off"'}><b>${num(v)}</b><span>${l}</span></div>`;
+  const list = payGroups(id, m);
   return `<div class="card paycard prc">
     <div class="rc-top"><div class="rc-sum"><small>${payPick === 'end' ? 'แตะวันสิ้นสุดในปฏิทิน' : 'ช่วงที่เลือก'}</small><b>${esc(rngLabel(f, e))}</b></div>
       <button type="button" class="btn sm rc-tg" aria-expanded="${payCalOpen}" onclick="togglePayCal()">${ic('calendar', 15, 2)}${payCalOpen ? 'ย่อปฏิทิน' : 'เลือกวัน'}${ic('chev', 14, 2)}</button></div>
@@ -1499,62 +1534,146 @@ function payRangeCard(id: string) {
       <div class="rc-g">${(lang === 'en' ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']).map(w => `<span>${w}</span>`).join('')}${cells.join('')}</div>
       <div class="rc-f"><small>แตะวันเริ่มต้น แล้วแตะวันสิ้นสุด · จุด = วันที่มีงาน</small><button class="btn link sm" onclick="payWholeMonth()">ทั้งเดือน</button></div></div>
     <div class="pt-row"><small>นับงานประเภท</small>${tb('ma', 'MA')}${tb('pj', 'โปรเจกต์')}${tb('sv', 'งานบริการ')}</div>
-    <div class="paysum"><div><b>${m.jobs.length}</b><span>งาน</span></div><div><b>${num(m.fee + pf.total)}</b><span>เบี้ยเลี้ยง${pf.total ? ` (โปรเจกต์ ${num(pf.total)})` : ''}</span></div><div><b>${num(ot.amt)}</b><span>OT${ot.n ? ` (${ot.n})` : ''}</span></div><div class="pr-tot"><b>${num(m.fee + pf.total + ot.amt)}</b><span>รวม (บาท)</span></div></div>
-    ${jobs ? `<div class="paylist-box">${jobs}</div>` : '<p class="hint" style="margin:8px 0 0;text-align:center">ไม่มีงานที่ออกใบรายงานในช่วงนี้</p>'}
-    <div class="row sq" style="margin-top:12px"><button class="btn primary" style="flex:1" onclick="openRangeReport('${id}')">${ic('doc', 16, 2)}ดูรายงานช่วงนี้</button><button class="btn" style="flex:1" onclick="downloadRangePdf('${id}')">${ic('download', 16, 2)}ดาวน์โหลด PDF</button></div></div>`;
+    <div class="paysum pay4">${cell(payTypes.ma, m.ma.fee, `MA · ${m.ma.jobs.length} งาน`)}${cell(payTypes.pj, m.pj.total, `โปรเจกต์ · ${m.pjDays} วัน`)}${cell(payTypes.sv, m.sv.fee, `บริการ · ${m.sv.jobs.length} งาน`)}${cell(true, m.ot ? m.ot.amt : 0, `OT${m.ot?.n ? ` · ${m.ot.n}` : ''}`)}</div>
+    <div class="pay-tot"><span>รวมทั้งหมด</span><b>${m.ot ? '' : '… '}฿${num(m.total)}</b></div>
+    ${list ? `<div class="paylist-box">${list}</div>` : '<p class="hint" style="margin:8px 0 0;text-align:center">ไม่มีงานในช่วงนี้</p>'}
+    <div class="row sq" style="margin-top:12px"><button class="btn" style="flex:1" onclick="openRangeReport('${id}')">${ic('doc', 16, 2)}ดูรายงาน</button><button class="btn" style="flex:1" onclick="downloadRangePdf('${id}')">${ic('download', 16, 2)}PDF</button></div>
+    ${paySignBlock(id, f, e, m.total)}</div>`;
 }
 /* ประวัติการทำงานโปรเจกต์ (แยกจากงานแจ้งเหตุ/MA) ตามช่วงวันที่เดียวกัน */
 function projHistoryCard(id: string) {
-  const [f, e] = payBounds(), w = payTypes.pj ? projWork(id, f, e) : [], nS = w.reduce((a, x) => a + x.steps.length, 0), nR = w.reduce((a, x) => a + x.reps.length, 0);
+  const [f, e] = payBounds(), w = payTypes.pj ? projWork(id, f, e) : [], nS = w.reduce((a, x) => a + x.steps.length, 0), nD = w.reduce((a, x) => a + x.days.length, 0);
   const hm = (d: Date) => d.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) + ' ' + hm2(d);
   return `<h4 class="sec-h">ประวัติการทำงานโปรเจกต์</h4><div class="card paycard prc">
-    <div class="paysum" style="grid-template-columns:repeat(3,1fr)"><div><b>${w.length}</b><span>โปรเจกต์</span></div><div><b>${nS}</b><span>ขั้นตอนที่ทำเสร็จ</span></div><div><b>${nR}</b><span>รายงานประจำวัน</span></div></div>
-    ${w.length ? w.map(x => `<section class="ph-p"><button class="ph-h" onclick="openProject('${x.p.id}')"><b>${esc(x.p.name)}</b><small>${x.p.customer ? esc(custName(x.p.customer)) + ' · ' : ''}ความคืบหน้า ${pct(x.p)}%${x.p.dayFee > 0 ? ` · ${(() => { const d = new Set<string>([...x.steps.map(s => dayOf(s.at)), ...x.reps.map(r => r.day)]).size; return `${d} วัน × ${num(x.p.dayFee)} = ${num(d * x.p.dayFee)} ฿`; })()}` : ''}</small>${ic('right', 15, 2)}</button>
-      <ul class="ph-l">${x.steps.map(s => `<li><span class="ph-d">${hm(s.at)}</span><span>${ic('check', 13, 2.6)}${esc(s.text)}</span></li>`).join('')}${x.reps.map(r => `<li><span class="ph-d">${fmtD(new Date(r.day + 'T00:00')).replace(/ \d{4}$/, '')}</span><span>${ic('doc', 13, 2)}รายงานประจำวัน · ${esc(drLines(r.done).slice(0, 2).join('; '))}</span></li>`).join('')}</ul></section>`).join('')
-      : `<p class="hint" style="margin:8px 0 0;text-align:center">${payTypes.pj ? `ไม่มีงานโปรเจกต์ที่คุณทำในช่วง ${esc(rngLabel(f, e))}` : 'ปิดการนับโปรเจกต์อยู่ (ติ๊ก "โปรเจกต์" ด้านบนเพื่อรวม)'}</p>`}
-    <p class="hint" style="margin:8px 0 0">นับจากขั้นตอนที่คุณติ๊กเสร็จ และรายงานประจำวันที่คุณเขียน · รวมอยู่ในรายงานที่พิมพ์ของช่วงเดียวกัน</p></div>`;
+    <div class="paysum" style="grid-template-columns:repeat(3,1fr)"><div><b>${w.length}</b><span>โปรเจกต์</span></div><div><b>${nD}</b><span>วันที่ไปทำงาน</span></div><div><b>${nS}</b><span>ขั้นตอนที่ทำเสร็จ</span></div></div>
+    ${w.length ? w.map(x => `<section class="ph-p"><button class="ph-h" onclick="openProject('${x.p.id}')"><b>${esc(x.p.name)}</b><small>${x.p.customer ? esc(custName(x.p.customer)) + ' · ' : ''}ความคืบหน้า ${pct(x.p)}% · ${x.days.length} วัน${x.p.dayFee > 0 ? ` × ${num(x.p.dayFee)} = ${num(x.days.length * x.p.dayFee)} ฿` : ''}</small>${ic('right', 15, 2)}</button>
+      <ul class="ph-l">${x.steps.map(s => `<li><span class="ph-d">${hm(s.at)}</span><span>${ic('check', 13, 2)}${esc(s.text)}</span></li>`).join('')}${x.reps.map(r => `<li><span class="ph-d">${pjDayShort(r.day)}</span><span>${ic('doc', 13, 2)}รายงานประจำวัน · ${esc(drLines(r.done).slice(0, 2).join('; '))}</span></li>`).join('')}${x.vis.filter(v => !x.steps.some(s => dayOf(s.at) === v.day) && !x.reps.some(r => r.day === v.day)).map(v => `<li><span class="ph-d">${pjDayShort(v.day)}</span><span>${ic('pin', 13, 2)}มาทำงาน${v.note ? ' · ' + esc(v.note) : ''}</span></li>`).join('')}</ul></section>`).join('')
+      : `<p class="hint" style="margin:8px 0 0;text-align:center">${payTypes.pj ? `ไม่มีงานโปรเจกต์ในช่วง ${esc(rngLabel(f, e))}` : 'ปิดการนับโปรเจกต์อยู่ (ติ๊ก "โปรเจกต์" ด้านบนเพื่อรวม)'}</p>`}
+    <p class="hint" style="margin:8px 0 0">นับจากขั้นตอนที่ติ๊กเสร็จ รายงานประจำวัน และการลงชื่อมาทำงานในโปรเจกต์ · รวมอยู่ในรายงานที่พิมพ์ของช่วงเดียวกัน</p></div>`;
 }
 const monthLabel = ym => { const [y, mo] = ym.split('-'); return new Date(+y, +mo - 1, 1).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }); };
-function workReportHtml(id: string, f: string, e: string, title: string, en: string, periodHtml: string) {
-  const m = techRange(id, f, e), u = users[id], ot = otR.key === `${id}|${f}|${e}` ? otIn(id, f, e) : null, pw = payTypes.pj ? projWork(id, f, e) : [];
-  const jobs = m.jobs.slice().sort((a, b) => +new Date(a.report.at) - +new Date(b.report.at));
-  const feeOf = t => jobFee(t) || 0;
-  const sumH = jobs.reduce((a, t) => a + (+t.report.hours || 0), 0), nMA = jobs.filter(isMAJob).length, nRemote = jobs.length - m.visits;
-  const byCo: Record<string, any> = {};
-  jobs.forEach(t => { const g = byCo[t.customer] ||= { name: custName(t.customer), n: 0, h: 0, fee: 0 }; g.n++; g.h += +t.report.hours || 0; g.fee += feeOf(t); });
-  const rows = Object.values(byCo).sort((a: any, b: any) => b.n - a.n);
+const thRange = (f: string, e: string) => { const d = (s: string) => new Date(s + 'T12:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }); return f === e ? d(f) : `${d(f)} ถึง ${d(e)}`; };
+function workReportHtml(id: string, f: string, e: string, title: string, en: string, _periodHtml = '') {
+  const m = techPay(id, f, e), ot = m.ot, pw = m.pw, sumH = m.jobs.reduce((a, t) => a + (+t.report.hours || 0), 0), nRemote = m.jobs.length - m.visits;
   const d2 = d => new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
-  const pf = payTypes.pj ? projFee(id, f, e) : { rows: [], total: 0 }, total = m.fee + pf.total + (ot ? ot.amt : 0), nSteps = pw.reduce((a, x) => a + x.steps.length, 0), nReps = pw.reduce((a, x) => a + x.reps.length, 0);
-  return `${paperHead(title, en, periodHtml)}
-    <table class="p-grid"><tr><th>ชื่อพนักงาน</th><td>${esc(nameOf(id))}</td></tr><tr><th>ประเภทงานที่นับ</th><td>${[payTypes.ma && 'งาน MA', payTypes.pj && 'งานโปรเจกต์', payTypes.sv && 'งานงานบริการ (แจ้งเหตุ/ทิกเก็ต)'].filter(Boolean).join(' · ')}</td></tr></table>
-    <h2>1. สรุปผลการปฏิบัติงาน</h2>
-    <div class="mr-kpi"><div><span>จำนวนงาน</span><b>${jobs.length} งาน</b></div><div><span>หน้างาน / รีโมท</span><b>${m.visits} / ${nRemote}</b></div><div><span>ชั่วโมงรวม</span><b>${num(sumH)} ชม.</b></div>
-      <div><span>เบี้ยเลี้ยง (งาน)</span><b>${num(m.fee)} บาท</b></div><div><span>ค่าเดินทางโปรเจกต์</span><b>${num(pf.total)} บาท</b></div><div><span>OT ที่อนุมัติ</span><b>${ot ? `${num(ot.amt)} บาท (${ot.n})` : '-'}</b></div><div class="tot"><span>รวมเป็นเงิน</span><b>${num(total)} บาท</b></div>
-      <div><span>โปรเจกต์ที่ร่วมทำ</span><b>${pw.length} โปรเจกต์</b></div><div><span>ขั้นตอนโปรเจกต์ที่เสร็จ</span><b>${nSteps}</b></div><div><span>รายงานประจำวันโปรเจกต์</span><b>${nReps}</b></div></div>
-    <h2>2. สรุปแยกตามบริษัทลูกค้า</h2>
-    <table class="p-table mr-co"><colgroup><col><col style="width:12%"><col style="width:16%"><col style="width:22%"></colgroup><thead><tr><th>บริษัท</th><th class="c">งาน</th><th class="c">ชั่วโมง</th><th class="c">เบี้ยเลี้ยง (บาท)</th></tr></thead><tbody>
-      ${rows.length ? rows.map((g: any) => `<tr><td>${esc(g.name)}</td><td class="c">${g.n}</td><td class="c">${num(g.h)}</td><td class="c">${num(g.fee)}</td></tr>`).join('') : '<tr><td colspan="4" class="c">ไม่มีงานในช่วงนี้</td></tr>'}</tbody></table>
-    <h2>3. รายการงานที่ปฏิบัติ (แจ้งเหตุ / MA / ทิกเก็ต)</h2>
-    <table class="p-table mr-jobs"><colgroup><col style="width:14%"><col style="width:28%"><col><col style="width:8%"><col style="width:13%"></colgroup><thead><tr><th>วันที่</th><th>บริษัท</th><th>สิ่งที่ปฏิบัติ</th><th class="c">ชม.</th><th class="c">เบี้ยเลี้ยง</th></tr></thead><tbody>
-      ${jobs.map(t => `<tr><td class="nw">${esc(d2(t.report.at))}</td><td>${esc(custName(t.customer))}</td>
-        <td>${esc(t.report.summary || '-')}</td><td class="c">${num(+t.report.hours || 0)}</td><td class="c">${feeOf(t) ? num(feeOf(t)) : '-'}</td></tr>`).join('') || '<tr><td colspan="5" class="c">ไม่มีงานในช่วงนี้</td></tr>'}</tbody></table>
-    <h2>4. ประวัติการทำงานโปรเจกต์${pf.rows.length ? ` <small style="font-weight:400">· ค่าเดินทาง: ${pf.rows.map(r => `${esc(r.p.name)} ${r.days} วัน × ${num(r.p.dayFee)} = ${num(r.fee)} บาท`).join(' · ')}</small>` : ''}</h2>
-    <table class="p-table mr-jobs"><colgroup><col style="width:16%"><col style="width:26%"><col></colgroup><thead><tr><th>วันที่</th><th>โปรเจกต์</th><th>สิ่งที่ปฏิบัติ</th></tr></thead><tbody>
-      ${pw.flatMap(x => [...x.steps.map(s => ({ at: +s.at, d: d2(s.at), p: x.p.name, t: 'ขั้นตอนเสร็จ: ' + s.text })), ...x.reps.map(r => ({ at: +new Date(r.day + 'T12:00'), d: d2(r.day + 'T12:00'), p: x.p.name, t: 'รายงานประจำวัน: ' + drLines(r.done).join('; ') }))]).sort((a, b) => a.at - b.at)
-        .map(r => `<tr><td class="nw">${esc(r.d)}</td><td>${esc(r.p)}</td><td>${esc(r.t)}</td></tr>`).join('') || '<tr><td colspan="3" class="c">ไม่มีงานโปรเจกต์ในช่วงนี้</td></tr>'}</tbody></table>
-    <p class="p-note">หมายเหตุ: เบี้ยเลี้ยงนับเฉพาะงานที่ไปหน้างานและออกใบรายงานแล้ว (งาน MA ตามอัตรา On-site ของบริษัท · งานแจ้งเหตุตามยอดที่หัวหน้าทีมระบุ) · ประวัติโปรเจกต์นับจากขั้นตอนที่พนักงานติ๊กเสร็จและรายงานประจำวันที่พนักงานเขียน${nMA ? ` · ในช่วงนี้มีงาน MA ${nMA} งาน` : ''}</p>
-    <div class="p-signs"><div class="p-sign"><div class="p-sigbox"></div><b>${esc(nameOf(id))}</b><small>ผู้จัดทำรายงาน (เจ้าหน้าที่เทคนิค)</small></div>
-      <div class="p-sign"><div class="p-sigbox"></div><b>&nbsp;</b><small>ผู้อนุมัติ (หัวหน้าทีม / ผู้ดูแลระบบ)</small></div></div>
+  const feeOf = t => jobFee(t) || 0;
+  const jobTable = (l: any[], empty: string) => `<table class="p-table mr-jobs"><colgroup><col style="width:13%"><col style="width:26%"><col><col style="width:8%"><col style="width:13%"></colgroup><thead><tr><th>วันที่</th><th>บริษัท</th><th>สิ่งที่ปฏิบัติ</th><th class="c">ชม.</th><th class="c">บาท</th></tr></thead><tbody>
+      ${l.slice().sort((a, b) => +new Date(a.report.at) - +new Date(b.report.at)).map(t => `<tr><td class="nw">${esc(d2(t.report.at))}</td><td>${esc(custName(t.customer))}</td><td>${esc(t.subject)}${t.report.summary ? ` — ${esc(t.report.summary)}` : ''}</td><td class="c">${num(+t.report.hours || 0)}</td><td class="c">${feeOf(t) ? num(feeOf(t)) : '-'}</td></tr>`).join('') || `<tr><td colspan="5" class="c">${empty}</td></tr>`}
+      ${l.length ? `<tr class="sub"><td colspan="4" class="r">รวม</td><td class="c"><b>${num(l.reduce((a, t) => a + feeOf(t), 0))}</b></td></tr>` : ''}</tbody></table>`;
+  const r = payRepFor(id, f, e), sg = r ? paySigs[r.id] : null;
+  const sigBox = (src: string | undefined) => `<div class="p-sigbox">${src ? `<img src="${src}" alt="ลายเซ็น">` : ''}</div>`;
+  let n = 0; const h = (s: string) => `<h2>${++n}. ${s}</h2>`;
+  return `${paperHead(title, en, `<div class="p-no p-period"><b>ช่วงวันที่</b> <mark>${esc(thRange(f, e))}</mark></div>`)}
+    <table class="p-grid"><tr><th>ชื่อพนักงาน</th><td>${esc(nameOf(id))}</td></tr><tr><th>ประเภทงานที่นับ</th><td>${[payTypes.ma && 'งาน MA', payTypes.pj && 'งานโปรเจกต์', payTypes.sv && 'งานบริการ (แจ้งเหตุ/ทิกเก็ต)'].filter(Boolean).join(' · ')}</td></tr></table>
+    ${h('สรุปยอดเงินแยกประเภทงาน')}
+    <table class="p-table mr-sum"><colgroup><col><col style="width:26%"><col style="width:24%"></colgroup><thead><tr><th>ประเภท</th><th class="c">จำนวน</th><th class="c">ยอดเงิน (บาท)</th></tr></thead><tbody>
+      ${payTypes.ma ? `<tr><td>งาน MA</td><td class="c">${m.ma.jobs.length} งาน</td><td class="c">${num(m.ma.fee)}</td></tr>` : ''}
+      ${payTypes.pj ? `<tr><td>งานโปรเจกต์ (ค่าเดินทาง)</td><td class="c">${m.pjDays} วัน</td><td class="c">${num(m.pj.total)}</td></tr>` : ''}
+      ${payTypes.sv ? `<tr><td>งานบริการ (แจ้งเหตุ / ทิกเก็ต)</td><td class="c">${m.sv.jobs.length} งาน</td><td class="c">${num(m.sv.fee)}</td></tr>` : ''}
+      <tr><td>OT ที่อนุมัติ</td><td class="c">${ot ? `${ot.n} ครั้ง` : '-'}</td><td class="c">${ot ? num(ot.amt) : '-'}</td></tr>
+      <tr class="tot"><td>รวมเป็นเงินทั้งสิ้น</td><td class="c"></td><td class="c"><mark>${num(m.total)}</mark></td></tr></tbody></table>
+    <p class="p-note" style="margin-top:4px">งานทั้งหมด ${m.jobs.length} งาน (หน้างาน ${m.visits} · รีโมท ${nRemote}) · ชั่วโมงรวม ${num(sumH)} ชม.${pw.length ? ` · โปรเจกต์ที่ร่วมทำ ${pw.length} โปรเจกต์` : ''}</p>
+    ${payTypes.ma ? h('งาน MA') + jobTable(m.ma.jobs, 'ไม่มีงาน MA ในช่วงนี้') : ''}
+    ${payTypes.pj ? `${h('งานโปรเจกต์')}<table class="p-table mr-jobs"><colgroup><col style="width:30%"><col><col style="width:13%"></colgroup><thead><tr><th>โปรเจกต์</th><th>วันที่ไปทำงาน / สิ่งที่ปฏิบัติ</th><th class="c">บาท</th></tr></thead><tbody>
+      ${pw.map(x => `<tr><td>${esc(x.p.name)}${x.p.customer ? `<br><small>${esc(custName(x.p.customer))}</small>` : ''}</td><td>${x.days.map(d => esc(d2(d + 'T12:00'))).join(', ')}${x.steps.length ? `<br><small>ขั้นตอนที่เสร็จ: ${x.steps.map(s => esc(s.text)).join(' · ')}</small>` : ''}</td><td class="c">${x.p.dayFee > 0 ? `${x.days.length} × ${num(x.p.dayFee)}<br><b>${num(x.days.length * x.p.dayFee)}</b>` : '-'}</td></tr>`).join('') || '<tr><td colspan="3" class="c">ไม่มีงานโปรเจกต์ในช่วงนี้</td></tr>'}
+      ${pw.length ? `<tr class="sub"><td colspan="2" class="r">รวม</td><td class="c"><b>${num(m.pj.total)}</b></td></tr>` : ''}</tbody></table>` : ''}
+    ${payTypes.sv ? h('งานบริการ (แจ้งเหตุ / ทิกเก็ต)') + jobTable(m.sv.jobs, 'ไม่มีงานบริการในช่วงนี้') : ''}
+    ${ot?.n ? `${h('OT ที่อนุมัติ')}<table class="p-table mr-jobs"><colgroup><col style="width:16%"><col><col style="width:13%"></colgroup><thead><tr><th>วันที่</th><th>งาน / เหตุผล</th><th class="c">บาท</th></tr></thead><tbody>
+      ${(ot.list || []).map(o => `<tr><td class="nw">${esc(d2(o.date + 'T12:00'))}</td><td>${esc([o.subject, o.note].filter(Boolean).join(' · ') || '-')}</td><td class="c">${num(o.amount)}</td></tr>`).join('')}</tbody></table>` : ''}
+    <p class="p-note">หมายเหตุ: นับเฉพาะงานที่ออกใบรายงานแล้ว (งาน MA ตามอัตรา On-site ของบริษัท เฉพาะที่ไปหน้างาน · งานบริการตามยอดที่หัวหน้าทีมระบุ) · โปรเจกต์คิดวันละครั้งตามวันที่ไปทำงาน (ลงชื่อมาทำงาน ติ๊กขั้นตอน หรือเขียนรายงานประจำวัน)</p>
+    <div class="p-signs"><div class="p-sign">${sigBox(sg?.techSig)}<b>${esc(nameOf(id))}</b><small>ผู้จัดทำรายงาน (เจ้าหน้าที่เทคนิค)${r ? ` · ${esc(fmtD(new Date(r.techAt)))}` : ''}</small></div>
+      <div class="p-sign">${sigBox(sg?.leadSig)}<b>${r?.leadId ? esc(nameOf(r.leadId)) : '&nbsp;'}</b><small>ผู้อนุมัติ (หัวหน้าทีม / ผู้ดูแลระบบ)${r?.leadAt ? ` · ${esc(fmtD(new Date(r.leadAt)))}` : ''}</small></div></div>
     <footer class="p-foot">ออกเอกสารโดย ${esc(issuedBy())} · เอกสารนี้สร้างโดยระบบ Guru IT Service Desk · ${esc(fmtS(new Date()))}</footer>`;
+}
+/* ---------- รายงานยอดเงินที่เซ็นแล้ว: ช่างเซ็น → หัวหน้าทีมเซ็นอนุมัติในแอป → ลายเซ็นอยู่ใน PDF · ส่งอีเมลถึง Support พร้อม PDF ---------- */
+let payReps: any[] = [], payRepsAt = 0, payRepsOk = true, payRepsBusy = false;
+const paySigs: Record<string, { techSig: string; leadSig: string | null }> = {};
+async function ensurePayReps(force = false) {
+  const u = currentUser; if (!u || !isStaff(u) || payRepsBusy || (!force && Date.now() - payRepsAt < 60000)) return;
+  payRepsBusy = true;
+  try { payReps = (await api('/pay-reports')).items; payRepsOk = true; } catch { payRepsOk = false; }
+  finally { payRepsBusy = false; payRepsAt = Date.now(); }
+  renderAll(); if (sheetStack.length) renderSheet();
+}
+const payRepFor = (id: string, f: string, e: string) => payReps.find(r => r.user === id && r.from === f && r.to === e) || null;
+async function loadPaySigs(r) { if (!r) return; try { const d = await api(`/pay-reports/${r.id}`); paySigs[r.id] = { techSig: d.techSig, leadSig: d.leadSig }; } catch { /* ไม่มีลายเซ็นก็ออกรายงานได้ */ } }
+const canLeadSign = (id: string) => { const me = currentUser; return isManager(me) && me.id !== id && (me.role === 'admin' || (!!me.team && users[id]?.team === me.team)); };
+function paySignBlock(id: string, f: string, e: string, total: number) {
+  if (!payRepsOk) return '';
+  const r = payRepFor(id, f, e), me = currentUser, mine = me.id === id && me.role === 'technician', changed = r && r.total !== total;
+  const st = !r ? `<p class="ps-st">${ic('pen', 13, 2)}${mine ? 'ยังไม่ได้เซ็น — เซ็นแล้วส่งให้หัวหน้าทีมเซ็นอนุมัติ ลายเซ็นทั้งสองจะอยู่ใน PDF' : 'ช่างยังไม่ได้เซ็นรายงานช่วงนี้'}</p>`
+    : `<p class="ps-st${r.leadId && !changed ? ' ok' : ''}">${ic(r.leadId ? 'check' : 'clock', 13, 2.2)}ช่างเซ็นแล้ว ${esc(fmtD(new Date(r.techAt)))} · ${r.leadId ? `${esc(shortOf(r.leadId))} เซ็นอนุมัติแล้ว` : 'รอหัวหน้าทีมเซ็น'}${r.mailedAt ? ' · ส่งอีเมลแล้ว' : ''}${changed ? `<br><b class="warn">ยอดเปลี่ยนหลังเซ็น (${num(r.total)} → ${num(total)} บาท) — เซ็นใหม่</b>` : ''}</p>`;
+  const b = [mine && (!r || changed) ? `<button class="btn primary" style="flex:1" onclick="openPaySign('tech','${id}')">${ic('pen', 16, 2)}${r ? 'เซ็นใหม่' : 'เซ็นและส่งหัวหน้า'}</button>` : '',
+    r && !r.leadId && !changed && canLeadSign(id) ? `<button class="btn primary" style="flex:1" onclick="openPaySign('lead','${id}')">${ic('pen', 16, 2)}เซ็นอนุมัติ</button>` : '',
+    mine || isManager(me) ? `<button class="btn" style="flex:1" onclick="sendPayMail('${id}')">${ic('mail', 16, 2)}ส่งอีเมล Support</button>` : ''].filter(Boolean).join('');
+  return `<div class="pay-sign">${st}${b ? `<div class="row sq">${b}</div>` : ''}</div>`;
+}
+/* หน้าต่างเซ็น: kind=tech ช่างเซ็นรายงานของตัวเอง · kind=lead หัวหน้าทีม/ผู้ดูแลเซ็นอนุมัติรายงานของช่าง id (ช่วงวันที่ = ที่เลือกอยู่) */
+function openPaySign(kind: 'tech' | 'lead', id: string, after = '') {
+  const [f, e] = payBounds(), m = techPay(id, f, e);
+  openModal(`<div class="mh"><h3>${kind === 'tech' ? 'เซ็นรายงานยอดเงิน' : 'เซ็นอนุมัติรายงานยอดเงิน'}</h3>${xbtn()}</div>
+    <div class="ps-box"><div><small>ชื่อ</small><b>${esc(nameOf(id))}</b></div><div><small>ช่วงวันที่</small><b class="hl">${esc(rngLabel(f, e))}</b></div>
+      <div><small>MA · โปรเจกต์ · บริการ · OT</small><b>${num(m.ma.fee)} · ${num(m.pj.total)} · ${num(m.sv.fee)} · ${num(m.ot ? m.ot.amt : 0)}</b></div><div><small>ยอดรวม</small><b class="hl">฿${num(m.total)}</b></div></div>
+    <button type="button" class="btn link sm" onclick="closeModal();openRangeReport('${id}')">${ic('doc', 14, 2)}ดูรายงานฉบับเต็มก่อนเซ็น</button>
+    <div class="fl">เซ็นชื่อ <em>*</em>
+      <div class="sigwrap" id="sigwrap"><canvas id="sigpad" aria-label="ช่องเซ็นชื่อ"></canvas><span class="sig-ph">ใช้นิ้วหรือเมาส์เซ็นในกรอบนี้</span>
+        <button type="button" class="sig-clear" onclick="clearSig()">${ic('undo', 14, 2)}ล้าง</button></div></div>
+    <p class="agree-txt">${kind === 'tech' ? 'ยืนยันว่ารายการงานและยอดเงินในรายงานนี้ถูกต้อง · ระบบแจ้งหัวหน้าทีมให้เซ็นอนุมัติในแอป' : 'อนุมัติรายงานยอดเงินนี้ · ลายเซ็นจะอยู่ใน PDF และแจ้งช่าง'}</p>
+    <div class="err" id="psErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="psGo" onclick="submitPaySign('${kind}','${id}','${after}')">${ic('check', 16, 2.4)}${kind === 'tech' ? 'เซ็นและส่ง' : 'เซ็นอนุมัติ'}</button></div>`);
+  initSigPad();
+}
+/* ลายเซ็นเป็น PNG ย่อเหลือกว้างไม่เกิน 520 px (ไฟล์เล็ก ใส่ PDF ได้คมพอ) */
+function sigDataUrl() {
+  const c = sig.c as HTMLCanvasElement, w = Math.min(520, c.width), o = document.createElement('canvas');
+  o.width = w; o.height = Math.round(c.height * w / c.width); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height);
+  return o.toDataURL('image/png');
+}
+async function submitPaySign(kind: 'tech' | 'lead', id: string, after = '') {
+  if (!sig?.ink) { $('psErr').textContent = 'กรุณาเซ็นชื่อในกรอบ'; return; }
+  const [f, e] = payBounds(), m = techPay(id, f, e), s = sigDataUrl(), btn = $('psGo'); btn.disabled = true;
+  if (kind === 'lead') { const r = payRepFor(id, f, e); if (!r) { btn.disabled = false; return; } if (!await call(`/pay-reports/${r.id}/sign`, { sig: s }, 'psErr')) { btn.disabled = false; return; } paySigs[r.id] = { ...(paySigs[r.id] || { techSig: '' }), leadSig: s }; }
+  else { const d = await call('/pay-reports', { from: f, to: e, total: m.total, sig: s }, 'psErr'); if (!d) { btn.disabled = false; return; } paySigs[d.id] = { techSig: s, leadSig: null }; }
+  closeModal(); toast(kind === 'tech' ? 'เซ็นแล้ว — แจ้งหัวหน้าทีมให้เซ็นอนุมัติแล้ว' : 'เซ็นอนุมัติแล้ว — แจ้งช่างแล้ว');
+  await ensurePayReps(true);
+  if (after === 'mail') sendPayMail(id);
+}
+/* เปิดรายงานยอดเงินที่เซ็นแล้ว (จากการแจ้งเตือน / รายการรอเซ็นของหัวหน้า) → เลือกช่วงวันที่ของรายงาน แล้วเปิดเอกสารพร้อมปุ่มเซ็นอนุมัติ */
+async function openPayReport(rid: string) {
+  await ensurePayReps(true); const r = payReps.find(x => x.id === String(rid)); if (!r) return toast('ไม่พบรายงานนี้ (อาจถูกลบแล้ว)');
+  payFrom = r.from; payTo = r.to; payPick = 'start'; payTypes = { ...ALL_TYPES }; await ensureOtRange(true);
+  await openRangeReport(r.user);
+}
+/* ส่งอีเมลรายงานถึง Support พร้อม PDF (Outlook ใส่ลายเซ็นอีเมลให้) · ช่วงวันที่และยอดรวมไฮไลต์ไว้ในเนื้อเมล */
+async function sendPayMail(id: string) {
+  const [f, e] = payBounds(); await ensureOtRange(true); await ensurePayReps(true);
+  const r = payRepFor(id, f, e), m = techPay(id, f, e);
+  if (currentUser.id === id && currentUser.role === 'technician' && (!r || r.total !== m.total)) return openPaySign('tech', id, 'mail');   // ช่างต้องเซ็นก่อน ลายเซ็นจะอยู่ใน PDF
+  await loadPaySigs(r); toast('กำลังสร้าง PDF…', 4000);
+  let buf: ArrayBuffer;
+  try { buf = await htmlToPdf(`<div class="paper-doc">${workReportHtml(id, f, e, 'รายงานการปฏิบัติงาน', 'Work Report')}</div>`); } catch { return toast('สร้าง PDF ไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+  const u = users[id], en = (s: string) => new Date(s + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), period = f === e ? en(f) : `${en(f)} – ${en(e)}`;
+  const who = u?.engName || u?.name || nameOf(id), thb = (n: number) => `${num(n)} THB`;
+  const body = ['Dear Support Team,', '', `Please find attached the work report of ${who} for the period below.`, '',
+    `Name: ${who}`, `Period: ==${period}==`, `MA: ${m.ma.jobs.length} jobs · ${thb(m.ma.fee)}`, `Project: ${m.pjDays} days · ${thb(m.pj.total)}`, `Service: ${m.sv.jobs.length} jobs · ${thb(m.sv.fee)}`, `OT: ${m.ot ? `${m.ot.n} times · ${thb(m.ot.amt)}` : '-'}`, `Total: ==${thb(m.total)}==`,
+    ...(r ? ['', `Signed by ${who}${r.leadId ? ` · approved by ${users[r.leadId]?.engName || nameOf(r.leadId)}` : ' · awaiting team leader approval'}`] : []), '', 'Best regards,', who].join('\n');
+  const draft = { to: 'support@guru-itsolution.com', cc: '', subject: `Work Report — ${who} (${period})`, body }, name = `Work-Report_${f}_${e}.pdf`;
+  const mailed = () => { if (r) api(`/pay-reports/${r.id}/mailed`, {}).then(() => ensurePayReps(true)).catch(() => {}); };
+  if (isPhone()) { pjMailPending = { draft, buf, name, pid: '', day: '' }; mailed(); return pjPhoneReady(); }
+  const emlName = `work-report-${Date.now().toString(36)}.eml`, blob = new Blob([await composeEml(draft, [{ name, buf }])], { type: 'message/rfc822' });
+  if (deliverEml(blob, emlName, mailed, () => toast('เปิด Outlook อัตโนมัติไม่ได้ — ดับเบิลคลิกไฟล์ .eml ในรายการดาวน์โหลด', 9000))) return;
+  mailed(); toast('ดาวน์โหลดร่างอีเมล (.eml) แล้ว — ดับเบิลคลิกเพื่อเปิดใน Outlook พร้อม PDF แนบ', 9000);
 }
 function monthReportHtml(id, ym) { const f = ym + '-01', e = lastDayOf(ym) > todayS() ? todayS() : lastDayOf(ym); return workReportHtml(id, f, e, 'รายงานการปฏิบัติงานประจำเดือน', 'Monthly Work Report', `<div class="p-no"><b>ประจำเดือน:</b> ${esc(monthLabel(ym))}</div>`); }
 async function downloadRangePdf(id: string) {
-  const [f, e] = payBounds(); toast('กำลังสร้าง PDF…', 4000); await ensureOtRange(true);
+  const [f, e] = payBounds(); toast('กำลังสร้าง PDF…', 4000); await ensureOtRange(true); await loadPaySigs(payRepFor(id, f, e));
   try { saveBlob(pdfBlob(await htmlToPdf(`<div class="paper-doc">${workReportHtml(id, f, e, 'รายงานการปฏิบัติงาน', 'Work Report', `<div class="p-no"><b>ช่วงวันที่:</b> ${esc(rngLabel(f, e))}</div>`)}</div>`)), `Work-Report_${f}_${e}.pdf`); toast('ดาวน์โหลด PDF แล้ว'); } catch { toast('สร้าง PDF ไม่สำเร็จ ลองใหม่อีกครั้ง'); }
 }
 async function openRangeReport(id: string) {
-  const [f, e] = payBounds(); await ensureOtRange(true);
-  openDoc(`รายงานการปฏิบัติงาน ${rngLabel(f, e)} · ${nameOf(id)}`, workReportHtml(id, f, e, 'รายงานการปฏิบัติงาน', 'Work Report', `<div class="p-no"><b>ช่วงวันที่:</b> ${esc(rngLabel(f, e))}</div>`));
+  const [f, e] = payBounds(); await ensureOtRange(true); await ensurePayReps(true);
+  const r = payRepFor(id, f, e), total = techPay(id, f, e).total, mine = currentUser.id === id && currentUser.role === 'technician'; await loadPaySigs(r);
+  const extra = mine && (!r || r.total !== total) ? `<button class="btn sm" onclick="closeDoc();openPaySign('tech','${id}')">${ic('pen', 15, 2)}เซ็น</button>` : r && !r.leadId && r.total === total && canLeadSign(id) ? `<button class="btn sm" onclick="closeDoc();openPaySign('lead','${id}')">${ic('pen', 15, 2)}เซ็นอนุมัติ</button>` : '';
+  openDoc(`รายงานการปฏิบัติงาน ${rngLabel(f, e)} · ${nameOf(id)}`, workReportHtml(id, f, e, 'รายงานการปฏิบัติงาน', 'Work Report'), extra);
 }
 async function openMonthReport(id) {
   await ensureOts();
@@ -1597,11 +1716,13 @@ const subTab = {};
 const paneTabs = (key, panes) => { const list = panes.filter(Boolean), cur = list.find(p => p.k === subTab[key]) || list[0];
   return `<div class="tbar tk-tabs">${textTabs(list.map(p => [p.k, p.l, p.n]), cur.k, 'setSubTab')}</div>${cur.body}`; };
 function setSubTab(k) { const id = sheetStack.at(-1)?.id; if (id) subTab[id] = k; renderSheet(); }
-function techDoneRow(x) {
-  return `<div class="rrow">
+function techDoneRow(x, uid = '') {
+  const adm = !!uid && currentUser.role === 'admin' && !!x.report, out = !!uid && isExcl(x, uid);
+  return `<div class="rrow${out ? ' excl' : ''}">
       <div class="rr-main" role="button" tabindex="0" onclick="openTicket('${x.id}')"><div class="rr-top"><span class="mono">${x.report ? x.report.no : x.id}</span><span>${x.report ? fmtD(x.report.at) : ''}</span></div>
         <b>${esc(x.subject)}</b><small>${esc(custName(x.customer))} · ${esc(siteLabel(x))}${x.report ? ' · ' + hrs(x.report.hours) : ''}</small>${x.report ? signBadge(x) : ''} ${x.rating ? starsHtml(x.rating.score, 12) : ''}</div>
-      ${x.report ? `<button class="ibtn" onclick="openReport('${x.id}')" aria-label="ดูใบรายงาน ${x.report.no}" title="ดูใบรายงาน">${ic('doc', 20, 1.8)}</button>` : ''}</div>`;
+      ${x.report ? `<button class="ibtn" onclick="openReport('${x.id}')" aria-label="ดูใบรายงาน ${x.report.no}" title="ดูใบรายงาน">${ic('doc', 20, 1.8)}</button>` : ''}
+      ${adm ? (out ? `<button class="btn sm" onclick="exclJob('${x.id}','${uid}',false)" title="คืนงานนี้กลับเข้าประวัติ/ยอดเงินของช่าง">${ic('undo', 14, 2)}คืน</button>` : `<button class="ibtn" onclick="exclJob('${x.id}','${uid}')" aria-label="เอางาน ${x.id} ออกจากประวัติ/ยอดเงินของช่างคนนี้" title="เอาออกจากประวัติ/ยอดเงินของช่างคนนี้">${ic('trash', 18, 1.8)}</button>`) : ''}</div>`;
 }
 function techSheet(id) {
   const x = users[id];
@@ -1609,10 +1730,10 @@ function techSheet(id) {
   const s = techStats(id), open = tickets.filter(t => techsOf(t).includes(id) && isOpen(t)).sort(byPriority), done = tickets.filter(t => techsOf(t).includes(id) && !isOpen(t)).sort((p, q) => String(q.report?.at || q.updated || '').localeCompare(String(p.report?.at || p.updated || ''))), pj = projects.filter(p => p.owner === id);
   return [x.name, `<div class="card profile-card">${avatarHtml(x, 88)}<h3 class="tk-title">${esc(x.name)}</h3><p class="hint">${ROLE_LABEL[x.role]} · ${teams[x.team] || ''}</p>
       ${x.phone ? `<a class="btn sm" href="tel:${esc(x.phone)}">${ic('phone', 15, 2)}${esc(x.phone)}</a>` : ''}</div>
-    ${techMonthCard(id)}
+    <h4 class="sec-h">ยอดเงิน <small class="muted">(ตัวเลขเดียวกับหน้า "ฉัน" ของช่าง)</small></h4>${payRangeCard(id)}
     <div class="kpis in-sheet"><div class="kpi"><b>${s.open}</b><span>งานเปิด</span></div><div class="kpi"><b>${s.done}</b><span>งานเสร็จ</span></div>
       <div class="kpi"><b>${s.avg ? '★ ' + num(s.avg) : '–'}</b><span>คะแนน</span></div><div class="kpi"><b>${pj.length}</b><span>โปรเจกต์</span></div></div>
-    ${paneTabs(id, [{ k: 'jobs', l: 'งานที่ทำ', n: open.length, body: open.length ? list(open) : empty('ไม่มีงานค้าง') }, { k: 'done', l: 'เสร็จแล้ว', n: done.length, body: done.length ? `<div class="card">${done.map(techDoneRow).join('')}</div>` : empty('ยังไม่มีงานที่เสร็จ', 'doc') }, { k: 'line', l: 'ทิกเก็ต LINE', n: lineTickets().filter(t => techsOf(t).includes(id)).length, body: lineHistHtml(id) }, pj.length && { k: 'pj', l: 'โปรเจกต์', n: pj.length, body: `<div class="list">${pj.map(projCard).join('')}</div>` }, { k: 'skill', l: 'ความถนัด', n: null, body: `<div class="card"><div class="badges">${skillTags(x) || '<span class="hint">ยังไม่ระบุ</span>'}</div></div>` }])}
+    ${paneTabs(id, [{ k: 'jobs', l: 'งานที่ทำ', n: open.length, body: open.length ? list(open) : empty('ไม่มีงานค้าง') }, { k: 'done', l: 'เสร็จแล้ว', n: done.length, body: done.length ? `<div class="card">${done.map(x => techDoneRow(x, id)).join('')}</div>` : empty('ยังไม่มีงานที่เสร็จ', 'doc') }, { k: 'line', l: 'ทิกเก็ต LINE', n: lineTickets().filter(t => techsOf(t).includes(id)).length, body: lineHistHtml(id) }, pj.length && { k: 'pj', l: 'โปรเจกต์', n: pj.length, body: `<div class="list">${pj.map(projCard).join('')}</div>` }, { k: 'skill', l: 'ความถนัด', n: null, body: `<div class="card"><div class="badges">${skillTags(x) || '<span class="hint">ยังไม่ระบุ</span>'}</div></div>` }])}
     <div class="row"><button class="btn" onclick="openTechForm('${id}')">${ic('pen', 16, 2)}แก้ไข</button><button class="btn ghost-red" onclick="removeTech('${id}')">${ic('trash', 16, 2)}ลบช่าง</button></div>`];
 }
 /* รหัสผ่าน: บัญชีใหม่ต้องตั้งรหัสเริ่มต้น (แจ้งเจ้าของบัญชีเอง) · แก้ไขแล้วเว้นว่าง = ใช้รหัสเดิม */
@@ -1794,7 +1915,7 @@ function delNote(i) {
 const pct = p => p.tasks.length ? Math.round(p.tasks.filter(x => x.done).length / p.tasks.length * 100) : 0;
 const pjTechs = p => (p.techs?.length ? p.techs : p.owner ? [p.owner] : []);
 const isUrl = v => /^https?:\/\/\S+$/i.test(v || '');
-const pjPlace = p => siteById(p.siteId)?.name || (p.location ? (isUrl(p.location) ? 'ลิงก์แผนที่' : p.location) : '');
+const pjPlace = p => (siteById(p.siteId)?.name ? 'สาขา ' + siteById(p.siteId).name : '') || (p.location ? (isUrl(p.location) ? 'ลิงก์แผนที่' : p.location) : '');
 const projCard = p => `<div class="tcard" onclick="openProject('${p.id}')" role="group" tabindex="0">
   <div class="tc-h"><i class="tc-ic cat-${CATEGORIES[p.category] ? p.category : 'other'}">${ic(pjCatIcon(p.category), 22, 1.7)}</i><div class="tc-t"><b>${esc(p.name)}</b><small>${esc([pjCatLabel(p.category), p.customer ? custName(p.customer) : '', pjPlace(p)].filter(Boolean).join(' · ') || 'ไม่ระบุสถานที่')}</small></div><b class="pct">${pct(p)}%</b></div>
   <div class="pbar" role="progressbar" aria-label="ความคืบหน้า ${pct(p)}%" aria-valuenow="${pct(p)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct(p)}%"></i></div>
@@ -1816,13 +1937,14 @@ function projectSheet(id) {
   const steps = p.tasks.map((x, i) => {
     const at = x.done && x.doneAt ? `${ic('clock', 12, 2)}เสร็จ ${fmt(new Date(x.doneAt))}${x.doneBy ? ` · ${esc(shortOf(x.doneBy))}` : ''}` : '';
     const img = x.proof && PHOTOS[x.proof] ? `<button type="button" class="proof-img" onclick="openLightbox('${x.proof}')" aria-label="ดูรูปหลักฐานขั้นตอนที่ ${i + 1}"><img src="${PHOTOS[x.proof]}" alt=""></button>` : '';
-    return `<div class="pj-step ${x.done ? 'done' : ''}" data-i="${i}">
-        <label class="pj-step-main"><input type="checkbox" ${x.done ? 'checked' : ''} ${edit ? `onchange="toggleTask('${id}',${i})"` : 'disabled'}>
+    const own = stepMine(x), lock = x.done && !own;   // คนที่ติ๊กเสร็จเท่านั้นยกเลิก/แก้เวลาได้ · คนอื่นติ๊กทับไม่ได้
+    return `<div class="pj-step ${x.done ? 'done' : ''}${lock ? ' locked' : ''}" data-i="${i}">
+        <label class="pj-step-main"${lock ? ` title="ติ๊กโดย ${esc(nameOf(x.doneBy))} — เฉพาะคนที่ติ๊กเท่านั้นยกเลิกได้"` : ''}><input type="checkbox" ${x.done ? 'checked' : ''} ${edit && !lock ? `onchange="toggleTask('${id}',${i})"` : 'disabled'}>
           <span class="pj-step-no">${x.done ? ic('check', 13, 3) : i + 1}</span><span class="pj-step-t">${esc(x.text)}</span></label>
-        ${at ? (edit ? `<button type="button" class="pj-step-at" onclick="editDoneAt('${id}',${i})" aria-label="แก้เวลาเสร็จของขั้นตอนที่ ${i + 1}">${at}${ic('pen', 11, 2)}</button>` : `<small class="pj-step-at">${at}</small>`) : ''}
+        ${at ? (edit && own ? `<button type="button" class="pj-step-at" onclick="editDoneAt('${id}',${i})" aria-label="แก้เวลาเสร็จของขั้นตอนที่ ${i + 1}">${at}${ic('pen', 11, 2)}</button>` : `<small class="pj-step-at">${at}${lock ? ic('lock', 11, 2) : ''}</small>`) : ''}
         <div class="pj-step-act">${img}${edit ? `<label class="pj-ib" title="${x.proof ? 'เปลี่ยนรูปหลักฐาน' : 'แนบรูปหลักฐาน'}">${ic('camera', 16, 2)}<span class="sr">${x.proof ? 'เปลี่ยนรูปหลักฐาน' : 'แนบรูปหลักฐาน'}</span><input type="file" accept="image/*" hidden onchange="attachProof('${id}',${i},this)"></label>${x.proof ? `<button type="button" class="pj-ib danger" onclick="removeProof('${id}',${i})" title="ลบรูปหลักฐาน" aria-label="ลบรูปหลักฐาน">${ic('trash', 15, 2)}</button>` : ''}${total > 1 ? `<button type="button" class="pj-ib pj-grip" onpointerdown="pjDragStart(event,'${id}',${i})" onkeydown="pjGripKey(event,'${id}',${i})" title="ลากเพื่อย้ายลำดับ (หรือกดลูกศรขึ้น/ลง)" aria-label="ลากเพื่อย้ายขั้นตอนที่ ${i + 1}">${ic('grip', 18, 2)}</button>` : ''}<button type="button" class="pj-ib" onclick="delTask('${id}',${i})" title="ลบขั้นตอน" aria-label="ลบขั้นตอนที่ ${i + 1}">${ic('x', 16, 2)}</button>` : ''}</div></div>`;
   }).join('');
-  const place = [siteById(p.siteId)?.name && esc(siteById(p.siteId).name), p.location && (isUrl(p.location) ? `<a class="lnk" href="${esc(p.location)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์แผนที่</a>` : esc(p.location))].filter(Boolean).join(' · ') || '-';
+  const place = [siteById(p.siteId)?.name && `สาขา ${esc(siteById(p.siteId).name)}`, p.location && (isUrl(p.location) ? `<a class="lnk" href="${esc(p.location)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์แผนที่</a>` : esc(p.location))].filter(Boolean).join(' · ') || '-';
   const pc = pct(p), fin = total > 0 && done === total, reps = p.reports ?? [], last = reps[0];
   const days = Math.round((new Date(p.due).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5), late = !fin && days <= 0;
   const dueSub = fin ? 'เสร็จครบแล้ว' : days < 0 ? `เลยกำหนด ${-days} วัน` : days === 0 ? 'ครบกำหนดวันนี้' : `เหลือ ${days} วัน`;
@@ -1845,20 +1967,60 @@ function projectSheet(id) {
     <section class="card pjc"><header class="pjc-h">${ic('list', 18, 2)}<h4>ขั้นตอนงาน</h4><span class="pjc-n">${done}/${total}</span>${edit && total ? '<span class="pjc-hint">ติ๊กเมื่อเสร็จ · แตะเวลาเพื่อแก้</span>' : ''}</header>
       <div class="pj-steps">${steps || `<p class="pjc-empty">${ic('list', 20, 1.8)}<span>ยังไม่มีขั้นตอน${edit ? ' — พิมพ์ขั้นตอนแรกด้านล่าง' : ''}</span></p>`}</div>
       ${edit ? `<div class="pj-add">${ic('plus', 16, 2.2)}<input id="newTask" placeholder="เพิ่มขั้นตอน แล้วกด Enter" maxlength="120" aria-label="ขั้นตอนใหม่" onkeydown="if(event.key==='Enter')addTask('${id}')"><button class="btn primary sm" onclick="addTask('${id}')">เพิ่ม</button></div>` : ''}</section></div>
-    <div class="pj-col">${pjDailyFold(p, edit)}</div></div>`];
+    <div class="pj-col">${pjDailyFold(p, edit)}${pjVisitsFold(p, edit)}</div></div>`];
 }
 const pjDayShort = day => new Date(day + 'T12:00').toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
+/* รายงานประจำวันของวันนั้น: เขียนได้คนละฉบับ (by = ผู้เขียน · ไม่ระบุ = ฉบับแรกของวัน) */
+const pjRep = (p, day: string, by = '') => (p?.reports ?? []).find(x => x.day === day && (!by || x.by === by)) || null;
+/* ---------- ประวัติการมาทำงานโปรเจกต์: วันไหนใครมาทำ (ลงชื่อเอง · ติ๊กขั้นตอน/เขียนรายงาน ระบบบันทึกให้อัตโนมัติ) ---------- */
+let pjVisAll = '';
+function pjVisitsFold(p, edit) {
+  const u = currentUser, today = isoDay(), vis = p.visits ?? [], byDay: Record<string, any[]> = {};
+  vis.forEach(v => (byDay[v.day] ??= []).push(v));
+  const days = Object.keys(byDay).sort().reverse(), shown = pjVisAll === p.id ? days : days.slice(0, 7);
+  const people = [...new Set<string>(vis.map(v => v.user))].sort((a, b) => vis.filter(v => v.user === b).length - vis.filter(v => v.user === a).length);
+  const meIn = vis.some(v => v.user === u.id && v.day === today);
+  const btn = edit && u.role === 'technician' ? (meIn ? `<span class="pv-in">${ic('check', 13, 2.6)}ลงชื่อวันนี้แล้ว</span>` : `<button class="btn sm primary" onclick="pjCheckIn('${p.id}')">${ic('pin', 15, 2)}ลงชื่อมาทำงาน</button>`)
+    : edit && isManager(u) ? `<button class="btn sm" onclick="openVisitForm('${p.id}')">${ic('plus', 15, 2.2)}บันทึก</button>` : '';
+  const chip = v => { const del = edit && (v.user === u.id || isManager(u)); return `<span class="pv-chip"${v.note ? ` title="${esc(v.note)}"` : ''}>${esc(shortOf(v.user) || nameOf(v.user))}${v.note ? `<small>${esc(v.note)}</small>` : ''}${del ? `<button type="button" onclick="delVisit('${p.id}','${v.user}','${v.day}')" aria-label="ลบการมาทำงานของ ${esc(nameOf(v.user))} วันที่ ${pjDayShort(v.day)}">${ic('x', 11, 2.4)}</button>` : ''}</span>`; };
+  const body = days.length ? `<div class="pv-sum">${people.map(x => `<span><b>${esc(shortOf(x) || nameOf(x))}</b> ${vis.filter(v => v.user === x).length} วัน</span>`).join('')}</div>
+      <ul class="pv-list">${shown.map(d => `<li><span class="pv-d">${pjDayShort(d)}</span><div class="pv-ch">${byDay[d].map(chip).join('')}</div></li>`).join('')}</ul>
+      ${days.length > shown.length ? `<button class="btn link block" onclick="pjVisAll='${p.id}';renderAll()">ดูทั้งหมด (${days.length} วัน)</button>` : ''}`
+    : `<p class="pjc-empty">${ic('pin', 20, 1.8)}<span>ยังไม่มีบันทึก — ช่างกด "ลงชื่อมาทำงาน" หรือติ๊กขั้นตอน/เขียนรายงาน ระบบบันทึกให้อัตโนมัติ</span></p>`;
+  return `<section class="card pjc"><header class="pjc-h">${ic('team', 18, 2)}<h4>ใครมาทำงานบ้าง</h4>${days.length ? `<span class="pjc-n">${days.length} วัน</span>` : ''}<span class="sp"></span>${btn}</header>${body}</section>`;
+}
+async function pjCheckIn(pid: string) { if (await call(`/projects/${pid}/visits`, {})) toast('ลงชื่อมาทำงานวันนี้แล้ว'); renderAll(); }
+function openVisitForm(pid: string) {
+  const p = projects.find(x => x.id === pid); if (!p || !isManager(currentUser)) return;
+  const team = [...new Set([...pjTechs(p), ...techs().map(t => t.id)])].filter(x => users[x]);
+  openModal(`<div class="mh"><h3>บันทึกการมาทำงาน</h3>${xbtn()}</div><p class="hint" style="margin:0">${esc(p.name)}</p>
+    <label class="fl">ช่าง <em>*</em><select id="pvUser">${team.map(x => `<option value="${x}">${esc(nameOf(x))}${pjTechs(p).includes(x) ? '' : ' (นอกทีมโปรเจกต์)'}</option>`).join('')}</select></label>
+    <label class="fl">วันที่ <em>*</em><input id="pvDay" type="date" value="${isoDay()}" max="${isoDay()}"></label>
+    <label class="fl">หมายเหตุ<input id="pvNote" maxlength="200" placeholder="เช่น ช่วยเดินสายชั้น 2"></label>
+    <div class="err" id="pvErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveVisit('${pid}')">บันทึก</button></div>`);
+}
+async function saveVisit(pid: string) {
+  const day = ($('pvDay') as HTMLInputElement).value; if (!day) { $('pvErr').textContent = 'เลือกวันที่'; return; }
+  if (await call(`/projects/${pid}/visits`, { user: ($('pvUser') as HTMLSelectElement).value, day, note: ($('pvNote') as HTMLInputElement).value.trim() }, 'pvErr')) { closeModal(); toast('บันทึกแล้ว'); renderAll(); }
+}
+function delVisit(pid: string, user: string, day: string) {
+  confirmDo(`ลบการมาทำงานของ ${nameOf(user)} วันที่ ${pjDayLabel(day)}?`, 'ค่าเดินทางโปรเจกต์ของวันนั้นจะไม่ถูกนับ (ถ้าวันนั้นไม่ได้ติ๊กขั้นตอนหรือเขียนรายงาน)', async () => {
+    if (await call(`/projects/${pid}/visits`, { user, day, delete: true }, 'cfErr')) { closeModal(); toast('ลบแล้ว'); }
+    renderAll();
+  });
+}
 /* ---------- รายงานความคืบหน้าประจำวัน (โปรเจกต์) ---------- */
 const isoDay = (d = new Date()) => d.toLocaleDateString('sv');
 const pjDayLabel = day => new Date(day + 'T12:00').toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 let pjRepAll = '';   // โปรเจกต์ที่กด "ดูรายงานทั้งหมด"
 const drUl = (s: string) => `<ul class="dr-ul" data-notr>${drLines(s).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
 function pjDailyFold(p, edit) {
-  const reps = p.reports ?? [], today = reps.find(r => r.day === isoDay()), shown = pjRepAll === p.id ? reps : reps.slice(0, 5);
+  const reps = p.reports ?? [], today = reps.find(r => r.day === isoDay() && r.by === currentUser.id), shown = pjRepAll === p.id ? reps : reps.slice(0, 5);
   const card = r => `<article class="dr-item">
       <header class="dr-h"><div class="dr-hl"><b>${pjDayLabel(r.day)}</b><span class="dr-pct">${r.pct}%</span><span class="dr-by">${esc(shortOf(r.by) || '')}</span></div>
-        <div class="dr-acts"><button type="button" class="pj-ib" onclick="shareDailyReport('${p.id}','${r.day}')" title="ส่งต่อ / คัดลอก" aria-label="ส่งต่อรายงานวันที่ ${pjDayLabel(r.day)}">${ic('send', 16, 2)}</button>
-        ${edit ? `<button type="button" class="pj-ib" onclick="openMailReport('${p.id}','${r.day}')" title="ส่งอีเมลพร้อม PDF ถึงลูกค้า" aria-label="ส่งอีเมลรายงานวันที่ ${pjDayLabel(r.day)}">${ic('mail', 16, 2)}</button><button type="button" class="pj-ib" onclick="openDailyReport('${p.id}','${r.day}')" title="แก้ไข" aria-label="แก้รายงานวันที่ ${pjDayLabel(r.day)}">${ic('pen', 15, 2)}</button>` : ''}</div></header>
+        <div class="dr-acts"><button type="button" class="pj-ib" onclick="shareDailyReport('${p.id}','${r.day}','${r.by || ''}')" title="ส่งต่อ / คัดลอก" aria-label="ส่งต่อรายงานวันที่ ${pjDayLabel(r.day)}">${ic('send', 16, 2)}</button>
+        ${edit && (r.by === currentUser.id || isManager(currentUser)) ? `<button type="button" class="pj-ib" onclick="openMailReport('${p.id}','${r.day}',false,'${r.by || ''}')" title="ส่งอีเมลพร้อม PDF ถึงลูกค้า" aria-label="ส่งอีเมลรายงานวันที่ ${pjDayLabel(r.day)}">${ic('mail', 16, 2)}</button><button type="button" class="pj-ib" onclick="openDailyReport('${p.id}','${r.day}','${r.by || ''}')" title="แก้ไข" aria-label="แก้รายงานวันที่ ${pjDayLabel(r.day)}">${ic('pen', 15, 2)}</button>` : ''}</div></header>
       ${r.mailedAt ? `<p class="dr-mailed">${ic('check', 12, 2.6)}ส่งอีเมลแล้ว ${fmt(new Date(r.mailedAt))} → ${esc((r.mailedTo ?? []).join(', '))}</p>` : ''}
       <div class="dr-b"><h4>Completed today</h4>${drUl(r.done)}
         ${r.issue ? `<h4 class="dr-warn">Issues / blockers</h4>${drUl(r.issue)}` : ''}
@@ -1881,17 +2043,20 @@ const DR_ISSUE = ['Waiting for materials / equipment', 'Site access restricted',
 const drLines = (s: string) => String(s ?? '').split('\n').map(x => x.replace(/^[•\-✓\s]+/, '').trim()).filter(Boolean);
 const drLine = (kind: string, v = '') => `<div class="dr-ln"><input data-k="${kind}" value="${esc(v)}" maxlength="200" placeholder="${kind === 'done' ? 'e.g. Cabling on floor 2 completed' : 'e.g. Continue installation'}" aria-label="${kind === 'done' ? 'งานที่ทำ' : 'แผนต่อไป'}"><button type="button" class="pj-ib" onclick="this.parentElement.remove()" aria-label="ลบบรรทัด">${ic('x', 15, 2)}</button></div>`;
 function drAdd(kind: string, v = '') { const box = $(kind === 'done' ? 'drDoneL' : 'drNextL') as HTMLElement | null; if (!box) return; if (v && [...box.querySelectorAll<HTMLInputElement>('input')].some(x => x.value.trim().toLowerCase() === v.toLowerCase())) return; box.insertAdjacentHTML('beforeend', drLine(kind, v)); if (!v) box.querySelector<HTMLInputElement>('.dr-ln:last-child input')?.focus(); }
-function openDailyReport(pid, day = '') {
+let drBy = '';   // เจ้าของรายงานที่กำลังเขียน/แก้ (หัวหน้าทีม/ผู้ดูแลแก้ของคนอื่นได้)
+function openDailyReport(pid, day = '', by = '') {
   const p = projects.find(x => x.id === pid); if (!p || !canEditProject(currentUser, p)) return;
-  day ||= isoDay();
-  const r = (p.reports ?? []).find(x => x.day === day);
+  day ||= isoDay(); by ||= currentUser.id;
+  if (by !== currentUser.id && !isManager(currentUser)) return;
+  drBy = by;
+  const r = pjRep(p, day, by);
   const ticked = p.tasks.filter(t => t.done && t.doneAt && isoDay(new Date(t.doneAt)) === day).map(t => thToEn(t.text));
   const upnext = p.tasks.filter(t => !t.done).slice(0, 2).map(t => thToEn(t.text));
   const doneL = r ? drLines(r.done) : ticked, nextL = r ? drLines(r.next) : upnext, issueSel = r ? drLines(r.issue) : [];
   clearPending('pjr'); drKeep = [...(r?.photos ?? [])];
   const chip = (txt, fn) => `<button type="button" class="dr-chip" onclick="${fn}">${esc(txt)}</button>`;
   openModal(`<div class="mh"><h3>${r ? 'แก้รายงานประจำวัน' : 'รายงานประจำวัน'}</h3>${xbtn()}</div>
-    <div class="dr-head"><div><b>${esc(p.name)}</b><small>รายงานเป็นภาษาอังกฤษ · ความคืบหน้า ${pct(p)}% (คำนวณจากขั้นตอนที่ติ๊กแล้ว)</small></div><input id="drDay" type="date" value="${day}" max="${isoDay()}" aria-label="วันที่" onchange="openDailyReport('${pid}',this.value)"></div>
+    <div class="dr-head"><div><b>${esc(p.name)}</b><small>รายงานเป็นภาษาอังกฤษ · ความคืบหน้า ${pct(p)}% (คำนวณจากขั้นตอนที่ติ๊กแล้ว)</small></div><input id="drDay" type="date" value="${day}" max="${isoDay()}" aria-label="วันที่" onchange="openDailyReport('${pid}',this.value,'${by}')"></div>
     <div class="dr-sec"><h4>${ic('check', 15, 2.2)}Completed today <em>*</em><small>ใส่ให้อัตโนมัติจากขั้นตอนที่ติ๊ก · แตะปุ่มเพื่อเพิ่มบรรทัด</small></h4>
       <div id="drDoneL">${doneL.map(x => drLine('done', x)).join('')}</div>
       <div class="dr-chips">${DR_DONE.map(x => chip(x, `drAdd('done','${x}')`)).join('')}<button type="button" class="dr-chip add" onclick="drAdd('done')">${ic('plus', 13, 2.4)}พิมพ์เอง</button></div></div>
@@ -1903,7 +2068,7 @@ function openDailyReport(pid, day = '') {
       <div class="dr-chips">${DR_NEXT.map(x => chip(x, `drAdd('next','${x}')`)).join('')}<button type="button" class="dr-chip add" onclick="drAdd('next')">${ic('plus', 13, 2.4)}พิมพ์เอง</button></div></div>
     <div class="dr-photos"><div class="thumbs" id="drKeep" ${drKeep.length ? '' : 'hidden'}>${drKeepHtml()}</div>${thumbsBox('pjr')}<div class="tools">${photoBtn('pjr', 'แนบรูป (สูงสุด 4)')}</div></div>
     <div class="err" id="drErr" role="alert"></div>
-    <div class="row end">${r ? `<button class="btn danger-btn" onclick="delDailyReport('${pid}','${day}')">${ic('trash', 15, 2)}ลบ</button><span class="sp"></span>` : ''}<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="drBtn" onclick="saveDailyReport('${pid}')">${r ? 'บันทึก' : 'บันทึกและส่งอีเมล'}</button></div>`);
+    <div class="row end">${r ? `<button class="btn danger-btn" onclick="delDailyReport('${pid}','${day}','${by}')">${ic('trash', 15, 2)}ลบ</button><span class="sp"></span>` : ''}<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="drBtn" onclick="saveDailyReport('${pid}')">${r ? 'บันทึก' : 'บันทึกและส่งอีเมล'}</button></div>`);
 }
 const drKeepHtml = () => drKeep.filter(id => PHOTOS[id]).map((id, i) => `<div class="th"><img src="${PHOTOS[id]}" alt="รูปเดิมที่ ${i + 1}"><button type="button" onclick="drKeep.splice(${i},1);$('drKeep').innerHTML=drKeepHtml();$('drKeep').hidden=!drKeep.length;renderThumbs('pjr')" aria-label="เอารูปเดิมที่ ${i + 1} ออก">${ic('x', 13, 2.8)}</button></div>`).join('');
 async function saveDailyReport(pid) {
@@ -1912,14 +2077,14 @@ async function saveDailyReport(pid) {
   if (!day) return ($('drErr').textContent = 'เลือกวันที่');
   if (!done.length) { $('drErr').textContent = 'ใส่งานที่ทำวันนี้อย่างน้อย 1 บรรทัด (แตะปุ่มด้านล่างเพื่อเพิ่มได้เลย)'; return; }
   const btn = $('drBtn'); btn.disabled = true;
-  const ok = await call(`/projects/${pid}/reports`, { day, done: done.join('\n'), issue: issue.join('\n'), next: next.join('\n'), photos: pending.pjr.map(id => PHOTOS[id]), keep: drKeep }, 'drErr');
+  const ok = await call(`/projects/${pid}/reports`, { day, done: done.join('\n'), issue: issue.join('\n'), next: next.join('\n'), photos: pending.pjr.map(id => PHOTOS[id]), keep: drKeep, by: drBy }, 'drErr');
   btn.disabled = false; if (!ok) return;
   clearPending('pjr'); closeModal(); toast('บันทึกรายงานแล้ว — แจ้งในระบบให้ลูกค้าและหัวหน้าทีมแล้ว'); renderAll();
-  openMailReport(pid, day, true);   // ต่อด้วยส่งอีเมล + PDF ถึงผู้ติดต่อลูกค้า (ข้ามได้)
+  openMailReport(pid, day, true, drBy);   // ต่อด้วยส่งอีเมล + PDF ถึงผู้ติดต่อลูกค้า (ข้ามได้)
 }
-function delDailyReport(pid, day) {
-  confirmDo(`ลบรายงานวันที่ ${pjDayLabel(day)}?`, 'ข้อความและรูปในรายงานนี้จะถูกลบ', async () => {
-    if (await call(`/projects/${pid}/reports`, { day, delete: true })) { closeModal(); toast('ลบรายงานแล้ว'); }
+function delDailyReport(pid, day, by = '') {
+  confirmDo(`ลบรายงานวันที่ ${pjDayLabel(day)}${by && by !== currentUser.id ? ` ของ ${nameOf(by)}` : ''}?`, 'ข้อความและรูปในรายงานนี้จะถูกลบ', async () => {
+    if (await call(`/projects/${pid}/reports`, { day, by: by || undefined, delete: true })) { closeModal(); toast('ลบรายงานแล้ว'); }
     renderAll();
   });
 }
@@ -1935,8 +2100,8 @@ function pjMailCands(p) {
   return [...out.values()];
 }
 let pjMailTo: string[] = [];
-function openMailReport(pid, day, afterSave = false) {
-  const p = projects.find(x => x.id === pid), r = p?.reports?.find(x => x.day === day); if (!r || !canEditProject(currentUser, p)) return;
+function openMailReport(pid, day, afterSave = false, by = '') {
+  const p = projects.find(x => x.id === pid), r = pjRep(p, day, by); if (!r || !canEditProject(currentUser, p)) return;
   const cands = pjMailCands(p); pjMailTo = cands.filter(x => x.on).map(x => x.email);
   openModal(`<div class="mh"><h3>ส่งรายงานทางอีเมล</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 10px">${esc(p.name)} · ${pjDayLabel(day)} · แนบไฟล์ PDF รายงานความคืบหน้า (สำเนาถึง Support อัตโนมัติ)</p>
@@ -1944,17 +2109,17 @@ function openMailReport(pid, day, afterSave = false) {
       : `<p class="hint" style="margin:0">ยังไม่มีอีเมลผู้ติดต่อของบริษัทนี้ — พิมพ์อีเมลด้านล่าง${p.customer && isManager(currentUser) ? ' หรือเพิ่มอีเมลในหน้าบริษัทลูกค้า' : ''}</p>`}</div>
     <label class="fl">อีเมลอื่น <small>(คั่นด้วยเครื่องหมายจุลภาค)</small><input id="pmExtra" type="text" inputmode="email" placeholder="name@company.com, ..." maxlength="600"></label>
     <div class="err" id="pmErr" role="alert"></div>
-    <div class="row end pm-foot"><button class="btn" onclick="previewReportPdf('${pid}','${day}')">${ic('doc', 16, 2)}ดู PDF</button><span class="sp"></span><button class="btn" onclick="closeModal()">${afterSave ? 'ข้าม' : 'ยกเลิก'}</button><button class="btn primary" id="pmBtn" onclick="sendMailReport('${pid}','${day}')">${ic('send', 16, 2)}ส่งอีเมล</button></div>`);
+    <div class="row end pm-foot"><button class="btn" onclick="previewReportPdf('${pid}','${day}','${r.by || ''}')">${ic('doc', 16, 2)}ดู PDF</button><span class="sp"></span><button class="btn" onclick="closeModal()">${afterSave ? 'ข้าม' : 'ยกเลิก'}</button><button class="btn primary" id="pmBtn" onclick="sendMailReport('${pid}','${day}','${r.by || ''}')">${ic('send', 16, 2)}ส่งอีเมล</button></div>`);
 }
 function pmToggle(e, on) { pjMailTo = on ? [...new Set([...pjMailTo, e])] : pjMailTo.filter(x => x !== e); }
 const pjPdfName = (p, day) => `Progress Report - ${String(p.name).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60)} - ${day}.pdf`;
-async function previewReportPdf(pid, day) {
-  const p = projects.find(x => x.id === pid), r = p?.reports?.find(x => x.day === day); if (!r) return;
+async function previewReportPdf(pid, day, by = '') {
+  const p = projects.find(x => x.id === pid), r = pjRep(p, day, by); if (!r) return;
   toast('กำลังสร้าง PDF…', 4000);
   try { saveBlob(pdfBlob(await htmlToPdf(projectReportHtml(p, r))), pjPdfName(p, day)); } catch { toast('สร้าง PDF ไม่สำเร็จ ลองใหม่อีกครั้ง'); }
 }
-async function sendMailReport(pid, day) {
-  const p = projects.find(x => x.id === pid), r = p?.reports?.find(x => x.day === day); if (!r) return;
+async function sendMailReport(pid, day, by = '') {
+  const p = projects.find(x => x.id === pid), r = pjRep(p, day, by); if (!r) return;
   const extra = $('pmExtra').value.split(/[,;\s]+/).map(x => x.trim().toLowerCase()).filter(Boolean), bad = extra.find(x => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
   if (bad) { $('pmErr').textContent = `อีเมลไม่ถูกต้อง: ${bad}`; return $('pmExtra').focus(); }
   const to = [...new Set([...pjMailTo, ...extra])];
@@ -1967,7 +2132,7 @@ async function sendMailReport(pid, day) {
   if (st === 'ok') {
     const bytes = new Uint8Array(buf); let bin = ''; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
     btn.innerHTML = `${ic('send', 16, 2)}กำลังส่ง…`;
-    const ok = await call(`/projects/${pid}/reports/mail`, { day, to, pdf: 'data:application/pdf;base64,' + btoa(bin) }, 'pmErr');
+    const ok = await call(`/projects/${pid}/reports/mail`, { day, by: r.by, to, pdf: 'data:application/pdf;base64,' + btoa(bin) }, 'pmErr');
     btn.disabled = false; btn.innerHTML = `${ic('send', 16, 2)}ส่งอีเมล`;
     if (ok) { closeModal(); toast(`ส่งอีเมลรายงานแล้ว → ${to.join(', ')}`, 6000); renderAll(); }
     return;
@@ -1999,7 +2164,7 @@ function pjPhoneReady() {
 function shareProjectNow() {
   const x = pjMailPending; if (!x) return;
   const html = bodyHtml(x.draft.body, x.draft.subject, logoCache ? `data:image/png;base64,${logoCache}` : `${location.origin}/img/logo.png`);
-  try { navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([x.draft.body], { type: 'text/plain' }) })]).then(() => toast('คัดลอกเนื้อเมลแล้ว — แตะค้างที่ช่องข้อความแล้วเลือก "วาง"', 9000), () => {}); } catch { /* ไม่รองรับ: ใช้เนื้อความธรรมดาในหน้าต่างแชร์ */ }
+  try { navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([x.draft.body.replace(/==(.+?)==/g, '$1')], { type: 'text/plain' }) })]).then(() => toast('คัดลอกเนื้อเมลแล้ว — แตะค้างที่ช่องข้อความแล้วเลือก "วาง"', 9000), () => {}); } catch { /* ไม่รองรับ: ใช้เนื้อความธรรมดาในหน้าต่างแชร์ */ }
   const list = [new File([x.buf], x.name, { type: 'application/pdf' })];
   if (!navigator.share || !navigator.canShare?.({ files: list })) { saveBlob(pdfBlob(x.buf), x.name); toast('ดาวน์โหลด PDF แล้ว — เปิดอีเมล วางเนื้อเมล และแนบ PDF', 9000); return; }
   navigator.share({ files: list, title: x.draft.subject }).then(() => { closeModal(); renderAll(); }).catch(e => { if (e?.name !== 'AbortError') toast('เปิดหน้าต่างแชร์ไม่ได้'); });
@@ -2064,8 +2229,8 @@ function projectReportHtml(p, r) {
     <div class="keep" style="margin-top:26px;padding-top:10px;border-top:1px solid #eaecf0;font-size:12px;color:#667085;display:flex;justify-content:space-between"><span>Prepared by ${esc(users[r.by]?.engName || nameOf(r.by))} · Guru IT Solution Co., Ltd.</span><span>${esc(when)}</span></div></div>`;
 }
 /* ส่งต่อรายงานเป็นข้อความ (เช่น วางในกลุ่ม LINE ลูกค้า): มือถือเปิดเมนูแชร์ · คอมพิวเตอร์คัดลอก */
-async function shareDailyReport(pid, day) {
-  const p = projects.find(x => x.id === pid), r = p?.reports?.find(x => x.day === day); if (!r) return;
+async function shareDailyReport(pid, day, by = '') {
+  const p = projects.find(x => x.id === pid), r = pjRep(p, day, by); if (!r) return;
   const text = [`รายงานความคืบหน้า: ${p.name}`, `${pjDayLabel(day)} · ความคืบหน้า ${r.pct}%`, '', 'งานที่ทำ', r.done,
     ...(r.issue ? ['', 'ปัญหา / อุปสรรค', r.issue] : []), ...(r.next ? ['', 'แผนต่อไป', r.next] : []), '', `— ${nameOf(r.by)}`].join('\n');
   try {
@@ -2073,15 +2238,18 @@ async function shareDailyReport(pid, day) {
     else { await navigator.clipboard.writeText(text); toast('คัดลอกรายงานแล้ว — วางในแชทได้เลย'); }
   } catch (e) { if (e.name !== 'AbortError') toast('คัดลอกไม่ได้ในเบราว์เซอร์นี้'); }
 }
+/* ขั้นตอนที่ติ๊กแล้ว: คนที่ติ๊กเท่านั้นยกเลิกหรือแก้เวลาได้ (ผู้ดูแลระบบแก้ให้ได้) · ขั้นที่ยังไม่ติ๊ก ใครในโปรเจกต์ก็ติ๊กได้ */
+const stepMine = x => !x.done || !x.doneBy || x.doneBy === currentUser.id || currentUser.role === 'admin';
 async function toggleTask(id, i) {
   const p = projects.find(x => x.id === id); if (!p || !canEditProject(currentUser, p)) return;
+  if (!stepMine(p.tasks[i])) { renderAll(); return toast(`ขั้นตอนนี้ ${nameOf(p.tasks[i].doneBy)} ติ๊กไว้ — เฉพาะคนที่ติ๊กเท่านั้นยกเลิกได้`); }
   const was = p.tasks[i].done;
   if (await call(`/projects/${id}/tasks/${p.tasks[i].id}`, { done: !was })) toast(was ? 'ยกเลิกการติ๊กแล้ว' : `บันทึกเสร็จเวลา ${hm2(new Date())}`);
   renderAll();
 }
 /* แก้เวลาเสร็จของขั้นตอน (ติ๊กช้ากว่าที่ทำจริง) — ห้ามเป็นเวลาในอนาคต */
 function editDoneAt(id, i) {
-  const p = projects.find(x => x.id === id), x = p?.tasks[i]; if (!x?.done || !canEditProject(currentUser, p)) return;
+  const p = projects.find(x => x.id === id), x = p?.tasks[i]; if (!x?.done || !canEditProject(currentUser, p) || !stepMine(x)) return;
   const d = new Date(x.doneAt || Date.now()), pad = n => String(n).padStart(2, '0'), v = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const now = new Date(), mx = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
   openModal(`<div class="mh"><h3>แก้เวลาเสร็จ</h3>${xbtn()}</div><p class="hint" style="margin:0 0 10px">${esc(x.text)}</p>
@@ -2168,9 +2336,15 @@ let pjNewCust = '';   // ลูกค้าใหม่ที่สร้าง�
 function pjCustChange() {
   const c = $('pjCust').value, isNew = c === '__new';
   $('pjNewBox').hidden = !isNew; $('pjSiteBox').hidden = isNew;
-  $('pjSite').innerHTML = `<option value="">${c && !isNew ? 'ไม่ระบุ' : 'เลือกบริษัทก่อน'}</option>${c && !isNew ? siteOptions(c) : ''}`;
+  $('pjSite').innerHTML = `<option value="">${c && !isNew ? 'ไม่ระบุสาขา' : 'เลือกบริษัทก่อน'}</option>${c && !isNew ? siteOptions(c) + '<option value="__newbr">+ เพิ่มสาขาใหม่</option>' : ''}`;
   $('pjSite').disabled = !c || isNew;
+  pjSiteChange();
   if (isNew) $('pjNcName').focus();
+}
+function pjSiteChange() {
+  const on = ($('pjSite') as HTMLSelectElement)?.value === '__newbr';
+  if ($('pjBrBox')) $('pjBrBox').hidden = !on;
+  if (on) $('pjBrName').focus();
 }
 function pjCatChange() {
   const o = $('pjCat').value === '__other';
@@ -2212,7 +2386,9 @@ function openProjectForm(id = '', name = '') {
       <label class="fl">ที่อยู่<input id="pjNcAddr" maxlength="300" placeholder="ที่อยู่หน้างาน (ใส่ทีหลังได้)"></label>
       <div class="two"><label class="fl">ผู้ติดต่อ<input id="pjNcContact" maxlength="100"></label><label class="fl">เบอร์โทร<input id="pjNcPhone" maxlength="20" inputmode="tel"></label></div>
       <label class="fl">อีเมล<input id="pjNcEmail" maxlength="300" type="email" inputmode="email"></label></div>
-    <label class="fl" id="pjSiteBox">สถานที่ของบริษัท (ไม่บังคับ)<select id="pjSite"></select></label>
+    <div id="pjSiteBox"><label class="fl">สาขา (ไม่บังคับ)<select id="pjSite" onchange="pjSiteChange()"></select></label>
+      <div class="pj-newbr" id="pjBrBox" hidden><div class="two"><label class="fl">ชื่อสาขาใหม่ <em>*</em><input id="pjBrName" maxlength="100" placeholder="เช่น สาขาบางนา"></label>
+        <label class="fl">ที่อยู่สาขา<input id="pjBrAddr" maxlength="300" placeholder="ใส่ทีหลังได้"></label></div></div></div>
     <label class="fl">สถานที่อื่น / ที่อยู่ / ลิงก์แผนที่ (ไม่บังคับ)<input id="pjAddr" maxlength="300" placeholder="เช่น โกดังบางนา · 99 ถ.สุขุมวิท · หรือวางลิงก์ Google Maps" autocomplete="off" value="${esc(p?.location || '')}"></label>
     ${p ? '' : `<label class="fl">ขั้นตอนงาน (บรรทัดละ 1 ขั้น · เพิ่มทีหลังได้)<textarea id="pjTasks" rows="4" placeholder="สำรวจหน้างาน&#10;เดินสาย&#10;ติดตั้ง&#10;ส่งมอบ"></textarea></label>`}
     <div class="err" id="pjErr" role="alert"></div>
@@ -2228,10 +2404,20 @@ async function saveProject(id = '') {
   const techIds = [...document.querySelectorAll<HTMLInputElement>('input[name=pjtech]:checked')].map(x => x.value);
   const cat = $('pjCat').value === '__other' ? $('pjCatOther').value.trim() : $('pjCat').value;
   const err = !name ? 'กรุณากรอกชื่อโปรเจกต์' : !due ? 'กรุณาเลือกวันกำหนดเสร็จ' : !techIds.length ? 'กรุณาเลือกช่างอย่างน้อย 1 คน'
-    : $('pjCat').value === '__other' && !cat ? 'กรุณาพิมพ์ประเภทงาน' : isNew && !pjNewCust && !$('pjNcName').value.trim() ? 'กรุณากรอกชื่อลูกค้าใหม่' : '';
+    : $('pjCat').value === '__other' && !cat ? 'กรุณาพิมพ์ประเภทงาน' : isNew && !pjNewCust && !$('pjNcName').value.trim() ? 'กรุณากรอกชื่อลูกค้าใหม่'
+    : !isNew && $('pjSite').value === '__newbr' && !$('pjBrName').value.trim() ? 'กรุณากรอกชื่อสาขาใหม่' : '';
   if (err) { $('pjErr').textContent = err; return; }
   $('pjGo').setAttribute('disabled', '');
   let customer = $('pjCust').value, siteId = customer && !isNew ? $('pjSite').value : '';
+  if (siteId === '__newbr') {   // เพิ่มสาขาใหม่ของบริษัทนี้ แล้วใช้กับโปรเจกต์เลย
+    const name = $('pjBrName').value.trim(), have = sitesFor(currentUser, customer).find(x => x.name.trim() === name);
+    if (have) siteId = have.id;
+    else {
+      const r = await call(`/customers/${customer}/sites`, { name, address: $('pjBrAddr').value.trim() || '-' }, 'pjErr');
+      if (!r) { $('pjGo')?.removeAttribute('disabled'); return; }
+      siteId = r.id || sitesFor(currentUser, customer).find(x => x.name.trim() === name)?.id || '';
+    }
+  }
   if (isNew) {   // ลูกค้าใหม่ → บริษัทลูกค้าแบบ "ลูกค้าโปรเจกต์" พร้อมสถานที่แรก
     if (!pjNewCust) {
       const addr = $('pjNcAddr').value.trim(), contact = $('pjNcContact').value.trim(), phone = $('pjNcPhone').value.trim();
@@ -2752,16 +2938,18 @@ const meFold = (key: string, html: string, sub = '') => {
 };
 function meMoneyFolds(u) {
   ensureMyOt(); ensureOts(); ensureClaims();
-  const fee = techMonth(u.id, curYm()).fee, ot = myOt.uid === u.id && myOt.ym === curYm() ? myOt.amt : 0, o = otOf(u.id), pend = claimSum(u.id, ['pending']);
-  return fold('me-pay', `ยอดเงินและระยะทางของฉัน <small class="me-fsub">เดือนนี้ ฿${num(fee + ot)}</small>`, payRangeCard(u.id), { start: 'closed' })
+  const o = otOf(u.id), pend = claimSum(u.id, ['pending']);
+  return fold('me-pay', `ยอดเงินของฉัน <small class="me-fsub">เดือนนี้ ฿${num(monthAll(u).total)}</small>`, payRangeCard(u.id), { start: 'closed' })
     + meFold('me-pj', projHistoryCard(u.id))
     + meFold('me-ot', otCard(), `${o.n} ครั้ง · ฿${num(o.amt)}${o.pend ? ` · รออนุมัติ ${o.pend}` : ''}`)
     + meFold('me-claim', claimCard(), pend ? `รออนุมัติ ฿${num(pend)}` : '');
 }
+/* ยอดรวมเดือนนี้ = ทุกงาน: MA + โปรเจกต์ + งานบริการ + OT ที่อนุมัติ (ตัวคำนวณเดียวกับการ์ดยอดเงินและหน้าแอดมิน) */
+const monthAll = u => techPay(u.id, curYm() + '-01', todayS(), ALL_TYPES, { n: 0, amt: myOt.uid === u.id && myOt.ym === curYm() ? myOt.amt : 0 });
 function monthTotalChip(u) {
   ensureMyOt();
-  const fee = techMonth(u.id, curYm()).fee, ot = myOt.uid === u.id && myOt.ym === curYm() ? myOt.amt : 0;
-  return `<span class="mtot" title="เบี้ยเลี้ยง ${num(fee)} + OT ${num(ot)} บาท" aria-label="ยอดเงินรวมเดือนนี้ ${num(fee + ot)} บาท"><small>เดือนนี้</small><b>฿${num(fee + ot)}</b></span>`;
+  const m = monthAll(u), ot = m.ot ? m.ot.amt : 0;
+  return `<span class="mtot" title="MA ${num(m.ma.fee)} + โปรเจกต์ ${num(m.pj.total)} + งานบริการ ${num(m.sv.fee)} + OT ${num(ot)} บาท" aria-label="ยอดเงินรวมเดือนนี้ ${num(m.total)} บาท"><small>เดือนนี้</small><b>฿${num(m.total)}</b></span>`;
 }
 function renderSettings() {
   const u = currentUser;
@@ -3980,15 +4168,16 @@ const pdfBlob = buf => new Blob([buf], { type: 'application/pdf' });
 function bodyHtml(text: string, title = '', logoSrc = 'cid:guru-logo') {
   const F = "font-family:Calibri,'Segoe UI',Arial,sans-serif";
   const isKV = (l: string) => /^[A-Za-z][A-Za-z .\/]{1,28}:\s/.test(l);
-  const kv = (ls: string[]) => `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%">${ls.map(l => { const i = l.indexOf(':'); return `<tr><td width="120" valign="top" style="width:120px;padding:5px 10px 5px 0;color:#6b7480;font-size:9.5pt;border-bottom:1px solid #eceff3;${F}">${esc(l.slice(0, i))}</td><td valign="top" style="padding:5px 0;color:#111827;font-size:9.5pt;font-weight:bold;border-bottom:1px solid #eceff3;${F}">${esc(l.slice(i + 1).trim())}</td></tr>`; }).join('')}</table>`;
+  const hl = (t: string) => esc(t).replace(/==(.+?)==/g, '<span style="background:#FFF3A3;color:#111827;font-weight:bold;padding:1px 4px">$1</span>');   // ==ข้อความ== = ไฮไลต์ (ช่วงวันที่ · ยอดรวม)
+  const kv = (ls: string[]) => `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%">${ls.map(l => { const i = l.indexOf(':'); return `<tr><td width="120" valign="top" style="width:120px;padding:5px 10px 5px 0;color:#6b7480;font-size:9.5pt;border-bottom:1px solid #eceff3;${F}">${esc(l.slice(0, i))}</td><td valign="top" style="padding:5px 0;color:#111827;font-size:9.5pt;font-weight:bold;border-bottom:1px solid #eceff3;${F}">${hl(l.slice(i + 1).trim())}</td></tr>`; }).join('')}</table>`;
   const head = (s: string) => `<p style="margin:14px 0 4px;font-size:8.5pt;font-weight:bold;letter-spacing:.5px;color:#0f2a5c;${F}">${esc(s.toUpperCase())}</p>`;
   const parts = text.split(/\n[ \t]*\n/).map(para => {
     const ls = para.split('\n');
     if (ls.every(isKV)) return kv(ls);
     if (ls[0].length <= 28 && !/[,.:]/.test(ls[0])) return head(ls[0]) + (ls.slice(1).length ? (ls.slice(1).every(isKV) ? kv(ls.slice(1)) : `<p style="margin:0 0 10px;font-size:10pt;${F}">${ls.slice(1).map(esc).join('<br>')}</p>`) : '');
-    return `<p style="margin:0 0 10px;font-size:10pt;line-height:1.45;${F}">${ls.map((l, k) => (k === 0 && /^Dear /.test(l) ? `<b>${esc(l)}</b>` : (k === 1 && /^Best regards,$/.test(ls[0]) ? `<b>${esc(l)}</b>` : esc(l)))).join('<br>')}</p>`;
+    return `<p style="margin:0 0 10px;font-size:10pt;line-height:1.45;${F}">${ls.map((l, k) => (k === 0 && /^Dear /.test(l) ? `<b>${esc(l)}</b>` : (k === 1 && /^Best regards,$/.test(ls[0]) ? `<b>${esc(l)}</b>` : hl(l)))).join('<br>')}</p>`;
   });
-  const m = /^Service Report (\S+) — ([^·]*)/.exec(title), pj = /^Project Progress Report — (.*)$/.exec(title), bannerTitle = m ? `${m[2].trim()} Report` : pj ? 'Project Progress Report' : title, ref = m ? m[1] : pj ? pj[1] : '';
+  const m = /^Service Report (\S+) — ([^·]*)/.exec(title), pj = /^Project Progress Report — (.*)$/.exec(title), bannerTitle = m ? `${m[2].trim()} Report` : pj ? 'Project Progress Report' : /^Work Report — /.test(title) ? 'Work Report' : title, ref = m ? m[1] : pj ? pj[1] : '';
   const banner = bannerTitle ? `<tr><td style="padding:6px 24px 0"><table width="100%" cellpadding="0" cellspacing="0" bgcolor="#0668d3" style="width:100%;background:#0668d3"><tr><td align="center" style="padding:12px 10px 12px;${F};font-size:13pt;font-weight:bold;color:#ffffff">${esc(bannerTitle)}${ref ? `<br><table cellpadding="0" cellspacing="0" align="center" style="margin-top:6px"><tr><td bgcolor="#ffffff" style="padding:3px 14px;background:#ffffff;color:#0668d3;font-size:9pt;font-weight:bold;${F}">${esc(ref)}</td></tr></table>` : ''}</td></tr></table></td></tr>` : '';
   return `<table width="100%" cellpadding="0" cellspacing="0" bgcolor="#f3f5f8" style="width:100%;background:#f3f5f8"><tr><td align="center" style="padding:14px 8px">
   <table width="600" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="width:600px;background:#ffffff">
@@ -4024,7 +4213,7 @@ async function composeEml(d0, files: { name: string; buf: ArrayBuffer }[] = [], 
   return ['X-Unsent: 1', `To: ${d.to}`, ...(d.cc ? [`Cc: ${d.cc}`] : []), `Subject: =?UTF-8?B?${u(d.subject)}?=`, 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${mix}"`, '',
     `--${mix}`, `Content-Type: multipart/related; boundary="${rel}"`, '',
     `--${rel}`, `Content-Type: multipart/alternative; boundary="${alt}"`, '',
-    `--${alt}`, ...txt('text/plain', d.body),
+    `--${alt}`, ...txt('text/plain', d.body.replace(/==(.+?)==/g, '$1')),
     `--${alt}`, ...txt('text/html', bodyHtml(d.body, d.subject)),
     ...(ics ? [`--${alt}`, ...txt('text/calendar; method=REQUEST', ics)] : []), `--${alt}--`,
     ...(logo ? [`--${rel}`, 'Content-Type: image/png; name="guru-it-logo.png"', 'Content-Transfer-Encoding: base64', 'Content-ID: <guru-logo>', 'Content-Disposition: inline; filename="guru-it-logo.png"', '', wrap76(logo)] : []), `--${rel}--`,
@@ -4971,16 +5160,24 @@ function otTeamList() {
     : '<p class="hint" style="margin:8px 0;text-align:center">ไม่มี OT ในเดือนนี้</p>');
 }
 /* สรุปเบี้ยเลี้ยงช่างรายเดือน (หัวหน้าทีม/ผู้ดูแล): ช่างทุกคนที่มีงานออกใบรายงานในเดือนนั้น · ส่งออก CSV (UTF-8 มี BOM เปิดใน Excel ภาษาไทยได้) ใช้ทำเงินเดือน */
-const payIds = ym => { const ids = new Set<string>(); tickets.filter(t => t.report && ymOf(t.report.at) === ym).forEach(t => (techsOf(t).length ? techsOf(t) : [t.report.by]).forEach(x => x && ids.add(x))); if (otsYm === ym) ots.forEach(o => ids.add(o.user)); return [...ids]; };
-const payRows = ym => payIds(ym).map(id => ({ id, name: nameOf(id), ...techMonth(id, ym), ot: otsYm === ym ? otOf(id) : { n: 0, amt: 0 } })).sort((a, b) => b.fee + b.ot.amt - (a.fee + a.ot.amt) || a.name.localeCompare(b.name, 'th'));
+/* ช่างที่มียอดในเดือนนั้น: มีงานออกใบรายงาน · ไปทำงานโปรเจกต์ · มี OT */
+const payIds = ym => { const ids = new Set<string>(); tickets.filter(t => t.report && ymOf(t.report.at) === ym).forEach(t => (techsOf(t).length ? techsOf(t) : [t.report.by]).forEach(x => x && !isExcl(t, x) && ids.add(x)));
+  projects.forEach(p => { p.tasks.forEach(x => x.done && x.doneBy && x.doneAt && ymOf(x.doneAt) === ym && ids.add(x.doneBy)); (p.reports ?? []).forEach(r => r.by && r.day.startsWith(ym) && ids.add(r.by)); (p.visits ?? []).forEach(v => v.day.startsWith(ym) && ids.add(v.user)); });
+  if (otsYm === ym) ots.forEach(o => ids.add(o.user)); return [...ids].filter(x => users[x]?.role === 'technician'); };
+const monthEnd = ym => { const e = lastDayOf(ym); return e > todayS() ? todayS() : e; };
+/* ยอดรายเดือนของช่างแต่ละคน: ตัวคำนวณเดียวกับหน้า "ฉัน" (ทุกประเภทงาน) · OT ใช้ของเดือนที่โหลดไว้ */
+const payRows = ym => payIds(ym).map(id => ({ id, name: nameOf(id), ...techPay(id, ym + '-01', monthEnd(ym), ALL_TYPES, otsYm === ym ? otOf(id) : { n: 0, amt: 0 }) })).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'th'));
 const csvCell = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
 function downloadPayCsv(detail) {
-  const ym = payYm || curYm(), head = detail ? ['วันที่', 'เลขงาน', 'บริษัท', 'ช่าง', 'ประเภท', 'ไปหน้างาน', 'เบี้ยเลี้ยง(บาท)', 'ระยะทาง(กม.)'] : ['ช่าง', 'จำนวนงาน', 'ไปหน้างาน(ครั้ง)', 'เบี้ยเลี้ยง(บาท)', 'OT(ครั้ง)', 'OT(บาท)', 'ระยะทาง(กม.)', 'ใบเบิกที่อนุมัติ/จ่ายแล้ว(บาท)'];
+  const ym = payYm || curYm(), rows0 = payRows(ym);
+  const head = detail ? ['วันที่', 'เลขงาน', 'ประเภท', 'บริษัท / โปรเจกต์', 'ช่าง', 'ไปหน้างาน', 'ยอดเงิน(บาท)', 'ระยะทาง(กม.)']
+    : ['ช่าง', 'งาน MA', 'MA(บาท)', 'โปรเจกต์(วัน)', 'โปรเจกต์(บาท)', 'งานบริการ', 'งานบริการ(บาท)', 'OT(ครั้ง)', 'OT(บาท)', 'รวม(บาท)', 'ระยะทาง(กม.)', 'ใบเบิกที่อนุมัติ/จ่ายแล้ว(บาท)'];
   const rows = detail
-    ? [...payRows(ym).flatMap(x => x.jobs.map(t => [new Date(t.report.at).toLocaleDateString('sv'), t.id, custName(t.customer), x.name, TYPE_LABEL[typeOf(t)], t.mode === 'remote' ? 'ไม่ใช่ (รีโมท)' : 'ใช่', t.mode !== 'remote' ? (customers[t.customer]?.onsiteFee || 0) : 0, t.report.km || 0])),
-      ...(otsYm === ym ? ots.filter(o => o.status === 'approved').map(o => [o.date, o.ticketId || '', o.ticketId ? custName(tickets.find(t => t.id === o.ticketId)?.customer) : '', nameOf(o.user), 'OT', '', o.amount, '']) : [])]
-    : payRows(ym).map(x => [x.name, x.jobs.length, x.visits, x.fee, x.ot.n, x.ot.amt, Math.round(x.km * 10) / 10, claimSum(x.id, ['approved', 'paid'])]);
-  const csv = '\uFEFF' + [head, ...rows].map(rw => rw.map(csvCell).join(',')).join('\r\n');
+    ? [...rows0.flatMap(x => x.jobs.map(t => [new Date(t.report.at).toLocaleDateString('sv'), t.id, isMAJob(t) ? 'MA' : 'งานบริการ', custName(t.customer), x.name, t.mode === 'remote' ? 'ไม่ใช่ (รีโมท)' : 'ใช่', jobFee(t) || 0, t.report.km || 0])),
+      ...rows0.flatMap(x => x.pw.map(w => [w.days.join(' '), '', 'โปรเจกต์', w.p.name, x.name, `${w.days.length} วัน`, w.p.dayFee > 0 ? w.days.length * w.p.dayFee : 0, ''])),
+      ...(otsYm === ym ? ots.filter(o => o.status === 'approved').map(o => [o.date, o.ticketId || '', 'OT', o.ticketId ? custName(tickets.find(t => t.id === o.ticketId)?.customer) : '', nameOf(o.user), '', o.amount, '']) : [])]
+    : rows0.map(x => [x.name, x.ma.jobs.length, x.ma.fee, x.pjDays, x.pj.total, x.sv.jobs.length, x.sv.fee, x.ot?.n || 0, x.ot?.amt || 0, x.total, Math.round(x.km * 10) / 10, claimSum(x.id, ['approved', 'paid'])]);
+  const csv = '﻿' + [head, ...rows].map(rw => rw.map(csvCell).join(',')).join('\r\n');
   saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `allowance-${ym}${detail ? '-detail' : ''}.csv`);
 }
 /* หน้า อนุมัติ OT (แอดมิน/หัวหน้าทีม): คำขอที่รออยู่ขึ้นก่อน อนุมัติ/ไม่อนุมัติได้ทีละรายการหรืออนุมัติทั้งหมด · แอดมินอนุมัติได้ทุกทีม หัวหน้าทีมเฉพาะช่างในทีมตัวเอง */
@@ -5052,11 +5249,15 @@ function otView() {
 function payView() {
   ensureClaims(); ensureOts();
   const ym = payYm || curYm(), [y, mo] = ym.split('-'), label = new Date(+y, +mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' }), rows = payRows(ym);
-  const tot = rows.reduce((a, x) => ({ jobs: a.jobs + x.jobs.length, fee: a.fee + x.fee, km: a.km + x.km, ot: a.ot + x.ot.amt, otn: a.otn + x.ot.n }), { jobs: 0, fee: 0, km: 0, ot: 0, otn: 0 });
+  const add = (k: (x: any) => number) => rows.reduce((a, x) => a + k(x), 0);
+  const tot = { ma: add(x => x.ma.fee), pj: add(x => x.pj.total), sv: add(x => x.sv.fee), ot: add(x => x.ot?.amt || 0), all: add(x => x.total) };
+  ensurePayReps(); const wait = payReps.filter(r => !r.leadId && canLeadSign(r.user));
   return `<div class="card paycard"><div class="paynav"><button class="ibtn" onclick="setPayMonth(-1)" aria-label="เดือนก่อน">${ic('back', 20, 2)}</button><b>${label}</b><button class="ibtn" onclick="setPayMonth(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 20, 2)}</button></div>
-    <div class="paysum"><div><b>${tot.jobs}</b><span>งานที่ออกใบรายงาน</span></div><div><b>${num(tot.fee)}</b><span>บาท (รวมทีม)</span></div><div><b>${num(tot.km)}</b><span>กม. (รวมทีม)</span></div><div><b>${num(tot.ot)}</b><span>OT บาท (${tot.otn} ครั้ง)</span></div></div>
-    <div class="tblwrap" style="margin-top:12px"><table class="matrix"><thead><tr><th>ช่าง</th><th>งาน</th><th>ไปหน้างาน</th><th>เบี้ยเลี้ยง (บาท)</th><th>OT (ครั้ง)</th><th>OT (บาท)</th><th>กม.</th><th>เบิกที่อนุมัติ</th></tr></thead><tbody>
-    ${rows.map(x => `<tr><td><button class="btn link sm" onclick="openTech('${x.id}')">${esc(x.name)}</button></td><td>${x.jobs.length}</td><td>${x.visits}</td><td><b>${num(x.fee)}</b></td><td>${x.ot.n}</td><td><b>${num(x.ot.amt)}</b></td><td>${num(x.km)}</td><td>${num(claimSum(x.id, ['approved', 'paid']))}</td></tr>`).join('') || '<tr><td colspan="8" class="hint">ไม่มีงานหรือ OT ในเดือนนี้</td></tr>'}</tbody></table></div>
+    <div class="paysum pay4"><div><b>${num(tot.ma)}</b><span>MA</span></div><div><b>${num(tot.pj)}</b><span>โปรเจกต์</span></div><div><b>${num(tot.sv)}</b><span>งานบริการ</span></div><div><b>${num(tot.ot)}</b><span>OT</span></div></div>
+    <div class="pay-tot"><span>รวมทั้งทีม (บาท)</span><b>฿${num(tot.all)}</b></div>
+    <div class="tblwrap" style="margin-top:12px"><table class="matrix"><thead><tr><th>ช่าง</th><th>MA</th><th>โปรเจกต์</th><th>งานบริการ</th><th>OT</th><th>รวม (บาท)</th><th>กม.</th><th>เบิกที่อนุมัติ</th></tr></thead><tbody>
+    ${rows.map(x => `<tr><td><button class="btn link sm" onclick="openTech('${x.id}')">${esc(x.name)}</button></td><td>${num(x.ma.fee)}<small> · ${x.ma.jobs.length} งาน</small></td><td>${num(x.pj.total)}<small> · ${x.pjDays} วัน</small></td><td>${num(x.sv.fee)}<small> · ${x.sv.jobs.length} งาน</small></td><td>${num(x.ot?.amt || 0)}<small> · ${x.ot?.n || 0} ครั้ง</small></td><td><b>${num(x.total)}</b></td><td>${num(x.km)}</td><td>${num(claimSum(x.id, ['approved', 'paid']))}</td></tr>`).join('') || '<tr><td colspan="8" class="hint">ไม่มีงานหรือ OT ในเดือนนี้</td></tr>'}</tbody></table></div>
+    ${wait.length ? `<h4 class="sec-h" style="margin:16px 0 6px">รายงานยอดเงินรอเซ็นอนุมัติ <span class="cnt hot">${wait.length}</span></h4><div class="card">${wait.map(r => `<button class="paylist" onclick="openPayReport('${r.id}')"><span><b>${esc(nameOf(r.user))}</b><small>${esc(rngLabel(r.from, r.to))} · ช่างเซ็น ${esc(fmtD(new Date(r.techAt)))}</small></span><span class="paynum">฿${num(r.total)}<small>เปิดและเซ็น</small></span></button>`).join('')}</div>` : ''}
     ${otTeamList()}
     <h4 class="sec-h" style="margin:16px 0 6px">ใบเบิกค่าเดินทางของทีม</h4>${clPanel(true)}
     <div class="row" style="margin-top:12px"><button class="btn sm" onclick="downloadPayCsv(false)">${ic('download', 15, 2)}ส่งออกสรุป (CSV)</button><button class="btn sm" onclick="downloadPayCsv(true)">${ic('download', 15, 2)}ส่งออกรายละเอียดรายงาน (CSV)</button><button class="btn sm" onclick="downloadClaimsCsv()">${ic('download', 15, 2)}ส่งออกใบเบิก (CSV)</button></div>
@@ -6316,8 +6517,25 @@ loadState().catch(() => {}).finally(() => {
    → ตั้งความสูงจาก innerHeight จริง แล้วอัปเดตทุกครั้งที่ขนาดจอเปลี่ยน */
 (function setAppHeight() {
   // คอม: html ถูกย่อด้วย zoom .9 → หน่วย px ในหน้าเล็กลงตาม ต้องหารด้วย zoom ไม่งั้นแอปสูงแค่ 90% ของจอ (มีแถบขาวด้านล่าง)
-  const apply = () => { const h = (window.visualViewport?.height || window.innerHeight || 0), z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1; if (h > 0) document.documentElement.style.setProperty('--app-h', Math.round(h / z) + 'px'); };
+  /* คีย์บอร์ดมือถือเปิด (กำลังพิมพ์ + พื้นที่มองเห็นเตี้ยลงมาก): ไม่ย่อความสูงแอปตาม — เดิมแอปหดเหลือครึ่งจอแล้ว iOS เลื่อนหน้าลง
+     ช่องที่กำลังพิมพ์จึงหลุดไปอยู่ใต้ส่วนที่หด (เห็นแต่พื้นที่ว่าง ไม่เห็นข้อความที่พิมพ์) */
+  const typing = () => { const a = document.activeElement as HTMLElement | null; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) && !/^(checkbox|radio|button|submit|file|range|color)$/.test((a as HTMLInputElement).type || ''); };
+  const apply = () => {
+    const vv = window.visualViewport?.height || 0, ih = window.innerHeight || 0;
+    if (typing() && vv && ih && vv < ih * 0.8 && matchMedia('(pointer:coarse)').matches) return;
+    const h = vv || ih, z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1; if (h > 0) document.documentElement.style.setProperty('--app-h', Math.round(h / z) + 'px');
+  };
   apply();
+  /* แตะช่องพิมพ์บนมือถือ: รอคีย์บอร์ดขึ้น แล้วเลื่อนช่องนั้นมาอยู่กลางพื้นที่ที่มองเห็น */
+  document.addEventListener('focusin', e => {
+    const el = e.target as HTMLElement; if (!matchMedia('(pointer:coarse)').matches || !typing() || el.closest('#sigwrap')) return;
+    setTimeout(() => {
+      if (document.activeElement !== el) return;
+      const r = el.getBoundingClientRect(), vv = window.visualViewport, top = vv?.offsetTop || 0, h = vv?.height || window.innerHeight;
+      if (r.top < top + 8 || r.bottom > top + h - 8) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 320);
+  });
+  document.addEventListener('focusout', () => setTimeout(apply, 350));   // คีย์บอร์ดปิด → คืนความสูงจริง
   window.addEventListener('resize', apply); window.addEventListener('orientationchange', () => setTimeout(apply, 250));
   window.visualViewport?.addEventListener('resize', apply);
   window.addEventListener('pageshow', apply); document.addEventListener('visibilitychange', () => { if (!document.hidden) apply(); });

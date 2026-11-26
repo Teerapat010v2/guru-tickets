@@ -46,6 +46,8 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
   //           /tasks/:tid = ติ๊กเสร็จ/ยกเลิก (บันทึกเวลาที่ติ๊ก) · แนบ/ลบรูป · {delete:true} ลบขั้นตอน
   const rpUrl = req.method === 'POST' && req.url.match(/^\/api\/projects\/([\w-]{1,40})\/reports(\/mail)?$/);
   if (rpUrl) return rpUrl[2] ? mailDailyReport(req, res, rpUrl[1]) : dailyReport(req, res, rpUrl[1]);
+  const vsUrl = req.method === 'POST' && req.url.match(/^\/api\/projects\/([\w-]{1,40})\/visits$/);
+  if (vsUrl) return projectVisit(req, res, vsUrl[1]);
   const pjUrl = req.method === 'POST' && req.url.match(/^\/api\/projects(?:\/([\w-]{1,40})(?:\/tasks(?:\/(\d{1,18}))?)?)?$/);
   if (!pjUrl) return false;
   const me = await currentUser(req);
@@ -175,6 +177,8 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
   if (b.doneAt !== undefined) {
     const at = new Date(typeof b.doneAt === 'string' ? b.doneAt : NaN);
     if (!team || isNaN(+at) || at.getFullYear() < 2000 || +at > Date.now() + 5 * 60000) return send(res, 400, { error: 'invalid_date' });
+    const { rows: [cur] } = await pool.query('select done_by from project_tasks where id = $1 and project_id = $2', [taskId, pid]);
+    if (cur?.done_by && cur.done_by !== me.id && me.role !== 'admin') return send(res, 403, { error: 'not_yours' });   // แก้เวลาได้เฉพาะคนที่ติ๊ก
     const { rows: [t] } = await pool.query('update project_tasks set done_at = $3 where id = $1 and project_id = $2 and done returning text', [taskId, pid, at]);
     if (!t) return send(res, 404, { error: 'not_found' });
     await audit(pool, me, `โปรเจกต์ ${p.name}`, `แก้เวลาเสร็จ: ${t.text} → ${at.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' })}`);
@@ -182,11 +186,18 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
   }
   const done = b.done === true;
   const ok = await inTx(async c => {
-    // ติ๊กเสร็จ = บันทึกเวลาและคนที่ติ๊ก · ยกเลิก = ล้างเวลา
+    // คนที่ติ๊กเสร็จเท่านั้นยกเลิกการติ๊กได้ (ผู้ดูแลระบบแก้ให้ได้) · ขั้นที่เสร็จแล้วคนอื่นติ๊กทับไม่ได้ (เวลา/ชื่อคนทำไม่เปลี่ยน)
+    if (team) {
+      const { rows: [cur] } = await c.query('select done, done_by from project_tasks where id = $1 and project_id = $2 for update', [taskId, pid]);
+      if (!cur) return false;
+      if (cur.done === done) return 'same';
+      if (!done && cur.done_by && cur.done_by !== me.id && me.role !== 'admin') return 'not_yours';
+    }
     const { rows: [t] } = team
       ? await c.query('update project_tasks set done = $3, done_at = case when $3 then now() end, done_by = case when $3 then $4 end where id = $1 and project_id = $2 returning text', [taskId, pid, done, me.id])
       : await c.query('update project_tasks set done = $3 where id = $1 and project_id = $2 returning text', [taskId, pid, done]);
     if (!t) return false;
+    if (done) await logVisit(c, pid, me.id, me.id);   // ติ๊กขั้นตอน = มาทำงานโปรเจกต์วันนี้
     await audit(c, me, `โปรเจกต์ ${p.name}`, `${done ? '✓' : '↺'} ${t.text}`);
     // ขั้นสุดท้ายเสร็จ: แจ้งลูกค้าของบริษัทและหัวหน้าทีม/ผู้ดูแล
     const { rows: [s] } = await c.query('select count(*) filter (where not done)::int as left from project_tasks where project_id = $1', [pid]);
@@ -194,7 +205,37 @@ export async function projectRoutes(req: http.IncomingMessage, res: http.ServerR
       await notify(c, [...(p.customer_id ? await companyUsers(c, p.customer_id) : []), ...await dispatchers(c)].filter(x => x !== me.id), 'โปรเจกต์เสร็จแล้ว', p.name, null, 'projects');
     return true;
   });
+  if (ok === 'not_yours') return send(res, 403, { error: 'not_yours' });
   return ok ? send(res, 200, { ok: true }) : send(res, 404, { error: 'not_found' });
+}
+
+/* บันทึกว่าใครมาทำงานโปรเจกต์วันไหน (migration 044 · ยังไม่รัน = ข้าม) — วันละครั้งต่อคน */
+const bkkDay = () => new Date().toLocaleDateString('sv', { timeZone: 'Asia/Bangkok' });
+async function logVisit(c, pid, userId, by, day = bkkDay(), note = '') {
+  if (!(await schemaHas('project_visits', 'day'))) return;
+  await c.query('insert into project_visits (project_id, user_id, day, by_user, note) values ($1, $2, $3, $4, $5) on conflict (project_id, user_id, day) do nothing', [pid, userId, day, by, note]);
+}
+/* ลงชื่อมาทำงาน: POST /api/projects/:id/visits {day?, user?, note?} · {day, user, delete: true} = ลบ
+   ช่างในโปรเจกต์ลงชื่อตัวเอง · หัวหน้าทีม/ผู้ดูแลลงหรือลบให้ช่างคนไหนก็ได้ · ช่างลบได้เฉพาะของตัวเอง */
+async function projectVisit(req, res, pid) {
+  const me = await currentUser(req);
+  if (!me) return send(res, 401, { error: 'not_signed_in' });
+  if (!(await schemaHas('project_visits', 'day'))) return send(res, 400, { error: 'migration_needed' });
+  const b = await readJson(req, 4_000);
+  const { rows: [p] } = await pool.query("select id, name, owner_id, coalesce(tech_ids, '{}') as tech_ids from projects where id = $1", [pid]);
+  if (!p) return send(res, 404, { error: 'not_found' });
+  if (!canEditProject(me, p)) return send(res, 403, { error: 'forbidden' });
+  const user = String(b.user || me.id), day = String(b.day || bkkDay()), note = clip(b.note, 200);
+  if (user !== me.id && !isManager(me)) return send(res, 403, { error: 'forbidden' });
+  if (!/^\d{4}-\d\d-\d\d$/.test(day) || Number.isNaN(Date.parse(day)) || day < '2000-01-01' || day > bkkDay()) return send(res, 400, { error: 'invalid_date' });
+  const { rows: [u] } = await pool.query('select name from users where id = $1 and removed = false', [user]);
+  if (!u) return send(res, 400, { error: 'invalid_assignee' });
+  await inTx(async c => {
+    if (b.delete === true) await c.query('delete from project_visits where project_id = $1 and user_id = $2 and day = $3', [pid, user, day]);
+    else await logVisit(c, pid, user, me.id, day, note);
+    await audit(c, me, `โปรเจกต์ ${p.name}`, `${b.delete === true ? 'ลบการมาทำงาน' : 'บันทึกมาทำงาน'} ${u.name} · ${day}`);
+  });
+  return send(res, 200, { ok: true });
 }
 
 /* รายงานความคืบหน้าประจำวัน: POST /api/projects/:id/reports
@@ -211,7 +252,13 @@ async function dailyReport(req, res, pid) {
   if (!canEditProject(me, p)) return send(res, 403, { error: 'forbidden' });
   const day = String(b.day ?? ''), today = new Date().toLocaleDateString('sv', { timeZone: 'Asia/Bangkok' });
   if (!/^\d{4}-\d\d-\d\d$/.test(day) || Number.isNaN(Date.parse(day)) || day < '2000-01-01' || day > today) return send(res, 400, { error: 'invalid_date' });
-  const { rows: [old] } = await pool.query('select id, photos from project_reports where project_id = $1 and day = $2', [pid, day]);
+  // หลายคนเขียนรายงานวันเดียวกันได้ (คนละฉบับ · migration 044) · หัวหน้าทีม/ผู้ดูแลแก้/ลบของคนอื่นได้ด้วย {by}
+  const multi = await schemaHas('project_visits', 'day'), who = multi && b.by && String(b.by) !== me.id ? String(b.by) : me.id;
+  if (who !== me.id && !isManager(me)) return send(res, 403, { error: 'forbidden' });
+  const { rows: [old] } = multi
+    ? await pool.query('select id, photos from project_reports where project_id = $1 and day = $2 and by_user = $3', [pid, day, who])
+    : await pool.query('select id, photos from project_reports where project_id = $1 and day = $2', [pid, day]);
+  if (who !== me.id && !old) return send(res, 404, { error: 'not_found' });
   if (b.delete === true) {
     if (!old) return send(res, 404, { error: 'not_found' });
     await inTx(async c => {
@@ -230,8 +277,9 @@ async function dailyReport(req, res, pid) {
     const { rows: [{ total, fin }] } = await c.query('select count(*)::int as total, count(*) filter (where done)::int as fin from project_tasks where project_id = $1', [pid]);
     const pct = total ? Math.round(fin * 100 / total) : 0;
     const { rows: [r] } = await c.query(`insert into project_reports (project_id, day, pct, done_text, issue, next_text, by_user) values ($1,$2,$3,$4,$5,$6,$7)
-      on conflict (project_id, day) do update set pct = excluded.pct, done_text = excluded.done_text, issue = excluded.issue, next_text = excluded.next_text, by_user = excluded.by_user, at = now()
-      returning id`, [pid, day, pct, done, issue, next, me.id]);
+      on conflict (project_id, day${multi ? ', by_user' : ''}) do update set pct = excluded.pct, done_text = excluded.done_text, issue = excluded.issue, next_text = excluded.next_text, by_user = excluded.by_user, at = now()
+      returning id`, [pid, day, pct, done, issue, next, who]);
+    await logVisit(c, pid, who, me.id, day);
     const drop = (old?.photos ?? []).filter(x => !keep.includes(x));
     if (drop.length) await c.query('delete from photos where id = any($1)', [drop]);
     const ids = [...keep];
@@ -260,7 +308,7 @@ async function mailDailyReport(req, res, pid) {
   const { rows: [p] } = await pool.query("select p.id, p.name, p.customer_id, p.owner_id, coalesce(p.tech_ids, '{}') as tech_ids, c.name as cust, to_jsonb(c)->>'eng_name' as eng from projects p left join customers c on c.id = p.customer_id where p.id = $1", [pid]);
   if (!p) return send(res, 404, { error: 'not_found' });
   if (!canEditProject(me, p)) return send(res, 403, { error: 'forbidden' });
-  const { rows: [r] } = await pool.query("select id, to_char(day, 'YYYY-MM-DD') as day, pct, done_text, issue, next_text from project_reports where project_id = $1 and day = $2", [pid, String(b.day ?? '')]);
+  const { rows: [r] } = await pool.query("select id, to_char(day, 'YYYY-MM-DD') as day, pct, done_text, issue, next_text from project_reports where project_id = $1 and day = $2 and ($3::text is null or by_user = $3) order by (by_user = $4) desc nulls last limit 1", [pid, String(b.day ?? ''), b.by ? String(b.by) : null, me.id]);
   if (!r) return send(res, 404, { error: 'not_found' });
   const to = [...new Set((Array.isArray(b.to) ? b.to : []).map(x => String(x ?? '').trim().toLowerCase()).filter(Boolean))];
   if (!to.length || to.length > 10 || to.some(x => x.length > 120 || !EMAIL.test(x))) return send(res, 400, { error: 'invalid_email' });
