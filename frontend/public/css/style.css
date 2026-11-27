@@ -4837,3 +4837,11 @@ html:root body .tool-f button{display:grid;place-items:center;width:24px;height:
 /* รูปขนาดใหญ่: ปุ่มอ่านข้อความในรูป (OCR) */
 .lightbox .lb-ocr{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border:0;border-radius:999px;background:rgba(255,255,255,.92);color:#111827;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 .lightbox .lb-ocr:hover{background:#fff}
+/* อ่านข้อความในรูปแบบ LINE: กรอบไฮไลต์บนคำ · แตะเลือก · แถบคัดลอกด้านล่าง */
+.lightbox .lb-ov{position:fixed;z-index:2;cursor:default}
+.lightbox .lb-w{position:absolute;border-radius:4px;background:rgba(255,235,59,.28);box-shadow:0 0 0 1px rgba(255,235,59,.7);cursor:pointer;transition:background .12s}
+.lightbox .lb-w:hover{background:rgba(255,235,59,.45)}
+.lightbox .lb-w.on{background:rgba(6,104,211,.45);box-shadow:0 0 0 2px #0668D3}
+.lightbox .lb-bar{position:absolute;z-index:3;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);display:flex;gap:8px;padding:6px;border-radius:999px;background:rgba(255,255,255,.95);box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.lightbox .lb-bar button{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border:0;border-radius:999px;background:none;color:#111827;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.lightbox .lb-bar button.pri{background:#0668D3;color:#fff}

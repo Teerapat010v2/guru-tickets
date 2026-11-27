@@ -371,13 +371,63 @@ function ocrPut(target: string, t: string) {
   toast('ใส่ข้อความจากรูปแล้ว — ตรวจ/แก้ก่อนส่ง');
 }
 function ocrPick(input: HTMLInputElement, target: string) { const f = input.files?.[0]; input.value = ''; if (f) ocrRun(f, t => ocrPut(target, t)); }
-/* รูปที่เปิดดู (รูปในแชท/งาน): อ่านข้อความแล้วแสดงให้คัดลอก */
+/* อ่านข้อความในรูปแบบ LINE: ไฮไลต์ข้อความบนรูป แตะคำเพื่อเลือก แล้วคัดลอก (ไม่เลือก = คัดลอกทั้งหมด) */
+let ocrWords: { t: string; b: any; ln: number }[] = [], ocrSel = new Set<number>(), ocrNat = { w: 0, h: 0 };
 function ocrLightbox() {
-  const src = ($('lbImg') as HTMLImageElement).src; if (!src) return;
-  ocrRun(src.startsWith('data:') ? src : fetch(src, { credentials: 'same-origin' }).then(r => r.blob()) as any, t => { closeLightbox(); openModal(`<div class="mh"><h3>ข้อความในรูป</h3>${xbtn()}</div><textarea id="ocrOut" rows="10" style="width:100%">${esc(t)}</textarea>
-    <div class="row end" style="margin-top:8px"><button class="btn" onclick="closeModal()">ปิด</button><button class="btn primary" onclick="navigator.clipboard.writeText($('ocrOut').value).then(() => toast('คัดลอกแล้ว'))">${ic('doc', 16, 2)}คัดลอก</button></div>`); });
+  const im = $('lbImg') as HTMLImageElement, src = im.src; if (!src) return;
+  const img = src.startsWith('data:') ? src : fetch(src, { credentials: 'same-origin' }).then(r => r.blob());
+  if (ocrBusy) return toast('กำลังอ่านรูปก่อนหน้าอยู่ รอสักครู่');
+  ocrBusy = true; const b = $('lbOcr'); if (b) b.innerHTML = `${ic('clock', 16, 2)}กำลังอ่านข้อความ…`;
+  (async () => {
+    try {
+      const T = await ocrLoad(), r = await T.recognize(await img, 'tha+eng', { logger: m => { if (m.status === 'recognizing text' && $('lbOcr')) $('lbOcr').innerHTML = `${ic('clock', 16, 2)}กำลังอ่านข้อความ… ${Math.round((m.progress || 0) * 100)}%`; } });
+      const lines = (r?.data?.lines || []).filter(l => String(l.text || '').trim());
+      /* ภาษาไทยตัวอ่านมักแยกกรอบเป็นทีละตัวอักษร แต่ข้อความของบรรทัดเว้นวรรคถูกต้อง → เดินตามข้อความบรรทัด:
+         ชิ้นที่ต่อกันโดยไม่มีช่องว่างในข้อความบรรทัด = คำเดียวกัน (รวมกรอบ) · มีช่องว่างคั่น = คนละคำ */
+      const merge = (p, w) => { p.t += w.t; p.b = { x0: Math.min(p.b.x0, w.b.x0), y0: Math.min(p.b.y0, w.b.y0), x1: Math.max(p.b.x1, w.b.x1), y1: Math.max(p.b.y1, w.b.y1) }; };
+      ocrWords = lines.flatMap((l, ln) => {
+        const txt = String(l.text || ''), out: { t: string; b: any; ln: number }[] = []; let at = 0;
+        for (const w of (l.words?.length ? l.words : [l])) {
+          const t = String(w.text || '').trim(); if (!t) continue;
+          const k = txt.indexOf(t, at), gap = k >= 0 ? /\s/.test(txt.slice(at, k)) : true; if (k >= 0) at = k + t.length;
+          const p = out[out.length - 1];
+          if (p && !gap) merge(p, { t, b: w.bbox }); else out.push({ t, b: { ...w.bbox }, ln });
+        }
+        return out;
+      });
+      ocrSel = new Set(); ocrNat = { w: im.naturalWidth, h: im.naturalHeight };
+      if (!ocrWords.length) { toast('ไม่พบข้อความในรูปนี้'); lbOcrReset(); return; }
+      ocrOverlay();
+    } catch (e) { toast(e?.message === 'load' ? 'โหลดตัวอ่านข้อความไม่ได้ — ตรวจการเชื่อมต่ออินเทอร์เน็ต' : 'อ่านข้อความจากรูปไม่สำเร็จ ลองรูปที่ชัดขึ้น'); lbOcrReset(); }
+    finally { ocrBusy = false; }
+  })();
 }
-function closeLightbox() { $('lightbox').classList.remove('open'); syncHistory(); }
+function ocrOverlay() {
+  const lb = $('lightbox'), im = $('lbImg') as HTMLImageElement; if (!lb.classList.contains('open') || !ocrWords.length) return;
+  // คอมย่อทั้งหน้าด้วย zoom (html) — getBoundingClientRect เป็นพิกัดจอ แต่ left/top/width ใน CSS ถูกย่ออีกรอบ → หารด้วย zoom
+  const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, b0 = im.getBoundingClientRect();
+  const r = { left: b0.left / z, top: b0.top / z, width: b0.width / z, height: b0.height / z }, k = r.width / (ocrNat.w || im.naturalWidth || r.width);
+  let ov = $('lbOv'); if (!ov) { ov = document.createElement('div'); ov.id = 'lbOv'; ov.className = 'lb-ov'; ov.addEventListener('click', e => e.stopPropagation()); lb.appendChild(ov); }
+  ov.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+  ov.innerHTML = ocrWords.map((w, i) => `<span class="lb-w${ocrSel.has(i) ? ' on' : ''}" style="left:${w.b.x0 * k - 2}px;top:${w.b.y0 * k - 2}px;width:${(w.b.x1 - w.b.x0) * k + 4}px;height:${(w.b.y1 - w.b.y0) * k + 4}px" onclick="ocrTog(${i})" title="${esc(w.t)}"></span>`).join('');
+  const n = ocrSel.size, bar = `<div class="lb-bar" id="lbOcr" onclick="event.stopPropagation()">
+    <button type="button" onclick="ocrSelAll()">${n === ocrWords.length ? 'ยกเลิกเลือก' : 'เลือกทั้งหมด'}</button>
+    <button type="button" class="pri" onclick="ocrCopy()">${ic('doc', 16, 2)}${n ? `คัดลอก (${n})` : 'คัดลอกทั้งหมด'}</button></div>`;
+  $('lbOcr')?.remove(); lb.insertAdjacentHTML('beforeend', bar);
+}
+function ocrTog(i: number) { ocrSel.has(i) ? ocrSel.delete(i) : ocrSel.add(i); ocrOverlay(); }
+function ocrSelAll() { ocrSel = ocrSel.size === ocrWords.length ? new Set() : new Set(ocrWords.map((_, i) => i)); ocrOverlay(); }
+/* คำที่เลือกเรียงตามบรรทัด: บรรทัดเดียวกันคั่นช่องว่าง (ภาษาไทยต่อกันเลย) · ต่างบรรทัดขึ้นบรรทัดใหม่ */
+function ocrCopy() {
+  const ids = ocrSel.size ? [...ocrSel].sort((a, b) => a - b) : ocrWords.map((_, i) => i);
+  let out = '', last = -1, prev = '';
+  for (const i of ids) { const w = ocrWords[i]; if (last >= 0) out += w.ln !== last ? '\n' : /[฀-๿]$/.test(prev) && /^[฀-๿]/.test(w.t) ? '' : ' '; out += w.t; last = w.ln; prev = w.t; }
+  const done = () => toast(`คัดลอกแล้ว: ${out.length > 40 ? out.slice(0, 40) + '…' : out}`);
+  (navigator.clipboard?.writeText(out) || Promise.reject()).then(done, () => { const ta = document.createElement('textarea'); ta.value = out; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); });
+}
+function lbOcrReset() { $('lbOv')?.remove(); $('lbOcr')?.remove(); ocrWords = []; ocrSel = new Set(); lbOcrBtn(); }
+window.addEventListener('resize', () => { if ($('lbOv')) ocrOverlay(); });
+function closeLightbox() { $('lightbox').classList.remove('open'); $('lbOv')?.remove(); $('lbOcr')?.remove(); ocrWords = []; ocrSel = new Set(); syncHistory(); }
 
 /* ---------- เข้าใช้งานในฐานะผู้ใช้คนนี้ (หลังเข้าสู่ระบบ) ---------- */
 function switchUser(id) {
