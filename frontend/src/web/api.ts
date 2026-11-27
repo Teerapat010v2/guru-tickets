@@ -21,7 +21,7 @@ const API_ERR = {
   invalid_hours: 'จำนวนชั่วโมงไม่ถูกต้อง (0–999)',
   invalid_name: 'กรุณากรอกชื่อ (ไม่เกิน 100 ตัว)',
   too_many: 'เพิ่มได้สูงสุด 500 รายการต่อคน — ลบรายการเก่าที่ไม่ใช้ก่อน',
-  file_too_large: 'ไฟล์ใหญ่เกิน 5 MB — ใช้ลิงก์ Google Drive/OneDrive แทน',
+  file_too_large: 'ไฟล์ใหญ่เกิน 50 MB — ใช้ลิงก์ Google Drive/OneDrive แทน',
   duplicate_name: 'มีชื่อนี้อยู่แล้ว — ใช้ชื่ออื่น',
   invalid_signature: 'กรุณาเซ็นชื่อในกรอบก่อน',
   invalid_score: 'กรุณาเลือกคะแนน 1–5',

@@ -1836,10 +1836,10 @@ function openHelp() {
   const steps = HELP_STEPS[isManager(currentUser) ? 'manager' : currentUser.role] || HELP_STEPS.customer;
   openModal(`<div class="mh"><h3>วิธีใช้งาน · ${ROLE_LABEL[currentUser.role]}</h3>${xbtn()}</div><ol class="helplist">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="row end"><button class="btn primary" onclick="closeModal()">เข้าใจแล้ว</button></div>`);
 }
-/* เครื่องมือ (หน้า "ฉัน" ของทีมงาน): ลิงก์/ไฟล์เล็ก ≤ 5 MB ไว้ใช้งาน — ส่วนกลางของทีม (หัวหน้า/ผู้ดูแลจัดการ) และส่วนตัว */
-let toolList: any[] | null = null, toolTab = 'team', toolErr = '', toolFiles: { name: string; data: string; size: number }[] = [], toolMode = 'link';
-const TOOL_BATCH = 30;   // เลือกไฟล์ได้ครั้งละหลายไฟล์ (แต่ละไฟล์ไม่เกิน 5 MB · อัปโหลดทีละไฟล์)
-const TOOL_MAX = 5 * 1024 * 1024;
+/* เครื่องมือ (หน้า "ฉัน" ของทีมงาน): ลิงก์/ไฟล์ ≤ 50 MB ไว้ใช้งาน — ส่วนกลางของทีม (หัวหน้า/ผู้ดูแลจัดการ) และส่วนตัว */
+let toolList: any[] | null = null, toolTab = 'team', toolErr = '', toolFiles: { name: string; size: number; file: File }[] = [], toolMode = 'link';
+const TOOL_BATCH = 30;   // เลือกไฟล์ได้ครั้งละหลายไฟล์ (แต่ละไฟล์ไม่เกิน 50 MB · อัปโหลดทีละไฟล์)
+const TOOL_MAX = 50 * 1024 * 1024;   // ไฟล์ละไม่เกิน 50 MB (ตรงกับ server)
 const toolSize = (n: number) => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 async function openTools() {
   if (!isStaff(currentUser)) return;
@@ -1859,26 +1859,26 @@ function renderTools() {
     ${list.length ? `<div class="card">${list.map(item).join('')}</div>` : empty(toolTab === 'team' ? 'ยังไม่มีเครื่องมือส่วนกลาง' : 'ยังไม่มีเครื่องมือส่วนตัว', 'tool')}
     ${canAdd && !toolErr.startsWith('ยังไม่ได้เปิด') ? `<h4 class="sec-h" style="margin:16px 0 6px">เพิ่มเครื่องมือ</h4>
       <label class="fl">ชื่อ <em>*</em><input id="tlTitle" maxlength="100" placeholder="เช่น ไดรเวอร์เครื่องพิมพ์ HP"></label>
-      <div class="seg" role="tablist" style="margin-bottom:8px"><button role="tab" aria-selected="${toolMode === 'link'}" class="${toolMode === 'link' ? 'on' : ''}" onclick="setToolMode('link')">ลิงก์</button><button role="tab" aria-selected="${toolMode === 'file'}" class="${toolMode === 'file' ? 'on' : ''}" onclick="setToolMode('file')">ไฟล์ (ไม่เกิน 5 MB)</button></div>
+      <div class="seg" role="tablist" style="margin-bottom:8px"><button role="tab" aria-selected="${toolMode === 'link'}" class="${toolMode === 'link' ? 'on' : ''}" onclick="setToolMode('link')">ลิงก์</button><button role="tab" aria-selected="${toolMode === 'file'}" class="${toolMode === 'file' ? 'on' : ''}" onclick="setToolMode('file')">ไฟล์ (ไม่เกิน 50 MB)</button></div>
       ${toolMode === 'link' ? `<label class="fl">ลิงก์ <em>*</em><input id="tlUrl" type="url" inputmode="url" maxlength="1000" placeholder="https://…"></label>`
         : `${toolFiles.length ? `<div class="tool-files">${toolFiles.map((x, i) => `<span class="tool-f">${ic('note', 14, 2)}<b>${esc(x.name)}</b><small>${toolSize(x.size)}</small><button type="button" onclick="toolFiles.splice(${i},1);keepToolTitle(renderTools)" aria-label="เอาไฟล์ ${esc(x.name)} ออก">${ic('x', 12, 2.4)}</button></span>`).join('')}</div>` : ''}
           <label class="btn block">${ic('plus', 16, 2)}${toolFiles.length ? `เลือกเพิ่ม (${toolFiles.length} ไฟล์)` : 'เลือกไฟล์ (เลือกได้หลายไฟล์)'}<input type="file" multiple hidden onchange="pickToolFile(this)"></label>
-          <p class="hint" style="margin:6px 0 0">ไฟล์ละไม่เกิน 5 MB · ครั้งละไม่เกิน ${TOOL_BATCH} ไฟล์ · หลายไฟล์ = ใช้ชื่อไฟล์เป็นชื่อเครื่องมือ</p>`}
+          <p class="hint" style="margin:6px 0 0">ไฟล์ละไม่เกิน 50 MB · ครั้งละไม่เกิน ${TOOL_BATCH} ไฟล์ · หลายไฟล์ = ใช้ชื่อไฟล์เป็นชื่อเครื่องมือ</p>`}
       <div class="err" id="tlErr" role="alert"></div>
       <div class="row end"><button class="btn primary" id="tlGo" onclick="addTool()">${ic('plus', 16, 2)}เพิ่ม</button></div>` : ''}`);
 }
 function setToolTab(k: string) { toolTab = k; toolFiles = []; toolMode = 'link'; renderTools(); }
+const readDataUrl = (f: File) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error('อ่านไฟล์ไม่ได้')); r.readAsDataURL(f); });
 function keepToolTitle(fn: () => void) { const t = ($('tlTitle') as HTMLInputElement)?.value || ''; fn(); const el = $('tlTitle') as HTMLInputElement; if (el) el.value = t; }
 function setToolMode(k: string) { const t = ($('tlTitle') as HTMLInputElement)?.value || ''; toolMode = k; renderTools(); ($('tlTitle') as HTMLInputElement).value = t; }
 async function pickToolFile(input: HTMLInputElement) {
   const fs0 = [...(input.files || [])]; input.value = ''; if (!fs0.length) return;
   const big = fs0.filter(f => f.size > TOOL_MAX), ok = fs0.filter(f => f.size <= TOOL_MAX).slice(0, Math.max(0, TOOL_BATCH - toolFiles.length));
-  const read = (f: File) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(f); });
-  try { for (const f of ok) toolFiles.push({ name: f.name, data: await read(f), size: f.size }); } catch { $('tlErr').textContent = 'อ่านไฟล์บางไฟล์ไม่ได้ ลองใหม่'; }
+  for (const f of ok) toolFiles.push({ name: f.name, size: f.size, file: f });   // อ่านไฟล์ตอนอัปโหลดทีละไฟล์ (ไม่โหลดไฟล์ใหญ่ทั้งหมดเข้าหน่วยความจำพร้อมกัน)
   toolMode = 'file';
   keepToolTitle(() => { renderTools(); const el = $('tlTitle') as HTMLInputElement; if (el && !el.value && toolFiles.length === 1) el.value = toolFiles[0].name.replace(/\.[^.]+$/, ''); });
   const skip = fs0.length - ok.length - big.length;
-  if (big.length || skip > 0) $('tlErr').textContent = [big.length && `ข้าม ${big.length} ไฟล์ที่ใหญ่เกิน 5 MB (${big.map(f => f.name).slice(0, 3).join(', ')}) — ใช้ลิงก์ Google Drive/OneDrive แทน`, skip > 0 && `ครั้งละไม่เกิน ${TOOL_BATCH} ไฟล์`].filter(Boolean).join(' · ');
+  if (big.length || skip > 0) $('tlErr').textContent = [big.length && `ข้าม ${big.length} ไฟล์ที่ใหญ่เกิน 50 MB (${big.map(f => f.name).slice(0, 3).join(', ')}) — ใช้ลิงก์ Google Drive/OneDrive แทน`, skip > 0 && `ครั้งละไม่เกิน ${TOOL_BATCH} ไฟล์`].filter(Boolean).join(' · ');
 }
 async function addTool() {
   const title = ($('tlTitle') as HTMLInputElement).value.trim(), url = ($('tlUrl') as HTMLInputElement)?.value.trim(), file = toolMode === 'file';
@@ -1890,7 +1890,7 @@ async function addTool() {
   const left: typeof toolFiles = [], errs: string[] = []; let done = 0;
   for (const [i, x] of toolFiles.entries()) {
     btn.innerHTML = `${ic('clock', 16, 2)}กำลังอัปโหลด ${i + 1}/${toolFiles.length}…`;
-    try { await api('/tools', { scope: toolTab, title: (toolFiles.length === 1 && title ? title : x.name.replace(/\.[^.]+$/, '') || x.name).slice(0, 100), file: { name: x.name, data: x.data } }); done++; }
+    try { await api('/tools', { scope: toolTab, title: (toolFiles.length === 1 && title ? title : x.name.replace(/\.[^.]+$/, '') || x.name).slice(0, 100), file: { name: x.name, data: await readDataUrl(x.file) } }); done++; }
     catch (e) { left.push(x); errs.push(`${x.name}: ${e.message}`); if (e.code === 'too_many') { left.push(...toolFiles.slice(i + 1)); break; } }
   }
   toolFiles = left; toolList = null;

@@ -50,9 +50,9 @@ test('เพิ่มเครื่องมือ: ลิงก์ต้อง
   mock.restoreAll();
 });
 
-test('ไฟล์: ใหญ่เกิน 5 MB ไม่ผ่าน · ไฟล์ปกติบันทึกได้', async () => {
+test('ไฟล์: ใหญ่เกิน 50 MB ไม่ผ่าน · ไฟล์ปกติบันทึกได้', async () => {
   setup();
-  const big = 'data:application/pdf;base64,' + Buffer.alloc(5 * 1024 * 1024 + 10, 1).toString('base64');
+  const big = 'data:application/pdf;base64,' + Buffer.alloc(50 * 1024 * 1024 + 10, 1).toString('base64');
   assert.equal((await call('tech', 'POST', '/api/tools', { title: 'f', file: { name: 'a.pdf', data: big } })).body.error, 'file_too_large');
   assert.equal((await call('tech', 'POST', '/api/tools', { title: 'f', file: { name: 'a.pdf', data: 'not-a-data-url' } })).body.error, 'invalid_file');
   assert.equal((await call('tech', 'POST', '/api/tools', { title: 'f', file: { name: 'a.txt', data: 'data:text/plain;base64,aGk=' } })).code, 200);

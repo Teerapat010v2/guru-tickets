@@ -6,10 +6,10 @@ import { send, readJson } from '../../common/http.ts';
 import { currentUser } from '../../common/session.ts';
 import { schemaHas } from '../../common/schema.ts';
 
-// เครื่องมือของทีมงาน (หน้า "ฉัน"): ลิงก์หรือไฟล์เล็ก ≤ 5 MB
+// เครื่องมือของทีมงาน (หน้า "ฉัน"): ลิงก์หรือไฟล์ ≤ 50 MB
 //   GET /api/tools · POST /api/tools · POST /api/tools/:id/delete · GET /api/tools/:id/file
 //   scope 'team' = ส่วนกลาง: ทีมงานทุกคนเห็น หัวหน้าทีม/ผู้ดูแลเพิ่ม-ลบ · scope 'user' = ส่วนตัว: เห็นและลบได้เฉพาะเจ้าของ
-export const TOOL_MAX_BYTES = 5 * 1024 * 1024;
+export const TOOL_MAX_BYTES = 50 * 1024 * 1024;   // ไฟล์ละไม่เกิน 50 MB (เดิม 5 MB)
 const MAX_PER_USER = 500;   // ต่อคน (เดิม 100 — เพิ่มไฟล์ได้ครั้งละหลายไฟล์แล้ว)
 const DATA_URL = /^data:([\w.+-]+\/[\w.+-]+)?;base64,([A-Za-z0-9+/=]+)$/;
 
@@ -30,7 +30,7 @@ export async function toolRoutes(req: http.IncomingMessage, res: http.ServerResp
   }
 
   if (!m[1]) {   // เพิ่ม
-    const b = await readJson(req, 7_500_000), scope = b.scope === 'team' ? 'team' : 'user';
+    const b = await readJson(req, Math.ceil(TOOL_MAX_BYTES * 4 / 3) + 200_000), scope = b.scope === 'team' ? 'team' : 'user';
     if (scope === 'team' && !isManager(me)) return send(res, 403, { error: 'forbidden' });
     const title = String(b.title ?? '').trim().slice(0, 100);
     if (!title) return send(res, 400, { error: 'invalid_name' });

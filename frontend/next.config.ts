@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // ไฟล์ในเครื่องมือ (หน้า ฉัน) ไฟล์ละไม่เกิน 50 MB ส่งเป็น base64 ผ่าน /api — ให้ตัวส่งต่อรับคำขอใหญ่ได้ครบ (ค่าเริ่มต้น 10 MB)
+  experimental: { proxyClientMaxBodySize: "80mb" },
   // หน้าแรกคือแอปใน public/index.html · เบราว์เซอร์เรียก /api ที่พอร์ต 3000 เดียว แล้วส่งต่อไปยัง backend ที่พอร์ต 4000
   // ใน Docker ตั้ง BACKEND_URL=http://backend:4000 (ชื่อ service ใน infrastructure/docker-compose.yml)
   // หัวความปลอดภัยทุกหน้า · กล้อง/ไมโครโฟน/ตำแหน่ง ใช้ได้เฉพาะหน้าเราเอง (สแกน QR, พูดแทนพิมพ์, GPS ช่าง)
