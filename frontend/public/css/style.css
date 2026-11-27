@@ -4822,13 +4822,9 @@ html:root body .br-list{display:flex;flex-direction:column}
 html:root body .br-list .trow{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
 html:root body .br-list .trow+.trow{border-top:1px solid var(--line)}
 html:root body .br-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--primary-s);color:var(--primary)}
-/* การ์ด MA: ปุ่มแผนที่ข้างการ์ด */
-html:root body .ma-rw{display:flex;align-items:stretch}
-html:root body .ma-rw>.trow{flex:1;min-width:0}
-html:root body .ma-rw+.ma-rw{border-top:1px solid var(--line)}
-html:root body .ma-rw>.trow{border-top:0!important}
-html:root body .ma-map{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:60px;color:var(--primary);text-decoration:none;font-size:.6875rem;font-weight:600;border-left:1px solid var(--line)}
-html:root body .ma-map:hover{background:var(--primary-s)}
+/* การ์ด MA: ปุ่มแผนที่เล็กในการ์ด (เฉพาะงานที่ต้องไปวันนี้) */
+html:root body .ma-r .ma-map{flex:none;display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:5px 10px;border-radius:999px;background:var(--primary-s);color:var(--primary);font-size:.75rem;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer}
+html:root body .ma-r .ma-map:hover{background:var(--primary);color:var(--on-btn,#fff)}
 /* ปุ่มติ๊กทั้งหมด (เช็กลิสต์ MA · เครื่องผู้ใช้) */
 html:root body .rd-h{align-items:center;flex-wrap:wrap}
 html:root body .rd-h .rd-sum{margin-left:auto}
