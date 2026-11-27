@@ -753,6 +753,9 @@ function renderHistory() {
     : empty('ยังไม่มีงานที่ทำเสร็จ — งานที่ออกใบรายงานแล้วจะมาอยู่ที่นี่', 'clock'));
 }
 /* ลูกค้าสัญญา MA: เดือนนี้มีงาน MA แล้วหรือยัง ทำถึงไหน — คนที่ยังไม่มีงานขึ้นก่อน */
+/* ปุ่มเปิดแผนที่ของการ์ด MA: สถานที่ของงาน (หรือสถานที่แรกของบริษัท) → Google Maps ในแท็บใหม่ */
+const maMapBtn = (c, t) => { const st = (t && siteOf(t)) || c.sites?.[0], u = st ? siteMap(st) : '';
+  return u ? `<a class="ma-map" href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="เปิดแผนที่ ${esc(st.name || c.name)}" aria-label="เปิดแผนที่ ${esc(c.name)}">${ic('pin', 18, 2)}<span>แผนที่</span></a>` : ''; };
 function maMonthFold(key, always = false) {
   if (!maLoaded && canManagePartners(currentUser)) { maLoaded = true; loadMaSchedules().then(renderAll); }   // ตารางงาน MA โหลดครั้งเดียว เพื่อรู้ว่าตารางไหนยังไม่มีช่างประจำ
   const ym = monthKey(new Date());
@@ -770,7 +773,7 @@ function maMonthFold(key, always = false) {
   });
   if (!rows.length) return always ? empty('ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ', 'building') : '';
   const open = rows.filter(r => r.rank < 2).length;
-  return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card">${rows.map(({ c, t, flags, visit, due, rank }) => `<button class="trow ma-r${t ? ' s-' + t.status : ''}${t && isUnread(t) ? ' tkun' : ''}" onclick="${t && !always ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><span class="tr-ic">${ic('ma', 20, 1.8)}</span><div class="tr-m"><b>${always && tickets.some(x => x.customer === c.id && isMAJob(x) && (isOpen(x) || x.status === 'resolved')) ? `<span class="mdot${t && t.status === 'in_progress' ? ' ip' : ''}" aria-label="มีงานค้างหรือยังไม่เซ็น"></span>` : ''}${esc(c.name)}</b><small>${t ? `<span class="st">${STATUS_LABEL[t.status]}</span>` + (siteLabel(t) !== '-' ? ' · ' + esc(siteLabel(t)) : '') : esc(c.sites[0]?.name || '')}${always && (visit || due) ? ` · ${visit || due.slice(0, 7) === new Date().toLocaleDateString('sv').slice(0, 7) ? 'ต้องไปวันที่' : 'ครั้งถัดไป'} ${fmtD(new Date((visit || due) + 'T00:00'))}` : ''}${flags.length ? `<span class="ma-flag">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: always || open > 0, start: ['r-ma', 'a-ma', 'l-ma'].includes(key) ? 'closed' : undefined });
+  return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card">${rows.map(({ c, t, flags, visit, due, rank }) => `<div class="ma-rw"><button class="trow ma-r${t ? ' s-' + t.status : ''}${t && isUnread(t) ? ' tkun' : ''}" onclick="${t && !always ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><span class="tr-ic">${ic('ma', 20, 1.8)}</span><div class="tr-m"><b>${always && tickets.some(x => x.customer === c.id && isMAJob(x) && (isOpen(x) || x.status === 'resolved')) ? `<span class="mdot${t && t.status === 'in_progress' ? ' ip' : ''}" aria-label="มีงานค้างหรือยังไม่เซ็น"></span>` : ''}${esc(c.name)}</b><small>${t ? `<span class="st">${STATUS_LABEL[t.status]}</span>` + (siteLabel(t) !== '-' ? ' · ' + esc(siteLabel(t)) : '') : esc(c.sites[0]?.name || '')}${always && (visit || due) ? ` · ${visit || due.slice(0, 7) === new Date().toLocaleDateString('sv').slice(0, 7) ? 'ต้องไปวันที่' : 'ครั้งถัดไป'} ${fmtD(new Date((visit || due) + 'T00:00'))}` : ''}${flags.length ? `<span class="ma-flag">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${ic('right', 16, 2)}</button>${maMapBtn(c, t)}</div>`).join('')}</div>`, { count: open, open: always || open > 0, start: ['r-ma', 'a-ma', 'l-ma'].includes(key) ? 'closed' : undefined });
 }
 function homeLead(u) {
   const techs = assignableTechs(u);
@@ -1834,12 +1837,13 @@ function openHelp() {
   openModal(`<div class="mh"><h3>วิธีใช้งาน · ${ROLE_LABEL[currentUser.role]}</h3>${xbtn()}</div><ol class="helplist">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="row end"><button class="btn primary" onclick="closeModal()">เข้าใจแล้ว</button></div>`);
 }
 /* เครื่องมือ (หน้า "ฉัน" ของทีมงาน): ลิงก์/ไฟล์เล็ก ≤ 5 MB ไว้ใช้งาน — ส่วนกลางของทีม (หัวหน้า/ผู้ดูแลจัดการ) และส่วนตัว */
-let toolList: any[] | null = null, toolTab = 'team', toolErr = '', toolFile: { name: string; data: string } | null = null, toolMode = 'link';
+let toolList: any[] | null = null, toolTab = 'team', toolErr = '', toolFiles: { name: string; data: string; size: number }[] = [], toolMode = 'link';
+const TOOL_BATCH = 30;   // เลือกไฟล์ได้ครั้งละหลายไฟล์ (แต่ละไฟล์ไม่เกิน 5 MB · อัปโหลดทีละไฟล์)
 const TOOL_MAX = 5 * 1024 * 1024;
 const toolSize = (n: number) => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 async function openTools() {
   if (!isStaff(currentUser)) return;
-  toolFile = null; toolMode = 'link'; toolErr = '';
+  toolFiles = []; toolMode = 'link'; toolErr = '';
   if (!toolList) { try { toolList = (await api('/tools')).tools; } catch (e) { toolList = []; toolErr = e.message === 'migration_needed' ? 'ยังไม่ได้เปิดใช้ตารางเครื่องมือ — ให้ผู้ดูแลรันไฟล์ migration 022' : e.message; } }
   renderTools();
 }
@@ -1857,28 +1861,42 @@ function renderTools() {
       <label class="fl">ชื่อ <em>*</em><input id="tlTitle" maxlength="100" placeholder="เช่น ไดรเวอร์เครื่องพิมพ์ HP"></label>
       <div class="seg" role="tablist" style="margin-bottom:8px"><button role="tab" aria-selected="${toolMode === 'link'}" class="${toolMode === 'link' ? 'on' : ''}" onclick="setToolMode('link')">ลิงก์</button><button role="tab" aria-selected="${toolMode === 'file'}" class="${toolMode === 'file' ? 'on' : ''}" onclick="setToolMode('file')">ไฟล์ (ไม่เกิน 5 MB)</button></div>
       ${toolMode === 'link' ? `<label class="fl">ลิงก์ <em>*</em><input id="tlUrl" type="url" inputmode="url" maxlength="1000" placeholder="https://…"></label>`
-        : `<label class="btn block">${ic('plus', 16, 2)}${toolFile ? esc(toolFile.name) : 'เลือกไฟล์'}<input type="file" hidden onchange="pickToolFile(this)"></label>`}
+        : `${toolFiles.length ? `<div class="tool-files">${toolFiles.map((x, i) => `<span class="tool-f">${ic('note', 14, 2)}<b>${esc(x.name)}</b><small>${toolSize(x.size)}</small><button type="button" onclick="toolFiles.splice(${i},1);keepToolTitle(renderTools)" aria-label="เอาไฟล์ ${esc(x.name)} ออก">${ic('x', 12, 2.4)}</button></span>`).join('')}</div>` : ''}
+          <label class="btn block">${ic('plus', 16, 2)}${toolFiles.length ? `เลือกเพิ่ม (${toolFiles.length} ไฟล์)` : 'เลือกไฟล์ (เลือกได้หลายไฟล์)'}<input type="file" multiple hidden onchange="pickToolFile(this)"></label>
+          <p class="hint" style="margin:6px 0 0">ไฟล์ละไม่เกิน 5 MB · ครั้งละไม่เกิน ${TOOL_BATCH} ไฟล์ · หลายไฟล์ = ใช้ชื่อไฟล์เป็นชื่อเครื่องมือ</p>`}
       <div class="err" id="tlErr" role="alert"></div>
       <div class="row end"><button class="btn primary" id="tlGo" onclick="addTool()">${ic('plus', 16, 2)}เพิ่ม</button></div>` : ''}`);
 }
-function setToolTab(k: string) { toolTab = k; toolFile = null; toolMode = 'link'; renderTools(); }
+function setToolTab(k: string) { toolTab = k; toolFiles = []; toolMode = 'link'; renderTools(); }
+function keepToolTitle(fn: () => void) { const t = ($('tlTitle') as HTMLInputElement)?.value || ''; fn(); const el = $('tlTitle') as HTMLInputElement; if (el) el.value = t; }
 function setToolMode(k: string) { const t = ($('tlTitle') as HTMLInputElement)?.value || ''; toolMode = k; renderTools(); ($('tlTitle') as HTMLInputElement).value = t; }
-function pickToolFile(input: HTMLInputElement) {
-  const f = input.files?.[0]; input.value = ''; if (!f) return;
-  if (f.size > TOOL_MAX) { $('tlErr').textContent = `ไฟล์ใหญ่เกิน 5 MB (${toolSize(f.size)}) — ใช้ลิงก์ Google Drive/OneDrive แทน`; return; }
-  const r = new FileReader(), t = ($('tlTitle') as HTMLInputElement).value;
-  r.onload = () => { toolFile = { name: f.name, data: String(r.result) }; renderTools(); const el = $('tlTitle') as HTMLInputElement; el.value = t || f.name.replace(/\.[^.]+$/, ''); toolMode = 'file'; };
-  r.onerror = () => { $('tlErr').textContent = 'อ่านไฟล์ไม่ได้ ลองใหม่'; };
-  r.readAsDataURL(f);
+async function pickToolFile(input: HTMLInputElement) {
+  const fs0 = [...(input.files || [])]; input.value = ''; if (!fs0.length) return;
+  const big = fs0.filter(f => f.size > TOOL_MAX), ok = fs0.filter(f => f.size <= TOOL_MAX).slice(0, Math.max(0, TOOL_BATCH - toolFiles.length));
+  const read = (f: File) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(f); });
+  try { for (const f of ok) toolFiles.push({ name: f.name, data: await read(f), size: f.size }); } catch { $('tlErr').textContent = 'อ่านไฟล์บางไฟล์ไม่ได้ ลองใหม่'; }
+  toolMode = 'file';
+  keepToolTitle(() => { renderTools(); const el = $('tlTitle') as HTMLInputElement; if (el && !el.value && toolFiles.length === 1) el.value = toolFiles[0].name.replace(/\.[^.]+$/, ''); });
+  const skip = fs0.length - ok.length - big.length;
+  if (big.length || skip > 0) $('tlErr').textContent = [big.length && `ข้าม ${big.length} ไฟล์ที่ใหญ่เกิน 5 MB (${big.map(f => f.name).slice(0, 3).join(', ')}) — ใช้ลิงก์ Google Drive/OneDrive แทน`, skip > 0 && `ครั้งละไม่เกิน ${TOOL_BATCH} ไฟล์`].filter(Boolean).join(' · ');
 }
 async function addTool() {
-  const title = ($('tlTitle') as HTMLInputElement).value.trim(), url = ($('tlUrl') as HTMLInputElement)?.value.trim();
-  const err = !title ? 'กรอกชื่อเครื่องมือ' : toolMode === 'file' ? (toolFile ? '' : 'เลือกไฟล์ก่อน') : !/^https?:\/\/\S+$/i.test(url || '') ? 'ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://' : '';
+  const title = ($('tlTitle') as HTMLInputElement).value.trim(), url = ($('tlUrl') as HTMLInputElement)?.value.trim(), file = toolMode === 'file';
+  const err = file ? (toolFiles.length ? (toolFiles.length === 1 && !title ? 'กรอกชื่อเครื่องมือ' : '') : 'เลือกไฟล์ก่อน') : !title ? 'กรอกชื่อเครื่องมือ' : !/^https?:\/\/\S+$/i.test(url || '') ? 'ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://' : '';
   if (err) { $('tlErr').textContent = err; return; }
-  $('tlGo').setAttribute('disabled', '');
-  const body: any = { scope: toolTab, title }; if (toolMode === 'file') body.file = toolFile; else body.url = url;
-  if (!await call('/tools', body, 'tlErr')) { $('tlGo')?.removeAttribute('disabled'); return; }
-  toolList = null; toast('เพิ่มเครื่องมือแล้ว'); openTools();
+  const btn = $('tlGo'); btn.setAttribute('disabled', '');
+  if (!file) { if (!await call('/tools', { scope: toolTab, title, url }, 'tlErr')) { btn.removeAttribute('disabled'); return; } toolList = null; toast('เพิ่มเครื่องมือแล้ว'); return openTools(); }
+  // หลายไฟล์: อัปโหลดทีละไฟล์ ชื่อ = ชื่อไฟล์ (ไฟล์เดียว = ชื่อที่กรอก) · ไฟล์ที่ไม่ผ่านยังค้างไว้ให้ลองใหม่
+  const left: typeof toolFiles = [], errs: string[] = []; let done = 0;
+  for (const [i, x] of toolFiles.entries()) {
+    btn.innerHTML = `${ic('clock', 16, 2)}กำลังอัปโหลด ${i + 1}/${toolFiles.length}…`;
+    try { await api('/tools', { scope: toolTab, title: (toolFiles.length === 1 && title ? title : x.name.replace(/\.[^.]+$/, '') || x.name).slice(0, 100), file: { name: x.name, data: x.data } }); done++; }
+    catch (e) { left.push(x); errs.push(`${x.name}: ${e.message}`); if (e.code === 'too_many') { left.push(...toolFiles.slice(i + 1)); break; } }
+  }
+  toolFiles = left; toolList = null;
+  if (done) toast(`เพิ่มไฟล์แล้ว ${done} ไฟล์`);
+  await openTools(); toolFiles = left;
+  if (errs.length) { toolMode = 'file'; renderTools(); $('tlErr').textContent = `ไม่สำเร็จ ${errs.length} ไฟล์ — ${errs.slice(0, 2).join(' · ')}`; }
 }
 function delTool(id: string) {
   const t = (toolList || []).find(x => x.id === id); if (!t) return;
@@ -3423,7 +3441,7 @@ function suggestHours(tk) {
 const PC_ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8];   // แถวเครื่องผู้ใช้ตามใบ CSR
 const MA_HW = ['Firewall', 'Server', 'Switch', 'NAS', 'UPS', 'CCTV', 'Printers', 'Router ISP', 'Wireless AP', 'Backup'];
 const isMA = isMAJob;
-const maForm = tk => !isMA(tk) ? '' : `<div class="rs-b1"><div class="fl">เช็กลิสต์ MA — อุปกรณ์ระบบ</div>
+const maForm = tk => !isMA(tk) ? '' : `<div class="rs-b1"><div class="rd-h"><span class="fl" style="margin:0">เช็กลิสต์ MA — อุปกรณ์ระบบ</span><button type="button" class="btn sm" onclick="maHwAll()">${ic('check', 14, 2.4)}ติ๊กทั้งหมด</button></div>
   <div class="card ma-box">${MA_HW.map((h, i) => `<div class="ma-row"><label><input type="checkbox" id="mhw${i}"> ${h}</label><input id="mhn${i}" placeholder="หมายเหตุ" maxlength="200" aria-label="หมายเหตุ ${h}"></div>`).join('')}</div>
   </div><div class="rs-b2">${rdAssets(tk.customer).length ? `${devPick(tk, 'เครื่องผู้ใช้')}<details class="rd-more"><summary>เครื่องที่ไม่มีในรายการ (พิมพ์เอง)</summary>` : '<div class="fl">เครื่องผู้ใช้ (ไม่ต้องกรอกทุกช่อง)</div>'}
   <div class="card ma-box">${PC_ROWS.map(i => `<div class="ma-row"><input id="mpn${i}" placeholder="ชื่อผู้ใช้" maxlength="60" aria-label="ชื่อผู้ใช้ ${i + 1}"><span class="ma-chk"><label><input type="checkbox" id="mpd${i}">ดิสก์</label><label><input type="checkbox" id="mpw${i}">อัปเดต</label><label><input type="checkbox" id="mpv${i}">ไวรัส</label></span></div>`).join('')}</div>${rdAssets(tk.customer).length ? '</details>' : ''}
@@ -3458,7 +3476,7 @@ function devPick(tk, title = 'คอมที่ทำในงานนี้')
   rdSel = Object.fromEntries((tk.report?.devices || []).map(d => [d.id, { acts: (d.acts || []).filter(k => DEV_ACTS.some(a => a[0] === k)), note: d.note || '' }]).filter(([, v]: any) => v.acts.length));
   const list = rdAssets(tk.customer);
   if (!list.length) return `<div class="rd"><div class="fl">คอมที่ทำในงานนี้</div><p class="hint rd-none">${ic('devices', 16, 2)}บริษัทนี้ยังไม่มีอุปกรณ์ในระบบ${isStaff(currentUser) ? ` · <a class="lnk" onclick="closeModal();openAssetFromTicket('${tk.id}')">เพิ่มอุปกรณ์</a>` : ''}</p></div>`;
-  return `<div class="rd"><div class="rd-h"><span class="fl" style="margin:0">${title}</span><span class="rd-sum" id="rdSum"></span></div>
+  return `<div class="rd"><div class="rd-h"><span class="fl" style="margin:0">${title}</span><span class="rd-sum" id="rdSum"></span><button type="button" class="btn sm" onclick="rdAll()">${ic('check', 14, 2.4)}ติ๊กทั้งหมด</button></div>
     <p class="hint" style="margin:2px 0 6px">ติ๊กช่องที่ทำของแต่ละเครื่อง เหมือนในใบรายงาน · กดหัวคอลัมน์ = ติ๊กทุกเครื่องที่แสดง</p>
     ${list.length > 6 ? `<input class="rd-q" type="search" placeholder="ค้นหาชื่อเครื่อง / ผู้ใช้" oninput="rdFilter(this.value)" aria-label="ค้นหาชื่อเครื่อง / ผู้ใช้">` : ''}
     <div class="rd-list" id="rdList"><div class="rd-row rd-head"><span>เครื่อง</span>${DEV_ACTS.map(([k, l]) => `<button type="button" class="rd-col" onclick="rdCol('${k}')" title="ติ๊ก/เอาออกทุกเครื่องที่แสดง">${l}</button>`).join('')}</div>${list.map(rdRow).join('')}</div></div>`;
@@ -3476,6 +3494,13 @@ function rdCol(k) {
   const rows = [...document.querySelectorAll<HTMLElement>('#rdList .rd-row:not(.rd-head):not([hidden])')].map(r => r.id.slice(3));
   const all = rows.length && rows.every(id => rdSel[id]?.acts.includes(k));
   rows.forEach(id => { rdSet(id, k, !all); rdRedraw(id); });
+}
+/* ติ๊กทั้งหมด: กดอีกครั้ง = เอาออกทั้งหมด */
+function maHwAll() { const xs = [...document.querySelectorAll<HTMLInputElement>('input[id^="mhw"]')], on = !xs.every(x => x.checked); xs.forEach(x => { x.checked = on; }); }
+function rdAll() {
+  const rows = [...document.querySelectorAll<HTMLElement>('#rdList .rd-row:not(.rd-head):not([hidden])')].map(r => r.id.slice(3));
+  const all = rows.length && rows.every(id => DEV_ACTS.every(([k]) => rdSel[id]?.acts.includes(k)));
+  rows.forEach(id => { DEV_ACTS.forEach(([k]) => rdSet(id, k, !all)); rdRedraw(id); });
 }
 function rdNote(id, v) { if (rdSel[id]) rdSel[id].note = v; }
 function rdFilter(q) { q = q.trim().toLowerCase(); document.querySelectorAll<HTMLElement>('#rdList .rd-row:not(.rd-head)').forEach(r => { r.hidden = !!q && !r.dataset.q.includes(q) && !rdSel[r.id.slice(3)]; }); }

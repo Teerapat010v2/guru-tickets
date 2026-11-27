@@ -4822,3 +4822,19 @@ html:root body .br-list{display:flex;flex-direction:column}
 html:root body .br-list .trow{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
 html:root body .br-list .trow+.trow{border-top:1px solid var(--line)}
 html:root body .br-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--primary-s);color:var(--primary)}
+/* การ์ด MA: ปุ่มแผนที่ข้างการ์ด */
+html:root body .ma-rw{display:flex;align-items:stretch}
+html:root body .ma-rw>.trow{flex:1;min-width:0}
+html:root body .ma-rw+.ma-rw{border-top:1px solid var(--line)}
+html:root body .ma-rw>.trow{border-top:0!important}
+html:root body .ma-map{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:60px;color:var(--primary);text-decoration:none;font-size:.6875rem;font-weight:600;border-left:1px solid var(--line)}
+html:root body .ma-map:hover{background:var(--primary-s)}
+/* ปุ่มติ๊กทั้งหมด (เช็กลิสต์ MA · เครื่องผู้ใช้) */
+html:root body .rd-h{align-items:center;flex-wrap:wrap}
+html:root body .rd-h .rd-sum{margin-left:auto}
+/* เครื่องมือ: ไฟล์ที่เลือกไว้ (หลายไฟล์) */
+html:root body .tool-files{display:flex;flex-direction:column;gap:4px;margin:0 0 8px;max-height:220px;overflow:auto}
+html:root body .tool-f{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 10px;border-radius:10px;background:var(--card-2);font-size:.8125rem}
+html:root body .tool-f b{flex:1;min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html:root body .tool-f small{color:var(--text-2)}
+html:root body .tool-f button{display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:50%;background:none;color:var(--text-2);cursor:pointer}

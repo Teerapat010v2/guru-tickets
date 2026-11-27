@@ -10,7 +10,7 @@ import { schemaHas } from '../../common/schema.ts';
 //   GET /api/tools · POST /api/tools · POST /api/tools/:id/delete · GET /api/tools/:id/file
 //   scope 'team' = ส่วนกลาง: ทีมงานทุกคนเห็น หัวหน้าทีม/ผู้ดูแลเพิ่ม-ลบ · scope 'user' = ส่วนตัว: เห็นและลบได้เฉพาะเจ้าของ
 export const TOOL_MAX_BYTES = 5 * 1024 * 1024;
-const MAX_PER_USER = 100;
+const MAX_PER_USER = 500;   // ต่อคน (เดิม 100 — เพิ่มไฟล์ได้ครั้งละหลายไฟล์แล้ว)
 const DATA_URL = /^data:([\w.+-]+\/[\w.+-]+)?;base64,([A-Za-z0-9+/=]+)$/;
 
 export async function toolRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
