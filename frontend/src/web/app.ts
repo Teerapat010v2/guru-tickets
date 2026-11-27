@@ -336,7 +336,44 @@ function renderThumbs(key) {
 const photoBtn = (key, label?) => `<button type="button" class="tool-btn" onclick="$('file-${key}').click()" aria-label="แนบรูป">${ic('camera', 20, 2)}${label ? `<span>${label}<b id="pcount-${key}">${pending[key].length ? ` ${pending[key].length}/${maxOf(key)}` : ''}</b></span>` : ''}</button>
   <input type="file" id="file-${key}" accept="image/*" multiple hidden onchange="addPhotos('${key}',this)">`;
 const gallery = (ids, big?) => ids?.length ? `<div class="gallery${big ? " big" : ""}">${ids.filter(id => PHOTOS[id]).map(id => `<button type="button" class="gimg" onclick="openLightbox('${id}')" aria-label="ดูรูปขนาดใหญ่"><img src="${PHOTOS[id]}" alt="" loading="lazy"></button>`).join('')}</div>` : '';
-function openLightbox(id) { $('lbImg').src = PHOTOS[id]; $('lightbox').classList.add('open'); syncHistory(); }
+function openLightbox(id) {
+  $('lbImg').src = PHOTOS[id]; $('lightbox').classList.add('open'); syncHistory();
+  if (isStaff(currentUser) && !$('lbOcr')) $('lightbox').insertAdjacentHTML('beforeend', `<button type="button" class="lb-ocr" id="lbOcr" onclick="event.stopPropagation();ocrLightbox()">${ic('doc', 16, 2)}อ่านข้อความในรูป</button>`);
+}
+/* ---------- อ่านข้อความจากรูป (OCR ไทย + อังกฤษ) — ประมวลผลในเครื่องด้วย Tesseract.js โหลดครั้งแรกที่ใช้ (ไม่ส่งรูปไปเซิร์ฟเวอร์ใด) ---------- */
+let ocrLib: Promise<any> | null = null, ocrBusy = false;
+const ocrLoad = () => ocrLib ||= new Promise((res, rej) => {
+  if ((window as any).Tesseract) return res((window as any).Tesseract);
+  const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; sc.async = true;
+  sc.onload = () => res((window as any).Tesseract); sc.onerror = () => { ocrLib = null; rej(new Error('load')); };
+  document.head.appendChild(sc);
+});
+async function ocrText(img: Blob | string): Promise<string> {
+  const T = await ocrLoad();
+  const r = await T.recognize(img, 'tha+eng', { logger: m => { if (m.status === 'recognizing text') toast(`กำลังอ่านข้อความ… ${Math.round((m.progress || 0) * 100)}%`, 3000); } });
+  return String(r?.data?.text || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+async function ocrRun(img: Blob | string, done: (t: string) => void) {
+  if (ocrBusy) return toast('กำลังอ่านรูปก่อนหน้าอยู่ รอสักครู่');
+  ocrBusy = true; toast('กำลังเตรียมตัวอ่านข้อความ (ครั้งแรกใช้เวลาสักครู่)…', 6000);
+  try { const t = await ocrText(img); if (t) done(t); else toast('ไม่พบข้อความในรูปนี้'); }
+  catch (e) { toast(e?.message === 'load' ? 'โหลดตัวอ่านข้อความไม่ได้ — ตรวจการเชื่อมต่ออินเทอร์เน็ต' : 'อ่านข้อความจากรูปไม่สำเร็จ ลองรูปที่ชัดขึ้น'); }
+  finally { ocrBusy = false; }
+}
+/* ปุ่มในช่องพิมพ์: เลือก/ถ่ายรูป → อ่านข้อความ → ใส่ต่อท้ายในช่องพิมพ์ (แก้ไขก่อนส่งได้) */
+const ocrBtn = (target: string, cls = 'tool-btn') => `<button type="button" class="${cls}" onclick="$('ocr-${target}').click()" aria-label="อ่านข้อความจากรูป" title="อ่านข้อความจากรูป">${ic('doc', cls === 'dm-tool' ? 24 : 20, 1.9)}${cls === 'tool-btn' ? '<span>อ่านจากรูป</span>' : ''}</button><input type="file" id="ocr-${target}" accept="image/*" hidden onchange="ocrPick(this,'${target}')">`;
+function ocrPut(target: string, t: string) {
+  const el = $(target) as HTMLTextAreaElement | null; if (!el) { navigator.clipboard?.writeText(t); return toast('คัดลอกข้อความแล้ว'); }
+  el.value = el.value.trim() ? el.value.replace(/\s+$/, '') + '\n' + t : t; el.dispatchEvent(new Event('input')); el.focus();
+  toast('ใส่ข้อความจากรูปแล้ว — ตรวจ/แก้ก่อนส่ง');
+}
+function ocrPick(input: HTMLInputElement, target: string) { const f = input.files?.[0]; input.value = ''; if (f) ocrRun(f, t => ocrPut(target, t)); }
+/* รูปที่เปิดดู (รูปในแชท/งาน): อ่านข้อความแล้วแสดงให้คัดลอก */
+function ocrLightbox() {
+  const src = ($('lbImg') as HTMLImageElement).src; if (!src) return;
+  ocrRun(src, t => { closeLightbox(); openModal(`<div class="mh"><h3>ข้อความในรูป</h3>${xbtn()}</div><textarea id="ocrOut" rows="10" style="width:100%">${esc(t)}</textarea>
+    <div class="row end" style="margin-top:8px"><button class="btn" onclick="closeModal()">ปิด</button><button class="btn primary" onclick="navigator.clipboard.writeText($('ocrOut').value).then(() => toast('คัดลอกแล้ว'))">${ic('doc', 16, 2)}คัดลอก</button></div>`); });
+}
 function closeLightbox() { $('lightbox').classList.remove('open'); syncHistory(); }
 
 /* ---------- เข้าใช้งานในฐานะผู้ใช้คนนี้ (หลังเข้าสู่ระบบ) ---------- */
@@ -1157,7 +1194,7 @@ async function renderDmThread(keepDraft = false) {
     <div class="dm-msgs" id="dmMsgs">${msgs}</div>
     <div class="dm-err" id="dmErr" role="alert"></div>
     <div class="dm-bar" id="dmBar"><input type="file" id="dmFile" accept="image/*" hidden onchange="dmPickImage(this)">
-    <button class="dm-tool" onclick="$('dmFile').click()" aria-label="ส่งรูปภาพ" title="ส่งรูปภาพ">${ic('camera', 24, 1.9)}</button>
+    <button class="dm-tool" onclick="$('dmFile').click()" aria-label="ส่งรูปภาพ" title="ส่งรูปภาพ">${ic('camera', 24, 1.9)}</button>${ocrBtn('dmText', 'dm-tool')}
     <textarea id="dmText" rows="1" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,110)+'px'" enterkeyhint="send" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendDm()}">${esc(dmDraft)}</textarea>
     <button class="dm-tool" onclick="dmRecStart()" aria-label="ส่งข้อความเสียง" title="ส่งข้อความเสียง">${ic('mic', 24, 1.9)}</button>
     <button class="dm-send" onclick="sendDm()" aria-label="ส่ง">${ic('send', 20, 2)}</button></div>
@@ -3230,7 +3267,7 @@ function composerHtml(tk) {
     <div class="vis-hint">${cmtVis === 'public' ? (tk.line ? 'ส่งเข้า LINE ของลูกค้า · งานเป็น "กำลังทำ" อัตโนมัติ' : 'ลูกค้าจะเห็นข้อความนี้') : 'เห็นเฉพาะทีมงาน — ลูกค้าไม่เห็น'}</div>` : ''}
     ${voiceBox('newCmt', `rows="2" oninput="cmtDraft=this.value" placeholder="${cust ? 'พิมพ์ข้อความถึงทีมงาน…' : cmtVis === 'public' ? 'พิมพ์ข้อความถึงลูกค้า…' : 'บันทึกสำหรับทีมงาน…'}" aria-label="ข้อความ" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();addComment('${tk.id}')}"`, cmtDraft)}
     ${thumbsBox('cmt')}
-    <div class="crow">${voiceBtn('newCmt')}${photoBtn('cmt')}<span class="sp"></span><button class="btn primary sm" onclick="addComment('${tk.id}')">${ic('send', 16, 2)}ส่ง</button></div></div>`;
+    <div class="crow">${voiceBtn('newCmt')}${photoBtn('cmt')}${isStaff(currentUser) ? ocrBtn('newCmt', 'tool-btn ocr') : ''}<span class="sp"></span><button class="btn primary sm" onclick="addComment('${tk.id}')">${ic('send', 16, 2)}ส่ง</button></div></div>`;
 }
 /* งานที่มาจาก LINE: ใครแจ้ง จากบริษัท/กลุ่มไหน พิมพ์ว่าอะไร ใครตอบ (บอท/ทีม) และแก้อย่างไร */
 /* งานจาก LINE: แถบสั้น ๆ ใครแจ้ง + ปุ่มเปิดแชท LINE คุยต่อ · รายละเอียดเพิ่มเติมแสดงเฉพาะที่ไม่ซ้ำกับหัวข้อ */

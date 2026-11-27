@@ -4834,3 +4834,6 @@ html:root body .tool-f{display:flex;align-items:center;gap:8px;padding:6px 6px 6
 html:root body .tool-f b{flex:1;min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html:root body .tool-f small{color:var(--text-2)}
 html:root body .tool-f button{display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:50%;background:none;color:var(--text-2);cursor:pointer}
+/* รูปขนาดใหญ่: ปุ่มอ่านข้อความในรูป (OCR) */
+.lightbox .lb-ocr{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border:0;border-radius:999px;background:rgba(255,255,255,.92);color:#111827;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.lightbox .lb-ocr:hover{background:#fff}
