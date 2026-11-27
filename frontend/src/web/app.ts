@@ -469,11 +469,15 @@ function actionsFor(u, tk) {
     const lineDone = to === 'resolved' && !!tk.line;   // งาน LINE: ทำเสร็จ = ปิดงานเลย ไม่ออกใบรายงาน
     acts.push({ label: lineDone ? 'ทำเสร็จ' : actionLabel(tk, to), short: to === 'resolved' ? 'ทำเสร็จ' : actionLabel(tk, to), fn: `requestTransition('${tk.id}','${to}')`, primary: forward, icon: lineDone ? 'check' : icon });
   });
+  // แผนที่ไปหน้างาน: งานที่ยังไม่เสร็จ ลงพื้นที่ และสถานที่มีที่อยู่/ลิงก์แผนที่ (ไม่ต้องไปเปิดดูในหน้าบริษัท)
+  if (isStaff(u) && isOpen(tk) && tk.mode !== 'remote' && tkMapUrl(tk)) acts.push({ label: 'เปิดแผนที่ไปหน้างาน', short: 'แผนที่', fn: `openTkMap('${tk.id}')`, primary: false, icon: 'pin' });
   if (u.role === 'technician' && techsOf(tk).includes(u.id)) acts.push({ label: 'แนบสลิปค่าเดินทาง/ค่าน้ำมัน', short: 'แนบสลิป', fn: `openClaimForm('${tk.id}')`, primary: false, icon: 'camera' });
   if (isStaff(u) && tk.status !== 'closed' && (isManager(u) || techsOf(tk).includes(u.id) || tk.assignee === u.id)) acts.push({ label: 'เพิ่มอุปกรณ์ของลูกค้า', short: 'เพิ่มอุปกรณ์', fn: `openAssetFromTicket('${tk.id}')`, primary: false, icon: 'devices' });
   if (isManager(u)) acts.push({ label: 'ลบงาน', short: 'ลบ', fn: `openTicketDelete('${tk.id}')`, primary: false, icon: 'trash', danger: true });   // ปุ่มลบแสดงตรงๆ ไม่ซ่อนในเมนู (ย้ายเข้าถังขยะ กู้คืนได้ 30 วัน)
   return acts;
 }
+const tkMapUrl = tk => { const st = siteOf(tk) || customers[tk.customer]?.sites?.[0]; return st ? siteMap(st) : ''; };
+function openTkMap(id: string) { const tk = tickets.find(x => x.id === id), u = tk && tkMapUrl(tk); if (u) window.open(u, '_blank', 'noopener'); }
 function quickFor(u, tk) {
   if (u.role === 'customer') return canSignOff(u, tk) ? { label: 'ตรวจสอบและเซ็นรับงาน', fn: `openSignOff('${tk.id}')`, icon: 'pen' } : null;
   const p = actionsFor(u, tk).find(a => a.primary);
