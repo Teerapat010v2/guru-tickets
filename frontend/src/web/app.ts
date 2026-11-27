@@ -337,7 +337,10 @@ const photoBtn = (key, label?) => `<button type="button" class="tool-btn" onclic
   <input type="file" id="file-${key}" accept="image/*" multiple hidden onchange="addPhotos('${key}',this)">`;
 const gallery = (ids, big?) => ids?.length ? `<div class="gallery${big ? " big" : ""}">${ids.filter(id => PHOTOS[id]).map(id => `<button type="button" class="gimg" onclick="openLightbox('${id}')" aria-label="ดูรูปขนาดใหญ่"><img src="${PHOTOS[id]}" alt="" loading="lazy"></button>`).join('')}</div>` : '';
 function openLightbox(id) {
-  $('lbImg').src = PHOTOS[id]; $('lightbox').classList.add('open'); syncHistory();
+  $('lbImg').src = PHOTOS[id]; $('lightbox').classList.add('open'); syncHistory(); lbOcrBtn();
+}
+/* ปุ่ม "อ่านข้อความในรูป" บนรูปที่เปิดดู (รูปในงาน และรูปในแชทส่วนตัว) */
+function lbOcrBtn() {
   if (isStaff(currentUser) && !$('lbOcr')) $('lightbox').insertAdjacentHTML('beforeend', `<button type="button" class="lb-ocr" id="lbOcr" onclick="event.stopPropagation();ocrLightbox()">${ic('doc', 16, 2)}อ่านข้อความในรูป</button>`);
 }
 /* ---------- อ่านข้อความจากรูป (OCR ไทย + อังกฤษ) — ประมวลผลในเครื่องด้วย Tesseract.js โหลดครั้งแรกที่ใช้ (ไม่ส่งรูปไปเซิร์ฟเวอร์ใด) ---------- */
@@ -349,7 +352,7 @@ const ocrLoad = () => ocrLib ||= new Promise((res, rej) => {
   document.head.appendChild(sc);
 });
 async function ocrText(img: Blob | string): Promise<string> {
-  const T = await ocrLoad();
+  const T = await ocrLoad(); img = await img;   // รูปจากแชทส่วนตัว: โหลดเป็นไฟล์ก่อน (ใช้คุกกี้เข้าสู่ระบบ)
   const r = await T.recognize(img, 'tha+eng', { logger: m => { if (m.status === 'recognizing text') toast(`กำลังอ่านข้อความ… ${Math.round((m.progress || 0) * 100)}%`, 3000); } });
   return String(r?.data?.text || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
@@ -371,7 +374,7 @@ function ocrPick(input: HTMLInputElement, target: string) { const f = input.file
 /* รูปที่เปิดดู (รูปในแชท/งาน): อ่านข้อความแล้วแสดงให้คัดลอก */
 function ocrLightbox() {
   const src = ($('lbImg') as HTMLImageElement).src; if (!src) return;
-  ocrRun(src, t => { closeLightbox(); openModal(`<div class="mh"><h3>ข้อความในรูป</h3>${xbtn()}</div><textarea id="ocrOut" rows="10" style="width:100%">${esc(t)}</textarea>
+  ocrRun(src.startsWith('data:') ? src : fetch(src, { credentials: 'same-origin' }).then(r => r.blob()) as any, t => { closeLightbox(); openModal(`<div class="mh"><h3>ข้อความในรูป</h3>${xbtn()}</div><textarea id="ocrOut" rows="10" style="width:100%">${esc(t)}</textarea>
     <div class="row end" style="margin-top:8px"><button class="btn" onclick="closeModal()">ปิด</button><button class="btn primary" onclick="navigator.clipboard.writeText($('ocrOut').value).then(() => toast('คัดลอกแล้ว'))">${ic('doc', 16, 2)}คัดลอก</button></div>`); });
 }
 function closeLightbox() { $('lightbox').classList.remove('open'); syncHistory(); }
@@ -1211,7 +1214,7 @@ function dmBody(text: string) {
   const url = `/api/photos/${encodeURIComponent(m[2])}`;
   return m[1] === 'img' ? `<img class="dm-img" src="${url}" alt="รูปภาพ" loading="lazy" onclick="dmZoom(this.src)">` : `<audio class="dm-aud" controls preload="metadata" src="${url}"></audio>`;
 }
-function dmZoom(src: string) { $('lbImg').src = src; $('lightbox').classList.add('open'); syncHistory(); }
+function dmZoom(src: string) { $('lbImg').src = src; $('lightbox').classList.add('open'); syncHistory(); lbOcrBtn(); }
 async function dmSendMedia(body: Record<string, any>) {
   try { await api('/dm', { to: dmPeer, ...body }); $('dmErr').textContent = ''; }
   catch (e) { $('dmErr').textContent = e.message === 'invalid_audio' ? 'ไฟล์เสียงนี้ส่งไม่ได้' : e.message === 'invalid_image' ? 'ไฟล์รูปนี้ส่งไม่ได้' : e.message; return; }
