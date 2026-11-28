@@ -36,7 +36,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       where to_jsonb(t)->>'deleted_at' is null   -- งาน/บริษัทที่อยู่ในถังขยะไม่แสดง
         and not exists (select 1 from customers c where c.id = t.customer_id and to_jsonb(c)->>'deleted_at' is not null)
         and ($4::boolean or not exists (select 1 from line_cases lc where lc.ticket_id = t.id))   -- งานจาก LINE: เห็นเฉพาะบัญชีที่กำหนด (LINE_VIEWERS) เท่านั้น
-        and (($1 = 'all') or ($1 = 'technician' and (t.assignee_id = $2${co ? ' or exists (select 1 from ticket_techs x where x.ticket_id = t.id and x.user_id = $2)' : ''}))
+        and (($1 = 'all') or ($1 = 'technician' and (($4::boolean and t.status not in ('resolved', 'closed') and exists (select 1 from line_cases lc where lc.ticket_id = t.id)) or t.assignee_id = $2${co ? ' or exists (select 1 from ticket_techs x where x.ticket_id = t.id and x.user_id = $2)' : ''}))
           or ($1 = 'customer' and t.customer_id = $3))
       order by t.created_at desc`, [scopeOf(me), me.id, me.customer_id, lineViewer(me)])));
     const usP = early(pool.query('select id, name, role, team, phone, email, customer_id, site_id, approver, skills, removed, to_jsonb(users)->>\'nickname\' as nickname, to_jsonb(users)->>\'eng_name\' as eng_name, (to_jsonb(users)->>\'line_user_id\') is not null as line_linked from users order by name'));

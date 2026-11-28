@@ -7,7 +7,7 @@ import { LINE_VIEWERS } from '../../config.ts';
 export async function notify(q, toIds, title, body, ticketId = null, go = null, pushUrl: string | null = null) {
   let to = [...new Set(toIds.filter(Boolean))];
   // งานจาก LINE / เรื่องรอยืนยันจาก LINE: แจ้งเฉพาะบัญชีที่เห็นงาน LINE ได้ (LINE_VIEWERS)
-  if (to.length && (go === 'linecases' || (ticketId && (await q.query("select 1 from line_cases where ticket_id = $1 union all select 1 from ticket_history where ticket_id = $1 and by_user = 'ubot-line' limit 1", [ticketId])).rowCount))) to = (await q.query("select id from users where id = any($1) and (role = 'admin' or id = any($2))", [to, LINE_VIEWERS])).rows.map(r => r.id);   // ผู้ดูแลระบบ + บัญชีใน LINE_VIEWERS
+  if (to.length && (go === 'linecases' || (ticketId && (await q.query("select 1 from line_cases where ticket_id = $1 union all select 1 from ticket_history where ticket_id = $1 and by_user = 'ubot-line' limit 1", [ticketId])).rowCount))) to = (await q.query("select id from users where id = any($1) and (role in ('admin', 'technician') or id = any($2))", [to, LINE_VIEWERS])).rows.map(r => r.id);   // ผู้ดูแลระบบ + บัญชีใน LINE_VIEWERS
   if (!to.length) return;
   const { rows } = await q.query("select id, to_jsonb(users)->>'line_user_id' as line from users where id = any($1) and removed = false", [to]);
   for (const { id, line } of rows) {
