@@ -808,15 +808,20 @@ function homeTech(u) {
   const mine = visibleTickets(u), today = new Date().toLocaleDateString('sv');
   const m = Object.values(missions).find(x => x.technician === u.id && x.status !== 'completed');
   const todo = mine.filter(x => ['assigned', 'in_progress'].includes(x.status)).length;
-  const todayN = mine.filter(x => x.plan?.date === today && isOpen(x)).length;
-  const doneMonth = techMonth(u.id, curYm()).jobs.length;   // นับแบบเดียวกับหน้า ฉัน (รวมงานที่ไปด้วยกันแต่ช่างอีกคนเป็นคนออกใบรายงาน)
+  // วันนี้ = นัดวันนี้ + ทิกเก็ต LINE ที่ถืออยู่ (ไม่มีวันนัด ต้องตอบให้จบวันนี้)
+  const todayN = mine.filter(x => isOpen(x) && (x.plan?.date === today || (x.line && !x.plan))).length;
+  // เสร็จเดือนนี้: ทุกงานที่ช่างอยู่ในทีมและปิดในเดือนนี้ (รวมทิกเก็ต LINE ที่ปิดโดยไม่มีใบรายงาน) — ยอดเงินยังคิดจากใบรายงานเหมือนเดิม
+  const doneAll = tickets.filter(t => !isOpen(t) && workOf(t, u.id)).sort((p, q) => (tkDoneT(q) || 0) - (tkDoneT(p) || 0));
+  const doneMonth = doneAll.filter(t => ymOf(tkDoneT(t) || 0) === curYm()).length;
   return pageHead(`สวัสดี ${esc(u.name)}`, teams[u.team], '', { tools: false })
-  + `<div class="kpis tech-kpis"><div class="kpi"><b>${todo}</b><span>ต้องทำ</span></div><div class="kpi"><b>${todayN}</b><span>นัดวันนี้</span></div><div class="kpi"><b>${doneMonth}</b><span>เสร็จเดือนนี้</span></div></div>`
+  + `<div class="kpis tech-kpis"><div class="kpi"><b>${todo}</b><span>ต้องทำ</span></div><div class="kpi"><b>${todayN}</b><span>งานวันนี้</span></div><div class="kpi"><b>${doneMonth}</b><span>เสร็จเดือนนี้</span></div></div>`
   + `<button class="mcard" onclick="openDevices()"><i>${ic('devices', 22, 1.8)}</i><div><b>อุปกรณ์ลูกค้า</b><small>${devCompanies(u).length} บริษัท MA ที่คุณรับผิดชอบ</small></div>${ic('right', 18, 2)}</button>`
   + (m ? `<button class="mcard" onclick="goTab('mission')"><i>${ic('pin', 22, 1.8)}</i><div><b>ภารกิจที่กำลังทำ</b><small>${MISSION_LABEL[m.status]}</small></div>${ic('right', 18, 2)}</button>` : '')
-  + (() => { const a = mine.filter(x => x.assignee === u.id && isOpen(x)).sort(byPlanSoon), pl = plannedTickets(u);
-    const panes = [{ k: 'jobs', l: 'งานที่ได้รับมอบหมาย', n: a.length, body: a.length ?`<div class="card">${a.slice(0, 3).map(x => `<button class="trow ${isUnread(x) ? 'tkun' : ''}" onclick="openTicket('${x.id}')">${rowIc(x)}${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small class="plan-d ${planLate(x) ? 'late' : ''}">${planLabel(x)}</small><small>${TYPE_LABEL[typeOf(x)]} · ${x.mode === 'remote' ? 'รีโมท' : esc(siteLabel(x))} · ${STATUS_LABEL[x.status]}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div><button class="btn sm" onclick="goTab('tickets')">ดูทั้งหมด ›</button>` : empty('ไม่มีงานที่ได้รับมอบหมาย') },
-      { k: 'plan', l: 'ปฏิทินงาน', n: pl.length, body: calHtml(pl) }];
+  + (() => { const a = mine.filter(isOpen).sort(byPlanSoon), pl = plannedTickets(u);
+    const panes = [{ k: 'jobs', l: 'งานที่ได้รับมอบหมาย', n: a.length, body: a.length ?`<div class="card">${a.slice(0, 3).map(x => `<button class="trow ${isUnread(x) ? 'tkun' : ''}" onclick="openTicket('${x.id}')">${rowIc(x)}${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small class="plan-d ${planLate(x) ? 'late' : ''}">${x.line && !x.plan ? 'ทิกเก็ต LINE · ทำวันนี้' : planLabel(x)}</small><small>${TYPE_LABEL[typeOf(x)]} · ${x.mode === 'remote' ? 'รีโมท' : esc(siteLabel(x))} · ${STATUS_LABEL[x.status]}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div><button class="btn sm" onclick="goTab('tickets')">ดูทั้งหมด ›</button>` : empty('ไม่มีงานที่ได้รับมอบหมาย') },
+      { k: 'plan', l: 'ปฏิทินงาน', n: pl.length, body: calHtml(pl) },
+      // งานที่เสร็จแล้ว (ทุกประเภท รวม LINE) ล่าสุดก่อน — ประวัติเต็มอยู่เมนู ประวัติการทำงาน
+      { k: 'done', l: 'เสร็จแล้ว', n: doneAll.length, body: doneAll.length ? `<div class="card">${doneAll.slice(0, 10).map(x => `<button class="trow" onclick="openTicket('${x.id}')">${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small>เสร็จ ${tkDoneT(x) ? fmtD(new Date(tkDoneT(x))) : '-'} · ${TYPE_LABEL[typeOf(x)]} · ${esc(custName(x.customer))}${x.report ? '' : x.line ? ' · ปิดในทิกเก็ต' : ' · ไม่มีใบรายงาน'}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div><button class="btn sm" onclick="goTab('history')">ประวัติทั้งหมด ›</button>` : empty('ยังไม่มีงานที่เสร็จ', 'doc') }];
     const cur = panes.find(p => p.k === techTab) || panes[0];
     return `<div class="tbar">${textTabs(panes.map(p => [p.k, p.l, p.n]), cur.k, 'setTechTab')}</div>${cur.body}`; })()
 }
@@ -1494,7 +1499,8 @@ const techs = () => Object.values(users).filter(u => u.role === 'technician' && 
 const jobFee = tk => isMAJob(tk) ? (tk.mode === 'remote' ? null : customers[tk.customer]?.onsiteFee > 0 ? customers[tk.customer].onsiteFee : null) : (tk.fee > 0 ? tk.fee : null);   // งานบริการ: ยอดที่แอดมินระบุ นับเสมอ (ไม่ผูกกับรูปแบบงาน)
 const techsOf = tk => tk.techs?.length ? tk.techs : tk.assignee ? [tk.assignee] : [];
 const techLoad = id => tickets.filter(t => techsOf(t).includes(id) && isOpen(t)).length;
-const techStats = id => { const done = tickets.filter(t => t.report && (t.report.by === id || techsOf(t).includes(id))); return { open: techLoad(id), done: done.length, avg: avgRating(done) }; };
+/* งานเสร็จ = ทุกงานที่ปิดแล้ว (รวม LINE) ตรงกับแท็บ เสร็จแล้ว */
+const techStats = id => { const done = tickets.filter(t => !isOpen(t) && workOf(t, id)); return { open: techLoad(id), done: done.length, avg: avgRating(done) }; };
 /* ยอดเดือนของช่าง: งานที่ออกใบรายงานในเดือนนั้น · เบี้ยเลี้ยง = ค่า On-site ของบริษัท ต่อครั้งที่ไปหน้างาน (ช่างทุกคนในงานได้เต็มจำนวน) · ระยะทาง = กม. ในใบรายงาน (ทุกคนนับเท่ากัน) */
 const ymOf = d => new Date(d).toLocaleDateString('sv').slice(0, 7);
 /* งานที่นับให้ช่างคนนี้: อยู่ในทีมของงาน (หรือเป็นคนออกใบรายงาน) และแอดมินไม่ได้เอางานนี้ออกจากประวัติ/ยอดเงินของช่างคนนั้น */

@@ -4,7 +4,7 @@ const isManager = u => u.role === 'team_leader' || u.role === 'admin';
 
 function visibleTickets(u) {
   if (isManager(u)) return tickets;
-  if (u.role === 'technician') return tickets.filter(x => x.assignee === u.id);
+  if (u.role === 'technician') return tickets.filter(x => x.assignee === u.id || x.techs?.includes(u.id));   // ช่างหลัก + ช่างร่วม (รวมทิกเก็ต LINE ที่กดร่วมทำงาน) · งาน LINE ที่ยังไม่มีคนรับอยู่แท็บ LINE
   if (u.role === 'customer') return tickets.filter(x => x.customer === u.customer);
   return [];
 }
