@@ -2848,7 +2848,9 @@ const setLineView = k => { lineView = k; lineSumCo = ''; renderAll(); };
 const setLineFilter = k => { lineFilter = k; renderAll(); };
 /* เลือกวันที่จะดู (หน้าทิกเก็ต · งานทั้งหมด): งานที่ลูกค้าแจ้ง / นัด / เสร็จ ในวันนั้น · ว่าง = ทุกวัน */
 let lineDay = '';
-const lineOnDay = t => [openedAt(t).toLocaleDateString('sv'), t.plan?.date, isNaN(tkDoneT(t)) ? '' : new Date(tkDoneT(t)).toLocaleDateString('sv')].includes(lineDay);
+/* งานของวันที่เลือก = แจ้ง/นัด/เสร็จวันนั้น · เลือก "วันนี้" รวมทุกงานที่ยังค้างอยู่ด้วย (แจ้งมาก่อนแต่ยังไม่เสร็จ = ยังเป็นงานของวันนี้ ห้ามหาย) */
+const lineOnDay = t => [openedAt(t).toLocaleDateString('sv'), t.plan?.date, isNaN(tkDoneT(t)) ? '' : new Date(tkDoneT(t)).toLocaleDateString('sv')].includes(lineDay)
+  || (isOpen(t) && lineDay >= new Date().toLocaleDateString('sv') && openedAt(t).toLocaleDateString('sv') <= lineDay);
 function setLineDay(v) { lineDay = v || ''; renderAll(); }
 function lineDayStep(n) { const b = lineDay ? new Date(lineDay + 'T00:00') : new Date(); b.setDate(b.getDate() + n); setLineDay(b.toLocaleDateString('sv')); }
 const lineDayCtl = () => { const today = new Date().toLocaleDateString('sv');
@@ -3036,14 +3038,15 @@ function lineSumHtml() {
 }
 
 function renderLineTech() {
-  const u = currentUser, lt = lineDay ? tkTickets().filter(lineOnDay) : tkTickets(), mineF = t => techsOf(t).includes(u.id);
-  const fNew = t => t.status === 'new', fDoing = t => isOpen(t) && t.status !== 'new', fDone = t => !isOpen(t);
+  const u = currentUser, lt0 = tkTickets(), lt = lineDay ? lt0.filter(lineOnDay) : lt0, mineF = t => techsOf(t).includes(u.id);
+  // ใหม่ = รอคนรับ (ตรงกับเลขบนเมนู) · กำลังทำ = มีคนรับแล้วยังไม่เสร็จ
+  const fNew = t => lineUnclaimed(t), fDoing = t => isOpen(t) && !lineUnclaimed(t), fDone = t => !isOpen(t);
   const F = { new: fNew, doing: fDoing, mine: t => mineF(t) && isOpen(t), all: () => true }, fk = F[lineFilter] ? lineFilter : 'new';
   const all = lt.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
-  const seg = `<div class="tbar">${textTabs([['new', 'ใหม่', lt.filter(fNew).length], ['doing', 'กำลังทำ', lt.filter(fDoing).length], ['mine', 'งานของฉัน', lt.filter(F.mine).length], ['all', 'ทั้งหมด', lt.length]], fk, 'setLineFilter')}<span class="sp"></span>${lineDayCtl()}</div>`;
+  const seg = `<div class="tbar">${textTabs([['new', 'รอคนรับ', lt.filter(fNew).length], ['doing', 'กำลังทำ', lt.filter(fDoing).length], ['mine', 'งานของฉัน', lt.filter(F.mine).length], ['all', 'ทั้งหมด', lt.length]], fk, 'setLineFilter')}<span class="sp"></span>${lineDayCtl()}</div>`;
   if (lineView === 'sum') return pageHead('ทิกเก็ต', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้') + tkCatTabs() + tkSumCatTabs() + lineSumHtml();
   return pageHead('ทิกเก็ต', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้') + tkCatTabs()
-    + `<div class="hm-main">${seg}${all.length ? list(all.slice(0, 80), { quick: true, lineClaim: true }) : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check')}</div>${lineSide(lt)}`;
+    + `<div class="hm-main">${seg}${all.length ? list(all.slice(0, 80), { quick: true, lineClaim: true }) : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check')}</div>${lineSide(lt0)}`;   // แผงเดือนนี้นับจากทุกงาน ไม่ขึ้นกับวันที่เลือก
 }
 const lineMonth = ym => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' }); };
 function openLineCo(cid, ym = '') {
