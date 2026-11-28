@@ -906,7 +906,7 @@ function homeAdmin(u) {
 function filtersFor(u) {
   const waiting = ['resolved', 'รอเซ็นรับ', x => x.status === 'resolved'];
   if (u.role === 'customer') return [['all', 'ทั้งหมด', () => true], ['open', 'ยังไม่เสร็จ', x => x.status !== 'closed'], ['closed', 'เสร็จแล้ว', x => x.status === 'closed']];
-  if (u.role === 'technician') return [['all', 'ทั้งหมด', () => true], ['todo', 'ต้องทำ', x => ['assigned', 'in_progress'].includes(x.status)],
+  if (u.role === 'technician') return [['all', 'ทั้งหมด', () => true], ['new', 'รอคนรับ', x => x.status === 'new'], ['todo', 'ต้องทำ', x => ['assigned', 'in_progress'].includes(x.status)],
     ['pending', 'พักงาน', x => x.status === 'pending'], waiting, ['closed', 'ปิดแล้ว', x => x.status === 'closed']];
   return [['all', 'ทั้งหมด', () => true], ['new', 'รอมอบหมาย', x => x.status === 'new'],
     ['active', 'กำลังทำ', x => ['assigned', 'in_progress'].includes(x.status)], ['pending', 'พักงาน', x => x.status === 'pending'],
@@ -922,7 +922,7 @@ function toggleSearch() { showSearch = !showSearch; if (!showSearch) query = '';
 function renderTickets() {
   const u = currentUser;
   const title = { customer: 'งานของฉัน', technician: 'งานของฉัน', team_leader: 'งานทั้งหมด', admin: 'งานทั้งหมด' }[u.role];
-  const sub = { customer: custName(u.customer), technician: 'เฉพาะงานที่มอบหมายให้คุณ', team_leader: 'ทุกงานในระบบ', admin: 'ทุกงานในระบบ' }[u.role];
+  const sub = { customer: custName(u.customer), technician: jobType === 'line' ? 'ทิกเก็ต LINE ทุกงาน · กดรับงานที่ยังไม่มีคนรับได้' : 'เฉพาะงานที่มอบหมายให้คุณ', team_leader: 'ทุกงานในระบบ', admin: 'ทุกงานในระบบ' }[u.role];
   if (u.role === 'customer' && filter !== 'all') filter = 'all';   // แท็บ ยังไม่เสร็จ/เสร็จแล้ว ทำหน้าที่เดียวกับตัวเลือกสถานะ จึงไม่แสดงตัวเลือกซ้ำ
   const vis = ofType(u, jobVis(u));
   // ช่างในหมวด MA: เห็นเฉพาะบริษัทที่รับผิดชอบ เรียงแบบหน้าหัวหน้าทีม ไม่มีแท็บยังไม่เสร็จ/เสร็จแล้ว
@@ -2830,7 +2830,8 @@ const lineTickets = () => tickets.filter(t => t.line);
 /* หน้าทิกเก็ต แยกหมวดตามที่มาของงาน (เก็บประวัติทุกงานรวมที่เสร็จแล้ว · ไม่รวมงาน MA):
    งานจากไลน์ = มาจาก LINE · แจ้งเหตุ = ลูกค้าแจ้งเองในระบบ · งานบริการ = แอดมิน/หัวหน้าทีมสร้างสั่งงาน */
 let tkCat = store.get('gitsd-tkcat', 'line');
-const tkCatOf = t => { if (t.line) return 'line'; if (isMAJob(t)) return ''; const by = users[t.history?.[0]?.by]; return by && isStaff(by) ? 'service' : 'incident'; };
+// กติกาเดียวกับหน้าหลัก/หน้างาน (typeGroup) — เดิมเรียงต่างกัน: งาน LINE ที่เป็น MA / ร้องเรียนที่ทีมงานสร้าง ไปคนละหมวด ตัวเลขไม่ตรงกัน
+const tkCatOf = t => { const g = typeGroup(t); return g === 'ma' ? '' : g; };
 const TK_CATS = (): [string, string][] => [['incident', 'แจ้งเหตุ'], ...(lineOk ? [['line', 'งานจากไลน์'] as [string, string]] : []), ['service', 'งานบริการ']];
 const curTkCat = () => (TK_CATS().some(([k]) => k === tkCat) ? tkCat : TK_CATS()[0][0]);
 const tkTickets = () => { const k = curTkCat(); return tickets.filter(t => tkCatOf(t) === k); };
