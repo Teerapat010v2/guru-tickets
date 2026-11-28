@@ -3374,6 +3374,32 @@ function lineCard(tk) {
     ${extra.map(([h, v]) => `<div class="lc2-x"><small>${h}</small><p data-notr>${esc(v)}</p></div>`).join('')}
   </div>`;
 }
+/* หัวงาน LINE (ทีมงาน): การ์ดเดียวจบ — สถานะ · หัวข้อ · บริษัท/คนรับ · สรุปปัญหา + ควรทำอะไร · คนแจ้ง + ปุ่มแชท · ปุ่มรับงาน/ปุ่มทำงาน
+   ตัดกล่อง "เปลี่ยนสถานะได้เฉพาะ…" และหมวด "อื่น ๆ" ออก (ไม่ช่วยตัดสินใจ) */
+function lineSummary(tk, u, acts) {
+  const l = tk.line, a = l.analysis || {}, who = l.name || 'ลูกค้า LINE', sameAsTitle = v => !v || String(v).trim() === String(tk.subject).trim();
+  const cust = tk.customer === 'C-LINE-UNKNOWN' ? '<em class="lk-warn">ยังไม่ระบุบริษัท</em>'
+    : canSeeCompany(u, tk.customer) ? `<a class="lnk" onclick="openPartner('${tk.customer}')">${esc(custName(tk.customer))}</a>` : esc(custName(tk.customer));
+  const owner = techsOf(tk).length ? techsOf(tk).map(x => esc(shortOf(x))).join(', ') : '<em class="lk-warn">ยังไม่มีคนรับ</em>';
+  const chips = [a.mode && `${ic(a.mode === 'remote' ? 'globe' : 'pin', 13, 2)}${a.mode === 'remote' ? 'รีโมทได้' : 'ต้องไปหน้างาน'}`,
+    a.device && `${ic('devices', 13, 2)}<span data-notr>${esc(a.device)}</span>`, tk.plan && `${ic('clock', 13, 2)}${thDate(tk.plan.date)} ${tk.plan.from}`, jobFee(tk) && `${num(jobFee(tk))} บาท`].filter(Boolean);
+  const claim = lineCanJoin(u, tk) ? `<button class="btn primary block lk-claim" onclick="claimLine('${tk.id}')">${ic('check', 18, 2)}${lineUnclaimed(tk) ? 'รับงานนี้' : 'ร่วมทำงานนี้'}</button>` : '';
+  const btns = acts.length ? `<div class="row sq">${acts.map(x => `<button class="btn sqb ${x.primary ? 'primary' : ''} ${x.danger ? 'ghost-red' : ''}" onclick="${x.fn}" title="${esc(x.label)}" aria-label="${esc(x.label)}">${ic(x.icon, 22, 1.8)}<span>${esc(x.short || x.label)}</span></button>`).join('')}</div>` : '';
+  return `<div class="card lk">
+    <div class="lk-top"><span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>${['urgent', 'high'].includes(tk.priority) || ['urgent', 'high'].includes(a.priority) ? `<span class="prio prio-${['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority}">${PRIORITY_LABEL[['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority]}</span>` : ''}<span class="sp"></span><small class="lk-ago">${esc(ago(new Date(openedAt(tk))))}</small></div>
+    <h3 class="tk-title" data-notr>${esc(tk.subject)}</h3>
+    <div class="lk-meta"><span>${ic('building', 14, 2)}${cust}</span><span>${ic('user', 14, 2)}${owner}</span></div>
+    ${a.summary && !sameAsTitle(a.summary) || a.next ? `<div class="lk-ai">${a.summary && !sameAsTitle(a.summary) ? `<p data-notr>${esc(a.summary)}</p>` : ''}${a.next ? `<div class="lk-next"><b>ควรทำ</b><span data-notr>${esc(a.next)}</span></div>` : ''}</div>` : ''}
+    ${chips.length ? `<div class="lc2-chips lk-chips">${chips.map(c => `<span>${c}</span>`).join('')}</div>` : ''}
+    ${l.solution ? `<div class="lc2-x"><small>${l.byBot ? 'บอทแก้ให้แล้ว' : 'วิธีแก้'}</small><p data-notr>${esc(l.solution)}</p></div>` : ''}
+    <div class="lk-who"><span class="lc2-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</span>
+      <div class="lc2-who"><b data-notr>${esc(who)}</b><small>${l.group ? `กลุ่ม <span data-notr>${esc(l.group)}</span>` : 'แชทส่วนตัว'}</small></div>
+      ${l.chat ? '' : `<button class="ibtn sm" onclick="openLineChatLink('${tk.id}')" title="ผูกห้องแชท LINE" aria-label="ผูกห้องแชท LINE">${ic('link', 16, 2)}</button>`}
+      ${isManager(u) ? `<button class="ibtn sm" onclick="openLineCustomer('${tk.id}')" title="เปลี่ยนบริษัทลูกค้า" aria-label="เปลี่ยนบริษัทลูกค้า">${ic('building', 16, 2)}</button>` : ''}
+      <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" onclick="return openLineChat(event, ${esc(JSON.stringify(l.name || l.group || ''))}, this.href, '${tk.id}')">${ic('chat', 16, 2)}แชท LINE</a></div>
+    ${claim || btns}
+  </div>`;
+}
 /* ผลวิเคราะห์ของเอไอ (ทีมงานเห็นเท่านั้น): สรุปปัญหา · อุปกรณ์ ความเร่งด่วน รีโมท/หน้างาน · สิ่งที่ช่างควรทำ */
 function aiBox(a) {
   if (!a || !a.summary) return '';
@@ -3482,7 +3508,7 @@ function ticketSheet(id) {
   const mission = m && canSeeMissions(u) ? `<button class="mcard" onclick="closeSheet();goTab('mission')"><i>${ic('pin', 22)}</i><div><b>ภารกิจภาคสนาม ${m.id}</b><small>${MISSION_LABEL[m.status]} — แตะเพื่อดูแผนที่</small></div>${ic('right', 18, 2)}</button>` : '';
   /* ช่างบนมือถือ: ปุ่มขั้นตอนถัดไป (ลงพื้นที่ / ทำเสร็จ / ให้ลูกค้าเซ็น) ค้างติดล่างจอ แตะง่ายด้วยนิ้วโป้ง ไม่ต้องเลื่อนกลับขึ้นไปหา */
   const qb = u.role === 'technician' ? quickFor(u, tk) : null, stick = qb ? `<div class="stick-act"><button class="btn primary block" onclick="${qb.fn}">${ic(qb.icon, 20, 2)}${esc(qb.label)}</button></div>` : '';
-  return [tk.id, summary + lineCard(tk) + reportCard(tk) + ratingCard(tk) + mission + tabsHtml([{ k: 'chat', l: 'แชท', n: seen.length, body: convo }, { k: 'info', l: 'รายละเอียด', n: null, body: where }, canSeeWorklog(u) && { k: 'wl', l: 'Work log', n: tk.worklogs.length, body: worklog }, { k: 'hist', l: 'ประวัติ', n: tk.history.length, body: history }]) + stick];
+  return [tk.id, (tk.line && isStaff(u) ? lineSummary(tk, u, acts) : summary + lineCard(tk)) + reportCard(tk) + ratingCard(tk) + mission + tabsHtml([{ k: 'chat', l: 'แชท', n: seen.length, body: convo }, { k: 'info', l: 'รายละเอียด', n: null, body: where }, canSeeWorklog(u) && { k: 'wl', l: 'Work log', n: tk.worklogs.length, body: worklog }, { k: 'hist', l: 'ประวัติ', n: tk.history.length, body: history }]) + stick];
 }
 function setTkTab(k) { tkTab = k; renderSheet(); }
 function setCmtVis(v) { cmtVis = v; renderSheet(); $('newCmt')?.focus(); }

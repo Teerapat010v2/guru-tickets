@@ -4852,3 +4852,24 @@ html:root body .eml-row input{flex:1;min-width:0}
 html:root body .eml-add{margin-top:4px;padding-left:0}
 /* พื้นที่ไดรฟ์ใกล้เต็ม (ใช้ไป 90% ขึ้นไป) */
 html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
+
+/* หัวงาน LINE: การ์ดเดียว (lineSummary) */
+.lk{padding:14px}
+.lk-top{display:flex;align-items:center;gap:6px}
+.lk-top .sp{flex:1}
+.lk-ago{color:var(--text-3);font-size:.78rem}
+.lk .tk-title{margin:8px 0 6px}
+.lk-meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.86rem;color:var(--text-2)}
+.lk-meta span{display:inline-flex;align-items:center;gap:5px;min-width:0}
+.lk-meta svg{flex:none;opacity:.7}
+.lk-warn{font-style:normal;font-weight:600;color:var(--danger)}
+.lk-ai{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--card-2);border-left:3px solid var(--primary)}
+.lk-ai p{margin:0;font-size:.9rem;line-height:1.55}
+.lk-next{display:flex;gap:8px;margin-top:6px;font-size:.84rem;line-height:1.5}
+.lk-ai p+.lk-next{padding-top:6px;border-top:1px dashed var(--line)}
+.lk-next b{flex:none;color:var(--primary);font-weight:700}
+.lk-chips{margin-top:8px}
+.lk-who{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.lk-who .lc2-av{width:32px;height:32px;font-size:.85rem}
+.lk-who .ibtn.sm{width:34px;height:34px}
+.lk-claim,.lk .row.sq{margin-top:12px}
