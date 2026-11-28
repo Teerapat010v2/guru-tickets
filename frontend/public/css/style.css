@@ -4845,3 +4845,8 @@ html:root body .tool-f button{display:grid;place-items:center;width:24px;height:
 .lightbox .lb-bar{position:absolute;z-index:3;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);display:flex;gap:8px;padding:6px;border-radius:999px;background:rgba(255,255,255,.95);box-shadow:0 4px 16px rgba(0,0,0,.3)}
 .lightbox .lb-bar button{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border:0;border-radius:999px;background:none;color:#111827;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer;white-space:nowrap}
 .lightbox .lb-bar button.pri{background:#0668D3;color:#fff}
+/* อีเมลแยกช่องละ 1 อีเมล (บริษัทลูกค้า / พาร์ทเนอร์) */
+html:root body .eml-list{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+html:root body .eml-row{display:flex;align-items:center;gap:4px}
+html:root body .eml-row input{flex:1;min-width:0}
+html:root body .eml-add{margin-top:4px;padding-left:0}

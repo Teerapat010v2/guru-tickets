@@ -5884,13 +5884,14 @@ function openRefForm(id) {
     <label class="fl">ชื่อ <em>*</em><input id="rfName" maxlength="100" value="${esc(p?.name || '')}"></label>
     <label class="fl">ผู้ติดต่อ<input id="rfContact" maxlength="100" value="${esc(p?.contact || '')}"></label>
     <div class="two"><label class="fl">เบอร์โทร<input id="rfPhone" type="tel" inputmode="tel" maxlength="20" value="${esc(p?.phone || '')}"></label>
-      <label class="fl">อีเมล<input id="rfEmail" type="email" inputmode="email" maxlength="100" value="${esc(p?.email || '')}"></label></div>
+      </div>
+    <div class="fl">อีเมล <small class="muted">ช่องละ 1 อีเมล</small>${emlList('rfEmail', p?.email || '')}</div>
     <label class="fl">หมายเหตุ<textarea id="rfNote" rows="2" maxlength="500">${esc(p?.note || '')}</textarea></label>
     <div class="err" id="refErr" role="alert"></div>
     <div class="row end">${p ? `<button class="btn ghost-red" onclick="delRef('${p.id}')">ลบ</button>` : '<button class="btn" onclick="closeModal()">ยกเลิก</button>'}<button class="btn primary" onclick="saveRef('${p?.id || ''}')">บันทึก</button></div>`);
 }
 async function saveRef(id) {
-  const body = { name: $('rfName').value.trim(), contact: $('rfContact').value.trim(), phone: $('rfPhone').value.trim(), email: $('rfEmail').value.trim(), note: $('rfNote').value.trim() };
+  const body = { name: $('rfName').value.trim(), contact: $('rfContact').value.trim(), phone: $('rfPhone').value.trim(), email: emlVals('rfEmail').join(', '), note: $('rfNote').value.trim() };
   if (!body.name) { $('refErr').textContent = 'กรุณากรอกชื่อพาร์ทเนอร์'; return; }
   if (!await call(id ? `/partners/${id}` : '/partners', body, 'refErr')) return;
   closeModal(); toast('บันทึกแล้ว'); renderAll();
@@ -6339,6 +6340,13 @@ function partnerSheet(id) {
 }
 const maDayOpts = (sel?) => Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${(sel || new Date().getDate()) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('');
 const maTechOpts = (sel?) => `<option value="">ยังไม่กำหนด (มอบหมายทีหลังได้)</option>${Object.values(users).filter(t => t.role === 'technician' && !t.removed).map(t => `<option value="${t.id}" ${sel === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}`;
+/* อีเมลแยกช่องละ 1 อีเมล (+ เพิ่มอีเมล · x ลบ) — เก็บรวมคั่นด้วย , เหมือนเดิม */
+const emlRow = (v = '', ph = 'name@company.com') => `<div class="eml-row"><input type="email" inputmode="email" maxlength="120" autocomplete="off" value="${esc(v)}" placeholder="${ph}" aria-label="อีเมล"><button type="button" class="pj-ib" onclick="emlDel(this)" aria-label="ลบอีเมลนี้">${ic('x', 15, 2)}</button></div>`;
+const emlList = (id: string, val = '') => { const xs = String(val || '').split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+  return `<div class="eml-list" id="${id}">${(xs.length ? xs : ['']).map(x => emlRow(x)).join('')}</div><button type="button" class="btn link sm eml-add" onclick="emlAdd('${id}')">${ic('plus', 14, 2.2)}เพิ่มอีเมล</button>`; };
+function emlAdd(id: string) { $(id).insertAdjacentHTML('beforeend', emlRow()); ($(id).lastElementChild.querySelector('input') as HTMLInputElement).focus(); }
+function emlDel(b: HTMLElement) { const row = b.parentElement, list = row.parentElement; if (list.children.length > 1) row.remove(); else (row.querySelector('input') as HTMLInputElement).value = ''; }
+const emlVals = (id: string) => [...(($(id) as HTMLElement).querySelectorAll("input") as NodeListOf<HTMLInputElement>)].map(x => x.value.trim()).filter(Boolean);
 function openPartnerForm(id, defContract = '') {
   if (!canManagePartners(currentUser)) return;
   const c = id ? customers[id] : null;
@@ -6349,13 +6357,13 @@ function openPartnerForm(id, defContract = '') {
       <div class="two"><label class="fl">ทำทุกวันที่<select id="pMaDay">${maDayOpts()}</select></label><label class="fl">ช่างประจำ<select id="pMaWho">${maTechOpts()}</select></label></div></div>`}
     <div class="two"><label class="fl">ผู้ติดต่อหลัก<input id="pContact" value="${esc(c?.contact || '')}"></label>
     <label class="fl">โทร<input id="pPhone" type="tel" value="${esc(c?.phone || '')}"></label></div>
-    <label class="fl">อีเมล <small class="muted">หลายอีเมลคั่นด้วย ,</small><input id="pEmail" type="text" inputmode="email" maxlength="300" autocomplete="off" placeholder="a@company.com, b@company.com" value="${esc(c?.email || '')}"></label>
+    <div class="fl">อีเมลบริษัท <small class="muted">ช่องละ 1 อีเมล</small>${emlList('pEmail', c?.email || '')}</div>
     <label class="fl">ตัวย่อ <small class="muted">ใช้เดาบริษัทจากชื่อ LINE / ชื่อกลุ่ม · หลายตัวคั่นด้วย ,</small><input id="pShort" maxlength="60" value="${esc(c?.shortName || '')}" placeholder="เช่น GCF, SSC"></label>
     <label class="fl">ชื่อภาษาอังกฤษ <small class="muted">ไม่บังคับ</small><input id="pEng" maxlength="150" value="${esc(c?.engName || '')}" placeholder="เช่น Example Co., Ltd."></label>
     <div class="two"><label class="fl">เว็บไซต์<input id="pWeb" maxlength="200" inputmode="url" autocomplete="off" value="${esc(c?.website || '')}" placeholder="www.example.com"></label>
     <label class="fl">เบี้ยเลี้ยง On-site (บาท/ครั้ง)<input id="pFee" type="number" inputmode="numeric" min="0" step="1" value="${c?.onsiteFee ?? ''}"></label></div>
-    ${c && approverOf(id) ? '' : `<label class="fl">อีเมลContact Person<input id="pRepEmail" type="email" inputmode="email" maxlength="100" placeholder="ผู้ติดต่อหลักใช้อีเมลนี้เข้าระบบ และอนุมัติพนักงาน"></label>
-    <label class="fl">รหัสผ่านเริ่มต้นของตัวแทน<input id="pRepPw" type="password" autocomplete="new-password" maxlength="200" placeholder="อย่างน้อย 8 ตัว — ใส่เมื่อกรอกอีเมลตัวแทน"></label>`}
+    ${c && approverOf(id) ? '' : `<label class="fl">อีเมล Contact Person <small class="muted">ไม่บังคับ</small><input id="pRepEmail" type="email" inputmode="email" maxlength="100" placeholder="ผู้ติดต่อหลักใช้อีเมลนี้เข้าระบบ และอนุมัติพนักงาน"></label>
+    <label class="fl">รหัสผ่านเริ่มต้นของตัวแทน <small class="muted">ไม่บังคับ — เว้นว่างได้ ตัวแทนตั้งเองด้วย "ลืมรหัสผ่าน"</small><input id="pRepPw" type="password" autocomplete="new-password" maxlength="200" placeholder="อย่างน้อย 8 ตัว"></label>`}
     ${c ? '' : `<div class="divider">สถานที่แรก</div>
     <label class="fl">ชื่อสถานที่ <em>*</em><input id="sName" placeholder="เช่น สำนักงานใหญ่"></label>
     <label class="fl">ที่อยู่ <em>*</em><textarea id="sAddr" rows="2" placeholder="เลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์"></textarea></label>
@@ -6368,13 +6376,13 @@ async function savePartner(id) {
   const u = currentUser; if (!canManagePartners(u)) return;
   const name = $('pName').value.trim();
   if (!name) { $('pErr').textContent = 'กรุณากรอกชื่อบริษัทลูกค้า'; return; }
-  const emailTokens = $('pEmail').value.split(/[,;\s]+/).filter(Boolean), badEmail = emailTokens.find(t => !validEmail(t.toLowerCase()));
+  const emailTokens = emlVals('pEmail'), badEmail = emailTokens.find(t => !validEmail(t.toLowerCase()));
   if (badEmail) { $('pErr').textContent = `อีเมลบริษัทไม่ถูกต้อง: ${badEmail}`; return; }
   const data = { name, contract: $('pContract').value, contact: $('pContact').value.trim(), phone: $('pPhone').value.trim(), email: emailTokens.join(', '),
     engName: $('pEng').value.trim(), shortName: $('pShort').value.trim(), website: $('pWeb').value.trim(), onsiteFee: $('pFee').value.trim() };
   /* Contact Person = บัญชีลูกค้าคนแรกของบริษัท (approver) — server สร้างบัญชีพร้อมรหัสผ่านเริ่มต้น */
   const rep = normEmail($('pRepEmail')?.value), repPassword = $('pRepPw')?.value || '';
-  const repErr = !rep ? '' : !data.contact ? 'กรุณากรอกชื่อผู้ติดต่อหลัก (Contact Person)' : emailErr(rep) || pwErr(repPassword, true);
+  const repErr = !rep ? '' : emailErr(rep) || (repPassword ? pwErr(repPassword, true) : '');
   if (repErr) { $('pErr').textContent = repErr; return; }
   const ma = !id && data.contract === 'ma' ? { dayOfMonth: +$('pMaDay').value, assignee: $('pMaWho').value } : null;   // อ่านก่อนปิดหน้าต่าง
   const site = id ? undefined : { name: $('sName').value.trim(), address: $('sAddr').value.trim(), mapUrl: $('sMap').value.trim() };

@@ -81,14 +81,14 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
         }
         if (b.shortName !== undefined) await c.query("update customers set short_name = $2 where id = $1", [id, txt(b.shortName, 60) || null]).catch(() => {});   // ตัวย่อ (migration 033)
         // Contact Person = บัญชีลูกค้าคนแรกของบริษัท (approver) เข้าระบบด้วยอีเมลและรหัสผ่านเริ่มต้นที่ตั้งให้
-        const rep = txt(b.repEmail).toLowerCase(), repPw = String(b.repPassword ?? '');
+        // Contact Person (ไม่บังคับ): ไม่ใส่รหัสผ่าน = สุ่มให้ ตัวแทนตั้งเองด้วย "ลืมรหัสผ่าน" · ไม่มีชื่อผู้ติดต่อ = ใช้ชื่อหน้าอีเมล
+        const rep = txt(b.repEmail).toLowerCase(), repPw = String(b.repPassword ?? '') || randomBytes(18).toString('base64url');
         if (rep) {
           if (!EMAIL.test(rep)) return 'invalid_email';
-          if (!d.contact) return 'invalid_name';
           if (repPw.length < 8 || repPw.length > 200) return 'invalid_new_password';
           const { rows: [s0] } = await c.query('select id from sites where customer_id = $1 order by id limit 1', [id]);
           await c.query(`insert into users (id, name, email, role, customer_id, site_id, approver, password_hash)
-                         values ($1, $2, $3, 'customer', $4, $5, true, $6)`, [`u${randomBytes(4).toString('hex')}`, d.contact, rep, id, s0?.id ?? null, await hashPassword(repPw)]);
+                         values ($1, $2, $3, 'customer', $4, $5, true, $6)`, [`u${randomBytes(4).toString('hex')}`, d.contact || rep.split('@')[0], rep, id, s0?.id ?? null, await hashPassword(repPw)]);
         }
         await audit(c, me, cid ? 'แก้ไขบริษัทลูกค้า' : 'เพิ่มบริษัทลูกค้า', d.name + (rep ? ` · ตัวแทน ${rep}` : ''));
         return { id };

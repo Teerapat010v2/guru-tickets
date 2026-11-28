@@ -14,9 +14,9 @@ export async function partnerRoutes(req: http.IncomingMessage, res: http.ServerR
     if (!me) return send(res, 401, { error: 'not_signed_in' });
     if (!canManagePartners(me)) return send(res, 403, { error: 'forbidden' });
     const b = await readJson(req), id = refUrl[1] ?? null, clip = (v, n) => String(v ?? '').trim().slice(0, n);
-    const name = clip(b.name, 100), email = clip(b.email, 100).toLowerCase(), phone = clip(b.phone, 20).replace(/[\s-]/g, '');
+    const name = clip(b.name, 100), email = [...new Set(clip(b.email, 300).toLowerCase().split(/[,;\s]+/).filter(Boolean))].join(', '), phone = clip(b.phone, 20).replace(/[\s-]/g, '');   // อีเมลได้หลายอีเมลคั่นด้วย ,
     if (!name) return send(res, 400, { error: 'invalid_name' });
-    if (email && !EMAIL.test(email)) return send(res, 400, { error: 'invalid_email' });
+    if (email && email.split(', ').some(x => !EMAIL.test(x))) return send(res, 400, { error: 'invalid_email' });
     if (phone && !/^\+?\d{9,15}$/.test(phone)) return send(res, 400, { error: 'invalid_phone' });
     const vals = [name, clip(b.contact, 100), phone || null, email || null, clip(b.note, 500)];
     if (id) {
