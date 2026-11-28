@@ -166,12 +166,19 @@ let updAsked = false;
 async function checkUpdate() {
   try {
     const t = await (await fetch('/', { cache: 'no-store' })).text(), nv = /js\/app\.js\?v=(\d+)/.exec(t)?.[1];
-    if (!nv || nv === curVer() || updAsked) return;
+    if (!nv || nv === curVer()) { try { sessionStorage.removeItem('gitsd-upd'); } catch {} return; }
+    if (updAsked || +nv < +curVer()) return;   // เซิร์ฟเวอร์ตอบหน้าที่เก่ากว่า (กำลังอัปเดต/หน้าสำรองของ Cloudflare) = ไม่โหลดตาม
+    // กันโหลดซ้ำวนไม่จบ (เช่น ระหว่างอัปเดตเซิร์ฟเวอร์): โหลดใหม่อัตโนมัติได้ไม่เกิน 3 ครั้งต่อ 2 นาที
+    let n = 0; try { const r = JSON.parse(sessionStorage.getItem('gitsd-upd') || '{}'); n = Date.now() - (r.t || 0) < 120000 ? r.n || 0 : 0; } catch {}
+    if (n >= 3) return;
     const a = document.activeElement as HTMLInputElement, typing = a?.matches?.('input,textarea,select') && a.value;
-    if (!typing && !$('modal').classList.contains('open')) { location.reload(); return; }
+    if (!typing && !$('modal').classList.contains('open')) { try { sessionStorage.setItem('gitsd-upd', JSON.stringify({ n: n + 1, t: Date.now() })); } catch {} location.reload(); return; }
     updAsked = true; toast('มีเวอร์ชันใหม่ — แตะที่นี่เพื่ออัปเดต', 60000, () => location.reload());
   } catch { /* ออฟไลน์: รอบหน้า */ }
 }
-setInterval(checkUpdate, 300000);
+// ตรวจตอนเปิดหน้า (หน้าเก่าจากแคช/Cloudflare = โหลดหน้าใหม่ทันที) · ทุก 1 นาที · ตอนกลับมาที่แท็บ/ย้อนกลับมาหน้านี้
+setTimeout(checkUpdate, 1500);
+setInterval(checkUpdate, 60000);
+window.addEventListener('pageshow', e => { if (e.persisted) checkUpdate(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 document.addEventListener('focusout', () => { if (syncPending) { syncPending = false; setTimeout(renderAll, 0); } });
