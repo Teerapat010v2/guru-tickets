@@ -3378,8 +3378,9 @@ function lineCard(tk) {
    ตัดกล่อง "เปลี่ยนสถานะได้เฉพาะ…" และหมวด "อื่น ๆ" ออก (ไม่ช่วยตัดสินใจ) */
 function lineSummary(tk, u, acts) {
   const l = tk.line, a = l.analysis || {}, who = l.name || 'ลูกค้า LINE', sameAsTitle = v => !v || String(v).trim() === String(tk.subject).trim();
-  const cust = tk.customer === 'C-LINE-UNKNOWN' ? '<em class="lk-warn">ยังไม่ระบุบริษัท</em>'
-    : canSeeCompany(u, tk.customer) ? `<a class="lnk" onclick="openPartner('${tk.customer}')">${esc(custName(tk.customer))}</a>` : esc(custName(tk.customer));
+  const unk = tk.customer === 'C-LINE-UNKNOWN', cname = unk ? '<em class="lk-warn">ยังไม่ระบุบริษัท</em>' : esc(custName(tk.customer));
+  const cust = canLineCust(u, tk) ? `<button type="button" class="lk-cust" onclick="openLineCustomer('${tk.id}')" title="แก้บริษัทลูกค้า">${cname}${ic('pen', 13, 2)}</button>`
+    : !unk && canSeeCompany(u, tk.customer) ? `<a class="lnk" onclick="openPartner('${tk.customer}')">${cname}</a>` : cname;
   const owner = techsOf(tk).length ? techsOf(tk).map(x => esc(shortOf(x))).join(', ') : '<em class="lk-warn">ยังไม่มีคนรับ</em>';
   const chips = [a.mode && `${ic(a.mode === 'remote' ? 'globe' : 'pin', 13, 2)}${a.mode === 'remote' ? 'รีโมทได้' : 'ต้องไปหน้างาน'}`,
     a.device && `${ic('devices', 13, 2)}<span data-notr>${esc(a.device)}</span>`, tk.plan && `${ic('clock', 13, 2)}${thDate(tk.plan.date)} ${tk.plan.from}`, jobFee(tk) && `${num(jobFee(tk))} บาท`].filter(Boolean);
@@ -3395,7 +3396,6 @@ function lineSummary(tk, u, acts) {
     <div class="lk-who"><span class="lc2-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</span>
       <div class="lc2-who"><b data-notr>${esc(who)}</b><small>${l.group ? `กลุ่ม <span data-notr>${esc(l.group)}</span>` : 'แชทส่วนตัว'}</small></div>
       ${l.chat ? '' : `<button class="ibtn sm" onclick="openLineChatLink('${tk.id}')" title="ผูกห้องแชท LINE" aria-label="ผูกห้องแชท LINE">${ic('link', 16, 2)}</button>`}
-      ${isManager(u) ? `<button class="ibtn sm" onclick="openLineCustomer('${tk.id}')" title="เปลี่ยนบริษัทลูกค้า" aria-label="เปลี่ยนบริษัทลูกค้า">${ic('building', 16, 2)}</button>` : ''}
       <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" onclick="return openLineChat(event, ${esc(JSON.stringify(l.name || l.group || ''))}, this.href, '${tk.id}')">${ic('chat', 16, 2)}แชท LINE</a></div>
     ${claim || btns}
   </div>`;
@@ -3424,8 +3424,10 @@ async function saveLineChatLink(id) {
   const d = await call('/line-chat-link', { lineId: tk.line.gid || tk.line.uid, url }, 'lclErr');
   if (!d) return; closeModal(); toast('ผูกห้องแชทแล้ว — ครั้งต่อไปกดแล้วเข้าห้องเลย'); if (sheetStack.at(-1)?.id === id) renderSheet(); renderAll();
 }
+/* แก้บริษัทของงาน LINE: หัวหน้าทีม/ผู้ดูแล หรือช่างที่รับงานนี้ (server ตรวจซ้ำ) */
+const canLineCust = (u, tk) => isManager(u) || (u.role === 'technician' && techsOf(tk).includes(u.id));
 function openLineCustomer(id) {
-  const tk = tickets.find(x => x.id === id); if (!tk?.line || !isManager(currentUser)) return;
+  const tk = tickets.find(x => x.id === id); if (!tk?.line || !canLineCust(currentUser, tk)) return;
   const opts = Object.values<any>(customers).sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));
   openModal(`<div class="mh"><h3>เปลี่ยนบริษัทลูกค้า · ${tk.id}</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 10px">ผู้แจ้ง <span data-notr>${esc(tk.line.name || 'ลูกค้า LINE')}</span>${tk.line.group ? ` · กลุ่ม <span data-notr>${esc(tk.line.group)}</span>` : ''} · ตอนนี้: <b>${esc(custName(tk.customer))}</b></p>

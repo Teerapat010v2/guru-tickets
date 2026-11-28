@@ -4873,3 +4873,6 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
 .lk-who .lc2-av{width:32px;height:32px;font-size:.85rem}
 .lk-who .ibtn.sm{width:34px;height:34px}
 .lk-claim,.lk .row.sq{margin-top:12px}
+.lk-cust{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;margin:-2px 0;border:1px dashed var(--line);border-radius:8px;background:none;font:inherit;color:var(--text);cursor:pointer}
+.lk-cust:hover{border-color:var(--primary);color:var(--primary)}
+.lk-cust svg{opacity:.6}
