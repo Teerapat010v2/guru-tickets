@@ -3043,7 +3043,7 @@ function renderLineTech() {
   const fNew = t => lineUnclaimed(t), fDoing = t => isOpen(t) && !lineUnclaimed(t), fDone = t => !isOpen(t);
   const F = { new: fNew, doing: fDoing, mine: t => mineF(t) && isOpen(t), all: () => true }, fk = F[lineFilter] ? lineFilter : 'new';
   const all = lt.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
-  const seg = `<div class="tbar">${textTabs([['new', 'รอคนรับ', lt.filter(fNew).length], ['doing', 'กำลังทำ', lt.filter(fDoing).length], ['mine', 'งานของฉัน', lt.filter(F.mine).length], ['all', 'ทั้งหมด', lt.length]], fk, 'setLineFilter')}<span class="sp"></span>${lineDayCtl()}</div>`;
+  const seg = `<div class="tbar lt-bar">${textTabs([['new', 'รอคนรับ', lt.filter(fNew).length], ['doing', 'กำลังทำ', lt.filter(fDoing).length], ['mine', 'งานของฉัน', lt.filter(F.mine).length], ['all', 'ทั้งหมด', lt.length]], fk, 'setLineFilter')}${lineDayCtl()}</div>`;   // แบบเดียวกับหน้าแอดมิน (ไม่มีตัวดันกลาง ไม่งั้นแท็บถูกบีบจนตัด)
   if (lineView === 'sum') return pageHead('ทิกเก็ต', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้') + tkCatTabs() + tkSumCatTabs() + lineSumHtml();
   return pageHead('ทิกเก็ต', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้') + tkCatTabs()
     + `<div class="hm-main">${seg}${all.length ? list(all.slice(0, 80), { quick: true, lineClaim: true }) : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check')}</div>${lineSide(lt0)}`;   // แผงเดือนนี้นับจากทุกงาน ไม่ขึ้นกับวันที่เลือก
