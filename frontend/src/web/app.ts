@@ -515,7 +515,7 @@ function renderNav() {
 }
 /* สถานะงานในแถบซ้าย (คอมพิวเตอร์) — มือถือใช้แท็บด้านบนของหน้างานแทน */
 function sideFilters() {
-  const vis = ofType(currentUser, visibleTickets(currentUser));
+  const vis = ofType(currentUser, jobVis(currentUser));
   return `<nav class="side-filters" aria-label="สถานะงาน">${filtersFor(currentUser).map(([k, l, f]) => `<button data-k="${k}" class="${filter === k && (k !== 'all' || doneTab === null || currentUser.role === 'customer') ? 'on' : ''}" onclick="setFilter('${k}')">${l}<b>${vis.filter(f).length}</b></button>`).join('')}</nav>`;
 }
 function renderFab() {
@@ -742,10 +742,12 @@ const typeOf = tk => tk.type === 'complaint' ? 'complaint' : isMAJob(tk) ? 'ma' 
 const typeTag = tk => { const k = typeOf(tk); return k === 'complaint' ? '' : k === 'ma' ? '<span class="tag ma" title="MA = Maintenance Agreement (สัญญาบำรุงรักษา)">MA</span>' : k === 'line' ? '<span class="tag" title="งานจาก LINE">ทิกเก็ต</span>' : '<span class="tag" title="งานที่ต้องลงพื้นที่">แจ้งเหตุ</span>'; };
 /* แจ้งเหตุ + ร้องเรียน อยู่ปุ่ม/หน้าเดียวกัน (กลุ่ม 'incident') */
 const typeGroup = tk => { const k = typeOf(tk); return k === 'complaint' ? 'incident' : k; };
+/* หน้า งาน: ช่างเห็นทิกเก็ต LINE ทุกงาน (รวมที่ยังไม่มีคนรับ = กดรับได้) — ตรงกับหน้า ทิกเก็ต · หมวดอื่นยังเป็นงานของตัวเอง */
+const jobVis = u => u.role === 'technician' ? [...new Set([...visibleTickets(u), ...tickets.filter(t => t.line)])] : visibleTickets(u);
 const ofType = (u, arr) => isStaff(u) ? arr.filter(tk => typeGroup(tk) === jobType) : arr;
 function setJobType(k) { jobType = k; maView = 'co'; homeTab = null; filter = 'all'; renderAll(); }
 function typeChips(u) {
-  const open = k => visibleTickets(u).filter(tk => typeGroup(tk) === k && isOpen(tk)).length;
+  const open = k => jobVis(u).filter(tk => typeGroup(tk) === k && isOpen(tk)).length;
   if (!lineOk && jobType === 'line') jobType = 'service';
   if (jobType === 'complaint') jobType = 'incident';
   const items = [['service', TYPE_LABEL.service, 'tool', open('service')], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'siren', open('incident')], ...(lineOk ? [['line', TYPE_LABEL.line, 'ticket', open('line')]] : []), ['ma', TYPE_LABEL.ma, 'ma', open('ma')]];
@@ -771,7 +773,7 @@ const rptTickets = u => { const v = visibleTickets(u); return jfCount() ? v.filt
 
 /* ---------- หน้าแรก: ทีมงาน (แท็บ = สิ่งที่ต้องทำ) ---------- */
 function workTabs(u) {
-  const vis = ofType(u, visibleTickets(u)).slice().sort(byPriority);
+  const vis = ofType(u, jobVis(u)).slice().sort(byPriority);
   const f = (k, l, pred) => { const arr = vis.filter(pred); return { k, l, arr }; };
   const dn = () => { const a = f('done', 'เสร็จแล้ว', x => x.status === 'closed'); a.arr = a.arr.slice().sort((x, y) => +new Date(y.report?.at || y.history?.at(-1)?.at || 0) - +new Date(x.report?.at || x.history?.at(-1)?.at || 0)); return a; };
   if (u.role === 'technician') return [
@@ -913,7 +915,7 @@ function filtersFor(u) {
 function filteredTickets() {
   const f = filtersFor(currentUser).find(x => x[0] === filter) || filtersFor(currentUser)[0];
   const q = query.trim().toLowerCase();
-  return ofType(currentUser, visibleTickets(currentUser)).filter(x => doneTab === null || filter !== 'all' && currentUser.role !== 'customer' ? true : doneTab ? !isOpen(x) : isOpen(x)).filter(f[2]).filter(x => !q ||
+  return ofType(currentUser, jobVis(currentUser)).filter(x => doneTab === null || filter !== 'all' && currentUser.role !== 'customer' ? true : doneTab ? !isOpen(x) : isOpen(x)).filter(f[2]).filter(x => !q ||
     [x.id, x.subject, siteLabel(x), siteOf(x)?.address, custName(x.customer), nameOf(x.assignee), x.report?.no].some(s => String(s ?? '').toLowerCase().includes(q))).sort(sortBy === 'date' ? byDate : byPriority);
 }
 function toggleSearch() { showSearch = !showSearch; if (!showSearch) query = ''; renderAll(); if (showSearch) setTimeout(() => $('q')?.focus(), 30); }
@@ -922,7 +924,7 @@ function renderTickets() {
   const title = { customer: 'งานของฉัน', technician: 'งานของฉัน', team_leader: 'งานทั้งหมด', admin: 'งานทั้งหมด' }[u.role];
   const sub = { customer: custName(u.customer), technician: 'เฉพาะงานที่มอบหมายให้คุณ', team_leader: 'ทุกงานในระบบ', admin: 'ทุกงานในระบบ' }[u.role];
   if (u.role === 'customer' && filter !== 'all') filter = 'all';   // แท็บ ยังไม่เสร็จ/เสร็จแล้ว ทำหน้าที่เดียวกับตัวเลือกสถานะ จึงไม่แสดงตัวเลือกซ้ำ
-  const vis = ofType(u, visibleTickets(u));
+  const vis = ofType(u, jobVis(u));
   // ช่างในหมวด MA: เห็นเฉพาะบริษัทที่รับผิดชอบ เรียงแบบหน้าหัวหน้าทีม ไม่มีแท็บยังไม่เสร็จ/เสร็จแล้ว
   if ((u.role === 'technician' || isManager(u)) && jobType === 'ma' && maView === 'co') return pageHead(title, isManager(u) ? 'บริษัท MA ทั้งหมด' : 'บริษัท MA ที่คุณรับผิดชอบ') + typeChips(u) + maMonthFold('t-ma', true);
   return pageHead(title, sub, ibtn('search', 'ค้นหา', 'toggleSearch()', showSearch))
@@ -930,7 +932,7 @@ function renderTickets() {
   + (isStaff(u) ? typeChips(u) : '')
   + (isStaff(u) && jobType === 'ma' ? `<div class="row" style="margin:2px 0 8px;justify-content:flex-start"><button class="btn sm" onclick="maView='co';filter='all';doneTab=false;renderAll()">${ic('back', 15, 2)}รายชื่อบริษัท MA</button></div>` : '')
   // แถบเครื่องมือแถวเดียว: เลือกสถานะ (ดรอปดาวน์พร้อมจำนวน) ซ้าย · เรียงงาน (ปุ่มเดียวสลับ) ขวา — บนคอมสถานะอยู่ที่เมนูซ้ายแทน
-  + (() => { const vis = ofType(u, visibleTickets(u)), n = vis.filter(isOpen).length; return `<div class="tbar">${textTabs([['open', 'ยังไม่เสร็จ', n], ['done', 'เสร็จแล้ว', vis.length - n]], doneTab === null ? '' : doneTab ? 'done' : 'open', 'setDoneTab')}</div>`; })()
+  + (() => { const vis = ofType(u, jobVis(u)), n = vis.filter(isOpen).length; return `<div class="tbar">${textTabs([['open', 'ยังไม่เสร็จ', n], ['done', 'เสร็จแล้ว', vis.length - n]], doneTab === null ? '' : doneTab ? 'done' : 'open', 'setDoneTab')}</div>`; })()
   + `<div class="tlbar${doneTab || u.role === 'customer' ? ' no-state' : ''}"><label class="statesel ${filter !== 'all' ? 'on' : ''}"><select aria-label="สถานะงาน" onchange="setFilter(this.value)">${filtersFor(u).map(([k, l, fn]) => `<option value="${k}" ${filter === k ? 'selected' : ''}>${l} (${vis.filter(fn).length})</option>`).join('')}</select></label>
     <button type="button" class="sortbtn" onclick="setSort('${sortBy === 'date' ? 'priority' : 'date'}')" aria-label="เรียงงานตาม ${sortBy === 'date' ? 'วันที่แจ้ง' : 'ความสำคัญ'} แตะเพื่อสลับ">${ic('swap', 16, 2)}${sortBy === 'date' ? 'วันที่แจ้ง · เก่าสุดก่อน' : 'ความสำคัญ'}</button>${densityBtn()}</div>`
   + `<div id="tlist">${ticketListHtml()}</div>`;
@@ -944,7 +946,7 @@ function ticketListHtml() {
     : empty('ไม่พบงานที่ตรงเงื่อนไข', 'search');
 }
 // จำนวนงานที่เสร็จแล้วในหมวดที่เปิดอยู่ (ไม่นับตัวกรองสถานะ) — ใช้ชี้ไปแท็บเสร็จแล้วเมื่อแท็บยังไม่เสร็จว่าง
-const doneCount = () => ofType(currentUser, visibleTickets(currentUser)).filter(x => !isOpen(x)).length;
+const doneCount = () => ofType(currentUser, jobVis(currentUser)).filter(x => !isOpen(x)).length;
 /* เลือกสถานะ (เมนูซ้ายบนคอม / ดรอปดาวน์บนมือถือ): ตัวกรองสถานะตัดสินเองว่าจะแสดงงานไหน จึงสลับแท็บ ยังไม่เสร็จ/เสร็จแล้ว ให้ตรงกัน
    (เดิมซ้อนกับแท็บ → "ปิดแล้ว/รอเซ็นรับ" ว่างเปล่า และ "ทั้งหมด" ไม่รวมงานที่เสร็จ ทั้งที่ตัวเลขนับรวม) · ลูกค้าไม่มีตัวกรองสถานะ ใช้แท็บอย่างเดียว */
 function setFilter(k) {
