@@ -24,6 +24,7 @@ $payload = @{
     ramGB    = $ramGB
     diskType = if ($phys) { "$($phys[0].MediaType)" } else { '' }
     diskGB   = [math]::Round($disk.Size / 1GB)
+    diskFreeGB = [math]::Round($disk.FreeSpace / 1GB)
     disks    = $disks
     os       = $os.Caption
     osBuild  = $os.Version

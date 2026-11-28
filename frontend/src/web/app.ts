@@ -6030,11 +6030,14 @@ function advice(x) {
   return ['ใช้งานได้ดี', 'p-in_progress'];
 }
 // การ์ดสเปคละเอียดของเครื่อง (ข้อมูลจากตัวเก็บสเปค) — แสดงในฟอร์มอุปกรณ์ ทีมงานอ่านอย่างเดียว
+/* พื้นที่ไดรฟ์: "C: เหลือ 120 GB จาก 476 GB (ใช้ไป 75%)" · ใช้ไป 90% ขึ้นไป = สีแดง ใกล้เต็ม */
+const driveFree = s => { const ds = s.drives?.length ? s.drives : s.diskFreeGB != null && s.diskGB ? [{ d: 'C:', sizeGB: s.diskGB, freeGB: s.diskFreeGB }] : [];
+  return ds.filter(d => d.sizeGB > 0).map(d => { const used = Math.round((1 - d.freeGB / d.sizeGB) * 100); return `<span${used >= 90 ? ' class="drv-full"' : ''}>${esc(d.d || '')} เหลือ ${num(d.freeGB)} GB จาก ${num(d.sizeGB)} GB (ใช้ไป ${used}%)${used >= 90 ? ' · ใกล้เต็ม' : ''}</span>`; }).join('<br>'); };
 function specsCard(x) {
   const s = x?.specs; if (!s) return '';
   const row = (l, v) => v ? `<dt>${l}</dt><dd>${v}</dd>` : '';
   const disks = (s.disks || []).map(d => esc(`${d.name} · ${d.type || '-'} · ${d.sizeGB} GB`)).join('<br>');
-  return `<div class="card"><b>สเปคเครื่อง</b><dl class="facts" style="margin-top:8px">${row('รุ่น', esc(s.model))}${row('ชื่อเครื่อง', esc(s.hostname))}${row('Serial', esc(s.serial))}${row('คะแนนสุขภาพ', s.score != null ? `${s.score}/100${s.verdict ? ' · ' + esc(s.verdict) : ''}` : '')}${row('CPU', esc(s.cpu))}${row('GPU', esc(s.gpu))}${row('RAM', esc(s.ram || (s.ramGB ? s.ramGB + ' GB' : '')))}${row('ดิสก์', disks)}${row('ระบบปฏิบัติการ', esc(s.os ? `${s.os} ${s.osBuild || ''}` : ''))}${row('BIOS', esc(s.bios))}${row('MAC', esc(s.mac))}${row('IP', esc(s.ip))}${row('เปิดเครื่องล่าสุด', esc(s.lastBoot))}${row('ปีที่ผลิต', esc(s.year))}</dl>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูล ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>`;
+  return `<div class="card"><b>สเปคเครื่อง</b><dl class="facts" style="margin-top:8px">${row('รุ่น', esc(s.model))}${row('ชื่อเครื่อง', esc(s.hostname))}${row('Serial', esc(s.serial))}${row('คะแนนสุขภาพ', s.score != null ? `${s.score}/100${s.verdict ? ' · ' + esc(s.verdict) : ''}` : '')}${row('CPU', esc(s.cpu))}${row('GPU', esc(s.gpu))}${row('RAM', esc(s.ram || (s.ramGB ? s.ramGB + ' GB' : '')))}${row('ดิสก์', disks)}${row('พื้นที่ไดรฟ์', driveFree(s))}${row('ระบบปฏิบัติการ', esc(s.os ? `${s.os} ${s.osBuild || ''}` : ''))}${row('BIOS', esc(s.bios))}${row('MAC', esc(s.mac))}${row('IP', esc(s.ip))}${row('เปิดเครื่องล่าสุด', esc(s.lastBoot))}${row('ปีที่ผลิต', esc(s.year))}</dl>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูล ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>`;
 }
 /* ความรุนแรงของปัญหา (มาก = แย่กว่า) เพื่อเลือก 3 เครื่องที่ต้องดูแลก่อน: ซ่อม > ควรเปลี่ยน (อายุมาก) > คะแนนสุขภาพต่ำ > ควรอัปเกรด · 0 = ไม่มีปัญหา/ไม่มีสเปค */
 function devSeverity(x) {

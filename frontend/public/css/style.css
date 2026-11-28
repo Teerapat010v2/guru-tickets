@@ -4850,3 +4850,5 @@ html:root body .eml-list{display:flex;flex-direction:column;gap:6px;margin-top:4
 html:root body .eml-row{display:flex;align-items:center;gap:4px}
 html:root body .eml-row input{flex:1;min-width:0}
 html:root body .eml-add{margin-top:4px;padding-left:0}
+/* พื้นที่ไดรฟ์ใกล้เต็ม (ใช้ไป 90% ขึ้นไป) */
+html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
