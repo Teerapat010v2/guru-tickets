@@ -20,6 +20,7 @@ const botAuthed = req => {
   return want.length >= 32 && timingSafeEqual(sha(want), sha(got));
 };
 const fails = new Map<string, { n: number; at: number }>();   // ใส่โทเคนผิดซ้ำจาก IP เดิม = ปิดชั่วคราว
+const seenAnalysis = new Set<string>();   // พิมพ์รูปแบบข้อมูลวิเคราะห์จากบอทลง log ครั้งเดียวต่องาน (ดูว่าบอทส่งอะไรมา)
 const CATS = ['printer', 'install', 'other'], PRIOS = ['urgent', 'high', 'medium', 'low'];
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 const caseId = () => 'LC-' + randomBytes(5).toString('hex');
@@ -483,6 +484,16 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       const b = await readJson(req), said = clip(b.companyText, 150);
       if (said.length < 2) return send(res, 400, { error: 'invalid_company' });
       return send(res, 200, await fillCompany(ca[1], said));
+    }
+    /* /api/bot/cases/:id/analysis — ผลวิเคราะห์จาก AI บน VPS (เริ่มส่งมา 26 พ.ย.) · เดิมไม่มีเส้นทางนี้ → ตอบ 404 บอทส่งซ้ำทุก 5 วินาที (หลายพันครั้ง)
+       เก็บข้อมูลดิบไว้ที่ line_cases.ai -> 'bot' (ไม่ทับผลวิเคราะห์ของ .20 เอง) · ตอบ 200 เสมอเมื่อข้อมูลถูกรูปแบบ เพื่อให้บอทหยุดส่งซ้ำ */
+    const an = /^\/api\/bot\/cases\/(LC-[0-9a-f]{10})\/analysis$/.exec(url);
+    if (req.method === 'POST' && an) {
+      const b = await readJson(req, 65536), raw = JSON.stringify(b);
+      if (!b || typeof b !== 'object' || Array.isArray(b) || raw.length > 20000) return send(res, 400, { error: 'invalid_analysis' });
+      if (!seenAnalysis.has(an[1]) && seenAnalysis.size < 5000) { seenAnalysis.add(an[1]); console.log(`bot api: analysis ${an[1]} keys=${Object.keys(b).slice(0, 20).join(',')}`); }
+      const r = await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('bot', $2::jsonb, 'botAt', now()) where id = $1", [an[1], raw]);
+      return send(res, 200, { ok: true, saved: r.rowCount > 0 });
     }
     /* /api/bot/cases/:id/assign — AI บน VPS: ลูกค้าเลือก "รีโมท" หรือ "เปิด ticket" แล้ว → มอบงานให้ช่างในรายชื่อที่ส่งมา ที่มีงานค้างน้อยที่สุด
        (เสมอกัน = คนที่ได้งานล่าสุดนานที่สุด) · งานที่มีผู้รับแล้วไม่เปลี่ยน · แจ้งเตือนช่างในระบบ */
