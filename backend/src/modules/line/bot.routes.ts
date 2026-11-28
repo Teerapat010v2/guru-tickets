@@ -484,6 +484,40 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       if (said.length < 2) return send(res, 400, { error: 'invalid_company' });
       return send(res, 200, await fillCompany(ca[1], said));
     }
+    /* /api/bot/cases/:id/assign — AI บน VPS: ลูกค้าเลือก "รีโมท" หรือ "เปิด ticket" แล้ว → มอบงานให้ช่างในรายชื่อที่ส่งมา ที่มีงานค้างน้อยที่สุด
+       (เสมอกัน = คนที่ได้งานล่าสุดนานที่สุด) · งานที่มีผู้รับแล้วไม่เปลี่ยน · แจ้งเตือนช่างในระบบ */
+    const asg = /^\/api\/bot\/cases\/(LC-[0-9a-f]{10})\/assign$/.exec(url);
+    if (req.method === 'POST' && asg) {
+      const b = await readJson(req), mode = b.mode === 'remote' ? 'remote' : 'ticket';
+      const pats = (Array.isArray(b.candidates) ? b.candidates : []).map(x => clip(String(x ?? ''), 60).trim()).filter(x => x.length >= 3).slice(0, 10).map(x => `%${x}%`);
+      if (!pats.length) return send(res, 400, { error: 'no_candidates' });
+      const out = await inTx(async c => {
+        const { rows: [lc] } = await c.query(`select lc.ticket_id, t.status, t.assignee_id, t.subject from line_cases lc join tickets t on t.id = lc.ticket_id
+          where lc.id = $1 and to_jsonb(t)->>'deleted_at' is null for update of t`, [asg[1]]);
+        if (!lc) return { code: 404, body: { error: 'no_ticket' } };
+        if (lc.assignee_id) {
+          const { rows: [u] } = await c.query('select id, name from users where id = $1', [lc.assignee_id]);
+          return { code: 200, body: { ticketId: lc.ticket_id, assignee: u ?? { id: lc.assignee_id, name: '' }, already: true } };
+        }
+        if (['resolved', 'closed'].includes(lc.status)) return { code: 409, body: { error: 'ticket_closed', ticketId: lc.ticket_id } };
+        const { rows: [u] } = await c.query(`select u.id, u.name,
+            (select count(*) from tickets t where t.assignee_id = u.id and t.status in ('new', 'assigned', 'in_progress') and to_jsonb(t)->>'deleted_at' is null)::int as open,
+            (select max(t.created_at) from tickets t where t.assignee_id = u.id) as last_at
+          from users u where not u.removed and u.role in ('technician', 'team_leader', 'admin')
+            and (u.name ilike any($1) or coalesce(u.nickname, '') ilike any($1) or coalesce(u.email, '') ilike any($1))
+          order by open asc, last_at asc nulls first, u.name limit 1`, [pats]);
+        if (!u) return { code: 404, body: { error: 'no_engineer' } };
+        const to = lc.status === 'new' ? 'assigned' : lc.status;
+        await c.query('update tickets set assignee_id = $2, status = $3, version = version + 1 where id = $1', [lc.ticket_id, u.id, to]);
+        const why = `AI มอบงานให้ ${u.name} (งานค้าง ${u.open}) · ลูกค้าเลือก${mode === 'remote' ? 'ให้รีโมท' : 'เปิด ticket ให้ติดต่อกลับ'}`;
+        await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,$2,$3,$4,$5)', [lc.ticket_id, lc.status, to, BOT.id, why]);
+        await audit(c, BOT, `AI มอบงาน ${lc.ticket_id}`, why.slice(0, 200));
+        await notify(c, [u.id], mode === 'remote' ? 'งาน LINE: ลูกค้าขอให้รีโมท' : 'งาน LINE ใหม่ (AI มอบให้)', `${lc.subject}`.slice(0, 200), lc.ticket_id);
+        return { code: 200, body: { ticketId: lc.ticket_id, assignee: { id: u.id, name: u.name }, open: u.open, mode } };
+      });
+      bumpRev();
+      return send(res, out.code, out.body);
+    }
     const m = /^\/api\/bot\/cases\/(LC-[0-9a-f]{10})$/.exec(url);
     if (req.method === 'GET' && m) {
       const { rows: [r] } = await pool.query("select status, ticket_id as \"ticketId\" from line_cases where id = $1", [m[1]]);
