@@ -10,5 +10,15 @@ sudo -u guru bash -c 'cd backend && npm ci --omit=dev'
 sudo -u postgres psql -v ON_ERROR_STOP=1 -q -d guru_desk -f backend/db/migrations/run-all-pending.sql >/dev/null
 sudo -u postgres psql -q -d guru_desk -c "grant select, insert, update, delete on all tables in schema public to guru_app; grant usage, select on all sequences in schema public to guru_app;" >/dev/null
 sudo -u guru bash -c 'cd frontend && npm ci && npx tsc -p tsconfig.web.json && cd .. && node tools/stamp-version.mjs && cd frontend && COOKIE_SECURE=1 BACKEND_URL=http://127.0.0.1:4000 npx next build'
+# Caddy: ระหว่างรีสตาร์ทเว็บ (ไม่กี่วินาที) ให้รอเว็บกลับมาแทนการตอบ 502 ทันที
+# — ถ้าตอบ 502 Cloudflare "Always Online" จะเอาหน้าเว็บเวอร์ชันเก่าที่เก็บไว้มาแสดง (หน้าตาเก่า/ข้อมูลไม่ตรง)
+CF=/etc/caddy/Caddyfile
+if [ -f "$CF" ] && ! grep -q 'lb_try_duration' "$CF"; then
+  BAK="$CF.bak-$(date +%Y%m%d%H%M%S)"; cp "$CF" "$BAK"
+  sed -i 's|^\(\s*\)reverse_proxy 127.0.0.1:3000 {$|&\n\1\tlb_try_duration 30s\n\1\tlb_try_interval 250ms|' "$CF"
+  if caddy validate --config "$CF" --adapter caddyfile >/dev/null 2>&1; then systemctl reload caddy; echo "Caddy: รอเว็บระหว่างรีสตาร์ทแล้ว"; else cp "$BAK" "$CF"; echo "Caddy: ตั้งค่าไม่ผ่าน คืนค่าเดิม"; fi
+fi
 systemctl restart guru-api guru-web
+# รอจนเว็บตอบได้จริงก่อนจบ (ไม่เกิน 30 วินาที)
+for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:3000/ && break; sleep 0.5; done
 echo "อัปเดตเสร็จ"
