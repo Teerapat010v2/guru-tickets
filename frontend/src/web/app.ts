@@ -701,7 +701,7 @@ function ticketCard(tk, opts: any = {}) {
     </div>`;
   }
   return `<div class="tcard s-${tk.status} ${isUnread(tk) ? 'tkun' : ''}" onclick="openTicket('${tk.id}')" role="group" tabindex="0">
-    <div class="tc-h">${ticketIcon(tk)}<div class="tc-t"><b>${esc(tk.subject)}</b><small>${tk.id} · <span class="tc-when" title="แจ้งเมื่อ">${ic('clock', 12, 2)}${fmtW(openedAt(tk))}</span> · ${esc(custName(tk.customer))}</small></div>
+    <div class="tc-h">${ticketIcon(tk)}<div class="tc-t"><b>${esc(tk.subject)}</b><small>${tk.id} · <span class="tc-when" title="แจ้งเมื่อ">${ic('clock', 12, 2)}${fmtW(openedAt(tk))}</span> · ${canLineCust(u, tk) ? `<button type="button" class="lk-cust sm" onclick="event.stopPropagation();openLineCustomer('${tk.id}')" title="แก้บริษัทลูกค้า">${tk.customer === 'C-LINE-UNKNOWN' ? '<em class="lk-warn">ยังไม่ระบุบริษัท</em>' : esc(custName(tk.customer))}${ic('pen', 12, 2)}</button>` : esc(custName(tk.customer))}</small></div>
       ${['urgent', 'high'].includes(tk.priority) ? `<span class="prio prio-${tk.priority}">${PRIORITY_LABEL[tk.priority]}</span>` : ''}</div>
     <div class="tc-f">${complaintTag(tk)}<span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>
       ${tk.line && !tk.assignee && !isOpen(tk) ? '' : isManager(u) || tk.line ? `<span class="tag ${tk.assignee ? '' : 'warn'}">${ic('user', 13, 2)}${tk.assignee ? esc(shortOf(tk.assignee)) : tk.line ? 'ยังไม่มีคนรับ' : 'รอมอบหมาย'}</span>` : `<span class="tag">${esc(siteOf(tk)?.name || '-')}</span>`}
@@ -2917,7 +2917,7 @@ const ltCard = t => { const l = t.line, who = l.name || 'ลูกค้า LINE
   const claim = lineCanJoin(currentUser, t) ? `<button class="btn primary sm lt-claim" onclick="event.stopPropagation();claimLine('${t.id}')">${ic('check', 15, 2)}${lineUnclaimed(t) ? 'รับงานนี้' : 'ร่วมทำงาน'}</button>` : '';
   return `<div class="lt-c" role="button" tabindex="0" onclick="openTicket('${t.id}')"><div class="lt-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</div><div class="lt-m">
     <div class="lt-top"><b data-notr>${esc(t.subject)}</b><span class="lt-st-b s-${t.status}">${STATUS_LABEL[t.status]}</span></div>
-    <div class="lt-s">${ic('user', 13, 2)}${esc(who)}<span>·</span>${ic('building', 13, 2)}${esc(custName(t.customer))}${l.group ? `<span>·</span>กลุ่ม ${esc(l.group)}` : ''}</div>
+    <div class="lt-s">${ic('user', 13, 2)}${esc(who)}<span>·</span>${canLineCust(currentUser, t) ? `<button type="button" class="lk-cust sm" onclick="event.stopPropagation();openLineCustomer('${t.id}')" title="แก้บริษัทลูกค้า">${ic('building', 13, 2)}${t.customer === 'C-LINE-UNKNOWN' ? '<em class="lk-warn">ยังไม่ระบุบริษัท</em>' : esc(custName(t.customer))}${ic('pen', 12, 2)}</button>` : `${ic('building', 13, 2)}${esc(custName(t.customer))}`}${l.group ? `<span>·</span>กลุ่ม ${esc(l.group)}` : ''}</div>
     ${snip ? `<div class="lt-sol">${ic('check', 13, 2.2)}<span data-notr>${esc(snip)}</span></div>` : l.msg ? `<div class="lt-msg" data-notr>${esc(String(l.msg).split('\n')[0].slice(0, 120))}</div>` : ''}
     <div class="lt-f"><span class="lt-tag ${l.byBot ? 'bot' : 'team'}">${ic(l.byBot ? 'check' : 'team', 14, 2)}${l.byBot ? 'บอทแก้ให้' : 'ทีมดูแล'}</span><span>${ic('clock', 13, 2)}${esc(fmt(new Date(t.history[0].at)))}</span><span class="mono">${t.id}</span>${t.assignee ? `<span>${ic('user', 12, 2)}${esc(nameOf(t.assignee))}</span>` : ''}${claim}</div></div></div>`; };
 const lineTechCard = () => { if (!lineOk) return ''; const n = tickets.filter(lineUnclaimed).length;
@@ -3430,8 +3430,8 @@ async function saveLineChatLink(id) {
   const d = await call('/line-chat-link', { lineId: tk.line.gid || tk.line.uid, url }, 'lclErr');
   if (!d) return; closeModal(); toast('ผูกห้องแชทแล้ว — ครั้งต่อไปกดแล้วเข้าห้องเลย'); if (sheetStack.at(-1)?.id === id) renderSheet(); renderAll();
 }
-/* แก้บริษัทของงาน LINE: หัวหน้าทีม/ผู้ดูแล หรือช่างที่รับงานนี้ (server ตรวจซ้ำ) */
-const canLineCust = (u, tk) => isManager(u) || (u.role === 'technician' && techsOf(tk).includes(u.id));
+/* แก้บริษัทของงาน LINE: หัวหน้าทีม/ผู้ดูแล หรือช่าง (งานที่ยังเปิด หรือเป็นงานของตัวเอง) — server ตรวจซ้ำ */
+const canLineCust = (u, tk) => !!tk?.line && (isManager(u) || (u.role === 'technician' && (isOpen(tk) || techsOf(tk).includes(u.id))));
 function openLineCustomer(id) {
   const tk = tickets.find(x => x.id === id); if (!tk?.line || !canLineCust(currentUser, tk)) return;
   const opts = Object.values<any>(customers).sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));

@@ -564,8 +564,8 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
   if (req.method === 'POST' && cc) {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
-    // หัวหน้าทีม/ผู้ดูแล หรือช่างที่รับงานนี้อยู่ (ช่างหลัก/ช่างร่วม)
-    if (!isManager(me) && !(me.role === 'technician' && (await visibleTicket(me, cc[1]))?.assignee_id === me.id)) return send(res, 403, { error: 'forbidden' });
+    // หัวหน้าทีม/ผู้ดูแล หรือช่าง: งาน LINE ที่ช่างเห็นได้ (ยังเปิดอยู่ หรือเป็นงานของตัวเอง)
+    if (!isManager(me) && !(me.role === 'technician' && (await visibleTicket(me, cc[1])))) return send(res, 403, { error: 'forbidden' });
     const b = await readJson(req), cid = clip(b.customerId, 40), remember = b.remember !== false;
     const out = await inTx(async c => {
       const { rows: [x] } = await c.query("select id, name from customers where id = $1 and to_jsonb(customers)->>'deleted_at' is null", [cid]);
