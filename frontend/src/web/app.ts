@@ -736,10 +736,10 @@ function homeCustomer(u) {
 const isMAJob = tk => /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(tk.subject) || !!tk.report?.checklist;
 /* งานที่มาจาก LINE = "ทิกเก็ต" แยกจาก "แจ้งเหตุ" (งานที่ลูกค้า/ทีมเปิดเองในระบบ) ทั้งชิปหน้างาน ตัวกรอง กราฟ และรายงาน */
 /* งานบริการ = งานที่ทีมสั่งให้ช่างไปทำ (รวมงานที่ไปทำให้ลูกค้าแล้ว) · แจ้งเหตุ = เรื่องจาก LINE ที่เอไอคิดว่าต้องไปหน้างาน และยังไม่มีช่างรับ · ทิกเก็ต = เรื่องจาก LINE ที่แก้รีโมท */
-const typeOf = tk => tk.type === 'complaint' ? 'complaint' : isMAJob(tk) ? 'ma' : tk.line && tk.mode !== 'onsite' ? 'line' : tk.line && !tk.assignee && isOpen(tk) ? 'incident' : 'service';   // ทิกเก็ต LINE = งานรีโมท · ต้องลงพื้นที่ (เอไอหรือทีมเปลี่ยน) = อยู่หมวดแจ้งเหตุ
+const typeOf = tk => tk.type === 'complaint' ? 'complaint' : isMAJob(tk) ? 'ma' : tk.line ? 'line' : (b => b && isStaff(b) ? 'service' : 'incident')(users[tk.history?.[0]?.by]);   // ลูกค้าแจ้งเอง = แจ้งเหตุ · ทีมงานสร้าง = งานบริการ (กติกาเดียวกับหน้า ทิกเก็ต: tkCatOf)   // ทุกงานจาก LINE = ทิกเก็ต (รีโมทหรือลงพื้นที่ก็อยู่หมวดเดียวกัน ตัวเลขตรงกับหน้า ทิกเก็ต) · ลงพื้นที่มีป้าย "ลงพื้นที่" บอก
 /* ป้ายประเภทงานให้ทีมงานแยกออกทันที: MA (น้ำเงินเข้ม) · แจ้งเหตุ (เทา) · ทิกเก็ต (จาก LINE) · ร้องเรียนมีป้ายของตัวเอง */
-/* ป้ายประเภทงานใช้ typeOf เดียวกับทุกหน้า: ทิกเก็ต (LINE รีโมท) · แจ้งเหตุ (ลงพื้นที่ รวม LINE ที่ต้องลงพื้นที่) · MA · ร้องเรียนมีป้ายของตัวเอง */
-const typeTag = tk => { const k = typeOf(tk); return k === 'complaint' ? '' : k === 'ma' ? '<span class="tag ma" title="MA = Maintenance Agreement (สัญญาบำรุงรักษา)">MA</span>' : k === 'line' ? '<span class="tag" title="งานจาก LINE · แก้ผ่านรีโมท">ทิกเก็ต</span>' : '<span class="tag" title="งานที่ต้องลงพื้นที่">แจ้งเหตุ</span>'; };
+/* ป้ายประเภทงานใช้ typeOf เดียวกับทุกหน้า: ทิกเก็ต (ทุกงานจาก LINE) · แจ้งเหตุ · MA · ร้องเรียนมีป้ายของตัวเอง */
+const typeTag = tk => { const k = typeOf(tk); return k === 'complaint' ? '' : k === 'ma' ? '<span class="tag ma" title="MA = Maintenance Agreement (สัญญาบำรุงรักษา)">MA</span>' : k === 'line' ? '<span class="tag" title="งานจาก LINE">ทิกเก็ต</span>' : '<span class="tag" title="งานที่ต้องลงพื้นที่">แจ้งเหตุ</span>'; };
 /* แจ้งเหตุ + ร้องเรียน อยู่ปุ่ม/หน้าเดียวกัน (กลุ่ม 'incident') */
 const typeGroup = tk => { const k = typeOf(tk); return k === 'complaint' ? 'incident' : k; };
 const ofType = (u, arr) => isStaff(u) ? arr.filter(tk => typeGroup(tk) === jobType) : arr;
