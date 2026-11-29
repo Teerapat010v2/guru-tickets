@@ -4,7 +4,10 @@ import { readFileSync, writeFileSync, statSync } from 'node:fs';
 const dir = new URL('../frontend/public/', import.meta.url);
 const html = readFileSync(new URL('index.html', dir), 'utf8');
 const files = [...html.matchAll(/(?:src|href)="((?:js|css)\/[^"?]+)\?v=\d+"/g)].map(m => m[1]);
-const v = String(Math.max(...files.map(f => Math.floor(statSync(new URL(f, dir)).mtimeMs / 60000)))).padStart(8, '0');
+// STAMP_AFTER = เลขที่ใช้ระหว่าง build (ชี้ไฟล์เก่า) → เลขหลัง build ต้องมากกว่าเสมอ
+// (เคยได้เลขเดียวกันเพราะ build เสร็จในนาทีเดียวกับเวลา commit → Cloudflare/เบราว์เซอร์จำไฟล์เก่าไว้ใต้เลขใหม่ 1 ปี = แก้แล้วไม่เห็นผล)
+const after = Number(process.env.STAMP_AFTER) || 0;
+const v = String(Math.max(after + 1, ...files.map(f => Math.floor(statSync(new URL(f, dir)).mtimeMs / 60000)))).padStart(8, '0');
 const out = html.replace(/(\b(?:js|css)\/[^"?]+)\?v=\d+/g, `$1?v=${v}`);
 if (out !== html) { writeFileSync(new URL('index.html', dir), out); console.log('index.html ?v=', v); }
 else console.log('index.html already up to date (?v=' + v + ')');

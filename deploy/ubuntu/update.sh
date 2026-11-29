@@ -10,11 +10,12 @@ fi   # SKIP_PULL=1 = โค้ดถูกวางทับมาแล้ว (
 # ระหว่าง build (1-2 นาที) index.html ต้องชี้ไฟล์ js/css ที่อยู่บนเครื่องจริงตอนนี้ — ห้ามชี้เลข ?v= เก่าจาก git
 # (เคยย้อนเป็นเลขของ 18 พ.ย. → เบราว์เซอร์/Cloudflare ที่จำไฟล์เก่าไว้ 1 ปี แสดงหน้าเว็บเก่า "เซอร์วิส")
 sudo -u guru node tools/stamp-version.mjs >/dev/null
+PRE_V=$(grep -o 'app\.js?v=[0-9]*' frontend/public/index.html | head -1 | grep -o '[0-9]*$' || echo 0)   # เลขนี้ชี้ไฟล์เก่า → เลขหลัง build ต้องมากกว่า
 /usr/local/bin/guru-backup                       # สำรองก่อนทุกครั้ง
 sudo -u guru bash -c 'cd backend && npm ci --omit=dev'
 sudo -u postgres psql -v ON_ERROR_STOP=1 -q -d guru_desk -f backend/db/migrations/run-all-pending.sql >/dev/null
 sudo -u postgres psql -q -d guru_desk -c "grant select, insert, update, delete on all tables in schema public to guru_app; grant usage, select on all sequences in schema public to guru_app;" >/dev/null
-sudo -u guru bash -c 'cd frontend && npm ci && npx tsc -p tsconfig.web.json && cd .. && node tools/stamp-version.mjs && cd frontend && COOKIE_SECURE=1 BACKEND_URL=http://127.0.0.1:4000 npx next build'
+sudo -u guru env STAMP_AFTER="$PRE_V" bash -c 'cd frontend && npm ci && npx tsc -p tsconfig.web.json && cd .. && node tools/stamp-version.mjs && cd frontend && COOKIE_SECURE=1 BACKEND_URL=http://127.0.0.1:4000 npx next build'
 # Caddy: ระหว่างรีสตาร์ทเว็บ (ไม่กี่วินาที) ให้รอเว็บกลับมาแทนการตอบ 502 ทันที
 # — ถ้าตอบ 502 Cloudflare "Always Online" จะเอาหน้าเว็บเวอร์ชันเก่าที่เก็บไว้มาแสดง (หน้าตาเก่า/ข้อมูลไม่ตรง)
 CF=/etc/caddy/Caddyfile
