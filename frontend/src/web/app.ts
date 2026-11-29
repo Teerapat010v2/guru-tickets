@@ -3438,18 +3438,48 @@ async function saveLineChatLink(id) {
 }
 /* แก้บริษัทของงาน LINE: หัวหน้าทีม/ผู้ดูแล หรือช่าง (งานที่ยังเปิด หรือเป็นงานของตัวเอง) — server ตรวจซ้ำ */
 const canLineCust = (u, tk) => !!tk?.line && (isManager(u) || (u.role === 'technician' && (isOpen(tk) || techsOf(tk).includes(u.id))));
+/* ช่องบริษัทของงาน LINE: พิมพ์ค้นหาได้ (ชื่อไทย/อังกฤษ ไม่ต้องพิมพ์ บริษัท/จำกัด) แล้วเลือกจากรายการ — lcuSel เก็บรหัสบริษัท */
+const lcuLabel = c => `${c.name}${c.engName ? ` (${c.engName})` : ''}`;
+let lcuHi = 0;
+const lcuMatches = q => { const n = custNorm(q), all = Object.values<any>(customers).sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));
+  if (!n) return all; const key = c => custNorm(c.name) + '|' + custNorm(c.engName || '');
+  return all.filter(c => key(c).includes(n)).sort((a, b) => Number(custNorm(b.name).startsWith(n) || custNorm(b.engName || '').startsWith(n)) - Number(custNorm(a.name).startsWith(n) || custNorm(a.engName || '').startsWith(n))); };
+function lcuSuggest(el, all = false) {
+  if (!all) $('lcuSel').value = '';
+  const m = lcuMatches(all ? '' : el.value).slice(0, 60), list = $('lcuList'), sel = $('lcuSel').value;
+  lcuHi = Math.max(0, m.findIndex(c => c.id === sel));
+  list.innerHTML = m.length ? m.map((c, i) => `<li role="option" data-id="${c.id}" class="${i === lcuHi ? 'on' : ''}" onmousedown="event.preventDefault();lcuPick('${c.id}')">${esc(lcuLabel(c))}</li>`).join('') : '<li class="none">ไม่พบบริษัทที่ตรงกัน</li>';
+  list.hidden = false; el.setAttribute('aria-expanded', 'true');
+  list.querySelector('li.on')?.scrollIntoView({ block: 'nearest' });
+}
+function lcuPick(id) { const c = customers[id]; if (!c) return; $('lcuSel').value = id; $('lcuQ').value = lcuLabel(c); $('lcuList').hidden = true; $('lcuQ').setAttribute('aria-expanded', 'false'); $('lcuErr').textContent = ''; }
+function lcuKey(e) {
+  const list = $('lcuList'), items = [...document.querySelectorAll<HTMLElement>('#lcuList li[data-id]')];
+  if (e.key === 'Escape') { if (!list.hidden) { e.stopPropagation(); list.hidden = true; } return; }
+  if (list.hidden && e.key === 'ArrowDown') { lcuSuggest(e.target); return; }
+  if (!items.length) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); lcuHi = (lcuHi + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items.forEach((x, i) => x.classList.toggle('on', i === lcuHi)); items[lcuHi].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter' && !list.hidden) { e.preventDefault(); lcuPick(items[lcuHi].dataset.id); }
+}
+function lcuBlur() {   // พิมพ์จนเหลือบริษัทเดียวแล้วออกจากช่อง = เลือกให้เลย
+  setTimeout(() => { const list = document.getElementById('lcuList'), q = document.getElementById('lcuQ') as HTMLInputElement | null; if (!list || !q) return;
+    list.hidden = true; if (!(document.getElementById('lcuSel') as HTMLInputElement).value && q.value.trim()) { const m = lcuMatches(q.value); if (m.length === 1) lcuPick(m[0].id); } }, 120);
+}
 function openLineCustomer(id) {
   const tk = tickets.find(x => x.id === id); if (!tk?.line || !canLineCust(currentUser, tk)) return;
-  const opts = Object.values<any>(customers).sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));
+  const cur = customers[tk.customer];
   openModal(`<div class="mh"><h3>เปลี่ยนบริษัทลูกค้า · ${tk.id}</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 10px">ผู้แจ้ง <span data-notr>${esc(tk.line.name || 'ลูกค้า LINE')}</span>${tk.line.group ? ` · กลุ่ม <span data-notr>${esc(tk.line.group)}</span>` : ''} · ตอนนี้: <b>${esc(custName(tk.customer))}</b></p>
-    <label class="fl">บริษัทที่ถูกต้อง<select id="lcuSel">${opts.map(c => `<option value="${c.id}" ${c.id === tk.customer ? 'selected' : ''}>${esc(c.name)}${c.engName ? ` (${esc(c.engName)})` : ''}</option>`).join('')}</select></label>
+    <div class="fl">บริษัทที่ถูกต้อง<div class="combo"><input id="lcuQ" autocomplete="off" role="combobox" aria-controls="lcuList" aria-expanded="false" placeholder="พิมพ์ชื่อบริษัท ไทยหรืออังกฤษ (ไม่ต้องพิมพ์คำว่า บริษัท)" value="${esc(cur ? lcuLabel(cur) : '')}" oninput="lcuSuggest(this)" onfocus="this.select();lcuSuggest(this, true)" onkeydown="lcuKey(event)" onblur="lcuBlur()"><input type="hidden" id="lcuSel" value="${cur ? cur.id : ''}"><ul class="combo-list" id="lcuList" role="listbox" hidden></ul></div></div>
     <label class="chk"><input type="checkbox" id="lcuRem" checked> จำ${tk.line.group ? 'กลุ่ม LINE' : 'บัญชี LINE'}นี้กับบริษัทที่เลือก (ครั้งหน้าเปิดงานให้อัตโนมัติ)</label>
     <p class="hint">ถ้าไม่ติ๊ก ระบบจะลืม${tk.line.group ? 'กลุ่ม' : 'บัญชี'}นี้ ข้อความครั้งหน้าจะขึ้นที่ "รอยืนยัน" ให้เลือกบริษัทใหม่</p>
     <div class="err" id="lcuErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveLineCustomer('${tk.id}')">${ic('check', 16, 2)}บันทึก</button></div>`);
 }
 async function saveLineCustomer(id) {
+  if (!$('lcuSel').value) { $('lcuErr').textContent = 'เลือกบริษัทจากรายการ — พิมพ์ชื่อแล้วแตะบริษัทที่ต้องการ'; $('lcuQ').focus(); return; }
   const d = await call(`/line-tickets/${id}/customer`, { customerId: $('lcuSel').value, remember: ($('lcuRem') as any).checked }, 'lcuErr');
   if (!d) return; closeModal(); toast('เปลี่ยนบริษัทแล้ว'); if (sheetStack.at(-1)?.id === id) renderSheet(); renderAll();
 }
