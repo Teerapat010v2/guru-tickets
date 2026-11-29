@@ -4877,3 +4877,6 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
 .lk-cust:hover{border-color:var(--primary);color:var(--primary)}
 .lk-cust svg{opacity:.6}
 .lk-cust.sm{padding:1px 6px;font-size:inherit;gap:4px}
+
+/* หัวหน้าทีม/แอดมิน: ปุ่มรับงาน + แถวปุ่มจัดการ (มอบหมาย) */
+.lk-claim + .row.sq { margin-top: 8px; }

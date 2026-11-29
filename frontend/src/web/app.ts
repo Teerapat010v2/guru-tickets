@@ -682,7 +682,7 @@ const sourceTag = tk => { const k = sourceOf(tk); return k ? `<span class="tag s
 function ticketCard(tk, opts: any = {}) {
   const u = currentUser, cust = u.role === 'customer';
   /* หน้าทิกเก็ต LINE: งานที่ยังไม่มีคนรับ = ปุ่ม "รับงาน" (ทีมงานทุกคนกดได้) · ช่างที่ยังไม่อยู่ในงาน = "ร่วมทำงาน" */
-  const lc = opts.lineClaim && tk.line && isStaff(u) && isOpen(tk) && !techsOf(tk).includes(u.id) && (lineUnclaimed(tk) || u.role === 'technician')
+  const lc = opts.lineClaim && isOpen(tk) && lineCanJoin(u, tk)
     ? { label: lineUnclaimed(tk) ? 'รับงาน' : 'ร่วมทำงาน', fn: `claimLine('${tk.id}')`, icon: 'check' } : null;
   const quick = lc ?? (opts.quick ? quickFor(u, tk) : null);
   if (dense) {
@@ -3409,8 +3409,8 @@ function lineSummary(tk, u, acts) {
       <div class="lc2-who"><b data-notr>${esc(who)}</b><small>${l.group ? `กลุ่ม <span data-notr>${esc(l.group)}</span>` : 'แชทส่วนตัว'}</small></div>
       ${l.chat ? '' : `<button class="ibtn sm" onclick="openLineChatLink('${tk.id}')" title="ผูกห้องแชท LINE" aria-label="ผูกห้องแชท LINE">${ic('link', 16, 2)}</button>`}
       <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" onclick="return openLineChat(event, ${esc(JSON.stringify(l.name || l.group || ''))}, this.href, '${tk.id}')">${ic('chat', 16, 2)}แชท LINE</a></div>
-    ${claim || btns}
-  </div>`;
+    ${claim}${claim && !isManager(u) ? '' : btns}
+  </div>`;   // หัวหน้าทีม/แอดมิน: ปุ่มรับงาน + ปุ่มจัดการ (มอบหมายให้คนอื่น) คู่กัน
 }
 /* ผลวิเคราะห์ของเอไอ (ทีมงานเห็นเท่านั้น): สรุปปัญหา · อุปกรณ์ ความเร่งด่วน รีโมท/หน้างาน · สิ่งที่ช่างควรทำ */
 function aiBox(a) {
