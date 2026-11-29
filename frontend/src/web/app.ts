@@ -30,6 +30,7 @@ const num = n => (+n || 0).toLocaleString(loc(), { maximumFractionDigits: 1 });
 const hrs = n => `${num(n)} ชม.`;
 
 const IC = {
+  bot: '<path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M9 13v2M15 13v2"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   filter: '<path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/>',
   home: '<path d="M4 10.5L12 4l8 6.5V20a1 1 0 01-1 1h-4.5v-6h-5v6H5a1 1 0 01-1-1z"/>',
@@ -2835,17 +2836,17 @@ const tkCatOf = t => { const g = typeGroup(t); return g === 'ma' ? '' : g; };
 const TK_CATS = (): [string, string][] => [['incident', 'แจ้งเหตุ'], ...(lineOk ? [['line', 'งานจากไลน์'] as [string, string]] : []), ['service', 'งานบริการ']];
 const curTkCat = () => (TK_CATS().some(([k]) => k === tkCat) ? tkCat : TK_CATS()[0][0]);
 const tkTickets = () => { const k = curTkCat(); return tickets.filter(t => tkCatOf(t) === k); };
-function setTkCat(k) { tkCat = k; store.set('gitsd-tkcat', k); lineSumCo = ''; lineFilter = 'all'; if (lineView === 'sum' || (k !== 'line' && ['new', 'ai', 'active'].includes(lineView))) lineView = 'all'; renderAll(); }
+function setTkCat(k) { tkCat = k; store.set('gitsd-tkcat', k); lineSumCo = ''; lineFilter = 'all'; if (['sum', 'ai'].includes(lineView) || (k !== 'line' && ['new', 'ai', 'active'].includes(lineView))) lineView = 'all'; renderAll(); }
 function setTkSumCat(k) { tkCat = k; store.set('gitsd-tkcat', k); lineSumCo = ''; renderAll(); }
 /* หน้าสรุป: แท็บเลือกว่าจะสรุปหมวดไหน */
 const tkSumCatTabs = () => `<div class="tbar tk-sumcat">${textTabs(TK_CATS().map(([k, l]) => [k, l, null]), curTkCat(), 'setTkSumCat')}</div>`;
 /* งานจากไลน์: แท็บย่อย งาน / รอยืนยัน / เอไอ (เฉพาะหมวดไลน์ · ไม่อยู่ในหน้าสรุป) */
-const tkLineTabs = () => `<div class="tbar lt-vbar">${textTabs([['all', 'งาน', null], ['new', 'รอยืนยัน', lineCases.length], ...(currentUser.role === 'admin' ? [['ai', 'เอไอ', null]] : [])], ['new', 'ai'].includes(lineView) ? lineView : 'all', 'setLineView')}</div>`;
+const tkLineTabs = () => `<div class="tbar lt-vbar">${textTabs([['all', 'งาน', null], ['new', 'รอยืนยัน', lineCases.length]], lineView === 'new' ? 'new' : 'all', 'setLineView')}</div>`;
 const TK_CAT_IC = { incident: 'siren', line: 'ticket', service: 'tool' };
 /* ชิปหมวดหน้าตาเดียวกับชิปประเภทงานหน้าหลัก/หน้างาน (typeChips) — ระบบย้ายชิปชุดแรกของหน้าขึ้นไปแถวหัวให้เอง */
-const tkCatTabs = () => { const cur = curTkCat(); const on = k => (k === 'sum' ? lineView === 'sum' : lineView !== 'sum' && cur === k);
+const tkCatTabs = () => { const cur = curTkCat(); const on = k => (['sum', 'ai'].includes(k) ? lineView === k : !['sum', 'ai'].includes(lineView) && cur === k);
   const btn = (k, l, icon, n, fn) => `<button role="tab" aria-selected="${on(k)}" class="${on(k) ? 'on' : ''}" onclick="animSwap();${fn}">${ic(icon, 18, 1.9)}<span class="tc-l">${l}${n ? ` <b>${n}</b>` : ''}</span></button>`;
-  return `<div class="tchips tk-cat" role="tablist" aria-label="ประเภทงาน">${TK_CATS().map(([k, l]) => btn(k, l, TK_CAT_IC[k], tickets.filter(t => tkCatOf(t) === k && isOpen(t)).length, `setTkCat('${k}')`)).join('')}${btn('sum', 'สรุป', 'chart', 0, "setLineView('sum')")}</div>`; };
+  return `<div class="tchips tk-cat" role="tablist" aria-label="ประเภทงาน">${TK_CATS().map(([k, l]) => btn(k, l, TK_CAT_IC[k], tickets.filter(t => tkCatOf(t) === k && isOpen(t)).length, `setTkCat('${k}')`)).join('')}${btn('sum', 'สรุป', 'chart', 0, "setLineView('sum')")}${currentUser.role === 'admin' ? `<button role="tab" aria-selected="${on('ai')}" class="tc-ic${on('ai') ? ' on' : ''}" onclick="animSwap();setLineView('ai')" title="ตั้งค่าเอไอ LINE" aria-label="ตั้งค่าเอไอ LINE">${ic('bot', 19, 1.9)}</button>` : ''}</div>`; };   // เอไอ = ปุ่มไอคอนหุ่นยนต์ข้าง สรุป (แอดมิน)
 const lineBadge = () => lineCases.length + lineTickets().filter(t => t.status === 'new').length;
 const setLineView = k => { lineView = k; lineSumCo = ''; renderAll(); };
 const setLineFilter = k => { lineFilter = k; renderAll(); };
@@ -2894,7 +2895,7 @@ function renderLine() {
     : (Object.keys(cos).length ? `<div class="card">${Object.values(cos).sort((a: any, b: any) => b.last - a.last).map((g: any) => `<button class="trow" onclick="openLineCo('${g.id}')"><div class="tr-m"><b>${esc(custName(g.id))}</b><small>${g.n} งาน · เสร็จแล้ว ${g.done}${g.last ? ' · ล่าสุด ' + esc(fmtD(new Date(g.last))) : ''}</small></div>${ic('doc', 18, 2)}</button>`).join('')}</div>` : empty('ยังไม่มีงานจาก LINE', 'inbox'));
   const isLine = curTkCat() === 'line';
   return pageHead('ทิกเก็ต', 'ทุกเรื่องที่เข้ามา แยกตามที่มา · ใครแจ้ง จากบริษัทไหน แก้อย่างไร') + tkCatTabs()
-    + (lineView === 'sum' ? tkSumCatTabs() : isLine ? tkLineTabs() : '')
+    + (lineView === 'sum' ? tkSumCatTabs() : lineView === 'ai' ? '' : isLine ? tkLineTabs() : '')
     + (lineView === 'active' && unas ? `<p class="hint lc-hint">${unas} งานยังไม่มอบหมาย — เปิดงานแล้วกดมอบหมายช่าง</p>` : '') + body;
 }
 /* รายการทิกเก็ตแบ่งตามวันที่แจ้ง: ชื่อเรื่อง · ผู้แจ้ง (ชื่อ LINE) · บริษัท · สถานะ · เวลา */

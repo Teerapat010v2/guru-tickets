@@ -4880,3 +4880,6 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
 
 /* หัวหน้าทีม/แอดมิน: ปุ่มรับงาน + แถวปุ่มจัดการ (มอบหมาย) */
 .lk-claim + .row.sq { margin-top: 8px; }
+
+/* ปุ่มไอคอนเอไอข้าง สรุป: ไม่ยืดเต็มช่อง */
+.tchips button.tc-ic{flex:0 0 auto;padding:8px 12px}
