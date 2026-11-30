@@ -4941,9 +4941,10 @@ function downloadInviteIcs(id, d) {
   let again = false; try { again = localStorage.getItem('inviteIcs') === '1'; localStorage.setItem('inviteIcs', '1'); localStorage.setItem('inviteVia', 'eml'); } catch { /* ไม่จำก็ได้ */ }
   if (again) return toast('ดาวน์โหลดนัดประชุมแล้ว — กดไฟล์ที่แถบดาวน์โหลด แล้วกด "ส่ง" ใน Outlook', 7000);
   openModal(`<div class="mh"><h3>เปิดนัดประชุม (มีทติ้ง) ใน Outlook</h3>${xbtn()}</div>
+    <p class="hint redt" style="margin:0 0 8px">${ic('alert', 14, 2)} <b>ห้ามมีลิงก์ Teams ในนัดลูกค้า:</b> Outlook ของเครื่องใส่ลิงก์ Teams ให้เองทุกนัด — ปิดครั้งเดียวต่อเครื่อง: Outlook › File › Options › Calendar › เอาติ๊กออกที่ <b>"Add online meeting to all meetings"</b> › OK · หรือกดปุ่ม <b>Don't Host Online</b> ด้านบนของนัดนั้นก่อนส่ง</p>
     <p class="hint">ดาวน์โหลดไฟล์นัดประชุมแล้ว — <b>กดไฟล์ ${esc(name)}</b> ที่แถบดาวน์โหลด (มุมขวาบน) Outlook จะเปิดหน้าต่างนัดประชุม มีผู้เข้าร่วม วันเวลา สถานที่ และข้อความ + ลายเซ็นครบ → ตรวจแล้วกด <b>ส่ง / Send Update</b> คำเชิญจะออกไปและนัดขึ้นในปฏิทิน</p>
     <p class="hint" style="margin-top:6px"><b>ให้เปิดเองทุกครั้ง (ทำครั้งเดียว):</b> ที่แถบดาวน์โหลดกด ⋯ ข้างไฟล์ .ics → "เปิดไฟล์ประเภทนี้เสมอ" · ถ้าไฟล์ไปเปิดในแอปปฏิทินของ Windows แทน ให้ตั้ง Outlook (classic) เป็นแอปเปิดไฟล์ .ics</p>
-    <p class="hint" style="margin-top:6px"><b>ไม่ให้มีลิงก์ Teams ต่อท้าย (ให้ลายเซ็นอยู่ล่างสุด):</b> Outlook ของเครื่องใส่ลิงก์ Teams ให้เองทุกนัด — ปิดครั้งเดียวต่อเครื่อง: Outlook › File › Options › Calendar › เอาติ๊กออกที่ <b>"Add online meeting to all meetings"</b> › OK · หรือกดปุ่ม <b>Don't Host Online</b> ด้านบนของนัดนั้นก่อนส่ง</p>
+    
     <div class="row end"><button class="btn primary" onclick="closeModal()">ตกลง</button></div>`);
 }
 async function downloadInviteDraft(id, meeting = inviteKind === 'meeting') {
