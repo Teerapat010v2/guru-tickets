@@ -4930,3 +4930,13 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
 .lk-chat{border:1px solid var(--line)}
 .own-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
 .own-pick .btn{justify-content:center;gap:8px;padding:16px 12px}
+/* เอไอสรุป (ออกแบบใหม่): หุ่นยนต์สีฟ้า + ฟองคำพูดโทนฟ้าอ่อน แยกจากการ์ดชัดเจน · "ควรทำ" เป็นบรรทัดแยกใต้ฟอง */
+.lk-bot{gap:10px;margin-top:12px}
+.lk-bot-ic{width:28px;height:28px;margin-top:16px;background:var(--primary-s);color:var(--primary);border:0}
+.lk-bot-b{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.lk-bot-h{font-size:.6875rem;font-weight:600;letter-spacing:.02em;color:var(--primary);margin-left:2px}
+.lk-bot .lk-say{background:var(--primary-s);border:0;border-radius:4px 14px 14px 14px;padding:8px 12px;font-size:.8125rem;line-height:1.55;color:var(--text)}
+.lk-bot .lk-say::before{display:none}
+.lk-todo{display:flex;align-items:baseline;gap:6px;font-size:.8125rem;color:var(--text-2);padding:0 2px;line-height:1.5}
+.lk-todo svg{flex:none;color:var(--primary);align-self:center}
+.lk-todo b{color:var(--text);font-weight:600;flex:none}
