@@ -1,0 +1,102 @@
+﻿/* กฎ Ticket ทาง LINE (เจ้าของสั่ง 29 พ.ย. 2026)
+   - ลูกค้าขอให้แก้ปัญหา (รีโมท / โทร / บอกวิธีแก้) → ต้องกดปุ่ม "เปิด Ticket" ทุกครั้ง แล้วเห็นเลข Ticket ในห้องแชท
+   - เวลาทำการ จ–ศ 9:00–18:00 (เวลาไทย) · นอกเวลา/วันหยุด ยังเปิด Ticket ได้ ทีมดำเนินการวันทำการถัดไป 9:00
+   - ปิด Ticket ได้เฉพาะเจ้าหน้าที่ผู้รับเรื่องบนเว็บ (ไม่มีปิดอัตโนมัติ) · ลูกค้ากด "แก้ไขแล้ว" ได้ = แจ้งเจ้าหน้าที่เท่านั้น
+   ไฟล์นี้เป็นฟังก์ชันล้วน (ไม่แตะฐานข้อมูล) ทดสอบได้ใน line.flow.test.ts */
+
+const BKK_MS = 7 * 3600_000;   // ไทยไม่มีเวลาออมแสง
+const TH_DAY = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+const TH_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+export const OPEN_HOUR = 9, CLOSE_HOUR = 18;
+
+/** วันหยุดพิเศษจาก env LINE_HOLIDAYS=2026-12-05,2026-12-10 (YYYY-MM-DD เวลาไทย) */
+export const holidays = (env = process.env.LINE_HOLIDAYS) => new Set(String(env ?? '').split(/[,\s]+/).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)));
+const bkk = (d: Date) => new Date(d.getTime() + BKK_MS);   // อ่านค่าด้วย getUTC* = เวลาไทย
+const ymd = (b: Date) => b.toISOString().slice(0, 10);
+export const bkkDay = (d = new Date()) => ymd(bkk(d));
+const workday = (b: Date, hol: Set<string>) => b.getUTCDay() >= 1 && b.getUTCDay() <= 5 && !hol.has(ymd(b));
+
+/** อยู่ในเวลาทำการไหม + ถ้าไม่ใช่ วันทำการถัดไปคือวันไหน (ข้อความไทย) */
+export function officeHours(d = new Date(), hol = holidays()) {
+  const b = bkk(d), h = b.getUTCHours() + b.getUTCMinutes() / 60;
+  const open = workday(b, hol) && h >= OPEN_HOUR && h < CLOSE_HOUR;
+  if (open) return { open: true, next: null as string | null };
+  // ก่อน 9:00 ของวันทำการ = วันนี้ 9:00 · นอกนั้น = วันทำการถัดไป
+  const n = new Date(b);
+  if (!(workday(b, hol) && h < OPEN_HOUR)) do { n.setUTCDate(n.getUTCDate() + 1); } while (!workday(n, hol));
+  const today = ymd(n) === ymd(b), tomorrow = ymd(n) === ymd(new Date(b.getTime() + 86400_000));
+  const when = today ? 'วันนี้' : tomorrow ? 'พรุ่งนี้' : `วัน${TH_DAY[n.getUTCDay()]}ที่ ${n.getUTCDate()} ${TH_MON[n.getUTCMonth()]}`;
+  return { open: false, next: `${when} เวลา 9:00 น.` };
+}
+
+/* ---------- ปุ่มใน LINE (postback: ลูกค้ากดแล้วเข้า webhook เป็น event "postback" · displayText = ข้อความที่ขึ้นในห้องแชทแทนลูกค้า) ---------- */
+export const PB = { open: 'gt=open', status: 'gt=status', solved: 'gt=solved&t=' };
+export function parsePostback(data: unknown): { act: 'open' | 'status' | 'solved'; ticket?: string } | null {
+  const s = String(data ?? '');
+  if (s === PB.open) return { act: 'open' };
+  if (s === PB.status) return { act: 'status' };
+  const m = /^gt=solved&t=(T-\d{1,10})$/.exec(s);
+  return m ? { act: 'solved', ticket: m[1] } : null;
+}
+/* ปุ่มส่ง "ข้อความ" (message action) แทน postback (30 พ.ย. 2026): webhook ของ LINE OA ชี้ไปที่ AI บน VPS ตั้งแต่ 26 พ.ย.
+   postback จึงไม่ถึง guru-tickets · ข้อความปกติ VPS ส่งต่อมาทาง /api/bot/cases ทุกข้อความ → guru-tickets อ่านคำสั่งจากข้อความ (parseCommand) */
+export const CMD = { open: 'เปิด Ticket', status: 'ดูสถานะ Ticket', solved: (id: string) => `${id} แก้ไขแล้ว` };
+export function parseCommand(text: unknown): { act: 'open' | 'status' | 'solved'; ticket?: string } | null {
+  const s = String(text ?? '').trim().replace(/\s+/g, ' ');
+  if (/^เปิด ?ticket$/i.test(s) || /^เปิด ?ทิ[กค]เก็ต$/.test(s)) return { act: 'open' };
+  if (/^(ดู)?สถานะ ?ticket$/i.test(s) || s === 'สถานะ') return { act: 'status' };
+  const m = /^(T-\d{1,10}) ?แก้ไขแล้ว$/i.exec(s);
+  return m ? { act: 'solved', ticket: m[1].toUpperCase() } : null;
+}
+const pbAction = (label: string, _data: string, text = label) => ({ type: 'message', label: label.slice(0, 20), text });
+
+/** การ์ดชวนกดเปิด Ticket (Flex ค้างอยู่ในแชท กดย้อนหลังได้) + Quick Reply ใต้ช่องพิมพ์ */
+export function openTicketPrompt(oh = officeHours()) {
+  const note = oh.open ? 'เวลาทำการ จ–ศ 9:00–18:00 น.' : `ตอนนี้นอกเวลาทำการ · เปิด Ticket ได้ ทีมจะดำเนินการ${oh.next}`;
+  return {
+    type: 'flex', altText: 'กดปุ่ม "เปิด Ticket" เพื่อให้ทีม IT Helpdesk ช่วยแก้ปัญหา',
+    contents: {
+      type: 'bubble', size: 'kilo',
+      body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
+        { type: 'text', text: 'ต้องการให้ทีมช่วยแก้ปัญหา?', weight: 'bold', size: 'md', wrap: true },
+        { type: 'text', text: 'กดปุ่ม "เปิด Ticket" เพื่อรับเลข Ticket ทีม IT Helpdesk จะติดต่อกลับทาง LINE รีโมท หรือโทรศัพท์', size: 'sm', color: '#555555', wrap: true },
+        { type: 'text', text: note, size: 'xs', color: '#888888', wrap: true },
+      ] },
+      footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
+        { type: 'button', style: 'primary', color: '#0B6BCB', height: 'sm', action: pbAction('เปิด Ticket', PB.open) },
+        { type: 'button', style: 'link', height: 'sm', action: pbAction('ดูสถานะ Ticket', PB.status) },
+      ] },
+    },
+    quickReply: { items: [{ type: 'action', action: pbAction('เปิด Ticket', PB.open) }, { type: 'action', action: pbAction('ดูสถานะ Ticket', PB.status) }] },
+  };
+}
+
+/** ข้อความหลังเปิด Ticket สำเร็จ */
+export function ticketOpenedText(id: string, oh = officeHours(), existing = false) {
+  const head = existing ? `คุณมี Ticket ${id} เปิดอยู่แล้ว ทีมกำลังดูแลเรื่องนี้ครับ` : `เปิด Ticket ${id} แล้วครับ`;
+  const tail = oh.open ? 'ทีม IT Helpdesk จะติดต่อกลับโดยเร็ว พิมพ์รายละเอียดหรือส่งรูปเพิ่มในห้องนี้ได้เลย ข้อความจะบันทึกเข้า Ticket'
+    : `ตอนนี้นอกเวลาทำการ (จ–ศ 9:00–18:00 น.) ทีมจะดำเนินการ${oh.next} พิมพ์รายละเอียดหรือส่งรูปไว้ก่อนได้เลย`;
+  return { type: 'text', text: `${head}\n${tail}\nเลข Ticket: ${id}`,
+    quickReply: { items: [{ type: 'action', action: pbAction('ดูสถานะ Ticket', PB.status) }, { type: 'action', action: pbAction('แก้ไขแล้ว', '', CMD.solved(id)) }] } };
+}
+
+/** สถานะ Ticket ของลูกค้า (ไม่เกิน 5 งาน) + ปุ่ม "แก้ไขแล้ว" ต่องาน */
+export function statusMessage(rows: { id: string; subject: string; status: string }[], label: Record<string, string>) {
+  if (!rows.length) return { type: 'text', text: 'ตอนนี้ไม่มี Ticket ที่เปิดอยู่ครับ ถ้ามีปัญหาให้กดปุ่ม "เปิด Ticket"', quickReply: { items: [{ type: 'action', action: pbAction('เปิด Ticket', PB.open) }] } };
+  const text = 'Ticket ที่เปิดอยู่:\n' + rows.slice(0, 5).map(r => `• ${r.id} ${r.subject} — ${label[r.status] ?? r.status}`).join('\n') + '\n\nถ้าเรื่องไหนใช้งานได้แล้ว กด "แก้ไขแล้ว" ได้ครับ เจ้าหน้าที่จะตรวจสอบและปิด Ticket ให้';
+  return { type: 'text', text: text.slice(0, 4900), quickReply: { items: rows.slice(0, 5).map(r => ({ type: 'action', action: pbAction(CMD.solved(r.id), '', CMD.solved(r.id)) })) } };
+}
+
+/** ข้อความแจ้งเตือนเข้ากลุ่มทีม: งานที่น่าจะเสร็จแล้วแต่ยังไม่ปิด (จัดกลุ่มตามผู้รับเรื่อง) */
+export function reminderText(day: string, rows: { id: string; subject: string; assignee: string | null; why: string[] }[], webUrl = 'https://guru-tickets.com') {
+  const by = new Map<string, typeof rows>();
+  for (const r of rows) { const k = r.assignee || 'ยังไม่มีผู้รับเรื่อง'; by.set(k, [...(by.get(k) ?? []), r]); }
+  const parts = [...by].map(([who, rs]) => `👤 ${who} (${rs.length})\n` + rs.map(r => `• ${r.id} ${r.subject.slice(0, 50)} — ${r.why.join(', ')}`).join('\n'));
+  return `🔔 เตือนปิด Ticket ${day} (17:00)\nงานที่ทำเสร็จแล้วแต่ยังไม่ปิด ${rows.length} งาน — ผู้รับเรื่องกรุณาตรวจสอบและกด "ทำเสร็จ" บนเว็บ\n\n${parts.join('\n\n')}\n\n${webUrl}`.slice(0, 4900);
+}
+
+/** ถึงเวลาส่งเตือนไหม: จ–ศ (ไม่ใช่วันหยุด) ตั้งแต่ 17:00 ถึง 17:59 */
+export function reminderDue(d = new Date(), hol = holidays(), hour = Number(process.env.LINE_REMIND_HOUR ?? 17)) {
+  const b = bkk(d);
+  return workday(b, hol) && b.getUTCHours() === hour;
+}

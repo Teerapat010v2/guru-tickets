@@ -9,6 +9,9 @@ import { parsePhotos, savePhotos } from '../photo/photo.service.ts';
 import { openTicketTx } from '../ticket/ticket.service.ts';
 import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
+import { STATUS_TH } from '../../config.ts';
+import { replyMessages, pushMessages } from './line.ts';
+import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -92,11 +95,9 @@ async function openFor(c, cs, customerId, by) {
     cs.detail || cs.subject, cs.photos ?? [], undefined, !!cs.by_bot);   // แชทในงาน = ข้อความลูกค้าเท่านั้น (ชื่อคนแจ้ง/กลุ่มอยู่ในการ์ด LINE แล้ว)
   // งานจาก LINE ส่วนใหญ่เป็นงานรีโมท: ตั้งเป็นรีโมทไว้ก่อน = ไม่คิดเบี้ยเลี้ยง On-site (ใช้เก็บประวัติงานที่ทำให้ลูกค้า) · แอดมินเปลี่ยนเป็นไปหน้างานได้ภายหลังถ้าต้องไป
   if (tid) await pool.query("update tickets set work_mode = 'remote' where id = $1", [tid]);
-  // บอทแก้ให้ลูกค้าแล้ว: บันทึกปัญหา + วิธีแก้ในทิกเก็ต แล้วปิดงาน (ยังนับเป็นหนึ่งครั้งที่ลูกค้าขอความช่วยเหลือ)
+  // บอทตอบวิธีแก้ให้ลูกค้าแล้ว: บันทึกวิธีแก้ในทิกเก็ต · ไม่ปิดงานเอง (กฎ 29 พ.ย. 2026: ผู้รับเรื่องปิดเองบนเว็บเท่านั้น)
   if (tid && cs.by_bot) {
     await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, by.id, `แก้ไขโดยบอท LINE\nวิธีแก้: ${cs.solution || 'บอทตอบวิธีแก้เบื้องต้นให้ลูกค้าแล้ว'}`]);
-    await pool.query("update tickets set status = 'closed', version = version + 1 where id = $1", [tid]);
-    await pool.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,'new','closed',$2,'แก้โดยบอท LINE')", [tid, by.id]);
   }
   return tid;
 }
@@ -188,7 +189,7 @@ async function analyze(caseId: string) {
   if (!c?.detail || (c.ticket_id && ['resolved', 'closed'].includes(c.status))) return;
   const a = await aiAnalyze(await transcriptOf(c)); if (!a) return;
   // เก็บ botTitle ไว้ (สรุปตอนจบบทสนทนาจากบอท .60) ไม่ให้การวิเคราะห์รอบใหม่ลบทิ้ง
-  await pool.query("update line_cases set ai = $2::jsonb || jsonb_strip_nulls(jsonb_build_object('botTitle', ai->>'botTitle')), ai_at = now(), ai_note = $3 where id = $1", [c.id, JSON.stringify(a), a.summary || null]);
+  await pool.query("update line_cases set ai = $2::jsonb || jsonb_strip_nulls(jsonb_build_object('botTitle', ai->>'botTitle', 'customerDone', ai->'customerDone', 'bot', ai->'bot', 'botAt', ai->'botAt')), ai_at = now(), ai_note = $3 where id = $1", [c.id, JSON.stringify(a), a.summary || null]);
   if (c.ticket_id) {
     if (a.title && !c.bot_title && c.tsubj === c.subject && a.title !== c.subject) {   // หัวข้อยังเป็นของระบบ และบอทยังไม่ได้สรุปตอนจบบทสนทนา = ตั้งใหม่ได้
       await pool.query('update tickets set subject = $2 where id = $1 and subject = $3', [c.ticket_id, a.title, c.tsubj]);
@@ -206,7 +207,9 @@ async function analyze(caseId: string) {
         await notify(pool, await dispatchers(pool), 'งาน LINE ต้องลงพื้นที่', `${r.rows[0].subject} · มอบช่างและนัดวัน`, c.ticket_id);
       }
     }
-    if (a.state === 'resolved') await autoClose(c.ticket_id, `เอไอวิเคราะห์ว่าจบงานแล้ว${a.reason ? ` (${a.reason})` : ''}`);
+    /* เอไอวิเคราะห์ว่าจบงานแล้ว: ไม่ปิดเอง (กฎ 29 พ.ย. 2026) — state เก็บใน line_cases.ai ให้แจ้งเตือน 17:00 เตือนผู้รับเรื่องปิดงาน
+       กลับเป็นแบบเดิมได้ด้วย LINE_AI_AUTOCLOSE=1 */
+    if (a.state === 'resolved' && process.env.LINE_AI_AUTOCLOSE === '1') await autoClose(c.ticket_id, `เอไอวิเคราะห์ว่าจบงานแล้ว${a.reason ? ` (${a.reason})` : ''}`);
   } else if (a.title) await pool.query('update line_cases set subject = $2 where id = $1', [c.id, a.title]);
   bumpRev();
 }
@@ -237,7 +240,8 @@ setTimeout(() => {
 
 /* แชทเงียบ: งาน LINE ที่มีคนรับแล้ว และไม่มีข้อความใหม่เกิน LINE_IDLE_CLOSE_HOURS ชม. (ค่าเริ่ม 24 · 0 = ปิดฟีเจอร์) → ปิดงานอัตโนมัติ */
 async function idleSweep() {
-  const h = Number(process.env.LINE_IDLE_CLOSE_HOURS ?? 24); if (!(h > 0)) return 0;
+  // ค่าเริ่ม 0 = ปิดฟีเจอร์ (กฎ 29 พ.ย. 2026: ผู้รับเรื่องปิดเองเท่านั้น · เดิม 24) · LINE_IDLE_CLOSE_HOURS=24 = กลับแบบเดิม
+  const h = Number(process.env.LINE_IDLE_CLOSE_HOURS ?? 0); if (!(h > 0)) return 0;
   let n = 0;
   {
     const { rows } = await pool.query(`select t.id from tickets t where t.status in ('assigned', 'in_progress') and t.assignee_id is not null and to_jsonb(t)->>'deleted_at' is null
@@ -248,6 +252,36 @@ async function idleSweep() {
   return n;
 }
 setInterval(() => { idleSweep().catch(err => console.error('line idle close:', (err as Error).message)); }, 15 * 60 * 1000);
+
+/* แจ้งเตือนปิด Ticket ทุกวัน 17:00 จ–ศ (กฎ 29 พ.ย. 2026): งาน LINE ที่ "ทำเสร็จแล้ว" แต่ผู้รับเรื่องยังไม่กดปิด
+   ทำเสร็จแล้ว = บันทึกการแก้ไขปัญหาแล้ว / ลูกค้ากด "แก้ไขแล้ว" / เอไออ่านแชทแล้วว่าจบงาน
+   ส่งเข้ากลุ่ม LINE ทีม (TEAM_LINE_GROUP_ID · push นับโควต้า = 1 ข้อความ × สมาชิกในกลุ่ม) + แจ้งเตือนในเว็บของผู้รับเรื่อง · วันละครั้ง (จำในตาราง line_reminders) */
+export async function sendCloseReminders({ dry = false, force = false } = {}) {
+  const day = bkkDay();
+  if (!force && !reminderDue()) return { skipped: 'not_time' };
+  if (!dry && !force && (await pool.query('select 1 from line_reminders where day = $1', [day]).catch(() => ({ rowCount: 1 }))).rowCount) return { skipped: 'already_sent' };
+  const { rows } = await pool.query(`select t.id, t.subject, t.assignee_id, u.name as assignee,
+      coalesce(length(trim(to_jsonb(t)->>'resolution')), 0) >= 5 as has_res,
+      exists (select 1 from line_cases lc where lc.ticket_id = t.id and lc.ai ? 'customerDone') as cust_done,
+      exists (select 1 from line_cases lc where lc.ticket_id = t.id and (lc.ai->>'state' = 'resolved' or lc.ai->'bot'->>'state' = 'resolved')) as ai_done
+    from tickets t left join users u on u.id = t.assignee_id
+    where t.status not in ('resolved', 'closed') and to_jsonb(t)->>'deleted_at' is null and exists (select 1 from line_cases lc where lc.ticket_id = t.id)
+    order by u.name nulls last, t.id`);
+  const done = rows.map(r => ({ ...r, why: [r.has_res && 'บันทึกการแก้ไขแล้ว', r.cust_done && 'ลูกค้ากดแก้ไขแล้ว', r.ai_done && 'AI อ่านแชทว่าจบแล้ว'].filter(Boolean) as string[] })).filter(r => r.why.length);
+  const text = reminderText(day, done, process.env.PUBLIC_URL || 'https://guru-tickets.com'), groups = teamGroups();
+  if (dry) return { day, count: done.length, toGroup: groups.length > 0, text };
+  let sent = false;
+  if (done.length) {
+    for (const g of groups) sent = (await pushMessages(g, [{ type: 'text', text }])) || sent;
+    const disp = await dispatchers(pool);
+    for (const r of done) await notify(pool, r.assignee_id ? [r.assignee_id] : disp, 'เตือนปิด Ticket ที่ทำเสร็จแล้ว', `${r.subject} · ${r.why.join(', ')}`.slice(0, 200), r.id);
+  }
+  await pool.query('insert into line_reminders (day, tickets, to_group) values ($1,$2,$3) on conflict (day) do update set sent_at = now(), tickets = excluded.tickets, to_group = excluded.to_group', [day, done.map(r => r.id), sent]).catch(err => console.error('line remind:', (err as Error).message));
+  console.log(`line remind: ${day} · ${done.length} งาน · กลุ่มทีม ${groups.length ? (sent ? 'ส่งแล้ว' : 'ส่งไม่สำเร็จ') : 'ยังไม่ตั้ง TEAM_LINE_GROUP_ID'}`);
+  bumpRev();
+  return { day, count: done.length, toGroup: sent };
+}
+setInterval(() => { if (reminderDue()) sendCloseReminders().catch(err => console.error('line remind:', (err as Error).message)); }, 5 * 60 * 1000);
 
 /* ทีมงานตอบลูกค้าจากทิกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" (คนตอบเป็นผู้รับงานถ้ายังไม่มี) + วิเคราะห์ใหม่
    ส่ง LINE ได้เมื่อมี LINE_CHANNEL_TOKEN เท่านั้น (นับโควต้าข้อความของ OA) · ไม่มี = บันทึกในทิกเก็ตอย่างเดียว */
@@ -288,11 +322,13 @@ const convKey = (uid, gid) => `${uid}|${gid ?? ''}`;
 const GENERIC_SUBJ = /บอท|ส่งต่อให้ทีม|_task$|^admin|^task$/i;
 const goodSubject = (subj, detail) => { const d = String(detail ?? '').trim().split('\n')[0]; return (!subj || GENERIC_SUBJ.test(subj)) && d.length >= 2 ? clip(d, 140) : clip(subj, 140); };
 /* บทสนทนาเดียวกัน = คนเดิม/กลุ่มเดิม และงานยังไม่เสร็จ: ทุกข้อความใหม่ต่อเข้างานเดิมจนกว่าจะเสร็จงาน (หลักฐานการคุยระหว่างลูกค้าและช่าง)
-   งานเสร็จ/ปิดแล้ว → ข้อความถัดไปเปิดงานใหม่ · เรื่องที่ยังไม่มีงาน (รอยืนยันแบบเดิม) นับเฉพาะ 10 นาทีล่าสุด */
+   งานปิดแล้ว → ข้อความถัดไปเป็นบทสนทนาใหม่ · บทสนทนาที่ยังไม่กดเปิด Ticket (status 'chat') นับ 12 ชม. ล่าสุด · เรื่องรอยืนยันบริษัทแบบเดิม 10 นาที */
 async function recentCase(uid, gid) {
-  return (await pool.query(`select lc.id, lc.ticket_id, lc.detail, t.subject from line_cases lc left join tickets t on t.id = lc.ticket_id
+  return (await pool.query(`select lc.id, lc.ticket_id, lc.detail, lc.status, t.subject from line_cases lc left join tickets t on t.id = lc.ticket_id
     where lc.line_user_id = $1 and coalesce(lc.group_id, '') = coalesce($2, '') and lc.status <> 'rejected'
-      and ((t.id is not null and t.status not in ('resolved', 'closed') and to_jsonb(t)->>'deleted_at' is null) or (t.id is null and lc.created_at > now() - interval '10 minutes'))
+      and ((t.id is not null and t.status not in ('resolved', 'closed') and to_jsonb(t)->>'deleted_at' is null)
+        or (t.id is null and lc.status = 'chat' and lc.created_at > now() - interval '12 hours')
+        or (t.id is null and lc.status <> 'chat' and lc.created_at > now() - interval '10 minutes'))
     order by lc.created_at desc limit 1`, [uid, gid])).rows[0];
 }
 /* ต่อข้อความลงเรื่องเดิม (ข้ามถ้าข้อความนี้มีอยู่แล้ว เช่น บอทส่งข้อความเดียวกับที่ .20 เก็บไปแล้ว) */
@@ -315,14 +351,25 @@ async function attachPhotos(tid, photos) {
   await savePhotos(pool, tid, `c${cid}`, photos);
   return photos.length;
 }
-async function intake(cs, given = null) {
+/* บริษัทของงาน: รู้จักบัญชี/กลุ่มแล้ว = บริษัทนั้น · ไม่รู้จัก = บริษัทที่เดาจากชื่อกลุ่ม/ชื่อที่แจ้ง หรือบริษัทพัก "ยังไม่ระบุบริษัท"
+   บริษัทที่เดาไม่ถูกจำไว้ (ทีมกด "เปลี่ยนบริษัทลูกค้า" เพื่อยืนยันและจำ) */
+async function targetFor(c, cs, suggested) {
+  const knownGroup = cs.group_id ? (await c.query("select g.customer_id from line_groups g join customers x on x.id = g.customer_id where g.group_id = $1 and to_jsonb(x)->>'deleted_at' is null", [cs.group_id])).rows[0]?.customer_id : null;
+  const known = knownGroup ?? (cs.group_id ? null : (await c.query("select lc.customer_id from line_contacts lc join customers x on x.id = lc.customer_id where lc.line_user_id = $1 and to_jsonb(x)->>'deleted_at' is null", [cs.line_user_id])).rows[0]?.customer_id);
+  const ok = suggested && (await c.query("select 1 from customers x where id = $1 and to_jsonb(x)->>'deleted_at' is null", [suggested])).rowCount ? suggested : null;
+  return known ?? ok ?? ((await c.query("select 1 from customers where id = 'C-LINE-UNKNOWN'")).rowCount ? 'C-LINE-UNKNOWN' : null);
+}
+/* รับเรื่องเข้าระบบ (กฎ 29 พ.ย. 2026): open=false (ค่าเริ่ม) = เก็บเป็นบทสนทนา 'chat' ยังไม่เปิด Ticket — รอลูกค้ากดปุ่ม "เปิด Ticket"
+   open=true = เปิด Ticket ทันที (แบบเดิม) */
+async function intake(cs, given = null, open = false) {
   const suggested = (cs.group_name ? await matchCompany(cs.group_name) : null) ?? given ?? (await matchCompany(cs.company_text)) ?? (await matchCompany(cs.display_name));
   const out = await inTx(async c => {
-    const knownGroup = cs.group_id ? (await c.query("select g.customer_id from line_groups g join customers x on x.id = g.customer_id where g.group_id = $1 and to_jsonb(x)->>'deleted_at' is null", [cs.group_id])).rows[0]?.customer_id : null;
-    const known = knownGroup ?? (cs.group_id ? null : (await c.query("select lc.customer_id from line_contacts lc join customers x on x.id = lc.customer_id where lc.line_user_id = $1 and to_jsonb(x)->>'deleted_at' is null", [cs.line_user_id])).rows[0]?.customer_id);
-    /* เปิดงานทันทีทุกเรื่อง (ไม่ต้องรอทีมยืนยัน): รู้จักบัญชี/กลุ่มแล้ว = บริษัทนั้น · ไม่รู้จัก = บริษัทที่เดาจากชื่อกลุ่ม/ชื่อที่แจ้ง หรือบริษัทพัก "ยังไม่ระบุบริษัท"
-       บริษัทที่เดาไม่ถูกจำไว้ (ทีมกด "เปลี่ยนบริษัทลูกค้า" เพื่อยืนยันและจำ) */
-    const target = known ?? suggested ?? ((await c.query("select 1 from customers where id = 'C-LINE-UNKNOWN'")).rowCount ? 'C-LINE-UNKNOWN' : null);
+    if (!open) {
+      await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, photos, status, group_id, group_name, by_bot, solution, src) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'chat',$12,$13,$14,$15,$16)",
+        [cs.id, cs.line_user_id, cs.display_name, cs.company_text, suggested, cs.subject, cs.detail, cs.category, cs.priority, cs.ai_note, JSON.stringify(cs.photos ?? []), cs.group_id, cs.group_name, cs.by_bot, cs.solution, cs.src ?? 'bot']);
+      return { status: 'chat', caseId: cs.id };
+    }
+    const target = await targetFor(c, cs, suggested);
     if (target) {
       const tid = await openFor(c, cs, target, BOT);
       await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, status, ticket_id, group_id, group_name, by_bot, solution, src) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'created',$11,$12,$13,$14,$15,$16)",
@@ -337,6 +384,134 @@ async function intake(cs, given = null) {
   return out;
 }
 
+/* เปิด Ticket ให้บทสนทนา 'chat' ที่มีอยู่ (ลูกค้ากดปุ่ม / AI บน VPS ส่งตัวเลือกรีโมท-ticket) · มี Ticket แล้ว = คืนเลขเดิม
+   ผู้เรียกต้องถือ withLock(convKey) ของบทสนทนานี้อยู่แล้ว (กันเปิดซ้ำเมื่อกดปุ่มรัว ๆ) */
+async function openCase(caseId: string): Promise<{ ticketId: string; existing: boolean; needCompany?: boolean } | null> {
+  const r = await openCaseTx(caseId);
+  if (r && !r.existing) await announceTicket(r.ticketId, caseId).catch(err => console.error('line announce:', (err as Error).message));
+  return r;
+}
+/* ข้อมูลที่ AI บน VPS ถามลูกค้าไว้ (ชื่อ บริษัท เบอร์ ปัญหา ความต้องการ) → ข้อความสรุป (บันทึกภายใน / แจ้งกลุ่มทีม) */
+const NEED_TH = { remote: 'ให้รีโมทแก้ไข', fix: 'ให้แก้ปัญหา / ติดต่อกลับ', ask: 'สอบถามข้อมูล' };
+function intakeText(i, withPhone: boolean) {
+  if (!i || typeof i !== 'object') return '';
+  return [i.name && `ชื่อ: ${clip(i.name, 80)}`, i.company && `บริษัท: ${clip(i.company, 120)}`,
+    withPhone && (i.phone ? `เบอร์ติดต่อกลับ: ${clip(i.phone, 20)}` : i.phoneDeclined ? 'เบอร์ติดต่อกลับ: ลูกค้าไม่สะดวกให้' : ''),
+    i.problem && `ปัญหา: ${clip(i.problem, 400)}`, i.need && `ต้องการ: ${NEED_TH[i.need] ?? clip(i.need, 40)}`].filter(Boolean).join('\n');
+}
+/* Ticket ใหม่จาก LINE → แจ้งทั้ง 2 ช่องทาง: กลุ่ม LINE ทีม (TEAM_LINE_GROUP_ID · push นับโควต้า) + แจ้งเตือนในเว็บ (openTicketTx แจ้งคนกระจายงานแล้ว)
+   ปิดการแจ้งกลุ่มได้ด้วย LINE_TEAM_NEW_TICKET=0 */
+async function announceTicket(tid: string, caseId: string) {
+  const groups = teamGroups(); if (!groups.length || process.env.LINE_TEAM_NEW_TICKET === '0') return false;
+  const { rows: [t] } = await pool.query(`select t.subject, c.name as company, lc.display_name, lc.group_name, lc.ai->'intake' as intake
+    from tickets t join line_cases lc on lc.id = $2 left join customers c on c.id = t.customer_id where t.id = $1`, [tid, caseId]);
+  if (!t) return false;
+  const oh = officeHours(), it = intakeText(t.intake, false);   // เบอร์ลูกค้าไม่ส่งเข้ากลุ่ม (ดูในเว็บ)
+  const text = [`🆕 Ticket ใหม่ ${tid}${oh.open ? '' : ' (นอกเวลาทำการ)'}`, `เรื่อง: ${clip(t.subject, 120)}`,
+    `ลูกค้า: ${clip(t.display_name || '-', 80)}${t.group_name ? ` · กลุ่ม ${clip(t.group_name, 60)}` : ''} · บริษัท: ${t.company && t.company !== 'ยังไม่ระบุบริษัท' ? clip(t.company, 80) : '(ยังไม่ระบุ)'}`,
+    it, `กด "รับงานนี้" ที่ ${process.env.PUBLIC_URL || 'https://guru-tickets.com'}`].filter(Boolean).join('\n');
+  let sent = false;
+  for (const g of groups) sent = (await pushMessages(g, [{ type: 'text', text: text.slice(0, 4900) }])) || sent;
+  return sent;
+}
+async function openCaseTx(caseId: string): Promise<{ ticketId: string; existing: boolean; needCompany?: boolean } | null> {
+  return inTx(async c => {
+    const { rows: [cs] } = await c.query("select * from line_cases where id = $1 and status <> 'rejected' for update", [caseId]);
+    if (!cs) return null;
+    if (cs.ticket_id) return { ticketId: cs.ticket_id, existing: true };
+    const target = await targetFor(c, cs, cs.customer_id);
+    if (!target) return null;
+    cs.subject = goodSubject(cs.subject, cs.detail);
+    cs.photos = Array.isArray(cs.photos) ? cs.photos : [];
+    /* แชทในงาน = ข้อความลูกค้าทีละข้อความ (เหมือนงานที่เปิดจาก LINE แบบเดิม) — ข้อความแรกเป็นรายละเอียดตอนเปิด ที่เหลือใส่ต่อเป็นความเห็น */
+    const lines = String(cs.detail ?? '').split('\n').map(x => x.trim()).filter(Boolean);
+    const tid = await openFor(c, { ...cs, detail: lines[0] ?? null }, target, BOT);
+    if (!tid) return null;
+    // ใช้ pool (นอก transaction นี้): now() ของ transaction = เวลาเริ่ม ซึ่งก่อนข้อความแรก → แชทจะเรียงผิด
+    for (const l of lines.slice(1)) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, BOT.id, l.slice(0, 2000)]);
+    await c.query("update line_cases set status = 'created', ticket_id = $2, customer_id = $3, subject = $4 where id = $1", [cs.id, tid, target, cs.subject]);
+    await audit(c, BOT, `ลูกค้ากดเปิด Ticket ${tid}`, String(cs.subject).slice(0, 200));
+    // ข้อมูลที่ AI ถามลูกค้าไว้ → บันทึกภายใน (ทีมเห็นเท่านั้น รวมเบอร์ติดต่อกลับ) · ลูกค้าขอรีโมท = งานรีโมท
+    const it = cs.ai?.intake, note = intakeText(it, true);
+    if (note) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [tid, BOT.id, `ข้อมูลจาก AI (ถามลูกค้าก่อนเปิด Ticket)\n${note}`]);
+    return { ticketId: tid, existing: false, needCompany: target === 'C-LINE-UNKNOWN' };
+  });
+}
+/* ลูกค้ากด "เปิด Ticket": ใช้บทสนทนาล่าสุดของคนนี้/กลุ่มนี้ (ไม่มี = สร้างใหม่) แล้วเปิด Ticket · ผู้เรียกถือ withLock แล้ว */
+async function openFromLine(uid: string, gid: string | null, srcType: string) {
+  const rc = await recentCase(uid, gid);
+  if (rc?.ticket_id) return { ticketId: rc.ticket_id as string, existing: true, caseId: rc.id as string };
+  let id = rc?.id;
+  if (!id) {
+    const known = (await pool.query('select display_name from line_contacts where line_user_id = $1', [uid])).rows[0]?.display_name ?? null;
+    const name = known ?? await lineName(gid && srcType === 'group' ? `group/${gid}/member/${uid}` : `profile/${uid}`);
+    const gname = gid && srcType === 'group' ? ((await pool.query('select group_name from line_groups where group_id = $1', [gid])).rows[0]?.group_name ?? await lineName(`group/${gid}/summary`)) : null;
+    const out = await intake({ id: caseId(), src: 'button', line_user_id: uid, display_name: name, company_text: null, subject: 'ลูกค้ากดเปิด Ticket ทาง LINE', detail: null,
+      group_id: gid, group_name: gname, category: 'other', priority: 'medium', ai_note: null, by_bot: false, solution: null, photos: [] });
+    id = out.caseId;
+  }
+  const r = await openCase(id);
+  return r ? { ...r, caseId: id } : null;
+}
+/* Ticket ที่ยังไม่ปิดของลูกค้าคนนี้ (แชท 1:1) หรือของกลุ่มนี้ (แชทกลุ่ม) */
+async function ticketsOf(uid: string, gid: string | null) {
+  return (await pool.query(`select distinct t.id, t.subject, t.status, t.created_at from line_cases lc join tickets t on t.id = lc.ticket_id
+    where (case when $2::text is null then lc.line_user_id = $1 and lc.group_id is null else lc.group_id = $2 end)
+      and t.status <> 'closed' and to_jsonb(t)->>'deleted_at' is null order by t.created_at desc limit 5`, [uid, gid])).rows;
+}
+/* แชทกลุ่ม: พนักงานลูกค้าคุยกันเองบ่อย → ส่งปุ่มเฉพาะข้อความที่เป็นเรื่องขอความช่วยเหลือไอที หรือแท็ก @บอท (กันการ์ดเด้งทุกข้อความทั้งกลุ่ม) */
+const HELP_RE = /ช่วย|เสีย|ไม่ได้|ไม่ติด|ไม่ขึ้น|ไม่ออก|ค้าง|หลุด|ช้า|ล่ม|ปัญหา|error|รีโมท|remote|anydesk|แก้|ติดตั้ง|ลงโปรแกรม|ปริ้น|ปริ๊น|พริ้น|พิมพ์ไม่|สแกน|เน็ต|internet|wi-?fi|ไวไฟ|อีเมล|เมล|outlook|email|รหัส|ล็อก|login|ไวรัส|virus|กล้อง|cctv|server|เซิร์ฟเวอร์|ticket|ทิกเก็ต|แจ้ง/i;
+export const wantsHelp = (e, text: string) => {
+  const src = e?.source?.type;
+  if (src !== 'group' && src !== 'room') return true;   // แชท 1:1 = ส่งปุ่มได้ทุกข้อความที่ไม่ใช่คำทักทาย
+  if ((e?.message?.mention?.mentionees ?? []).some(x => x?.isSelf)) return true;
+  return HELP_RE.test(text);
+};
+/* ตอบลูกค้า: มี replyToken (webhook มาที่ .20) = reply ฟรี · ไม่มี (ข้อความที่ AI บน VPS ส่งต่อมา) = push ถึงคน/กลุ่มนั้น (นับโควต้า) */
+type Send = (messages: unknown[]) => Promise<boolean>;
+const replyTo = (token: string): Send => m => replyMessages(token, m);
+const pushTo = (uid: string, gid: string | null): Send => m => pushMessages(gid || uid, m);
+/* ส่งการ์ดปุ่ม "เปิด Ticket" · ไม่เกินครั้งละ 30 นาทีต่อบทสนทนา · ไม่ส่งตอบคำทักทาย · แชทกลุ่มเฉพาะเรื่องขอความช่วยเหลือ */
+async function maybePrompt(caseId: string, send: Send | null, text: string, e: any = null) {
+  if (!send || SKIP_TEXT.test(text) || parseCommand(text) || process.env.LINE_TICKET_BUTTON === '0') return false;
+  if (e && !wantsHelp(e, text)) return false;
+  const r = await pool.query("update line_cases set prompted_at = now() where id = $1 and ticket_id is null and (prompted_at is null or prompted_at < now() - interval '30 minutes') returning id", [caseId])
+    .catch(err => { console.error('line prompt:', (err as Error).message); return { rowCount: 0 }; });   // ยังไม่รัน migration 046 = ไม่ส่งปุ่ม
+  if (!r.rowCount) return false;
+  return send([openTicketPrompt()]);
+}
+/* ปุ่มที่ลูกค้ากด (postback แบบเดิม) → คำสั่งเดียวกับปุ่มแบบข้อความ */
+async function onPostback(e, uid: string, gid: string | null) {
+  const pb = parsePostback(e.postback?.data); if (!pb) return;
+  return runCommand(pb, uid, gid, e.source?.type, replyTo(e.replyToken));
+}
+/* คำสั่งจากปุ่ม: เปิด Ticket · ดูสถานะ · แก้ไขแล้ว (แจ้งเจ้าหน้าที่ ไม่ปิดเอง) — ผู้เรียกถือ withLock ของบทสนทนาแล้ว */
+async function runCommand(cmd: { act: 'open' | 'status' | 'solved'; ticket?: string }, uid: string, gid: string | null, srcType: string, send: Send) {
+  const say = (text: string) => send([{ type: 'text', text }]);
+  if (cmd.act === 'open') {
+    const r = await openFromLine(uid, gid, srcType);
+    if (!r?.ticketId) { await say('ขออภัยครับ เปิด Ticket ไม่สำเร็จ กรุณากดอีกครั้ง หรือโทรหาทีมงาน'); return { act: cmd.act }; }
+    if (!r.existing) { retitle(r.caseId); console.log(`line: ลูกค้ากดเปิด Ticket ${r.ticketId}`); }
+    bumpRev();
+    await send([ticketOpenedText(r.ticketId, officeHours(), r.existing)]);
+    return { act: cmd.act, ticketId: r.ticketId, caseId: r.caseId, existing: r.existing };
+  }
+  if (cmd.act === 'status') { await send([statusMessage(await ticketsOf(uid, gid), STATUS_TH)]); return { act: cmd.act }; }
+  const pb = cmd;
+  const t = (await ticketsOf(uid, gid)).find(x => x.id === pb.ticket);
+  if (!t) { await say(`ไม่พบ Ticket ${pb.ticket} ที่ยังเปิดอยู่ของคุณครับ`); return { act: cmd.act }; }
+  await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [t.id, BOT.id, 'ลูกค้าแจ้งว่าแก้ไขแล้ว (กดปุ่ม "แก้ไขแล้ว" ใน LINE)']);
+  await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('customerDone', now()) where ticket_id = $1", [t.id]);
+  const { rows: [x] } = await pool.query('select assignee_id from tickets where id = $1', [t.id]);
+  await notify(pool, x?.assignee_id ? [x.assignee_id] : await dispatchers(pool), 'ลูกค้าแจ้งว่าแก้ไขแล้ว', `${t.subject} · บันทึกการแก้ไขปัญหา แล้วกด "ทำเสร็จ" เพื่อปิด Ticket`.slice(0, 200), t.id);
+  await audit(pool, BOT, `ลูกค้ากดแก้ไขแล้ว ${t.id}`, String(t.subject).slice(0, 200));
+  bumpRev();
+  await say(`ขอบคุณครับ แจ้งเจ้าหน้าที่ผู้รับเรื่องแล้ว\nTicket ${t.id} จะปิดหลังเจ้าหน้าที่ตรวจสอบเรียบร้อยครับ`);
+  return { act: cmd.act, ticketId: t.id };
+}
+/* กลุ่ม LINE ของทีม (TEAM_LINE_GROUP_ID คั่นด้วย ,): ข้อความในกลุ่มนี้ไม่ใช่งานลูกค้า ไม่เก็บ · ใช้ส่งแจ้งเตือนปิด Ticket 17:00 */
+const teamGroups = () => String(process.env.TEAM_LINE_GROUP_ID ?? '').split(/[,\s]+/).filter(x => /^[CR][0-9a-f]{32}$/.test(x));
+
 /* .20 เก็บทุกข้อความ LINE เองจาก webhook (ไม่พึ่งว่าบอทจะส่งเรื่องหรือไม่)
    ความปลอดภัย: เก็บเฉพาะเมื่อบอทตอบ 200 = บอทตรวจลายเซ็นของ LINE ผ่านแล้ว (ข้อความมาจาก LINE จริง) · ปิดได้ด้วย LINE_CAPTURE=0
    รอ 20 วินาทีก่อน: ถ้าบอทส่งเรื่องของคนนี้มาแล้วให้ข้าม · ข้อความต่อเนื่องจากคนเดิมใน 10 นาที = รวมเป็นเรื่องเดียว */
@@ -346,16 +521,27 @@ async function lineName(path) {
   const tok = process.env.LINE_CHANNEL_TOKEN; if (!tok) return null;
   try { const r = await fetch(`https://api.line.me/v2/bot/${path}`, { headers: { authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(5000) }); if (!r.ok) return null; const d = (await r.json()) as any; return d.displayName ?? d.groupName ?? null; } catch { return null; }
 }
-async function captureEvent(e) {
-  if (e.type !== 'message' || !e.source?.userId) return;
+/* canReply = .20 ใช้ replyToken ตอบเองได้ (ไม่ได้ส่งต่อให้บอท หรือนอกเวลาทำการที่ AI บน VPS ไม่ตอบ) — ใช้ส่งปุ่ม "เปิด Ticket" */
+async function captureEvent(e, canReply = false) {
+  const src = e.source ?? {};
+  const gid = src.type === 'group' ? clip(src.groupId, 64) : src.type === 'room' ? clip(src.roomId, 64) : null;
+  if (gid && teamGroups().includes(gid)) return;   // กลุ่มทีม IT Helpdesk ไม่ใช่งานลูกค้า
+  if (e.type === 'join' && gid) { console.log(`line: OA ถูกเชิญเข้ากลุ่ม ${gid} (กลุ่มทีม → ใส่ใน TEAM_LINE_GROUP_ID)`); await audit(pool, BOT, 'LINE OA เข้ากลุ่ม', gid); return; }
+  if (!src.userId) return;
+  const uid = clip(src.userId, 64);
+  if (e.type === 'postback') return onPostback(e, uid, gid);
+  if (e.type !== 'message') return;
   const m = e.message ?? {}, text = m.type === 'text' ? String(m.text ?? '').trim() : MEDIA_TH[m.type] ? `[${MEDIA_TH[m.type]}]` : '';
   if (!text) return;
-  const uid = clip(e.source.userId, 64), gid = e.source.type === 'group' ? clip(e.source.groupId, 64) : e.source.type === 'room' ? clip(e.source.roomId, 64) : null;
+  // ลูกค้ากดปุ่ม (ส่งข้อความ "เปิด Ticket" / "ดูสถานะ Ticket" / "T-xxxx แก้ไขแล้ว") → ทำคำสั่ง ไม่เก็บเป็นข้อความในงาน
+  const cmd = m.type === 'text' ? parseCommand(text) : null;
+  if (cmd) return void await runCommand(cmd, uid, gid, src.type, canReply && e.replyToken ? replyTo(e.replyToken) : pushTo(uid, gid));
   const rc = await recentCase(uid, gid);
-  if (!rc && m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text))) return;   // ทักทาย/ขอบคุณล้วน ๆ ไม่เปิดงานใหม่ (แต่ถ้ามีงานค้างอยู่ เก็บเข้างานเป็นหลักฐาน)
+  if (!rc && m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text))) return;   // ทักทาย/ขอบคุณล้วน ๆ ไม่เริ่มบทสนทนาใหม่ (แต่ถ้ามีงานค้างอยู่ เก็บเข้างานเป็นหลักฐาน)
   if (rc) {   // บทสนทนาเดียวกัน (หัวข้อสรุปใหม่จากข้อความทั้งหมดในเบื้องหลัง): ต่อท้ายงานเดิม (ถ้าบอทส่งข้อความนี้มาแล้วจะไม่ซ้ำ) · ข้อความอาจเป็นคำตอบว่าเป็นบริษัทไหน
     if (await appendToCase(rc, text)) retitle(rc.id);
     if (m.type === 'text') await fillCompany(rc.id, text, true);
+    if (!rc.ticket_id) await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e);   // ยังไม่ได้เปิด Ticket = ชวนกดปุ่ม
     return;
   }
   const known = (await pool.query('select display_name from line_contacts where line_user_id = $1', [uid])).rows[0]?.display_name ?? null;
@@ -364,15 +550,15 @@ async function captureEvent(e) {
   const first = text.split('\n')[0];
   const out = await intake({ id: caseId(), src: 'webhook', line_user_id: uid, display_name: name, company_text: null, subject: clip(first.length >= 3 ? first : `ข้อความจาก LINE: ${first}`, 140), detail: clip(text, 4000),
     group_id: gid, group_name: gname, category: 'other', priority: 'medium', ai_note: null, by_bot: false, solution: null, photos: [] });
-  if (out?.caseId) retitle(out.caseId);
+  if (out?.caseId) { retitle(out.caseId); await maybePrompt(out.caseId, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e); }
 }
-const captureLater = (raw: Buffer) => {
+const captureLater = (raw: Buffer, canReply = false) => {
   if (process.env.LINE_CAPTURE === '0') return;
   let evs: any[] = []; try { evs = JSON.parse(raw.toString()).events ?? []; } catch { return; }
   // เก็บทันที (เรียลไทม์) · เรียงคิวต่อบทสนทนา · เสร็จแล้วเพิ่มเลขแก้ไขให้หน้าเว็บที่เปิดอยู่โหลดแชทใหม่ภายในไม่กี่วินาที
   for (const e of evs) {
     const src = e.source ?? {}, key = convKey(src.userId, src.groupId ?? src.roomId ?? null);
-    withLock(key, () => captureEvent(e)).then(() => bumpRev(), err => console.error('line capture:', (err as Error).message));
+    withLock(key, () => captureEvent(e, canReply)).then(() => bumpRev(), err => console.error('line capture:', (err as Error).message));
   }
 };
 
@@ -395,8 +581,10 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       if (secret) {
         const want = createHmac('sha256', secret).update(raw).digest(), got = Buffer.from(String(sig), 'base64');
         if (got.length !== want.length || !timingSafeEqual(got, want)) { console.log(`line-bot webhook: [${kinds}] → bad signature`); return send(res, 401, { error: 'bad_signature' }); }
-        captureLater(raw);
         const st = forBot(await botSettings());
+        /* .20 ตอบปุ่ม "เปิด Ticket" เองเมื่อไม่มีบอทใช้ replyToken นี้: ไม่ส่งต่อบอท (โหมด collect/ปิด) หรือนอกเวลาทำการ (AI บน VPS ไม่ตอบนอกเวลา)
+           ปุ่มที่ลูกค้ากด (postback) .20 ตอบเองเสมอ */
+        captureLater(raw, !target || !st.allowGreet || !officeHours().open);
         if (!target || !st.allowGreet) { console.log(`line-bot webhook: [${kinds}] → เก็บเอง (ไม่ส่งให้บอท: โหมด ${st.enabled ? st.mode : 'ปิด'})`); return send(res, 200, { ok: true }); }
         const rb = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': sig }, body: raw, signal: AbortSignal.timeout(8000) }).catch(() => null);
         console.log(`line-bot webhook: [${kinds}] → เก็บเอง + บอท ${rb?.status ?? 'ติดต่อไม่ได้'}`);
@@ -431,26 +619,35 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       cs.subject = goodSubject(cs.subject, cs.detail);
       // บทสนทนาเดียวกัน (คนเดิมทักภายใน 10 นาที งานยังไม่ปิด): รวมเข้างานเดิม ไม่เปิดใบใหม่
       const result = await withLock(convKey(lineUserId, cs.group_id), async () => {
+      /* webhook ของ LINE ชี้ไปที่ VPS: ปุ่มที่ลูกค้ากด (ข้อความ "เปิด Ticket" ฯลฯ) มาถึงทางนี้ → ทำคำสั่ง + push คำตอบ (เลข Ticket) ถึงลูกค้า
+         นอกเวลาทำการ AI บน VPS ไม่ตอบ → .20 push การ์ดปุ่ม "เปิด Ticket" ให้ (ไม่เกินครั้งละ 30 นาที) */
+      const said = String(cs.detail ?? cs.subject ?? '').trim(), gtype = cs.group_id ? 'group' : 'user';
+      const cmd = parseCommand(said);
+      if (cmd) {
+        const o = await runCommand(cmd, lineUserId, cs.group_id, gtype, pushTo(lineUserId, cs.group_id));
+        return { code: 200, body: { status: o.ticketId ? 'created' : 'command', command: cmd.act, caseId: o.caseId, ticketId: o.ticketId, merged: true } };
+      }
+      const offHoursPrompt = (id: string) => officeHours().open ? null
+        : maybePrompt(id, pushTo(lineUserId, cs.group_id), said, { source: { type: gtype }, message: { type: 'text', text: said } });
       const rc = await recentCase(lineUserId, cs.group_id);
+      if (rc && !rc.ticket_id) await offHoursPrompt(rc.id);
       if (rc) {
         if (await appendToCase(rc, cs.detail)) retitle(rc.id);
         if (rc.ticket_id && cs.photos.length) await attachPhotos(rc.ticket_id, cs.photos);
+        else if (cs.photos.length) await pool.query("update line_cases set photos = coalesce(photos, '[]'::jsonb) || $2::jsonb where id = $1", [rc.id, JSON.stringify(cs.photos)]);   // ยังไม่เปิด Ticket: เก็บรูปไว้ แนบตอนเปิด
         await pool.query("update line_cases set display_name = coalesce(display_name, $2), company_text = coalesce($3, company_text), group_name = coalesce($4, group_name), ai_note = coalesce($5, ai_note), by_bot = by_bot or $6, solution = coalesce($7, solution) where id = $1",
           [rc.id, cs.display_name, cs.company_text, cs.group_name, cs.ai_note, cs.by_bot, cs.solution]);
         if (rc.ticket_id && GENERIC_SUBJ.test(rc.subject ?? '')) { await pool.query('update tickets set subject = $2 where id = $1', [rc.ticket_id, cs.subject]); await pool.query('update line_cases set subject = $2 where id = $1', [rc.id, cs.subject]); }
-        if (rc.ticket_id && cs.by_bot) {
-          await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [rc.ticket_id, BOT.id, `แก้ไขโดยบอท LINE\nวิธีแก้: ${cs.solution || 'บอทตอบวิธีแก้เบื้องต้นให้ลูกค้าแล้ว'}`]);
-          const st = await pool.query("update tickets set status = 'closed', version = version + 1 where id = $1 and status = 'new' returning id", [rc.ticket_id]);
-          if (st.rowCount) await pool.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,'new','closed',$2,'แก้โดยบอท LINE')", [rc.ticket_id, BOT.id]);
-        }
+        // บอทตอบวิธีแก้แล้ว: บันทึกวิธีแก้ในงาน · ไม่ปิดเอง (กฎ 29 พ.ย. 2026)
+        if (rc.ticket_id && cs.by_bot) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [rc.ticket_id, BOT.id, `แก้ไขโดยบอท LINE\nวิธีแก้: ${cs.solution || 'บอทตอบวิธีแก้เบื้องต้นให้ลูกค้าแล้ว'}`]);
         const fc = cs.company_text ? await fillCompany(rc.id, cs.company_text, true) : await fillCompany(rc.id, cs.detail ?? '', true);
         const { rows: [now] } = await pool.query("select customer_id from tickets where id = $1", [rc.ticket_id]);
-        return { code: 200, body: { status: 'created', caseId: rc.id, ticketId: rc.ticket_id ?? undefined, merged: true, needCompany: now?.customer_id === 'C-LINE-UNKNOWN', company: fc } };
+        return { code: 200, body: { status: rc.ticket_id ? 'created' : 'chat', caseId: rc.id, ticketId: rc.ticket_id ?? undefined, merged: true, needCompany: now?.customer_id === 'C-LINE-UNKNOWN', company: fc } };
       }
       // ขอบคุณ/ทักทายล้วน และไม่มีงานที่คุยอยู่ (เช่นงานเดิมปิดไปแล้ว): ไม่เปิดงานใหม่ (กันงานชื่อ "ขอบคุณ" แบบ T-1060) — เหมือนข้อความที่ .20 เก็บเองจาก webhook
       if (!cs.photos.length && SKIP_TEXT.test(String(cs.detail ?? cs.subject).trim())) return { code: 200, body: { status: 'skipped', reason: 'small_talk' } };
       const out = await intake(cs, given);
-      if (out.caseId) retitle(out.caseId);
+      if (out.caseId) { retitle(out.caseId); await offHoursPrompt(out.caseId); }
       return { code: out.status === 'error' ? 400 : 200, body: out };
       });
       return send(res, result.code, result.body);
@@ -502,6 +699,9 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       const b = await readJson(req), mode = b.mode === 'remote' ? 'remote' : 'ticket';
       const pats = (Array.isArray(b.candidates) ? b.candidates : []).map(x => clip(String(x ?? ''), 60).trim()).filter(x => x.length >= 3).slice(0, 10).map(x => `%${x}%`);
       if (!pats.length) return send(res, 400, { error: 'no_candidates' });
+      /* กฎ 29 พ.ย. 2026: การกดเลือก "รีโมท" / "เปิด ticket" ในแชท = ลูกค้ากดเปิด Ticket → บทสนทนาที่ยังไม่มี Ticket เปิดให้ก่อนมอบงาน */
+      const { rows: [pre] } = await pool.query("select line_user_id, group_id, ticket_id from line_cases where id = $1 and status <> 'rejected'", [asg[1]]);
+      if (pre && !pre.ticket_id) { const r = await withLock(convKey(pre.line_user_id, pre.group_id), () => openCase(asg[1])); if (r && !r.existing) retitle(asg[1]); }
       const out = await inTx(async c => {
         const { rows: [lc] } = await c.query(`select lc.ticket_id, t.status, t.assignee_id, t.subject from line_cases lc join tickets t on t.id = lc.ticket_id
           where lc.id = $1 and to_jsonb(t)->>'deleted_at' is null for update of t`, [asg[1]]);
@@ -529,10 +729,43 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       bumpRev();
       return send(res, out.code, out.body);
     }
+    /* /api/bot/cases/:id/open — AI บน VPS: ลูกค้ากด/เลือกเปิด Ticket ในแชท → เปิด Ticket ให้บทสนทนานี้ (มีอยู่แล้ว = คืนเลขเดิม) · คืน { ticketId, existing } */
+    const op = /^\/api\/bot\/cases\/(LC-[0-9a-f]{10})\/open$/.exec(url);
+    if (req.method === 'POST' && op) {
+      const { rows: [pre] } = await pool.query("select line_user_id, group_id from line_cases where id = $1 and status <> 'rejected'", [op[1]]);
+      if (!pre) return send(res, 404, { error: 'not_found' });
+      const r = await withLock(convKey(pre.line_user_id, pre.group_id), () => openCase(op[1]));
+      if (!r) return send(res, 400, { error: 'open_failed' });
+      if (!r.existing) retitle(op[1]);
+      bumpRev();
+      return send(res, 200, { ...r, office: officeHours() });
+    }
     const m = /^\/api\/bot\/cases\/(LC-[0-9a-f]{10})$/.exec(url);
     if (req.method === 'GET' && m) {
-      const { rows: [r] } = await pool.query("select status, ticket_id as \"ticketId\" from line_cases where id = $1", [m[1]]);
-      return r ? send(res, 200, r) : send(res, 404, { error: 'not_found' });
+      const { rows: [r] } = await pool.query("select id, status, ticket_id as \"ticketId\", line_user_id, group_id, group_name, display_name, customer_id from line_cases where id = $1", [m[1]]);
+      if (!r) return send(res, 404, { error: 'not_found' });
+      /* บริษัทที่รู้แล้ว (บัญชี/กลุ่มที่ทีมยืนยัน · บริษัทในงาน · ที่ลูกค้าตอบ/เดาจากชื่อ) → AI บน VPS ไม่ต้องถามซ้ำ */
+      const cid = await inTx(c => targetFor(c, r, r.customer_id));
+      const { rows: [co] } = cid && cid !== 'C-LINE-UNKNOWN' ? await pool.query('select name from customers where id = $1', [cid]) : { rows: [] as any[] };
+      return send(res, 200, { status: r.status, ticketId: r.ticketId, companyKnown: !!co, company: co?.name ?? null });
+    }
+    /* /api/bot/cases/:id/intake — AI บน VPS ถามลูกค้าครบแล้ว: {name, company, phone, phoneDeclined, problem, need: remote|fix|ask}
+       เก็บไว้ใน line_cases.ai.intake → ตอนลูกค้ากดเปิด Ticket ใส่เป็นบันทึกภายใน + แจ้งกลุ่มทีม · บริษัทที่ลูกค้าบอก = ใส่ให้งาน (ยังไม่จำกับบัญชี) */
+    const ik = /^\/api\/bot\/cases\/(LC-[0-9a-f]{10})\/intake$/.exec(url);
+    if (req.method === 'POST' && ik) {
+      const b = await readJson(req);
+      const phone = String(b.phone ?? '').replace(/[^\d+]/g, '').slice(0, 15);
+      const it = { name: clip(b.name, 80) || null, company: clip(b.company, 120) || null, phone: /^\+?\d{9,15}$/.test(phone) ? phone : null, phoneDeclined: b.phoneDeclined === true,
+        problem: clip(b.problem, 400) || null, need: ['remote', 'fix', 'ask'].includes(b.need) ? b.need : null, at: new Date().toISOString() };
+      const r = await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('intake', $2::jsonb), company_text = coalesce($3, company_text) where id = $1 and status <> 'rejected' returning ticket_id", [ik[1], JSON.stringify(it), it.company]);
+      if (!r.rowCount) return send(res, 404, { error: 'not_found' });
+      const fc = it.company ? await fillCompany(ik[1], it.company, true) : null;
+      if (r.rows[0].ticket_id) {   // เปิด Ticket ไปแล้ว (เช่น กดปุ่มก่อน) → ใส่บันทึกภายในทันที
+        const note = intakeText(it, true);
+        if (note) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [r.rows[0].ticket_id, BOT.id, `ข้อมูลจาก AI\n${note}`]);
+        bumpRev();
+      }
+      return send(res, 200, { ok: true, company: fc, ticketId: r.rows[0].ticket_id ?? null });
     }
     return send(res, 404, { error: 'not_found' });
   }
@@ -634,12 +867,17 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (!me) return send(res, 401, { error: 'not_signed_in' });
     if (me.role !== 'technician' && !isManager(me)) return send(res, 403, { error: 'forbidden' });
     if (!(await visibleTicket(me, dn[1]))) return send(res, 404, { error: 'not_found' });
+    const given = clip((await readJson(req)).resolution, 8000);
     const out = await inTx(async c => {
-      const { rows: [t] } = await c.query(`select t.status, t.assignee_id, t.subject, exists (select 1 from ticket_techs x where x.ticket_id = t.id and x.user_id = $2) as co
+      const { rows: [t] } = await c.query(`select t.status, t.assignee_id, t.subject, to_jsonb(t)->>'resolution' as resolution, exists (select 1 from ticket_techs x where x.ticket_id = t.id and x.user_id = $2) as co
         from tickets t where t.id = $1 and to_jsonb(t)->>'deleted_at' is null and exists (select 1 from line_cases lc where lc.ticket_id = t.id) for update`, [dn[1], me.id]);
       if (!t) return { code: 404, body: { error: 'not_found' } };
       if (['resolved', 'closed'].includes(t.status)) return { code: 409, body: { error: 'status_changed' } };
       if (!(isManager(me) || t.assignee_id === me.id || t.co || !t.assignee_id)) return { code: 403, body: { error: 'forbidden' } };
+      /* กฎ 29 พ.ย. 2026: ปิดได้เมื่อบันทึก "การแก้ไขปัญหา" แล้ว (ส่งมาพร้อมคำขอนี้ได้) · ยังไม่รัน migration 046 = ไม่บังคับ */
+      const hasCol = (await c.query("select 1 from information_schema.columns where table_name = 'tickets' and column_name = 'resolution'")).rowCount > 0;
+      if (hasCol && given.length >= 5) await c.query('update tickets set resolution = $2 where id = $1', [dn[1], given]);
+      if (hasCol && given.length < 5 && String(t.resolution ?? '').trim().length < 5) return { code: 400, body: { error: 'resolution_required' } };
       await c.query("update tickets set status = 'closed', assignee_id = coalesce(assignee_id, $2), version = version + 1 where id = $1", [dn[1], me.id]);
       await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,$2,$3,$4,$5)', [dn[1], t.status, 'closed', me.id, `${me.name} กดเสร็จงาน`]);
       await audit(c, me, `ปิดงาน LINE ${dn[1]}`, t.subject);
@@ -647,6 +885,31 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     });
     if (out.code === 200) bumpRev();
     return send(res, out.code, out.body);
+  }
+
+  /* กล่อง "การแก้ไขปัญหา" ของงาน LINE: ทีมงานที่เห็นงานนี้ (ช่างในงาน / หัวหน้าทีม / ผู้ดูแล) อัปเดตได้ตลอดจนปิดงาน · ลูกค้าไม่เห็น */
+  const rs = /^\/api\/line-tickets\/(T-\d+)\/resolution$/.exec(url);
+  if ((req.method === 'POST' || req.method === 'PUT') && rs) {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (me.role !== 'technician' && !isManager(me)) return send(res, 403, { error: 'forbidden' });
+    if (!(await visibleTicket(me, rs[1]))) return send(res, 404, { error: 'not_found' });
+    const b = await readJson(req), text = clip(b.text, 8000);
+    const r = await pool.query("update tickets set resolution = $2, version = version + 1 where id = $1 and status <> 'closed' and to_jsonb(tickets)->>'deleted_at' is null and exists (select 1 from line_cases lc where lc.ticket_id = tickets.id) returning id", [rs[1], text || null])
+      .catch(err => { if (err.code === '42703') return null; throw err; });
+    if (!r) return send(res, 503, { error: 'migration_046_required' });
+    if (!r.rowCount) return send(res, 409, { error: 'status_changed' });
+    await audit(pool, me, `บันทึกการแก้ไขปัญหา ${rs[1]}`, text.slice(0, 200));
+    bumpRev();
+    return send(res, 200, { ok: true });
+  }
+  // แจ้งเตือนปิด Ticket: ดูตัวอย่าง (dry) หรือส่งทันที — ผู้ดูแลระบบเท่านั้น (ปกติระบบส่งเอง 17:00 จ–ศ)
+  if (req.method === 'POST' && url === '/api/line-bot/remind-close') {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+    const b = await readJson(req);
+    return send(res, 200, await sendCloseReminders({ dry: b.dry !== false, force: true }));
   }
 
   // ฝั่งทีมงาน: เคสจาก LINE ที่รอยืนยันบริษัท (หัวหน้าทีม/ผู้ดูแล)
@@ -688,4 +951,4 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
 }
 
 // สำหรับชุดทดสอบเท่านั้น (ไม่เปลี่ยนการทำงาน)
-export const __test = { captureEvent, intake, matchCompany, recentCase, fillCompany, aiAnalyze, analyze, autoClose, transcriptOf, idleSweep, lineStaffReply, attachPhotos, goodSubject, withLock, convKey };
+export const __test = { runCommand, wantsHelp, openCase, openFromLine, ticketsOf, onPostback, maybePrompt, sendCloseReminders, captureEvent, intake, matchCompany, recentCase, fillCompany, aiAnalyze, analyze, autoClose, transcriptOf, idleSweep, lineStaffReply, attachPhotos, goodSubject, withLock, convKey };

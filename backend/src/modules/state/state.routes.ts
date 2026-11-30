@@ -120,6 +120,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       return {
         id: t.id, type: t.type, customer: t.customer_id, siteId: t.site_id, location: t.location ?? '', subject: t.subject, mode: t.work_mode ?? 'onsite', fee: t.fee ?? null,
         category: t.category, priority: t.priority, status: t.status, assignee: me.role === 'technician' && TT[t.id]?.includes(me.id) ? me.id : t.assignee_id, techs: TT[t.id] ?? (t.assignee_id ? [t.assignee_id] : []), excl: EX[t.id] ?? [], version: t.version, line: t.id in LN ? LN[t.id] : null,
+        resolution: staff ? (t.resolution ?? '') : '',   // กล่องการแก้ไขปัญหา (migration 046) — ทีมงานเห็นเท่านั้น
         plan: t.planned_on ? { date: t.planned_on.toLocaleDateString('sv-SE'), from: t.planned_from.slice(0, 5), to: t.planned_to.slice(0, 5) } : null, missionId: null, photos: P[`${t.id}:t`] ?? [],
         history, comments: (C[t.id] ?? []).map(c => ({ by: c.by_user, vis: c.vis, text: c.text, at: c.at, ...(c.author ? { author: c.author } : {}), photos: P[`${t.id}:c${c.id}`] ?? [] })),
         worklogs: (W[t.id] ?? []).map(w => ({ by: w.by_user, text: w.text, at: w.at, photos: w.photo_ids })),

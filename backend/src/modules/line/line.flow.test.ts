@@ -1,0 +1,100 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { officeHours, parsePostback, parseCommand, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays } from './line.flow.ts';
+
+// เวลาไทย = UTC+7 → สร้าง Date จากเวลาไทย
+const bkk = (s: string) => new Date(`${s}+07:00`);
+const none = new Set<string>();
+
+test('เวลาทำการ จ–ศ 9:00–18:00 (เวลาไทย)', () => {
+  assert.equal(officeHours(bkk('2026-11-30T09:00:00'), none).open, true);    // จันทร์ 9:00
+  assert.equal(officeHours(bkk('2026-11-30T17:59:00'), none).open, true);
+  assert.equal(officeHours(bkk('2026-11-30T18:00:00'), none).open, false);   // 18:00 = นอกเวลา
+  assert.equal(officeHours(bkk('2026-11-30T08:59:00'), none).open, false);
+  assert.equal(officeHours(bkk('2026-12-05T10:00:00'), none).open, false);   // เสาร์
+  assert.equal(officeHours(bkk('2026-11-30T10:00:00'), new Set(['2026-11-30'])).open, false);   // วันหยุด
+});
+
+test('นอกเวลา: บอกวันทำการถัดไป 9:00', () => {
+  assert.equal(officeHours(bkk('2026-11-30T07:30:00'), none).next, 'วันนี้ เวลา 9:00 น.');
+  assert.equal(officeHours(bkk('2026-11-30T19:00:00'), none).next, 'พรุ่งนี้ เวลา 9:00 น.');
+  assert.equal(officeHours(bkk('2026-12-04T18:30:00'), none).next, 'วันจันทร์ที่ 7 ธ.ค. เวลา 9:00 น.');   // ศุกร์เย็น → จันทร์
+  assert.equal(officeHours(bkk('2026-12-05T10:00:00'), none).next, 'วันจันทร์ที่ 7 ธ.ค. เวลา 9:00 น.');   // เสาร์
+  assert.equal(officeHours(bkk('2026-12-04T19:00:00'), new Set(['2026-12-07'])).next, 'วันอังคารที่ 8 ธ.ค. เวลา 9:00 น.');
+  assert.equal(officeHours(bkk('2026-11-30T23:30:00'), none).next, 'พรุ่งนี้ เวลา 9:00 น.');   // 23:30 ไทย = 16:30 UTC วันเดียวกัน
+});
+
+test('วันหยุดจาก env', () => {
+  assert.deepEqual([...holidays('2026-12-05, 2026-12-10,bad')], ['2026-12-05', '2026-12-10']);
+  assert.equal(holidays('').size, 0);
+});
+
+test('ปุ่ม postback: อ่านได้เฉพาะรูปแบบที่ระบบสร้าง', () => {
+  assert.deepEqual(parsePostback(PB.open), { act: 'open' });
+  assert.deepEqual(parsePostback(PB.status), { act: 'status' });
+  assert.deepEqual(parsePostback('gt=solved&t=T-1234'), { act: 'solved', ticket: 'T-1234' });
+  assert.equal(parsePostback('gt=solved&t=T-1;drop'), null);
+  assert.equal(parsePostback('gt=close&t=T-1'), null);   // ไม่มีปุ่มปิดงานฝั่งลูกค้า
+  assert.equal(parsePostback(undefined), null);
+});
+
+test('คำสั่งจากปุ่ม (ข้อความที่ลูกค้ากด แล้ว VPS ส่งต่อมา)', () => {
+  assert.deepEqual(parseCommand('เปิด Ticket'), { act: 'open' });
+  assert.deepEqual(parseCommand(' เปิดticket '), { act: 'open' });
+  assert.deepEqual(parseCommand('เปิดทิกเก็ต'), { act: 'open' });
+  assert.deepEqual(parseCommand('ดูสถานะ Ticket'), { act: 'status' });
+  assert.deepEqual(parseCommand('t-1234 แก้ไขแล้ว'), { act: 'solved', ticket: 'T-1234' });
+  assert.equal(parseCommand('เปิด ticket ให้หน่อยครับ เครื่องพัง'), null);   // ข้อความเล่าปัญหา ไม่ใช่การกดปุ่ม
+  assert.equal(parseCommand('แก้ไขแล้ว'), null);
+  assert.equal(parseCommand(undefined), null);
+});
+
+test('การ์ดเปิด Ticket: ปุ่มส่งข้อความ "เปิด Ticket" + quick reply · นอกเวลาบอกเวลาทำการถัดไป', () => {
+  const m: any = openTicketPrompt({ open: false, next: 'พรุ่งนี้ เวลา 9:00 น.' });
+  assert.equal(m.type, 'flex');
+  assert.equal(m.contents.footer.contents[0].action.type, 'message');
+  assert.deepEqual(parseCommand(m.contents.footer.contents[0].action.text), { act: 'open' });
+  assert.deepEqual(parseCommand(m.quickReply.items[0].action.text), { act: 'open' });
+  assert.deepEqual(parseCommand(m.contents.footer.contents[1].action.text), { act: 'status' });
+  assert.match(JSON.stringify(m), /นอกเวลาทำการ/);
+  assert.ok(m.contents.footer.contents.every(b => b.action.label.length <= 20));
+});
+
+test('ข้อความหลังเปิด Ticket: เห็นเลข Ticket · นอกเวลาบอกวันทำการถัดไป · ไม่มีคำขอรหัสผ่าน', () => {
+  const a: any = ticketOpenedText('T-2001', { open: true, next: null });
+  assert.match(a.text, /T-2001/);
+  assert.doesNotMatch(a.text, /รหัสผ่าน/);
+  const b: any = ticketOpenedText('T-2001', { open: false, next: 'วันจันทร์ที่ 7 ธ.ค. เวลา 9:00 น.' });
+  assert.match(b.text, /นอกเวลาทำการ.*วันจันทร์ที่ 7 ธ.ค. เวลา 9:00 น./s);
+  assert.deepEqual(parseCommand(b.quickReply.items[1].action.text), { act: 'solved', ticket: 'T-2001' });
+  assert.match((ticketOpenedText('T-9', { open: true, next: null }, true) as any).text, /เปิดอยู่แล้ว/);
+});
+
+test('สถานะ Ticket ของลูกค้า', () => {
+  const none0: any = statusMessage([], {});
+  assert.match(none0.text, /ไม่มี Ticket/);
+  const s: any = statusMessage([{ id: 'T-1', subject: 'ปริ้นไม่ได้', status: 'in_progress' }], { in_progress: 'กำลังดำเนินการ' });
+  assert.match(s.text, /T-1 ปริ้นไม่ได้ — กำลังดำเนินการ/);
+  assert.deepEqual(parseCommand(s.quickReply.items[0].action.text), { act: 'solved', ticket: 'T-1' });
+});
+
+test('แจ้งเตือนปิด Ticket: จัดกลุ่มตามผู้รับเรื่อง', () => {
+  const t = reminderText('2026-11-30', [
+    { id: 'T-1', subject: 'เน็ตหลุด', assignee: 'Teerapat', why: ['ลูกค้ากดแก้ไขแล้ว'] },
+    { id: 'T-2', subject: 'Outlook', assignee: 'Teerapat', why: ['บันทึกการแก้ไขแล้ว'] },
+    { id: 'T-3', subject: 'กล้อง', assignee: null, why: ['AI อ่านแชทว่าจบแล้ว'] },
+  ]);
+  assert.match(t, /2 งาน|3 งาน/);
+  assert.match(t, /👤 Teerapat \(2\)/);
+  assert.match(t, /ยังไม่มีผู้รับเรื่อง \(1\)/);
+  assert.ok(t.length <= 4900);
+});
+
+test('เวลาส่งแจ้งเตือน 17:00 จ–ศ เท่านั้น', () => {
+  assert.equal(reminderDue(bkk('2026-11-30T17:00:00'), none, 17), true);
+  assert.equal(reminderDue(bkk('2026-11-30T17:55:00'), none, 17), true);
+  assert.equal(reminderDue(bkk('2026-11-30T16:59:00'), none, 17), false);
+  assert.equal(reminderDue(bkk('2026-12-05T17:00:00'), none, 17), false);   // เสาร์
+  assert.equal(reminderDue(bkk('2026-11-30T17:00:00'), new Set(['2026-11-30']), 17), false);
+  assert.equal(bkkDay(bkk('2026-11-30T23:30:00')), '2026-11-30');
+});
