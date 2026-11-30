@@ -6907,7 +6907,9 @@ loadState().catch(() => {}).finally(() => {
       const foot = el.querySelector<HTMLElement>('.rfm-foot,.stick-act'), fr = foot?.getBoundingClientRect();   // ปุ่มติดล่างในหน้าต่าง: วางตัวชี้ไว้เหนือปุ่ม
       if (fr && fr.height && fr.top > r.top && fr.top < bottom) bottom = fr.top;
       if (barR && barR.height && barR.top < bottom && barR.bottom >= bottom - 2 && barR.left < r.right && barR.right > r.left) bottom = barR.top;   // แถบเมนูล่างมือถือทับกล่อง
-      const x = r.right - 12;
+      // แชทงาน LINE บนคอม: มุมขวาบนมีเอไอลอยอยู่ → ตัวชี้ของกล่องแชทไปไว้กลางแทน (ไม่ทับหุ่นยนต์)
+      const aiF = el.classList.contains('thread') ? el.parentElement?.querySelector<HTMLElement>('.lk-ai-float') : null;
+      const x = aiF && aiF.offsetParent ? r.left + r.width / 2 : r.right - 12;
       put(u, el.scrollTop > 4, x, Math.max(r.top, 0) + 6);
       put(d, rest > Math.max(4, pad - 8), x, bottom - 12);
     }

@@ -5037,3 +5037,5 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
   #sheet[data-line="1"] .lk-ai-float .lk-todo{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:4px 8px}
   #sheet[data-line="1"] .lk-ai-float.min .lk-bot-b{display:none}
 }
+/* กล่องแชท: เดิมมีสามเหลี่ยม ▲ จาก CSS ซ้อนกับตัวชี้เลื่อนของสคริปต์ (.sh-ind) → ขึ้น 2 อัน · ใช้ของสคริปต์อย่างเดียว */
+html:root body .thread::before{content:none}
