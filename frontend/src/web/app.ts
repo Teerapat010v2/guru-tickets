@@ -4905,8 +4905,14 @@ async function downloadInviteDraft(id, meeting = inviteKind === 'meeting') {
   const d = inviteDraft(id); if (!d) return;
   if (meeting && !d.start) { toast('ยังไม่มีวันเวลานัด — กำหนดวันนัดก่อน'); meeting = false; }
   const name = `${meeting ? 'meeting' : 'invite'}-${id}-${Date.now().toString(36)}.eml`;
-  if (deliverEml(new Blob([await composeEml(d, [], meeting ? inviteIcs(d) : '')], { type: 'message/rfc822' }), name, null, () => toast('เปิด Outlook อัตโนมัติไม่ได้ — ดับเบิลคลิกไฟล์ .eml ในรายการดาวน์โหลด', 9000))) return;
-  toast('ดาวน์โหลดร่างแล้ว — ดับเบิลคลิกไฟล์ .eml เพื่อเปิดใน Outlook (ติดตั้ง/อัปเดตตัวช่วยที่เมนู "ฉัน" เพื่อให้เปิดเองอัตโนมัติ)', 9000);
+  // ไฟล์ .eml ไม่ได้ลายเซ็นของ Outlook → ใส่ลายเซ็นจากโปรไฟล์ผู้ส่ง (ชื่อ · บริษัท · เบอร์ · อีเมล) ในแบบฟอร์มเดียวกัน
+  const dd = { ...d, body: `${d.body}\n\n${sigText()}` };
+  const help = `<div class="mh"><h3>เปิดเมลนัดหมายใน Outlook</h3>${xbtn()}</div>
+    <p class="hint">ดาวน์โหลดร่าง${meeting ? 'คำเชิญมีทติ้ง' : 'อีเมล'}แล้ว (แบบฟอร์ม + ลายเซ็น) — <b>กดไฟล์ ${esc(name)}</b> ที่แถบดาวน์โหลดของเบราว์เซอร์ (มุมขวาบน) Outlook จะเปิดร่างพร้อมผู้รับ ตรวจแล้วกดส่ง</p>
+    <p class="hint" style="margin-top:6px"><b>ให้เปิดเองทุกครั้ง (ทำครั้งเดียว):</b> ที่แถบดาวน์โหลดของ Edge กด ⋯ ข้างไฟล์ .eml → <b>"เปิดไฟล์ประเภทนี้เสมอ"</b> (Chrome: กดลูกศรข้างไฟล์ → "เปิดไฟล์ประเภทนี้เสมอ")</p>
+    <div class="row end"><button class="btn primary" onclick="closeModal()">ตกลง</button></div>`;
+  if (deliverEml(new Blob([await composeEml(dd, [], meeting ? inviteIcs(dd) : '')], { type: 'message/rfc822' }), name, null, () => openModal(help))) return;
+  openModal(help);
 }
 function outlookCalendarInvite(id) {
   const d = inviteDraft(id); if (!d) return;
@@ -5008,8 +5014,8 @@ function helperOldModal(v) {
 function inviteHelperModal(id, why = '') {
   const emb = why === 'embedded', fresh = why === 'new';
   openModal(`<div class="mh"><h3>${emb ? 'เปิดโปรแกรม Outlook จากเบราว์เซอร์นี้ไม่ได้' : fresh ? 'ติดตั้งตัวช่วย Outlook (ครั้งเดียวต่อเครื่อง)' : 'ยังเปิด Outlook บนเครื่องนี้ไม่ได้'}</h3>${xbtn()}</div>
-    <p class="hint">${emb ? EMBEDDED_MSG : `${fresh ? 'เครื่องนี้ยังไม่เคยเปิด Outlook ผ่านตัวช่วย' : 'Outlook ไม่ตอบ: เครื่องนี้น่าจะยังไม่ได้ติดตั้งตัวช่วย Outlook หรือเป็นรุ่นเก่า'} — เมลนัดหมายแบบฟอร์ม (ตารางรายละเอียด · ลายเซ็นของคุณใน Outlook · คำเชิญมีทติ้งลงปฏิทิน) ต้องใช้ <b>ตัวช่วย Outlook</b><br>กด "ติดตั้ง" → เปิดไฟล์ <b>install-guru-outlook.cmd</b> ที่ดาวน์โหลด (ไม่ต้องเป็นผู้ดูแลระบบ) → กลับมาที่หน้านี้กด "ทำต่อ" Outlook จะเปิดเมลให้ทันที · ถ้าเบราว์เซอร์ถาม "เปิด guru-outlook?" ให้ติ๊ก "อนุญาตเสมอ" แล้วกดเปิด<br><small>ใช้กับโปรแกรม Outlook บนคอม (Outlook คลาสสิก) · ถ้าเครื่องใช้ "Outlook (new)" ให้สลับกลับเป็นคลาสสิกก่อน</small>`}</p>
-    <div class="row end" style="flex-wrap:wrap"><button class="btn link" onclick="closeModal();inviteKind === 'meeting' ? outlookCalendarInvite('${id}') : outlookWebInvite('${id}')">Outlook เว็บ</button><button class="btn" onclick="closeModal();downloadInviteDraft('${id}')">ไฟล์ .eml</button>${emb ? '' : `${fresh ? `<button class="btn" onclick="openMeetingInvite('${id}', true)">ติดตั้งไว้แล้ว เปิดเลย</button>` : ''}<button class="btn primary" onclick="installHelper(() => openMeetingInvite('${id}', true))">${ic('download', 16, 2)}${fresh ? 'ติดตั้ง' : 'ติดตั้ง/อัปเดตตัวช่วย'}</button>`}</div>`);
+    <p class="hint">${emb ? EMBEDDED_MSG : `${fresh ? 'เครื่องนี้ยังไม่ได้ติดตั้งตัวช่วย Outlook' : 'Outlook ไม่ตอบ: เครื่องนี้น่าจะยังไม่ได้ติดตั้งตัวช่วย Outlook หรือเป็นรุ่นเก่า'} — เลือกได้ 2 ทาง:<br>① <b>เปิดแบบไม่ต้องติดตั้ง</b>: ดาวน์โหลดร่าง (.eml) แบบฟอร์ม + ลายเซ็นจากโปรไฟล์ กดไฟล์แล้ว Outlook เปิดให้<br>② <b>ติดตั้งตัวช่วย</b> (แนะนำ · 1 นาที ครั้งเดียว): Outlook เปิดเองทันทีทุกครั้ง ใช้ลายเซ็นจริงใน Outlook ของคุณ และมีทติ้งลงปฏิทินได้สมบูรณ์<br>กด "ติดตั้ง" → เปิดไฟล์ <b>install-guru-outlook.cmd</b> ที่ดาวน์โหลด (ไม่ต้องเป็นผู้ดูแลระบบ) → กลับมาที่หน้านี้กด "ทำต่อ" Outlook จะเปิดเมลให้ทันที · ถ้าเบราว์เซอร์ถาม "เปิด guru-outlook?" ให้ติ๊ก "อนุญาตเสมอ" แล้วกดเปิด<br><small>ใช้กับโปรแกรม Outlook บนคอม (Outlook คลาสสิก) · ถ้าเครื่องใช้ "Outlook (new)" ให้สลับกลับเป็นคลาสสิกก่อน</small>`}</p>
+    <div class="row end" style="flex-wrap:wrap"><button class="btn link" onclick="closeModal();inviteKind === 'meeting' ? outlookCalendarInvite('${id}') : outlookWebInvite('${id}')">Outlook เว็บ</button><button class="btn" onclick="closeModal();downloadInviteDraft('${id}')">${fresh ? 'เปิดแบบไม่ต้องติดตั้ง (.eml)' : 'ไฟล์ .eml'}</button>${emb ? '' : `${fresh ? `<button class="btn" onclick="openMeetingInvite('${id}', true)">ติดตั้งไว้แล้ว เปิดเลย</button>` : ''}<button class="btn primary" onclick="installHelper(() => openMeetingInvite('${id}', true))">${ic('download', 16, 2)}${fresh ? 'ติดตั้ง' : 'ติดตั้ง/อัปเดตตัวช่วย'}</button>`}</div>`);
 }
 const reportMailBtns = id => isStaff(currentUser) ? `<button class="btn alert" onclick="sendConfirmMail('${id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>` : '';
 /* ใบรายงานงาน MA: รูปแบบ Customer Service Report ของบริษัท จบใน A4 หน้าเดียว (รูปประกอบถ้ามีไปต่อหน้าสอง) */
