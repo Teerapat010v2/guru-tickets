@@ -4903,3 +4903,14 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
 .thread .bubble .gallery{display:flex;flex-wrap:wrap;gap:6px}
 .thread .bubble .gallery .gimg{width:auto;height:auto;padding:0;border:0;background:none}
 .thread .bubble .gallery img{width:auto;height:auto;max-width:min(240px,100%);max-height:240px;border-radius:12px;object-fit:cover;display:block}
+/* งาน LINE (ทีมงาน): แชทกับลูกค้าเป็นส่วนหลักของหน้า — กล่องสูง ตัวหนังสืออ่านง่าย ปุ่มตอบด่วนเหนือช่องพิมพ์ */
+.lk-chat .lk-who{margin:0 0 10px;padding:0 0 10px;border-bottom:1px solid var(--line)}
+.lk-chat .thread{min-height:220px;max-height:min(62vh,640px);padding:4px 2px 8px}
+.lk-chat .bubble{font-size:.9375rem;max-width:80%}
+.lk-chat .bubble .meta{font-size:.75rem}
+.lk-quick{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.lkq{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:6px 12px;font:inherit;font-size:.8125rem;cursor:pointer}
+.lkq:hover{border-color:var(--primary);color:var(--primary)}
+.lk-foot:not(:has(.lc2-x,.row)){display:none}
+.lk-foot .row.sq{margin-top:10px}
+.lk .lk-claim{margin-top:12px}

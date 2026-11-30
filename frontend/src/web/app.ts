@@ -3389,7 +3389,8 @@ function lineCard(tk) {
 }
 /* หัวงาน LINE (ทีมงาน): การ์ดเดียวจบ — สถานะ · หัวข้อ · บริษัท/คนรับ · สรุปปัญหา + ควรทำอะไร · คนแจ้ง + ปุ่มแชท · ปุ่มรับงาน/ปุ่มทำงาน
    ตัดกล่อง "เปลี่ยนสถานะได้เฉพาะ…" และหมวด "อื่น ๆ" ออก (ไม่ช่วยตัดสินใจ) */
-function lineSummary(tk, u, acts) {
+function lineSummary(tk, u, acts0) {
+  const acts = acts0.filter(x => x.icon !== 'devices');   // งาน LINE: ไม่ต้องมีปุ่มเพิ่มอุปกรณ์ (ทำจากหน้าบริษัทได้)
   const l = tk.line, a = l.analysis || {}, who = l.name || 'ลูกค้า LINE', sameAsTitle = v => !v || String(v).trim() === String(tk.subject).trim();
   const unk = tk.customer === 'C-LINE-UNKNOWN', cname = unk ? '<em class="lk-warn">ยังไม่ระบุบริษัท</em>' : esc(custName(tk.customer));
   const cust = canLineCust(u, tk) ? `<button type="button" class="lk-cust" onclick="openLineCustomer('${tk.id}')" title="แก้บริษัทลูกค้า">${cname}${ic('pen', 13, 2)}</button>`
@@ -3399,21 +3400,44 @@ function lineSummary(tk, u, acts) {
     a.device && `${ic('devices', 13, 2)}<span data-notr>${esc(a.device)}</span>`, tk.plan && `${ic('clock', 13, 2)}${thDate(tk.plan.date)} ${tk.plan.from}`, jobFee(tk) && `${num(jobFee(tk))} บาท`].filter(Boolean);
   const claim = lineCanJoin(u, tk) ? `<button class="btn primary block lk-claim" onclick="claimLine('${tk.id}')">${ic('check', 18, 2)}${lineUnclaimed(tk) ? 'รับงานนี้' : 'ร่วมทำงานนี้'}</button>` : '';
   const btns = acts.length ? `<div class="row sq">${acts.map(x => `<button class="btn sqb ${x.primary ? 'primary' : ''} ${x.danger ? 'ghost-red' : ''}" onclick="${x.fn}" title="${esc(x.label)}" aria-label="${esc(x.label)}">${ic(x.icon, 22, 1.8)}<span>${esc(x.short || x.label)}</span></button>`).join('')}</div>` : '';
-  return `<div class="card lk">
+  const head = `<div class="card lk">
     <div class="lk-top"><span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>${['urgent', 'high'].includes(tk.priority) || ['urgent', 'high'].includes(a.priority) ? `<span class="prio prio-${['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority}">${PRIORITY_LABEL[['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority]}</span>` : ''}<span class="sp"></span><small class="lk-ago">${esc(ago(new Date(openedAt(tk))))}</small></div>
     <h3 class="tk-title" data-notr>${esc(tk.subject)}</h3>
     <div class="lk-meta"><span>${ic('building', 14, 2)}${cust}</span><span>${ic('user', 14, 2)}${owner}</span></div>
     ${a.summary && !sameAsTitle(a.summary) || a.next ? `<div class="lk-ai">${a.summary && !sameAsTitle(a.summary) ? `<p data-notr>${esc(a.summary)}</p>` : ''}${a.next ? `<div class="lk-next"><b>ควรทำ</b><span data-notr>${esc(a.next)}</span></div>` : ''}</div>` : ''}
     ${chips.length ? `<div class="lc2-chips lk-chips">${chips.map(c => `<span>${c}</span>`).join('')}</div>` : ''}
+    ${claim}
+  </div>`;
+  const manage = claim && !isManager(u) ? '' : btns;   // หัวหน้าทีม/แอดมิน: ปุ่มรับงาน + ปุ่มจัดการ (มอบหมายให้คนอื่น) คู่กัน
+  const foot = `<div class="card lk lk-foot">
     ${l.solution ? `<div class="lc2-x"><small>${l.byBot ? 'บอทแก้ให้แล้ว' : 'วิธีแก้'}</small><p data-notr>${esc(l.solution)}</p></div>` : ''}
-    ${resolutionBox(tk, u)}
-    <div class="lk-who"><span class="lc2-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</span>
+    ${resolutionBox(tk, u)}${manage}</div>`;
+  /* หัวกล่องแชท: ลูกค้าคนไหน (กลุ่ม/ส่วนตัว) + เปิดในหน้าแชท LINE OA ได้ถ้าต้องการ */
+  const whoRow = `<div class="lk-who"><span class="lc2-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</span>
       <div class="lc2-who"><b data-notr>${esc(who)}</b><small>${l.group ? `กลุ่ม <span data-notr>${esc(l.group)}</span>` : 'แชทส่วนตัว'}</small></div>
       ${l.chat ? '' : `<button class="ibtn sm" onclick="openLineChatLink('${tk.id}')" title="ผูกห้องแชท LINE" aria-label="ผูกห้องแชท LINE">${ic('link', 16, 2)}</button>`}
-      <a class="btn primary sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" onclick="return openLineChat(event, ${esc(JSON.stringify(l.name || l.group || ''))}, this.href, '${tk.id}')">${ic('chat', 16, 2)}แชท LINE</a></div>
-    ${claim}${claim && !isManager(u) ? '' : btns}
-  </div>`;   // หัวหน้าทีม/แอดมิน: ปุ่มรับงาน + ปุ่มจัดการ (มอบหมายให้คนอื่น) คู่กัน
+      <a class="btn sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" onclick="return openLineChat(event, ${esc(JSON.stringify(l.name || l.group || ''))}, this.href, '${tk.id}')" title="เปิดในหน้าแชท LINE OA">${ic('chat', 16, 2)}เปิดใน LINE</a></div>`;
+  return { head, whoRow, foot };
 }
+/* ปุ่มตอบด่วน (งาน LINE): กดแล้วส่งข้อความเข้า LINE ของลูกค้าทันที */
+const LINE_QUICK = [
+  ['ขอรีโมท', 'รบกวนขอรีโมท RustDesk ครับ'],
+  ['รับเรื่องแล้ว', 'รับเรื่องแล้วครับ กำลังตรวจสอบให้ครับ'],
+  ['ขอรูปหน้าจอ', 'รบกวนถ่ายรูปหน้าจอที่มีปัญหาส่งมาให้หน่อยครับ'],
+  ['แก้ไขแล้ว', 'แก้ไขเรียบร้อยแล้วครับ รบกวนลองใช้งานอีกครั้งนะครับ'],
+];
+const lineQuickBar = (tk, u) => canComment(u, 'public') && tk.status !== 'closed'
+  ? `<div class="lk-quick" role="group" aria-label="ตอบด่วน">${LINE_QUICK.map(([l, t], i) => `<button type="button" class="lkq" onclick="lineQuick('${tk.id}', ${i})" title="${esc(t)}">${esc(l)}</button>`).join('')}</div>` : '';
+let quickBusy = false;
+async function lineQuick(id, i) {
+  const q = LINE_QUICK[i]; if (!q || quickBusy) return;
+  quickBusy = true;
+  try {
+    const d = await call(`/tickets/${id}/comments`, { text: q[1], vis: 'public', photos: [] }); if (!d) return;
+    toast(lineSentMsg(d) || 'ส่งข้อความแล้ว', d.line && d.line !== 'sent' ? 8000 : undefined); renderAll();
+  } finally { quickBusy = false; }
+}
+const lineSentMsg = d => ({ sent: 'ส่งเข้า LINE ของลูกค้าแล้ว', failed: 'บันทึกแล้ว แต่ส่งเข้า LINE ไม่สำเร็จ — ตอบในแชท LINE แทน', not_configured: 'บันทึกในทิกเก็ตแล้ว · ยังส่งเข้า LINE ไม่ได้ (ยังไม่ได้ตั้งค่า LINE_CHANNEL_TOKEN) — ตอบในแชท LINE แทน' }[d.line]);
 /* ผลวิเคราะห์ของเอไอ (ทีมงานเห็นเท่านั้น): สรุปปัญหา · อุปกรณ์ ความเร่งด่วน รีโมท/หน้างาน · สิ่งที่ช่างควรทำ */
 function aiBox(a) {
   if (!a || !a.summary) return '';
@@ -3554,7 +3578,13 @@ function ticketSheet(id) {
   const mission = m && canSeeMissions(u) ? `<button class="mcard" onclick="closeSheet();goTab('mission')"><i>${ic('pin', 22)}</i><div><b>ภารกิจภาคสนาม ${m.id}</b><small>${MISSION_LABEL[m.status]} — แตะเพื่อดูแผนที่</small></div>${ic('right', 18, 2)}</button>` : '';
   /* ช่างบนมือถือ: ปุ่มขั้นตอนถัดไป (ลงพื้นที่ / ทำเสร็จ / ให้ลูกค้าเซ็น) ค้างติดล่างจอ แตะง่ายด้วยนิ้วโป้ง ไม่ต้องเลื่อนกลับขึ้นไปหา */
   const qb = u.role === 'technician' ? quickFor(u, tk) : null, stick = qb ? `<div class="stick-act"><button class="btn primary block" onclick="${qb.fn}">${ic(qb.icon, 20, 2)}${esc(qb.label)}</button></div>` : '';
-  return [tk.id, (tk.line && isStaff(u) ? lineSummary(tk, u, acts) : summary + lineCard(tk)) + reportCard(tk) + ratingCard(tk) + mission + tabsHtml([{ k: 'chat', l: 'แชท', n: seen.length, body: convo }, { k: 'info', l: 'รายละเอียด', n: null, body: where }, canSeeWorklog(u) && { k: 'wl', l: 'Work log', n: tk.worklogs.length, body: worklog }, { k: 'hist', l: 'ประวัติ', n: tk.history.length, body: history }]) + stick];
+  /* งาน LINE (ทีมงาน): หัวงาน → แชทกับลูกค้า (เด่น อยู่บนสุดรองจากหัวงาน + ปุ่มตอบด่วน) → การแก้ไขปัญหา/ปุ่มจัดการ → แท็บรายละเอียด */
+  if (tk.line && isStaff(u)) {
+    const ls = lineSummary(tk, u, acts);
+    const chat = `<div class="card lk-chat">${ls.whoRow}<div class="thread">${msgs}</div>${lineQuickBar(tk, u)}${composerHtml(tk)}</div>`;
+    return [tk.id, ls.head + chat + ls.foot + reportCard(tk) + ratingCard(tk) + mission + tabsHtml([{ k: 'info', l: 'รายละเอียด', n: null, body: where }, canSeeWorklog(u) && { k: 'wl', l: 'Work log', n: tk.worklogs.length, body: worklog }, { k: 'hist', l: 'ประวัติ', n: tk.history.length, body: history }]) + stick];
+  }
+  return [tk.id, summary + lineCard(tk) + reportCard(tk) + ratingCard(tk) + mission + tabsHtml([{ k: 'chat', l: 'แชท', n: seen.length, body: convo }, { k: 'info', l: 'รายละเอียด', n: null, body: where }, canSeeWorklog(u) && { k: 'wl', l: 'Work log', n: tk.worklogs.length, body: worklog }, { k: 'hist', l: 'ประวัติ', n: tk.history.length, body: history }]) + stick];
 }
 function setTkTab(k) { tkTab = k; renderSheet(); }
 function setCmtVis(v) { cmtVis = v; renderSheet(); $('newCmt')?.focus(); }
@@ -4286,7 +4316,7 @@ async function addComment(id) {
   stopVoice();
   const d = await call(`/tickets/${id}/comments`, { text, vis, photos: pending.cmt.map(p => PHOTOS[p]) }); if (!d) return;
   clearPending('cmt'); cmtDraft = '';
-  const lineMsg = { sent: 'ส่งเข้า LINE ของลูกค้าแล้ว', failed: 'บันทึกแล้ว แต่ส่งเข้า LINE ไม่สำเร็จ — ตอบในแชท LINE แทน', not_configured: 'บันทึกในทิกเก็ตแล้ว · ยังส่งเข้า LINE ไม่ได้ (ยังไม่ได้ตั้งค่า LINE_CHANNEL_TOKEN) — ตอบในแชท LINE แทน' }[d.line];
+  const lineMsg = lineSentMsg(d);
   toast(lineMsg || (vis === 'internal' ? 'บันทึกภายในแล้ว' : 'ส่งข้อความแล้ว'), d.line && d.line !== 'sent' ? 8000 : undefined); renderAll();
 }
 async function addWorklog(id) {
