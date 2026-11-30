@@ -5031,8 +5031,7 @@ function openMeetingInvite(id, useHelper = false) {
   const meeting = inviteKind === 'meeting' && !!d.start;
   // เบราว์เซอร์นี้ยังไม่เคยเปิด Outlook ผ่านตัวช่วยได้ (เครื่องอื่นในออฟฟิศ): ไม่ปล่อยให้รอ 12 วินาทีเปล่า ๆ → ชวนติดตั้งตัวช่วยก่อน (เมลแบบฟอร์ม + ลายเซ็น + มีทติ้ง ต้องใช้ตัวช่วย)
   if (/Windows/.test(navigator.userAgent) && !isPhone() && !EMBEDDED && !useHelper && !helperSeen()) {
-    let eml = false; try { eml = localStorage.getItem('inviteVia') === 'eml'; } catch { /* ไม่มี = ถาม */ }
-    return eml ? downloadInviteDraft(id, meeting) : inviteHelperModal(id, 'new');   // เคยเลือก "ไม่ต้องติดตั้ง" แล้ว → ทำแบบนั้นเลย ไม่ถามซ้ำ
+    return inviteHelperModal(id, 'new');   // ทางหลักคือเปิดใน Outlook ผ่านตัวช่วย — ถามทุกครั้งจนกว่าจะติดตั้ง (ไม่จำ "ไม่ต้องติดตั้ง" ไว้ ไม่งั้นเครื่องนั้นจะไม่ถูกชวนติดตั้งอีก)
   }
   if (/Windows/.test(navigator.userAgent) && !isPhone() && !EMBEDDED) {
     toast('กำลังเปิด Outlook…', 5000);
