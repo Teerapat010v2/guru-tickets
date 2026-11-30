@@ -4727,7 +4727,8 @@ async function installHelper(then = null) {
     saveBlob(new Blob([tpl.replace('__CHUNKS__', chunks).replace('__PING__', ping)], { type: 'application/octet-stream' }), 'install-guru-outlook.cmd');
     helperThen = then;
     openModal(`<div class="mh"><h3>ติดตั้งตัวช่วย Outlook</h3>${modalLock ? '' : xbtn()}</div>
-      <p class="hint">ดาวน์โหลดไฟล์ install-guru-outlook.cmd แล้ว — เปิดไฟล์นั้นหนึ่งครั้ง (ถ้าเบราว์เซอร์หรือ Windows ถาม ให้เลือกเก็บ/อนุญาต) หน้านี้จะตรวจเองเมื่อติดตั้งเสร็จ ไม่ต้องกดอะไรอีก</p>
+      <p class="hint">ดาวน์โหลดไฟล์ <b>install-guru-outlook.cmd</b> แล้ว — เปิดไฟล์นั้นหนึ่งครั้ง หน้านี้จะตรวจเองเมื่อติดตั้งเสร็จ</p>
+      <p class="hint" style="margin-top:6px"><b>ถ้ามีกล่องเตือน (มักโดนบล็อกตรงนี้):</b><br>① Edge บอก "ไม่ค่อยมีคนดาวน์โหลด" → กด ⋯ ข้างไฟล์ › <b>เก็บไว้ (Keep)</b> › <b>เก็บไว้ต่อไป (Keep anyway)</b><br>② Windows ขึ้นจอสีฟ้า "Windows protected your PC" → กด <b>More info</b> › <b>Run anyway</b><br>③ หน้าต่างสีดำขึ้นแล้วปิดเอง = ติดตั้งเสร็จ (ไม่ต้องเป็นผู้ดูแลระบบ)</p>
       <p class="hint" id="hpWait" role="status">กำลังรอการติดตั้ง…</p><div class="row end" id="hpBtns">${modalLock ? '' : '<button class="btn" onclick="closeModal()">ข้าม</button>'}</div>`);
     const v = await helperWait(t, 180000, 1500);
     if (!$('hpWait')) return;   // ผู้ใช้ปิดหน้าต่างไปแล้ว
@@ -5005,7 +5006,8 @@ async function launchHelper(url, onOpen, onFail) {
   if (EMBEDDED) { onFail?.('embedded'); return; }
   let t = null; try { t = (await api('/helper/nonce')).t; } catch { /* ออฟไลน์: ไม่มี ack ใช้สัญญาณเสียโฟกัสอย่างเดียว */ }
   let done = false, poll = null, to = null;
-  const onBlur = () => finish(true), onVis = () => { if (document.hidden) finish(true); };
+  // มีรหัส (ปกติ): ถือว่าเปิดได้ "เฉพาะ" เมื่อตัวช่วยตอบกลับ — เสียโฟกัสอย่างเดียวไม่นับ (เครื่องที่ไม่มีตัวช่วย Windows ขึ้นกล่อง "หาแอปเปิดลิงก์" ทำให้เสียโฟกัส เว็บเลยเข้าใจผิดว่าเปิดแล้ว)
+  const onBlur = () => { if (!t) finish(true); }, onVis = () => { if (document.hidden && !t) finish(true); };
   const finish = (opened) => {
     if (done) return; done = true;
     window.removeEventListener('blur', onBlur); document.removeEventListener('visibilitychange', onVis); clearInterval(poll); clearTimeout(to);
@@ -5014,7 +5016,7 @@ async function launchHelper(url, onOpen, onFail) {
   };
   window.addEventListener('blur', onBlur); document.addEventListener('visibilitychange', onVis);
   if (t) poll = setInterval(async () => { try { const { v } = await api(`/helper/status?t=${t}`); if (v != null) { store.set(helperKey(), v); finish(true); } } catch { /* รหัสหมดอายุ */ } }, 700);
-  to = setTimeout(() => finish(false), 12000);
+  to = setTimeout(() => finish(false), 20000);   // เผื่อเวลากด "เปิด" ในกล่องถามของเบราว์เซอร์
   location.href = url + (t ? `&cb=${encodeURIComponent(helperAck())}&t=${t}` : '');
 }
 // Outlook เว็บ (ไม่ต้องติดตั้งอะไร): เปิดร่างอีเมลนัดหมาย · ต้องล็อกอินอีเมลบริษัท (Microsoft 365) ในเบราว์เซอร์
