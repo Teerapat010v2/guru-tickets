@@ -19,7 +19,7 @@ export async function helperRoutes(req: http.IncomingMessage, res: http.ServerRe
     return t ? send(res, 200, { t }) : send(res, 429, { error: 'too_many_attempts' });
   }
   // หน้าเว็บแจ้งว่าเปิดตัวช่วยไม่สำเร็จ (ไม่มีสัญญาณตอบใน 12 วินาที ฯลฯ) — บันทึกไว้ไล่ปัญหาเครื่องผู้ใช้
-  const f = req.url.match(/^/api/helper/log?e=([a-z0-9_-]{1,24})$/);
+  const f = req.url.match(/^\/api\/helper\/log\?e=([a-z0-9_-]{1,24})$/);
   if (f) { console.log(`helper: fail user=${me.id} e=${f[1]}`); return send(res, 200, { ok: true }); }
   const s = req.url.match(/^\/api\/helper\/status\?t=([0-9a-f]{24})$/);
   if (s) { const r = status(s[1], me.id); return r ? send(res, 200, r) : send(res, 404, { error: 'not_found' }); }
