@@ -4490,6 +4490,8 @@ const saveBlob = (blob, name) => { const a = document.createElement('a'); a.href
 const pdfBlob = buf => new Blob([buf], { type: 'application/pdf' });
 /* ข้อความอีเมลเป็น HTML แบบทางการ (กติกาเดียวกับตัวช่วย Outlook): ย่อหน้า "หัวข้อ: ค่า" = กล่องรายละเอียด · บรรทัดสั้น ๆ ไม่มีเครื่องหมาย = หัวข้อย่อย */
 /* เนื้อเมล HTML แบบตาราง (Outlook Classic ใช้เครื่องมือ Word แสดงผล: ไม่รู้จัก max-width/กล่อง div จึงใช้ตารางกว้างคงที่ 600px + ขนาดตัวอักษรเป็น pt) */
+/* ภาษาไทยในเนื้อเมล: ไม่กำหนดฟอนต์ = Outlook ใช้ฟอนต์ไทยเริ่มต้นตัวใหญ่กว่าอังกฤษ → ใช้ Leelawadee UI (คู่กับ Segoe UI) ขนาด 9pt · ข้อความไทยอยู่ในเนื้อหาเท่านั้น ไม่อยู่ในแท็ก */
+const thaiFont = (html: string) => html.replace(/[฀-๿]+(?:[ ]+[฀-๿]+)*/g, m => `<span lang="TH" style="font-family:'Leelawadee UI',Tahoma,sans-serif;font-size:9pt;mso-bidi-font-family:'Leelawadee UI';mso-bidi-font-size:9pt">${m}</span>`);
 function bodyHtml(text: string, title = '', logoSrc = 'cid:guru-logo') {
   const F = "font-family:Calibri,'Segoe UI',Arial,sans-serif";
   const isKV = (l: string) => /^[A-Za-z][A-Za-z .\/]{1,28}:\s/.test(l);
@@ -4508,7 +4510,7 @@ function bodyHtml(text: string, title = '', logoSrc = 'cid:guru-logo') {
   <table width="600" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="width:600px;background:#ffffff">
     <tr><td align="center" style="padding:16px 20px 4px"><img src="${logoSrc}" alt="Guru IT Solution" width="116" height="34" style="width:116px;height:34px;border:0"></td></tr>
     ${banner}
-    <tr><td style="padding:14px 24px 6px;${F};color:#1f2937">${parts.join('')}</td></tr>
+    <tr><td style="padding:14px 24px 6px;${F};color:#1f2937">${thaiFont(parts.join(''))}</td></tr>
     <tr><td style="padding:0 24px 14px"><table width="100%" cellpadding="0" cellspacing="0" style="width:100%"><tr><td style="border-top:1px solid #eceff3;padding-top:8px;font-size:8pt;color:#8a929e;text-align:center;${F}"><b style="color:#0f2a5c">Guru IT Solution Co., Ltd.</b> · 206/120 Metro Park Sathorn-Kanlapaphruek Village, Bang Wa, Phasi Charoen, Bangkok 10160<br>Tel 02 114 7328 · Support@guru-itsolution.com · www.guru-itsolution.com</td></tr></table></td></tr>
   </table></td></tr></table>`;
 }
@@ -4691,10 +4693,12 @@ function helperModal(id, why = '') {
 // หน้าต่างเบราว์เซอร์ในแอป Claude (Electron) ส่งลิงก์ guru-outlook:// ให้ Windows ไม่ได้ — รู้ล่วงหน้าไม่ต้องรอ 12 วินาที
 const EMBEDDED = /Electron|Claude\//.test(navigator.userAgent);
 const EMBEDDED_MSG = 'เบราว์เซอร์ที่ใช้อยู่ตอนนี้ (หน้าต่างในแอป Claude) เปิดโปรแกรมบน Windows ไม่ได้ — เปิดหน้านี้ใน Edge หรือ Chrome แล้วกดอีกครั้ง หรือใช้ Outlook เว็บไปก่อน';
-const HELPER_VERSION = 10;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
+const HELPER_VERSION = 11;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
 // ตัวช่วยติดตั้งต่อเครื่อง (ไม่ใช่ต่อบัญชี) → จำผลไว้ต่อเบราว์เซอร์ · อ่านค่าเดิมที่เคยจำแยกตามบัญชีด้วย
 const helperKey = () => 'gitsd-helper-v';
-const helperCached = () => Math.max(+store.get(helperKey(), 0), +store.get(`gitsd-helper-v-${currentUser?.id}`, 0)) >= HELPER_VERSION;
+const helperV = () => Math.max(+store.get(helperKey(), 0), +store.get(`gitsd-helper-v-${currentUser?.id}`, 0));
+const helperCached = () => helperV() >= HELPER_VERSION;
+const helperSeen = () => helperV() > 0;   // เคยเปิดผ่านตัวช่วยได้ (รุ่นใดก็ได้) บนเบราว์เซอร์นี้
 const helperAck = () => location.origin + '/api/helper/ack';
 async function helperWait(t, ms, every = 600) {
   for (const end = Date.now() + ms; Date.now() < end;) {
@@ -4968,8 +4972,8 @@ function openMeetingInvite(id, useHelper = false) {
   const d = inviteDraft(id); if (!d) return;
   closeModal();
   const meeting = inviteKind === 'meeting' && !!d.start;
-  // เครื่องที่ยังไม่เคยใช้ตัวช่วย Outlook ได้ (เครื่องอื่นในออฟฟิศ): ไม่รอ guru-outlook:// ที่ไม่มีอยู่จริง → เปิดด้วยโปรแกรมอีเมลของเครื่องทันที
-  if (/Windows/.test(navigator.userAgent) && !isPhone() && !EMBEDDED && !useHelper && !helperCached()) return inviteNoHelper(id, d, meeting);
+  // เบราว์เซอร์นี้ยังไม่เคยเปิด Outlook ผ่านตัวช่วยได้ (เครื่องอื่นในออฟฟิศ): ไม่ปล่อยให้รอ 12 วินาทีเปล่า ๆ → ชวนติดตั้งตัวช่วยก่อน (เมลแบบฟอร์ม + ลายเซ็น + มีทติ้ง ต้องใช้ตัวช่วย)
+  if (/Windows/.test(navigator.userAgent) && !isPhone() && !EMBEDDED && !useHelper && !helperSeen()) return inviteHelperModal(id, 'new');
   if (/Windows/.test(navigator.userAgent) && !isPhone() && !EMBEDDED) {
     toast('กำลังเปิด Outlook…', 5000);
     const url = meeting ? `guru-outlook://meeting?${mailQuery(d)}&start=${encodeURIComponent(d.start)}&end=${encodeURIComponent(d.end)}&location=${encodeURIComponent(d.location)}` : `guru-outlook://compose?${mailQuery(d)}`;
@@ -5000,21 +5004,12 @@ function helperOldModal(v) {
     <div class="row end"><button class="btn" onclick="closeModal()">ไว้ทีหลัง</button><button class="btn primary" onclick="installHelper()">${ic('download', 16, 2)}อัปเดตตัวช่วย</button></div>`);
 }
 /* เปิด Outlook ไม่ได้: ส่วนใหญ่ = เครื่องนี้ยังไม่ได้ติดตั้งตัวช่วย Outlook (ติดตั้งครั้งเดียวต่อเครื่อง ไม่ต้องเป็นผู้ดูแลระบบ) → ติดตั้งแล้วเปิดต่อให้ทันที */
-/* ไม่มีตัวช่วย: อีเมลปกติ → mailto (เปิด Outlook/โปรแกรมอีเมลหลักของเครื่องทันที ไม่ต้องติดตั้ง) · มีทติ้ง หรือข้อความยาวเกิน mailto → ไฟล์ .eml (กดที่แถบดาวน์โหลด = เปิดใน Outlook)
-   แล้วขึ้นหน้าต่างเล็ก ๆ บอกทางเลือกถ้าไม่ขึ้น (เครื่องที่ติดตั้งตัวช่วยแล้วแต่เบราว์เซอร์นี้ยังไม่รู้ → กด "เครื่องนี้มีตัวช่วยแล้ว" ครั้งเดียว ครั้งต่อไปใช้ตัวช่วยเอง) */
-function inviteNoHelper(id, d, meeting) {
-  const mt = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`, eml = meeting || mt.length > 1900;
-  if (eml) downloadInviteDraft(id, meeting); else location.href = mt;
-  openModal(`<div class="mh"><h3>${eml ? 'ดาวน์โหลดร่างอีเมลแล้ว' : 'เปิดร่างอีเมลแล้ว'}</h3>${xbtn()}</div>
-    <p class="hint">${eml ? `กดไฟล์ <b>.eml</b> ที่แถบดาวน์โหลดของเบราว์เซอร์ (มุมขวาบน) — Outlook จะเปิด${meeting ? 'คำเชิญนัดประชุม' : 'ร่างอีเมล'}พร้อมผู้รับ ตรวจแล้วกดส่ง` : 'ร่างอีเมลเปิดในโปรแกรมอีเมลของเครื่องนี้ (Outlook) พร้อมผู้รับ หัวข้อ และข้อความ — ตรวจแล้วกดส่ง'}</p>
-    <p class="hint" style="margin-top:6px">ไม่ขึ้น? เลือกทางอื่นด้านล่าง · อยากได้เมลแบบมีโลโก้/มีทติ้งเปิดเองทุกครั้ง → ติดตั้งตัวช่วย Outlook (ครั้งเดียวต่อเครื่อง)</p>
-    <div class="row end" style="flex-wrap:wrap"><button class="btn link" onclick="closeModal();${meeting ? `outlookCalendarInvite('${id}')` : `outlookWebInvite('${id}')`}">Outlook เว็บ</button>${eml ? '' : `<button class="btn" onclick="closeModal();downloadInviteDraft('${id}', false)">ไฟล์ .eml</button>`}<button class="btn" onclick="openMeetingInvite('${id}', true)">เครื่องนี้มีตัวช่วยแล้ว</button><button class="btn primary" onclick="installHelper(() => openMeetingInvite('${id}', true))">${ic('download', 16, 2)}ติดตั้งตัวช่วย</button></div>`);
-}
+/* why: 'new' = เบราว์เซอร์นี้ยังไม่เคยใช้ตัวช่วย (ชวนติดตั้งก่อน ไม่ต้องรอ) · 'embedded' = หน้าต่างในแอป Claude · อื่น ๆ = สั่งเปิดแล้วไม่ตอบใน 12 วินาที */
 function inviteHelperModal(id, why = '') {
-  const emb = why === 'embedded';
-  openModal(`<div class="mh"><h3>${emb ? 'เปิดโปรแกรม Outlook จากเบราว์เซอร์นี้ไม่ได้' : 'ยังเปิด Outlook บนเครื่องนี้ไม่ได้'}</h3>${xbtn()}</div>
-    <p class="hint">${emb ? EMBEDDED_MSG : 'เครื่องนี้ยังไม่ได้ติดตั้ง <b>ตัวช่วย Outlook</b> — ติดตั้งครั้งเดียวต่อเครื่อง (ไม่ต้องเป็นผู้ดูแลระบบ) จากนั้นกดส่งเมลครั้งต่อไป Outlook จะเปิดขึ้นทันทีพร้อมข้อความ ผู้รับ และวันเวลานัด · ถ้าเบราว์เซอร์ถามว่า "เปิด guru-outlook?" ให้ติ๊ก "อนุญาตเสมอ" แล้วกดเปิด'}</p>
-    <div class="row end">${emb ? '' : `<button class="btn primary" onclick="installHelper(() => openMeetingInvite('${id}'))">${ic('download', 16, 2)}ติดตั้งตัวช่วย Outlook</button>`}<button class="btn" onclick="closeModal();downloadInviteDraft('${id}')">เปิดด้วยไฟล์ .eml</button><button class="btn link" onclick="closeModal();inviteKind === 'meeting' ? outlookCalendarInvite('${id}') : outlookWebInvite('${id}')">Outlook เว็บ</button></div>`);
+  const emb = why === 'embedded', fresh = why === 'new';
+  openModal(`<div class="mh"><h3>${emb ? 'เปิดโปรแกรม Outlook จากเบราว์เซอร์นี้ไม่ได้' : fresh ? 'ติดตั้งตัวช่วย Outlook (ครั้งเดียวต่อเครื่อง)' : 'ยังเปิด Outlook บนเครื่องนี้ไม่ได้'}</h3>${xbtn()}</div>
+    <p class="hint">${emb ? EMBEDDED_MSG : `${fresh ? 'เครื่องนี้ยังไม่เคยเปิด Outlook ผ่านตัวช่วย' : 'Outlook ไม่ตอบ: เครื่องนี้น่าจะยังไม่ได้ติดตั้งตัวช่วย Outlook หรือเป็นรุ่นเก่า'} — เมลนัดหมายแบบฟอร์ม (ตารางรายละเอียด · ลายเซ็นของคุณใน Outlook · คำเชิญมีทติ้งลงปฏิทิน) ต้องใช้ <b>ตัวช่วย Outlook</b><br>กด "ติดตั้ง" → เปิดไฟล์ <b>install-guru-outlook.cmd</b> ที่ดาวน์โหลด (ไม่ต้องเป็นผู้ดูแลระบบ) → กลับมาที่หน้านี้กด "ทำต่อ" Outlook จะเปิดเมลให้ทันที · ถ้าเบราว์เซอร์ถาม "เปิด guru-outlook?" ให้ติ๊ก "อนุญาตเสมอ" แล้วกดเปิด<br><small>ใช้กับโปรแกรม Outlook บนคอม (Outlook คลาสสิก) · ถ้าเครื่องใช้ "Outlook (new)" ให้สลับกลับเป็นคลาสสิกก่อน</small>`}</p>
+    <div class="row end" style="flex-wrap:wrap"><button class="btn link" onclick="closeModal();inviteKind === 'meeting' ? outlookCalendarInvite('${id}') : outlookWebInvite('${id}')">Outlook เว็บ</button><button class="btn" onclick="closeModal();downloadInviteDraft('${id}')">ไฟล์ .eml</button>${emb ? '' : `${fresh ? `<button class="btn" onclick="openMeetingInvite('${id}', true)">ติดตั้งไว้แล้ว เปิดเลย</button>` : ''}<button class="btn primary" onclick="installHelper(() => openMeetingInvite('${id}', true))">${ic('download', 16, 2)}${fresh ? 'ติดตั้ง' : 'ติดตั้ง/อัปเดตตัวช่วย'}</button>`}</div>`);
 }
 const reportMailBtns = id => isStaff(currentUser) ? `<button class="btn alert" onclick="sendConfirmMail('${id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>` : '';
 /* ใบรายงานงาน MA: รูปแบบ Customer Service Report ของบริษัท จบใน A4 หน้าเดียว (รูปประกอบถ้ามีไปต่อหน้าสอง) */

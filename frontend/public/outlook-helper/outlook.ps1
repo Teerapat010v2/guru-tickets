@@ -14,7 +14,7 @@ $q = [System.Web.HttpUtility]::ParseQueryString($uri.Query)
 # The web page passes cb=<server>/api/helper/ack and t=<one-time code> in "ping" links and in compose/meeting links. We answer by calling the server
 # back with our version so the page knows the helper is installed and working (no UI). The callback must be an http(s) address ending in
 # /api/helper/ack and the code a 24-char hex string: nothing else is ever requested.
-$HelperVersion = 10
+$HelperVersion = 11
 $cb = $q['cb']; $t = $q['t']
 # ตอบกลับแบบไม่รอ (เดิมรอสูงสุด 5 วินาทีก่อนเปิด Outlook) — เปิด Outlook ไปพร้อมกัน แล้วรอให้ส่งเสร็จตอนท้าย (AckWait)
 $script:ackTask = $null
@@ -71,9 +71,22 @@ if ($DryRun) { "mode=$($uri.Host)"; "to=$to"; "cc=$cc"; "subject=$subject"; "sta
 
 # ใช้ทั้งอีเมลปกติและนัดประชุม (มีทติ้ง) ให้หน้าตาเหมือนกัน
 function BodyHtml($body) {
-  # ย่อหน้าธรรมดา (ใช้ฟอนต์เริ่มต้นของ Outlook เหมือนพิมพ์เอง) — เว้นบรรทัดว่าง = ขึ้นย่อหน้าใหม่ · ภาษาไทยเป็น &#...; กัน Outlook แปลงรหัสอักษรผิด
+  # แบบฟอร์ม: ย่อหน้า "หัวข้อ: ค่า" ทุกบรรทัด = ตารางรายละเอียด (ป้ายสีเทา · ค่าตัวหนา) · ที่เหลือเป็นย่อหน้า — เว้นบรรทัดว่าง = ขึ้นย่อหน้าใหม่
+  # ฟอนต์: อังกฤษ Segoe UI 10pt · ภาษาไทย Leelawadee UI 9.5pt (ไม่กำหนด = Outlook ใช้ฟอนต์ไทยเริ่มต้นตัวใหญ่) · ภาษาไทยเป็น &#...; กัน Outlook แปลงรหัสอักษรผิด
   $enc = { param($t) $h = [System.Net.WebUtility]::HtmlEncode($t); $sb = New-Object System.Text.StringBuilder; for ($i = 0; $i -lt $h.Length; $i++) { $c = $h[$i]; if ([int]$c -lt 128) { [void]$sb.Append($c) } elseif ([char]::IsHighSurrogate($c) -and $i + 1 -lt $h.Length) { [void]$sb.Append('&#' + [char]::ConvertToUtf32($c, $h[$i + 1]) + ';'); $i++ } else { [void]$sb.Append('&#' + [int]$c + ';') } }; $sb.ToString() }
-  $parts = foreach ($para in (($body -replace "`r", '') -split "`n[ `t]*`n")) { '<p class=MsoNormal>' + ((& $enc $para) -replace "`n", '<br>') + '</p><p class=MsoNormal>&nbsp;</p>' }
+  $F = 'font-family:''Segoe UI'',sans-serif;font-size:10.0pt;color:#1F2937;mso-bidi-font-family:''Leelawadee UI'';mso-bidi-font-size:9.5pt'
+  $TH = 'font-family:''Leelawadee UI'',Tahoma,sans-serif;font-size:9.5pt;mso-bidi-font-family:''Leelawadee UI'';mso-bidi-font-size:9.5pt'
+  $txt = { param($t) (([regex]::Split($t, '([฀-๿]+(?:[ ]+[฀-๿]+)*)') | ForEach-Object { if ($_ -match '^[฀-๿]') { '<span lang=TH style="' + $TH + '">' + (& $enc $_) + '</span>' } else { (& $enc $_) -replace 'https?://[^\s<]+', '<a href="$0">$0</a>' } }) -join '') }
+  $kvRe = '^[A-Za-z][A-Za-z ./]{1,28}:\s'
+  $parts = foreach ($para in (($body -replace "`r", '') -split "`n[ `t]*`n")) {
+    $ls = @($para -split "`n")
+    if (@($ls | Where-Object { $_ -notmatch $kvRe }).Count -eq 0) {
+      $rows = foreach ($l in $ls) { $i = $l.IndexOf(':')
+        '<tr><td width=110 valign=top style="width:82.5pt;padding:4.0pt 10.0pt 4.0pt 0;border-bottom:solid #ECEFF3 1.0pt"><p class=MsoNormal style="margin:0;' + $F + ';color:#6B7480">' + (& $txt $l.Substring(0, $i)) + '</p></td>' +
+        '<td valign=top style="padding:4.0pt 0;border-bottom:solid #ECEFF3 1.0pt"><p class=MsoNormal style="margin:0;' + $F + '"><b>' + (& $txt $l.Substring($i + 1).Trim()) + '</b></p></td></tr>' }
+      '<table border=0 cellspacing=0 cellpadding=0 style="border-collapse:collapse;margin:0 0 10.0pt">' + ($rows -join '') + '</table><p class=MsoNormal style="margin:0;font-size:4.0pt">&nbsp;</p>'
+    } else { '<p class=MsoNormal style="margin:0 0 10.0pt;' + $F + '">' + (($ls | ForEach-Object { & $txt $_ }) -join '<br>') + '</p>' }
+  }
   ($parts -join '')
 }
 # แทรกข้อความไว้ต้นเนื้อความ (ก่อนลายเซ็นที่ Outlook ใส่ให้)
