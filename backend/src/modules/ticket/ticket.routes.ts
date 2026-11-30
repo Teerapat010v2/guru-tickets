@@ -413,9 +413,10 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       if (vis === 'internal' && !isStaff(me)) return send(res, 403, { error: 'forbidden' });
       // ส่งรูปอย่างเดียวได้
       if ((!text && !photos.length) || text.length > 2000) return send(res, 400, { error: 'invalid_text' });
+      let pids: string[] = [];
       await inTx(async c => {
         const { rows: [cm] } = await c.query('insert into comments (ticket_id, by_user, vis, text) values ($1, $2, $3, $4) returning id', [id, me.id, vis, text]);
-        await savePhotos(c, id, `c${cm.id}`, photos);
+        pids = await savePhotos(c, id, `c${cm.id}`, photos);
         await audit(c, me, `ส่งความเห็น ${id}`, `${vis === 'public' ? 'ถึงลูกค้า' : 'ภายในทีม'}${text ? ' · ' + text.slice(0, 80) : ''}${photos.length ? ` · รูป ${photos.length}` : ''}`);
         const { rows: [x] } = await c.query('select subject, customer_id, assignee_id from tickets where id = $1', [id]);
         // แชทแจ้งฝั่งตรงข้าม: ลูกค้า → ช่าง (หรือหัวหน้าถ้ายังไม่มอบหมาย) · ทีมงาน → บริษัทลูกค้า (internal → ทีมงานด้วยกัน)
@@ -428,7 +429,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         if (me.role === 'customer' && ROUTES.includes(body.route)) await notify(c, await byRole(c, body.route), 'ลูกค้าขอเลื่อนนัด', `${x.subject} · ${text}`, id);
       });
       // งานจาก LINE: ทีมงานตอบลูกค้า = ส่งเข้า LINE ให้ + ขึ้นสถานะ "กำลังทำ" อัตโนมัติ
-      const line = vis === 'public' && isStaff(me) ? await lineStaffReply(id, me, text) : null;
+      const line = vis === 'public' && isStaff(me) ? await lineStaffReply(id, me, text, pids) : null;
       return send(res, 200, line ? { ok: true, line } : { ok: true });
     }
     if (action === 'worklog') {

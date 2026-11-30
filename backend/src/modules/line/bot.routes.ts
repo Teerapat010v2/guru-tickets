@@ -10,7 +10,7 @@ import { openTicketTx } from '../ticket/ticket.service.ts';
 import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
-import { replyMessages, pushMessages } from './line.ts';
+import { replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
 import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
@@ -285,7 +285,7 @@ setInterval(() => { if (reminderDue()) sendCloseReminders().catch(err => console
 
 /* ทีมงานตอบลูกค้าจากทิกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" (คนตอบเป็นผู้รับงานถ้ายังไม่มี) + วิเคราะห์ใหม่
    ส่ง LINE ได้เมื่อมี LINE_CHANNEL_TOKEN เท่านั้น (นับโควต้าข้อความของ OA) · ไม่มี = บันทึกในทิกเก็ตอย่างเดียว */
-export async function lineStaffReply(tid: string, me, text: string): Promise<'sent' | 'failed' | 'not_configured' | null> {
+export async function lineStaffReply(tid: string, me, text: string, photoIds: string[] = []): Promise<'sent' | 'failed' | 'not_configured' | null> {
   const { rows: [lc] } = await pool.query('select id, line_user_id, group_id from line_cases where ticket_id = $1 order by created_at desc limit 1', [tid]);
   if (!lc) return null;
   await inTx(async c => {
@@ -296,10 +296,13 @@ export async function lineStaffReply(tid: string, me, text: string): Promise<'se
   });
   bumpRev();
   scheduleAnalyze(lc.id, 5000);
-  if (!text) return null;
+  if (!text && !photoIds.length) return null;
   if (!process.env.LINE_CHANNEL_TOKEN) return 'not_configured';
-  const { pushLine } = await import('./line.ts');
-  return (await pushLine(lc.group_id || lc.line_user_id, text).catch(() => false)) ? 'sent' : 'failed';
+  // รูปที่แนบ: LINE โหลดจากลิงก์สาธารณะที่มีลายเซ็น (ข้อความ 1 + รูปไม่เกิน 4 = 5 ข้อความต่อครั้งตามข้อจำกัดของ LINE)
+  const base = (process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '');
+  const imgs = photoIds.slice(0, 4).map(p => { const u = `${base}/api/line-img/${encodeURIComponent(p)}/${lineImgSig(p)}`; return { type: 'image', originalContentUrl: u, previewImageUrl: u }; });
+  const msgs = [...(text ? [{ type: 'text', text: text.slice(0, 4900) }] : []), ...imgs];
+  return (await pushMessages(lc.group_id || lc.line_user_id, msgs).catch(() => false)) ? 'sent' : 'failed';
 }
 
 /* เรียงคิวงานของลูกค้าคนเดียวกัน (ข้อความจาก .20 กับเรื่องจากบอทมาพร้อมกัน) กันเปิดงานซ้ำ */
@@ -342,6 +345,19 @@ async function appendToCase(rc, text) {
   return true;
 }
 
+/* รูปที่ .20 ดึงจาก LINE เอง: ทุกรูปขึ้นเป็นข้อความของลูกค้าในแชท (ไม่กันซ้ำแบบข้อความ — ลูกค้าส่งหลายรูปติดกันได้)
+   ยังไม่เปิด Ticket = เก็บไว้ใน line_cases.photos แล้วแนบตอนเปิด · จำเวลาไว้ให้รูปชุดเดียวกันที่บอทส่งตามมาไม่ซ้ำ */
+const lineImgAt = new Map<string, number>();
+const recentLineImg = (caseId: string) => Date.now() - (lineImgAt.get(caseId) ?? 0) < 5 * 60 * 1000;
+async function addCasePhoto(rc, photo: string) {
+  lineImgAt.set(rc.id, Date.now());
+  if (lineImgAt.size > 2000) for (const [k, t] of lineImgAt) if (Date.now() - t > 3600_000) lineImgAt.delete(k);
+  await pool.query("update line_cases set detail = left(coalesce(detail, '') || E'\\n' || '[ส่งรูปภาพ]', 4000)" + (rc.ticket_id ? '' : ", photos = coalesce(photos, '[]'::jsonb) || $2::jsonb") + ' where id = $1',
+    rc.ticket_id ? [rc.id] : [rc.id, JSON.stringify([photo])]);
+  if (!rc.ticket_id) return;
+  const { rows: [cm] } = await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public','[ส่งรูปภาพ]') returning id", [rc.ticket_id, BOT.id]);
+  await savePhotos(pool, rc.ticket_id, `c${cm.id}`, [photo]);
+}
 /* รูปที่บอทส่งตามมาในเรื่องเดิม: ผูกกับข้อความ "[ส่งรูปภาพ]" ล่าสุดที่ .20 เก็บไว้แล้ว (ยังไม่มีรูป · ใน 15 นาที) ไม่งั้นสร้างข้อความรูปใหม่ */
 async function attachPhotos(tid, photos) {
   if (!tid || !photos?.length) return 0;
@@ -538,6 +554,9 @@ async function captureEvent(e, canReply = false) {
   if (cmd) return void await runCommand(cmd, uid, gid, src.type, canReply && e.replyToken ? replyTo(e.replyToken) : pushTo(uid, gid));
   const rc = await recentCase(uid, gid);
   if (!rc && m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text))) return;   // ทักทาย/ขอบคุณล้วน ๆ ไม่เริ่มบทสนทนาใหม่ (แต่ถ้ามีงานค้างอยู่ เก็บเข้างานเป็นหลักฐาน)
+  // รูปจากลูกค้า: .20 ดึงไฟล์จาก LINE เอง (ไม่ต้องรอบอท) → ขึ้นในแชททิกเก็ตพร้อมรูป
+  const photo = m.type === 'image' ? await lineImage(String(m.id ?? '')).catch(() => null) : null;
+  if (rc && photo) { await addCasePhoto(rc, photo); if (!rc.ticket_id) await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e); return; }
   if (rc) {   // บทสนทนาเดียวกัน (หัวข้อสรุปใหม่จากข้อความทั้งหมดในเบื้องหลัง): ต่อท้ายงานเดิม (ถ้าบอทส่งข้อความนี้มาแล้วจะไม่ซ้ำ) · ข้อความอาจเป็นคำตอบว่าเป็นบริษัทไหน
     if (await appendToCase(rc, text)) retitle(rc.id);
     if (m.type === 'text') await fillCompany(rc.id, text, true);
@@ -549,7 +568,8 @@ async function captureEvent(e, canReply = false) {
   const gname = gid && e.source.type === 'group' ? ((await pool.query('select group_name from line_groups where group_id = $1', [gid])).rows[0]?.group_name ?? await lineName(`group/${gid}/summary`)) : null;
   const first = text.split('\n')[0];
   const out = await intake({ id: caseId(), src: 'webhook', line_user_id: uid, display_name: name, company_text: null, subject: clip(first.length >= 3 ? first : `ข้อความจาก LINE: ${first}`, 140), detail: clip(text, 4000),
-    group_id: gid, group_name: gname, category: 'other', priority: 'medium', ai_note: null, by_bot: false, solution: null, photos: [] });
+    group_id: gid, group_name: gname, category: 'other', priority: 'medium', ai_note: null, by_bot: false, solution: null, photos: photo ? [photo] : [] });
+  if (out?.caseId && photo) lineImgAt.set(out.caseId, Date.now());
   if (out?.caseId) { retitle(out.caseId); await maybePrompt(out.caseId, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e); }
 }
 const captureLater = (raw: Buffer, canReply = false) => {
@@ -564,6 +584,19 @@ const captureLater = (raw: Buffer, canReply = false) => {
 
 export async function botRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   const url = req.url ?? '';
+  /* รูปที่ทีมส่งเข้า LINE: LINE โหลดรูปจากลิงก์นี้เอง (ไม่มีคุกกี้) → ตรวจลายเซ็นแทนการล็อกอิน · เฉพาะรูปในความเห็นของงานที่มาจาก LINE */
+  const li = /^\/api\/line-img\/([^/?]{1,120})\/([\w-]{32})(?:\?.*)?$/.exec(url);
+  if ((req.method === 'GET' || req.method === 'HEAD') && li) {
+    let pid = ''; try { pid = decodeURIComponent(li[1]); } catch { /* รหัสผิดรูปแบบ */ }
+    const pm = /^([\w-]{1,40}):c\d{1,18}:[0-9a-f]{12}$/.exec(pid);
+    if (!pm || !lineImgOk(pid, li[2])) return send(res, 404, { error: 'not_found' });
+    const { rows: [ph] } = await pool.query('select p.data from photos p where p.id = $1 and exists (select 1 from line_cases lc where lc.ticket_id = $2)', [pid, pm[1]]);
+    const mt = ph && /^data:(image\/(?:jpeg|png));base64,/.exec(ph.data);
+    if (!mt) return send(res, 404, { error: 'not_found' });
+    const buf = Buffer.from(ph.data.slice(ph.data.indexOf(',') + 1), 'base64');
+    res.writeHead(200, { 'content-type': mt[1], 'content-length': buf.length, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' });
+    res.end(req.method === 'HEAD' ? undefined : buf); return true;
+  }
   // ส่งต่อ webhook ของ LINE ไปยังบอท (LINE_BOT_URL ใน .env เช่น http://192.168.78.60:8090/callback): ใช้แทน ngrok · ส่งตัวข้อความดิบและลายเซ็นต่อไปตามเดิม บอทตรวจลายเซ็นเอง
   if (req.method === 'POST' && url === '/api/line-bot/callback') {
     const target = process.env.LINE_BOT_URL, secret = process.env.LINE_CHANNEL_SECRET ?? '';
@@ -633,7 +666,8 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       if (rc && !rc.ticket_id) await offHoursPrompt(rc.id);
       if (rc) {
         if (await appendToCase(rc, cs.detail)) retitle(rc.id);
-        if (rc.ticket_id && cs.photos.length) await attachPhotos(rc.ticket_id, cs.photos);
+        if (cs.photos.length && recentLineImg(rc.id)) { /* .20 ดึงรูปชุดนี้จาก LINE เองแล้ว — ไม่แนบซ้ำ */ }
+        else if (rc.ticket_id && cs.photos.length) await attachPhotos(rc.ticket_id, cs.photos);
         else if (cs.photos.length) await pool.query("update line_cases set photos = coalesce(photos, '[]'::jsonb) || $2::jsonb where id = $1", [rc.id, JSON.stringify(cs.photos)]);   // ยังไม่เปิด Ticket: เก็บรูปไว้ แนบตอนเปิด
         await pool.query("update line_cases set display_name = coalesce(display_name, $2), company_text = coalesce($3, company_text), group_name = coalesce($4, group_name), ai_note = coalesce($5, ai_note), by_bot = by_bot or $6, solution = coalesce($7, solution) where id = $1",
           [rc.id, cs.display_name, cs.company_text, cs.group_name, cs.ai_note, cs.by_bot, cs.solution]);

@@ -4899,3 +4899,7 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
   .modal-card:has(.create-grid) #fDesc{min-height:64px}
   .modal-card:has(.create-grid)>.row.end{margin:10px -30px 0;padding:10px 30px 12px}
 }
+/* แชทงาน LINE: รูปในฟองแชทขนาดเหมือนแอปแชท (กดดูรูปใหญ่ได้เหมือนเดิม) */
+.thread .bubble .gallery{display:flex;flex-wrap:wrap;gap:6px}
+.thread .bubble .gallery .gimg{width:auto;height:auto;padding:0;border:0;background:none}
+.thread .bubble .gallery img{width:auto;height:auto;max-width:min(240px,100%);max-height:240px;border-radius:12px;object-fit:cover;display:block}

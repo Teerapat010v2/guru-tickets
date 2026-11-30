@@ -10,4 +10,17 @@ assert.equal(validSignature(Buffer.from('{"events":[1]}'), sig, secret), false);
 assert.equal(validSignature(body, sig, 'other'), false);                              // secret ผิด
 assert.equal(validSignature(body, '', secret), false);                                // ไม่มี header
 assert.equal(validSignature(body, sig, ''), false);                                   // ยังไม่ตั้ง secret
-console.log('line.test ok');
+
+// ลิงก์รูปที่ส่งเข้า LINE: ลายเซ็นผูกกับรหัสรูป · ไม่ตั้ง secret = ไม่ยอมเปิดรูปเลย
+const { lineImgSig, lineImgOk } = await import('./line.ts');
+process.env.LINE_CHANNEL_SECRET = 'img-secret';
+const pid = 'T-1098:c12:0123456789ab', s1 = lineImgSig(pid);
+assert.equal(s1.length, 32);
+assert.equal(lineImgOk(pid, s1), true);
+assert.equal(lineImgOk('T-1098:c13:0123456789ab', s1), false);   // รูปอื่นใช้ลายเซ็นนี้ไม่ได้
+assert.equal(lineImgOk(pid, s1.slice(0, 31) + (s1[31] === 'A' ? 'B' : 'A')), false);
+assert.equal(lineImgOk(pid, ''), false);
+delete process.env.LINE_CHANNEL_SECRET; const tok = process.env.LINE_CHANNEL_TOKEN; delete process.env.LINE_CHANNEL_TOKEN;
+assert.equal(lineImgOk(pid, s1), false);
+if (tok) process.env.LINE_CHANNEL_TOKEN = tok;
+console.log('line img sig ok');

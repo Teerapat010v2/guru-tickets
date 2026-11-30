@@ -3510,7 +3510,7 @@ function ticketSheet(id) {
     const right = lineT ? !fromCust : c.by === u.id;
     const who = fromCust ? `${tk.line.name || 'ลูกค้า'} · LINE` : team ? (c.author ? `${c.author} · LINE` : 'ทีมงาน · ตอบใน LINE') : nameOf(c.by);   // ทีมตอบใน LINE OA: ชื่อตามที่เห็นใน LINE
     return `<div class="bubble ${right ? 'me' : ''} ${fromCust ? 'cust' : ''} ${c.vis === 'internal' ? 'internal' : ''}">
-      <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}<span data-notr>${esc(who)}</span> · ${hm(c.at)}</div>${gallery(c.photos)}${c.text ? `<div class="btxt" data-notr>${esc(c.text)}</div>` : ''}</div>`;
+      <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}<span data-notr>${esc(who)}</span> · ${hm(c.at)}</div>${gallery(c.photos)}${c.text && !(c.photos?.length && /^\[ส่งรูปภาพ\]$/.test(c.text)) ? `<div class="btxt" data-notr>${esc(c.text)}</div>` : ''}</div>`;   // รูปจาก LINE ขึ้นแล้ว ไม่ต้องมีคำว่า [ส่งรูปภาพ]
   }
   const convo =`<div class="card"><div class="thread">${msgs}</div>${composerHtml(tk)}</div>`;
   const timeline = `<div class="timeline">${tk.history.slice().reverse().map(h => `<div><b>${h.from ? STATUS_LABEL[h.from] + ' → ' : ''}${STATUS_LABEL[h.to]}</b> <span>โดย ${esc(nameOf(h.by))}</span><br><span class="mono">${fmt(h.at)}</span>${h.reason ? `<div class="reason">${esc(h.reason)}</div>` : ''}</div>`).join('')}</div>`;
