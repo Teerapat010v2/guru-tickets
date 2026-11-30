@@ -4152,15 +4152,12 @@ function dateFromNative(el) { if (el.value) $('fDate').value = isoToDmy(el.value
 /* ช่องค้นหาบริษัท: พิมพ์แค่ชื่อ (ไม่ต้องพิมพ์ บริษัท/จำกัด/มหาชน) แล้วเลือกจากรายการ — fCust เก็บรหัสบริษัท */
 const custNorm = s => (s || '').toLowerCase().replace(/บริษัท|บจก\.?|บมจ\.?|หจก\.?|จำกัด|\(มหาชน\)|co\.?,?\s*ltd\.?|[\s.,()\-]/g, '');
 let custHi = 0;
-const custMatches = q => {
-  const n = custNorm(q), all = Object.values(customers).sort((a, b) => a.name.localeCompare(b.name, 'th'));
-  return n ? all.filter(c => custNorm(c.name).includes(n)).sort((a, b) => Number(custNorm(b.name).startsWith(n)) - Number(custNorm(a.name).startsWith(n))) : all;
-};
+const custMatches = q => lcuMatches(q);   // พิมพ์ชื่อไทยหรืออังกฤษก็เจอ
 function custSuggest(el) {
   $('fCust').value = ''; $('fSite').innerHTML = `<option value="">${createKind() === 'project' ? 'ไม่ระบุ' : 'เลือกบริษัทก่อน'}</option>`; autoSubj();
   const m = custMatches(el.value).slice(0, 50), list = $('fCustList');
   custHi = 0;
-  list.innerHTML = m.length ? m.map((c, i) => `<li role="option" data-id="${c.id}" class="${i === 0 ? 'on' : ''}" onmousedown="event.preventDefault();pickCustId('${c.id}')">${esc(c.name)}</li>`).join('') : '<li class="none">ไม่พบบริษัทที่ตรงกัน</li>';
+  list.innerHTML = m.length ? m.map((c, i) => `<li role="option" data-id="${c.id}" class="${i === 0 ? 'on' : ''}" onmousedown="event.preventDefault();pickCustId('${c.id}')">${esc(c.name)}${c.engName ? ` <small class="hint">${esc(c.engName)}</small>` : ''}</li>`).join('') : '<li class="none">ไม่พบบริษัทที่ตรงกัน</li>';
   list.hidden = false; el.setAttribute('aria-expanded', 'true');
 }
 function pickCustId(id) {
