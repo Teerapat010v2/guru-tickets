@@ -3398,15 +3398,15 @@ function lineSummary(tk, u, acts0) {
   const owner = techsOf(tk).length ? techsOf(tk).map(x => esc(shortOf(x))).join(', ') : '<em class="lk-warn">ยังไม่มีคนรับ</em>';
   const chips = [a.mode && `${ic(a.mode === 'remote' ? 'globe' : 'pin', 13, 2)}${a.mode === 'remote' ? 'รีโมทได้' : 'ต้องไปหน้างาน'}`,
     a.device && `${ic('devices', 13, 2)}<span data-notr>${esc(a.device)}</span>`, tk.plan && `${ic('clock', 13, 2)}${thDate(tk.plan.date)} ${tk.plan.from}`, jobFee(tk) && `${num(jobFee(tk))} บาท`].filter(Boolean);
-  const claim = lineCanJoin(u, tk) ? `<button class="btn primary block lk-claim" onclick="claimLine('${tk.id}')">${ic('check', 18, 2)}${lineUnclaimed(tk) ? 'รับงานนี้' : 'ร่วมทำงานนี้'}</button>` : '';
+  const claimL = lineUnclaimed(tk) ? 'รับงานนี้' : 'ร่วมทำงานนี้';
+  const claim = lineCanJoin(u, tk) ? `<button class="lk-claim-ic" onclick="claimLine('${tk.id}')" title="${claimL}" aria-label="${claimL}">${ic('check', 20, 2.6)}</button>` : '';   // ปุ่มรับงาน: เครื่องหมายถูกเล็ก ๆ มุมขวาบน
   const btns = acts.length ? `<div class="row sq">${acts.map(x => `<button class="btn sqb ${x.primary ? 'primary' : ''} ${x.danger ? 'ghost-red' : ''}" onclick="${x.fn}" title="${esc(x.label)}" aria-label="${esc(x.label)}">${ic(x.icon, 22, 1.8)}<span>${esc(x.short || x.label)}</span></button>`).join('')}</div>` : '';
   const head = `<div class="card lk">
-    <div class="lk-top"><span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>${['urgent', 'high'].includes(tk.priority) || ['urgent', 'high'].includes(a.priority) ? `<span class="prio prio-${['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority}">${PRIORITY_LABEL[['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority]}</span>` : ''}<span class="sp"></span><small class="lk-ago">${esc(ago(new Date(openedAt(tk))))}</small></div>
+    <div class="lk-top"><span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>${['urgent', 'high'].includes(tk.priority) || ['urgent', 'high'].includes(a.priority) ? `<span class="prio prio-${['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority}">${PRIORITY_LABEL[['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority]}</span>` : ''}<span class="sp"></span><small class="lk-ago">${esc(ago(new Date(openedAt(tk))))}</small>${claim}</div>
     <h3 class="tk-title" data-notr>${esc(tk.subject)}</h3>
     <div class="lk-meta"><span>${ic('building', 14, 2)}${cust}</span><span>${ic('user', 14, 2)}${owner}</span></div>
-    ${a.summary && !sameAsTitle(a.summary) || a.next ? `<div class="lk-ai">${a.summary && !sameAsTitle(a.summary) ? `<p data-notr>${esc(a.summary)}</p>` : ''}${a.next ? `<div class="lk-next"><b>ควรทำ</b><span data-notr>${esc(a.next)}</span></div>` : ''}</div>` : ''}
+    ${a.summary && !sameAsTitle(a.summary) || a.next ? `<div class="lk-bot"><span class="lk-bot-ic" title="เอไอวิเคราะห์" aria-hidden="true">${ic('bot', 18, 1.9)}</span><div class="lk-say">${a.summary && !sameAsTitle(a.summary) ? `<p data-notr>${esc(a.summary)}</p>` : ''}${a.next ? `<p class="lk-next"><b>ควรทำ</b> <span data-notr>${esc(a.next)}</span></p>` : ''}</div></div>` : ''}
     ${chips.length ? `<div class="lc2-chips lk-chips">${chips.map(c => `<span>${c}</span>`).join('')}</div>` : ''}
-    ${claim}
   </div>`;
   const manage = claim && !isManager(u) ? '' : btns;   // หัวหน้าทีม/แอดมิน: ปุ่มรับงาน + ปุ่มจัดการ (มอบหมายให้คนอื่น) คู่กัน
   const foot = `<div class="card lk lk-foot">

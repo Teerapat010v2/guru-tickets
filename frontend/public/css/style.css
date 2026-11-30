@@ -4914,3 +4914,17 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
 .lk-foot:not(:has(.lc2-x,.row)){display:none}
 .lk-foot .row.sq{margin-top:10px}
 .lk .lk-claim{margin-top:12px}
+/* งาน LINE: ปุ่มรับงาน = เครื่องหมายถูกเล็ก ๆ มุมขวาบน */
+.lk-claim-ic{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin-left:8px;border-radius:50%;border:0;background:var(--primary);color:var(--on-primary,#fff);cursor:pointer;flex:none}
+.lk-claim-ic:hover{filter:brightness(1.1)}
+/* เอไอวิเคราะห์: หุ่นยนต์เล็ก + ฟองคำพูด (ตัวหนังสือเล็ก ไม่แย่งความเด่นจากแชท) */
+.lk-bot{display:flex;align-items:flex-start;gap:8px;margin-top:10px}
+.lk-bot-ic{flex:none;width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--card-2);color:var(--text-2);border:1px solid var(--line)}
+.lk-say{position:relative;background:var(--card-2);border:1px solid var(--line);border-radius:4px 12px 12px 12px;padding:6px 10px;font-size:.8125rem;line-height:1.5;color:var(--text-2);min-width:0}
+.lk-say::before{content:'';position:absolute;left:-6px;top:9px;width:10px;height:10px;background:inherit;border-left:1px solid var(--line);border-bottom:1px solid var(--line);transform:rotate(45deg)}
+.lk-say p{margin:0}.lk-say p+p{margin-top:3px}
+.lk-say .lk-next b{color:var(--text);font-weight:600}
+/* แชทเด่นกว่าเดิม: กล่องสูงขึ้น · หัวแชทไม่มีเส้นซ้อน */
+.lk-chat .lk-who{border-top:0;margin-top:0;padding-top:0}
+.lk-chat .thread{min-height:min(46vh,420px);max-height:min(66vh,720px)}
+.lk-chat{border:1px solid var(--line)}
