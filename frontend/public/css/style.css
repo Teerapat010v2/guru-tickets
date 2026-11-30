@@ -5010,3 +5010,17 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
 @media (min-width:1100px){
   html:root body #sheet[data-line="1"] .lk-grid{grid-template-columns:minmax(0,1.75fr) minmax(320px,1fr);grid-template-areas:"c a" "c r"}
 }
+/* แชทงาน LINE บนคอม: ส่วนพิมพ์เหลือแถวเดียว [ตอบลูกค้า|ภายใน] [ช่องพิมพ์] [ไมค์ กล้อง ไฟล์ ส่ง] — แชทได้พื้นที่เกือบทั้งหมด */
+@media (min-width:960px){
+  #sheet[data-line="1"] .lk-c .composer{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"seg box crow" "hint hint hint" "th th th";align-items:center;gap:0 8px;margin-top:6px;padding-top:8px}
+  #sheet[data-line="1"] .lk-c .composer>.seg{grid-area:seg;margin:0;max-width:none;flex-direction:column;padding:2px;gap:2px}
+  #sheet[data-line="1"] .lk-c .composer>.seg button{padding:3px 10px;font-size:.6875rem;white-space:nowrap;justify-content:flex-start}
+  #sheet[data-line="1"] .lk-c .composer>.vis-hint{grid-area:hint;margin:4px 2px 0}
+  #sheet[data-line="1"] .lk-c .composer>.voicebox{grid-area:box;min-width:0}
+  #sheet[data-line="1"] .lk-c .composer textarea{min-height:44px;height:44px;padding:10px 12px;resize:vertical}
+  #sheet[data-line="1"] .lk-c .composer>.crow{grid-area:crow;margin:0;gap:4px}
+  #sheet[data-line="1"] .lk-c .composer>.crow .sp{display:none}
+  #sheet[data-line="1"] .lk-c .composer>:not(.seg,.vis-hint,.voicebox,.crow){grid-area:th}
+  #sheet[data-line="1"] .lk-c .lk-quick{margin:6px 0 0;gap:4px}
+  #sheet[data-line="1"] .lk-c .lkq{padding:3px 10px;font-size:.75rem}
+}
