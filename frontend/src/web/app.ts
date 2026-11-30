@@ -4692,8 +4692,9 @@ function helperModal(id, why = '') {
 const EMBEDDED = /Electron|Claude\//.test(navigator.userAgent);
 const EMBEDDED_MSG = 'เบราว์เซอร์ที่ใช้อยู่ตอนนี้ (หน้าต่างในแอป Claude) เปิดโปรแกรมบน Windows ไม่ได้ — เปิดหน้านี้ใน Edge หรือ Chrome แล้วกดอีกครั้ง หรือใช้ Outlook เว็บไปก่อน';
 const HELPER_VERSION = 10;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
-const helperKey = () => `gitsd-helper-v-${currentUser?.id}`;
-const helperCached = () => +store.get(helperKey(), 0) >= HELPER_VERSION;
+// ตัวช่วยติดตั้งต่อเครื่อง (ไม่ใช่ต่อบัญชี) → จำผลไว้ต่อเบราว์เซอร์ · อ่านค่าเดิมที่เคยจำแยกตามบัญชีด้วย
+const helperKey = () => 'gitsd-helper-v';
+const helperCached = () => Math.max(+store.get(helperKey(), 0), +store.get(`gitsd-helper-v-${currentUser?.id}`, 0)) >= HELPER_VERSION;
 const helperAck = () => location.origin + '/api/helper/ack';
 async function helperWait(t, ms, every = 600) {
   for (const end = Date.now() + ms; Date.now() < end;) {
@@ -4963,10 +4964,12 @@ function outlookWebInvite(id) {
   const d = inviteDraft(id); if (!d) return;
   window.open(`https://outlook.office.com/mail/deeplink/compose?${mailQuery(d)}`, '_blank', 'noopener');
 }
-function openMeetingInvite(id) {
+function openMeetingInvite(id, useHelper = false) {
   const d = inviteDraft(id); if (!d) return;
   closeModal();
   const meeting = inviteKind === 'meeting' && !!d.start;
+  // เครื่องที่ยังไม่เคยใช้ตัวช่วย Outlook ได้ (เครื่องอื่นในออฟฟิศ): ไม่รอ guru-outlook:// ที่ไม่มีอยู่จริง → เปิดด้วยโปรแกรมอีเมลของเครื่องทันที
+  if (/Windows/.test(navigator.userAgent) && !isPhone() && !EMBEDDED && !useHelper && !helperCached()) return inviteNoHelper(id, d, meeting);
   if (/Windows/.test(navigator.userAgent) && !isPhone() && !EMBEDDED) {
     toast('กำลังเปิด Outlook…', 5000);
     const url = meeting ? `guru-outlook://meeting?${mailQuery(d)}&start=${encodeURIComponent(d.start)}&end=${encodeURIComponent(d.end)}&location=${encodeURIComponent(d.location)}` : `guru-outlook://compose?${mailQuery(d)}`;
@@ -4997,6 +5000,16 @@ function helperOldModal(v) {
     <div class="row end"><button class="btn" onclick="closeModal()">ไว้ทีหลัง</button><button class="btn primary" onclick="installHelper()">${ic('download', 16, 2)}อัปเดตตัวช่วย</button></div>`);
 }
 /* เปิด Outlook ไม่ได้: ส่วนใหญ่ = เครื่องนี้ยังไม่ได้ติดตั้งตัวช่วย Outlook (ติดตั้งครั้งเดียวต่อเครื่อง ไม่ต้องเป็นผู้ดูแลระบบ) → ติดตั้งแล้วเปิดต่อให้ทันที */
+/* ไม่มีตัวช่วย: อีเมลปกติ → mailto (เปิด Outlook/โปรแกรมอีเมลหลักของเครื่องทันที ไม่ต้องติดตั้ง) · มีทติ้ง หรือข้อความยาวเกิน mailto → ไฟล์ .eml (กดที่แถบดาวน์โหลด = เปิดใน Outlook)
+   แล้วขึ้นหน้าต่างเล็ก ๆ บอกทางเลือกถ้าไม่ขึ้น (เครื่องที่ติดตั้งตัวช่วยแล้วแต่เบราว์เซอร์นี้ยังไม่รู้ → กด "เครื่องนี้มีตัวช่วยแล้ว" ครั้งเดียว ครั้งต่อไปใช้ตัวช่วยเอง) */
+function inviteNoHelper(id, d, meeting) {
+  const mt = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`, eml = meeting || mt.length > 1900;
+  if (eml) downloadInviteDraft(id, meeting); else location.href = mt;
+  openModal(`<div class="mh"><h3>${eml ? 'ดาวน์โหลดร่างอีเมลแล้ว' : 'เปิดร่างอีเมลแล้ว'}</h3>${xbtn()}</div>
+    <p class="hint">${eml ? `กดไฟล์ <b>.eml</b> ที่แถบดาวน์โหลดของเบราว์เซอร์ (มุมขวาบน) — Outlook จะเปิด${meeting ? 'คำเชิญนัดประชุม' : 'ร่างอีเมล'}พร้อมผู้รับ ตรวจแล้วกดส่ง` : 'ร่างอีเมลเปิดในโปรแกรมอีเมลของเครื่องนี้ (Outlook) พร้อมผู้รับ หัวข้อ และข้อความ — ตรวจแล้วกดส่ง'}</p>
+    <p class="hint" style="margin-top:6px">ไม่ขึ้น? เลือกทางอื่นด้านล่าง · อยากได้เมลแบบมีโลโก้/มีทติ้งเปิดเองทุกครั้ง → ติดตั้งตัวช่วย Outlook (ครั้งเดียวต่อเครื่อง)</p>
+    <div class="row end" style="flex-wrap:wrap"><button class="btn link" onclick="closeModal();${meeting ? `outlookCalendarInvite('${id}')` : `outlookWebInvite('${id}')`}">Outlook เว็บ</button>${eml ? '' : `<button class="btn" onclick="closeModal();downloadInviteDraft('${id}', false)">ไฟล์ .eml</button>`}<button class="btn" onclick="openMeetingInvite('${id}', true)">เครื่องนี้มีตัวช่วยแล้ว</button><button class="btn primary" onclick="installHelper(() => openMeetingInvite('${id}', true))">${ic('download', 16, 2)}ติดตั้งตัวช่วย</button></div>`);
+}
 function inviteHelperModal(id, why = '') {
   const emb = why === 'embedded';
   openModal(`<div class="mh"><h3>${emb ? 'เปิดโปรแกรม Outlook จากเบราว์เซอร์นี้ไม่ได้' : 'ยังเปิด Outlook บนเครื่องนี้ไม่ได้'}</h3>${xbtn()}</div>
