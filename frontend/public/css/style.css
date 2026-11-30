@@ -4965,3 +4965,7 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
 .lk-chat .lk-who .lc2-chat{padding:5px 10px;font-size:.8125rem;min-height:0}
 .lk-chat .lk-who .ibtn.sm{width:30px;height:30px}
 .lk-chat .thread{min-height:min(30vh,280px)}
+/* หัวงาน LINE: รีโมท/อุปกรณ์ซ้าย · บริษัทและผู้รับงานชิดขวา */
+.lk-meta .lk-chip{order:0}
+.lk-meta .lk-mr{order:1}
+.lk-meta .lk-mr1{margin-left:auto}
