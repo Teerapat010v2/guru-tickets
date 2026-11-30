@@ -6898,9 +6898,17 @@ loadState().catch(() => {}).finally(() => {
     };
     for (const el of live) {
       let p = map.get(el); if (!p) { p = [mk('up'), mk('dn')]; map.set(el, p); }
-      const [u, d] = p, r = el.getBoundingClientRect();
+      const [u, d] = p, r0 = el.getBoundingClientRect();
+      /* ส่วนที่มองเห็นจริงของกล่อง = ตัดด้วยกล่องแม่ที่เลื่อนได้/ตัดขอบ (เช่นกล่องแชทในแผงรายละเอียด) — เดิมตัดแค่ขอบจอ
+         ตัวชี้จึงไปลอยบนแถบหัวแผง (ทับปุ่ม) หรือใต้ขอบล่างของแผงเมื่อกล่องเลื่อนออกไปครึ่งหนึ่ง */
+      let vt = Math.max(r0.top, 0), vb = Math.min(r0.bottom, innerHeight);
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        const ov = getComputedStyle(a).overflowY; if (ov === 'visible') continue;
+        const ar = a.getBoundingClientRect(); vt = Math.max(vt, ar.top); vb = Math.min(vb, ar.bottom);
+      }
+      const r = { top: vt, bottom: vb, left: r0.left, right: r0.right, width: r0.width, height: vb - vt };
       const top = modalOpen ? !!el.closest('#modal') : sheetOpen ? !!el.closest('#sheet,#modal') : true;
-      const shown = top && r.height > 60 && r.width > 60 && r.bottom > 0 && r.top < innerHeight && !el.closest('[aria-hidden="true"],[hidden]') && el.scrollHeight > el.clientHeight + 2;
+      const shown = top && r.height > 40 && r0.height > 60 && r.width > 60 && r.bottom > 0 && r.top < innerHeight && !el.closest('[aria-hidden="true"],[hidden]') && el.scrollHeight > el.clientHeight + 2;
       if (!shown) { u.classList.remove('on'); d.classList.remove('on'); continue; }
       const pad = parseFloat(getComputedStyle(el).paddingBottom) || 0, rest = el.scrollHeight - el.scrollTop - el.clientHeight;
       let bottom = Math.min(r.bottom, innerHeight);
@@ -6910,7 +6918,7 @@ loadState().catch(() => {}).finally(() => {
       // แชทงาน LINE บนคอม: มุมขวาบนมีเอไอลอยอยู่ → ตัวชี้ของกล่องแชทไปไว้กลางแทน (ไม่ทับหุ่นยนต์)
       const aiF = el.classList.contains('thread') ? el.parentElement?.querySelector<HTMLElement>('.lk-ai-float') : null;
       const x = aiF && aiF.offsetParent ? r.left + r.width / 2 : r.right - 12;
-      put(u, el.scrollTop > 4, x, Math.max(r.top, 0) + 6);
+      put(u, el.scrollTop > 4, x, r.top + 6);
       put(d, rest > Math.max(4, pad - 8), x, bottom - 12);
     }
     /* แถบเลื่อนแนวนอน (แท็บ · ปุ่มชิป): ด้านที่ยังมีปุ่มต่อ = ขอบจาง บอกว่าปัดได้ */
