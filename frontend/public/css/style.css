@@ -4889,3 +4889,13 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
 .prio-sm{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px}
 .prio-sm label{display:inline-flex;align-items:center;gap:6px;font-size:.875rem;color:var(--text);cursor:pointer}
 .prio-sm input{width:16px;height:16px;margin:0;padding:0;accent-color:var(--primary)}
+/* ฟอร์มสร้างงานบนคอม: ใหญ่เกือบเต็มจอ + ระยะห่างกระชับ ให้เห็นครบโดยไม่ต้องเลื่อน */
+@media (min-width:960px){
+  .modal-card:has(.create-grid){width:min(1240px,calc(100vw - 40px));max-height:calc(100dvh - 20px);padding:18px 30px 0}
+  .modal-card:has(.create-grid) .mh{margin-bottom:4px}
+  .modal-card:has(.create-grid) .fl{margin-top:8px}
+  .modal-card:has(.create-grid) .kindpick span{padding:8px 12px}
+  .modal-card:has(.create-grid) .fl input,.modal-card:has(.create-grid) .fl select{padding:9px 12px}
+  .modal-card:has(.create-grid) #fDesc{min-height:64px}
+  .modal-card:has(.create-grid)>.row.end{margin:10px -30px 0;padding:10px 30px 12px}
+}
