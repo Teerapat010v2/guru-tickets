@@ -5006,3 +5006,7 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
 @media (min-width:1100px) and (hover:hover) and (pointer:fine){
   #sheet[data-line="1"] .lk-c .lk-chat{height:calc(111.12dvh - 112px)}
 }
+/* งาน LINE บนคอม: แชทเป็นพื้นที่หลักด้านซ้าย (กว้าง · สูงเต็มแผง) · ข้อมูลงานอยู่คอลัมน์ขวาด้านบน */
+@media (min-width:1100px){
+  html:root body #sheet[data-line="1"] .lk-grid{grid-template-columns:minmax(0,1.75fr) minmax(320px,1fr);grid-template-areas:"c a" "c r"}
+}
