@@ -4491,7 +4491,7 @@ const pdfBlob = buf => new Blob([buf], { type: 'application/pdf' });
 /* ข้อความอีเมลเป็น HTML แบบทางการ (กติกาเดียวกับตัวช่วย Outlook): ย่อหน้า "หัวข้อ: ค่า" = กล่องรายละเอียด · บรรทัดสั้น ๆ ไม่มีเครื่องหมาย = หัวข้อย่อย */
 /* เนื้อเมล HTML แบบตาราง (Outlook Classic ใช้เครื่องมือ Word แสดงผล: ไม่รู้จัก max-width/กล่อง div จึงใช้ตารางกว้างคงที่ 600px + ขนาดตัวอักษรเป็น pt) */
 /* ภาษาไทยในเนื้อเมล: ไม่กำหนดฟอนต์ = Outlook ใช้ฟอนต์ไทยเริ่มต้นตัวใหญ่กว่าอังกฤษ → ใช้ Leelawadee UI (คู่กับ Segoe UI) ขนาด 9pt · ข้อความไทยอยู่ในเนื้อหาเท่านั้น ไม่อยู่ในแท็ก */
-const thaiFont = (html: string) => html.replace(/[฀-๿]+(?:[ ]+[฀-๿]+)*/g, m => `<span lang="TH" style="font-family:'Leelawadee UI',Tahoma,sans-serif;font-size:9pt;mso-bidi-font-family:'Leelawadee UI';mso-bidi-font-size:9pt">${m}</span>`);
+const thaiFont = (html: string, pt = 9) => html.replace(/[฀-๿]+(?:[ ]+[฀-๿]+)*/g, m => `<span lang="TH" style="font-family:'Leelawadee UI',Tahoma,sans-serif;font-size:${pt}pt;mso-bidi-font-family:'Leelawadee UI';mso-bidi-font-size:${pt}pt">${m}</span>`);
 function bodyHtml(text: string, title = '', logoSrc = 'cid:guru-logo') {
   const F = "font-family:Calibri,'Segoe UI',Arial,sans-serif";
   const isKV = (l: string) => /^[A-Za-z][A-Za-z .\/]{1,28}:\s/.test(l);
@@ -4541,7 +4541,7 @@ async function composeEml(d0, files: { name: string; buf: ArrayBuffer }[] = [], 
     `--${mix}`, `Content-Type: multipart/related; boundary="${rel}"`, '',
     `--${rel}`, `Content-Type: multipart/alternative; boundary="${alt}"`, '',
     `--${alt}`, ...txt('text/plain', d.body.replace(/==(.+?)==/g, '$1')),
-    `--${alt}`, ...txt('text/html', bodyHtml(d.body, d.subject)),
+    `--${alt}`, ...txt('text/html', d.html || bodyHtml(d.body, d.subject)),
     ...(ics ? [`--${alt}`, ...txt('text/calendar; method=REQUEST', ics)] : []), `--${alt}--`,
     ...(logo ? [`--${rel}`, 'Content-Type: image/png; name="guru-it-logo.png"', 'Content-Transfer-Encoding: base64', 'Content-ID: <guru-logo>', 'Content-Disposition: inline; filename="guru-it-logo.png"', '', wrap76(logo)] : []), `--${rel}--`,
     ...files.flatMap(f => [`--${mix}`, `Content-Type: application/pdf; name="${f.name}"`, 'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${f.name}"`, '', wrap76(b64(new Uint8Array(f.buf)))]), `--${mix}--`, ''].join('\r\n');
@@ -4901,18 +4901,38 @@ function inviteIcs(d) {
     ...d.to.split(',').filter(Boolean).map(a => `ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:${a}`), ...d.cc.split(',').filter(Boolean).map(a => `ATTENDEE;ROLE=OPT-PARTICIPANT:mailto:${a}`),
     'STATUS:CONFIRMED', 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
 }
+/* เมลนัดหมายแบบ "อีเมลปกติ" (ไม่ใช่แบบฟอร์ม): ย่อหน้าธรรมดา Calibri 11pt เหมือนพิมพ์ใน Outlook + ลายเซ็นแบบเดียวกับลายเซ็นบริษัทใน Outlook
+   ใช้กับไฟล์ .eml (เครื่องที่ไม่มีตัวช่วย) — .eml ไม่ได้ลายเซ็นของ Outlook จึงสร้างจากโปรไฟล์ผู้ส่ง */
+function plainMailHtml(body: string) {
+  const F = "font-family:Calibri,'Segoe UI',Arial,sans-serif;font-size:11pt;color:#000000";
+  const line = (l: string) => esc(l).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}">${u}</a>`);
+  const paras = body.split(/\n[ \t]*\n/).map(p => `<p style="margin:0 0 11pt;${F}">${p.split('\n').map(line).join('<br>')}</p>`).join('');
+  const me = users[currentUser.id] ?? currentUser, latin = (v: string) => !!v && /^[\x20-\x7E]+$/.test(v);
+  const nm = me.engName || (latin(me.name) ? me.name : '') || me.name, nick = latin(me.nick) ? me.nick.toUpperCase() : '';
+  const S = "font-family:Calibri,'Segoe UI',Arial,sans-serif;font-size:10pt;color:#404040";
+  const sig = `<p style="margin:0;${F}">Best Regards,</p><p style="margin:0;${F}">&nbsp;</p>
+    <p style="margin:0;${F}"><b>${esc(nm)}${nick && !nm.toUpperCase().includes(nick) ? ` (${esc(nick)})` : ''}</b><br>IT Helpdesk</p>
+    <p style="margin:8pt 0 6pt"><img src="cid:guru-logo" alt="Guru IT Solution" width="116" height="34" style="width:116px;height:34px;border:0"></p>
+    <p style="margin:0;${S}">----------------------------------------------------------------------------------------</p>
+    <p style="margin:0;${S}"><b>Guru IT Solution Co.,Ltd.</b><br>206/120 Metro Park Sathorn-Kanlapaphruek Village,<br>Bang Wa, Phasi Charoen, Bangkok 10160, Thailand</p>
+    <p style="margin:6pt 0 0;${S}">Phone: 02 114 7328${me.phone ? ` &nbsp;·&nbsp; Mobile: ${esc(me.phone)}` : ''}${me.email ? ` &nbsp;&nbsp; Email: <a href="mailto:${esc(me.email)}">${esc(me.email)}</a>` : ''}<br>Web: <a href="https://www.guru-itsolution.com">www.guru-itsolution.com</a></p>
+    <p style="margin:0;${S}">----------------------------------------------------------------------------------------</p>`;
+  return `<div style="${F}">${thaiFont(paras, 10.5)}${sig}</div>`;   // ไทยคู่กับ Calibri 11pt
+}
+const plainSigText = () => { const me = users[currentUser.id] ?? currentUser; return ['Best Regards,', '', me.engName || me.name, 'IT Helpdesk', '', 'Guru IT Solution Co.,Ltd.', '206/120 Metro Park Sathorn-Kanlapaphruek Village,', 'Bang Wa, Phasi Charoen, Bangkok 10160, Thailand', `Phone: 02 114 7328${me.email ? `   Email: ${me.email}` : ''}`, 'Web: www.guru-itsolution.com'].join('\n'); };
 async function downloadInviteDraft(id, meeting = inviteKind === 'meeting') {
   const d = inviteDraft(id); if (!d) return;
-  if (meeting && !d.start) { toast('ยังไม่มีวันเวลานัด — กำหนดวันนัดก่อน'); meeting = false; }
-  const name = `${meeting ? 'meeting' : 'invite'}-${id}-${Date.now().toString(36)}.eml`;
-  // ไฟล์ .eml ไม่ได้ลายเซ็นของ Outlook → ใส่ลายเซ็นจากโปรไฟล์ผู้ส่ง (ชื่อ · บริษัท · เบอร์ · อีเมล) ในแบบฟอร์มเดียวกัน
-  const dd = { ...d, body: `${d.body}\n\n${sigText()}` };
+  // .eml เปิดคำเชิญมีทติ้งเป็น "ร่างที่ส่งได้" ไม่ได้ (Outlook เปิดเป็นคำเชิญที่ได้รับ) → เครื่องที่ไม่มีตัวช่วยส่งเป็นอีเมลนัดหมายปกติ
+  if (meeting) toast('แบบมีทติ้งต้องใช้ตัวช่วย Outlook — ส่งเป็นอีเมลนัดหมายปกติแทน', 6000);
+  const name = `invite-${id}-${Date.now().toString(36)}.eml`;
+  const dd = { ...d, body: `${d.body}\n\n${plainSigText()}`, html: plainMailHtml(d.body) };
   const help = `<div class="mh"><h3>เปิดเมลนัดหมายใน Outlook</h3>${xbtn()}</div>
-    <p class="hint">ดาวน์โหลดร่าง${meeting ? 'คำเชิญมีทติ้ง' : 'อีเมล'}แล้ว (แบบฟอร์ม + ลายเซ็น) — <b>กดไฟล์ ${esc(name)}</b> ที่แถบดาวน์โหลดของเบราว์เซอร์ (มุมขวาบน) Outlook จะเปิดร่างพร้อมผู้รับ ตรวจแล้วกดส่ง</p>
+    <p class="hint">ดาวน์โหลดร่างอีเมลนัดหมายแล้ว (อีเมลปกติ + ลายเซ็น) — <b>กดไฟล์ ${esc(name)}</b> ที่แถบดาวน์โหลดของเบราว์เซอร์ (มุมขวาบน) Outlook จะเปิดร่างพร้อมผู้รับ ตรวจแล้วกดส่ง</p>
     <p class="hint" style="margin-top:6px"><b>ให้เปิดเองทุกครั้ง (ทำครั้งเดียว):</b> ที่แถบดาวน์โหลดของ Edge กด ⋯ ข้างไฟล์ .eml → <b>"เปิดไฟล์ประเภทนี้เสมอ"</b> (Chrome: กดลูกศรข้างไฟล์ → "เปิดไฟล์ประเภทนี้เสมอ")</p>
     <div class="row end"><button class="btn primary" onclick="closeModal()">ตกลง</button></div>`;
-  if (deliverEml(new Blob([await composeEml(dd, [], meeting ? inviteIcs(dd) : '')], { type: 'message/rfc822' }), name, null, () => openModal(help))) return;
-  openModal(help);
+  let again = false; try { again = localStorage.getItem('inviteVia') === 'eml'; localStorage.setItem('inviteVia', 'eml'); } catch { /* ไม่จำก็ได้ */ }
+  if (deliverEml(new Blob([await composeEml(dd)], { type: 'message/rfc822' }), name, null, () => openModal(help))) return;
+  if (again) toast('ดาวน์โหลดร่างอีเมลนัดหมายแล้ว — กดไฟล์ที่แถบดาวน์โหลดเพื่อเปิดใน Outlook', 7000); else openModal(help);   // ครั้งแรกอธิบายเต็ม ครั้งต่อไปแค่แจ้งสั้น ๆ
 }
 function outlookCalendarInvite(id) {
   const d = inviteDraft(id); if (!d) return;
@@ -4980,7 +5000,10 @@ function openMeetingInvite(id, useHelper = false) {
   closeModal();
   const meeting = inviteKind === 'meeting' && !!d.start;
   // เบราว์เซอร์นี้ยังไม่เคยเปิด Outlook ผ่านตัวช่วยได้ (เครื่องอื่นในออฟฟิศ): ไม่ปล่อยให้รอ 12 วินาทีเปล่า ๆ → ชวนติดตั้งตัวช่วยก่อน (เมลแบบฟอร์ม + ลายเซ็น + มีทติ้ง ต้องใช้ตัวช่วย)
-  if (/Windows/.test(navigator.userAgent) && !isPhone() && !EMBEDDED && !useHelper && !helperSeen()) return inviteHelperModal(id, 'new');
+  if (/Windows/.test(navigator.userAgent) && !isPhone() && !EMBEDDED && !useHelper && !helperSeen()) {
+    let eml = false; try { eml = localStorage.getItem('inviteVia') === 'eml'; } catch { /* ไม่มี = ถาม */ }
+    return eml ? downloadInviteDraft(id, meeting) : inviteHelperModal(id, 'new');   // เคยเลือก "ไม่ต้องติดตั้ง" แล้ว → ทำแบบนั้นเลย ไม่ถามซ้ำ
+  }
   if (/Windows/.test(navigator.userAgent) && !isPhone() && !EMBEDDED) {
     toast('กำลังเปิด Outlook…', 5000);
     const url = meeting ? `guru-outlook://meeting?${mailQuery(d)}&start=${encodeURIComponent(d.start)}&end=${encodeURIComponent(d.end)}&location=${encodeURIComponent(d.location)}` : `guru-outlook://compose?${mailQuery(d)}`;
@@ -5015,7 +5038,7 @@ function helperOldModal(v) {
 function inviteHelperModal(id, why = '') {
   const emb = why === 'embedded', fresh = why === 'new';
   openModal(`<div class="mh"><h3>${emb ? 'เปิดโปรแกรม Outlook จากเบราว์เซอร์นี้ไม่ได้' : fresh ? 'ติดตั้งตัวช่วย Outlook (ครั้งเดียวต่อเครื่อง)' : 'ยังเปิด Outlook บนเครื่องนี้ไม่ได้'}</h3>${xbtn()}</div>
-    <p class="hint">${emb ? EMBEDDED_MSG : `${fresh ? 'เครื่องนี้ยังไม่ได้ติดตั้งตัวช่วย Outlook' : 'Outlook ไม่ตอบ: เครื่องนี้น่าจะยังไม่ได้ติดตั้งตัวช่วย Outlook หรือเป็นรุ่นเก่า'} — เลือกได้ 2 ทาง:<br>① <b>เปิดแบบไม่ต้องติดตั้ง</b>: ดาวน์โหลดร่าง (.eml) แบบฟอร์ม + ลายเซ็นจากโปรไฟล์ กดไฟล์แล้ว Outlook เปิดให้<br>② <b>ติดตั้งตัวช่วย</b> (แนะนำ · 1 นาที ครั้งเดียว): Outlook เปิดเองทันทีทุกครั้ง ใช้ลายเซ็นจริงใน Outlook ของคุณ และมีทติ้งลงปฏิทินได้สมบูรณ์<br>กด "ติดตั้ง" → เปิดไฟล์ <b>install-guru-outlook.cmd</b> ที่ดาวน์โหลด (ไม่ต้องเป็นผู้ดูแลระบบ) → กลับมาที่หน้านี้กด "ทำต่อ" Outlook จะเปิดเมลให้ทันที · ถ้าเบราว์เซอร์ถาม "เปิด guru-outlook?" ให้ติ๊ก "อนุญาตเสมอ" แล้วกดเปิด<br><small>ใช้กับโปรแกรม Outlook บนคอม (Outlook คลาสสิก) · ถ้าเครื่องใช้ "Outlook (new)" ให้สลับกลับเป็นคลาสสิกก่อน</small>`}</p>
+    <p class="hint">${emb ? EMBEDDED_MSG : `${fresh ? 'เครื่องนี้ยังไม่ได้ติดตั้งตัวช่วย Outlook' : 'Outlook ไม่ตอบ: เครื่องนี้น่าจะยังไม่ได้ติดตั้งตัวช่วย Outlook หรือเป็นรุ่นเก่า'} — เลือกได้ 2 ทาง:<br>① <b>เปิดแบบไม่ต้องติดตั้ง</b>: ดาวน์โหลดร่าง (.eml) เป็นอีเมลนัดหมายปกติ + ลายเซ็นบริษัท กดไฟล์แล้ว Outlook เปิดให้ (ไม่มีแบบมีทติ้ง)<br>② <b>ติดตั้งตัวช่วย</b> (แนะนำ · 1 นาที ครั้งเดียว): Outlook เปิดเองทันทีทุกครั้ง ใช้ลายเซ็นจริงใน Outlook ของคุณ และมีทติ้งลงปฏิทินได้สมบูรณ์<br>กด "ติดตั้ง" → เปิดไฟล์ <b>install-guru-outlook.cmd</b> ที่ดาวน์โหลด (ไม่ต้องเป็นผู้ดูแลระบบ) → กลับมาที่หน้านี้กด "ทำต่อ" Outlook จะเปิดเมลให้ทันที · ถ้าเบราว์เซอร์ถาม "เปิด guru-outlook?" ให้ติ๊ก "อนุญาตเสมอ" แล้วกดเปิด<br><small>ใช้กับโปรแกรม Outlook บนคอม (Outlook คลาสสิก) · ถ้าเครื่องใช้ "Outlook (new)" ให้สลับกลับเป็นคลาสสิกก่อน</small>`}</p>
     <div class="row end" style="flex-wrap:wrap"><button class="btn link" onclick="closeModal();inviteKind === 'meeting' ? outlookCalendarInvite('${id}') : outlookWebInvite('${id}')">Outlook เว็บ</button><button class="btn" onclick="closeModal();downloadInviteDraft('${id}')">${fresh ? 'เปิดแบบไม่ต้องติดตั้ง (.eml)' : 'ไฟล์ .eml'}</button>${emb ? '' : `${fresh ? `<button class="btn" onclick="openMeetingInvite('${id}', true)">ติดตั้งไว้แล้ว เปิดเลย</button>` : ''}<button class="btn primary" onclick="installHelper(() => openMeetingInvite('${id}', true))">${ic('download', 16, 2)}${fresh ? 'ติดตั้ง' : 'ติดตั้ง/อัปเดตตัวช่วย'}</button>`}</div>`);
 }
 const reportMailBtns = id => isStaff(currentUser) ? `<button class="btn alert" onclick="sendConfirmMail('${id}')">${ic('send', 16, 2)}ส่งอีเมลยืนยัน</button>` : '';
