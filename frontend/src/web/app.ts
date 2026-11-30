@@ -4517,7 +4517,7 @@ function bodyHtml(text: string, title = '', logoSrc = 'cid:guru-logo') {
 /* ดาวน์โหลดร่าง .eml แล้วสั่งเปิดใน Outlook คลาสสิกอัตโนมัติผ่านตัวช่วย (รุ่น 7+) · ไม่มีตัวช่วยรุ่นใหม่ → คืน false (ให้ผู้ใช้ดับเบิลคลิกไฟล์เอง) */
 function deliverEml(blob: Blob, name: string, onOpen: (() => void) | null, onFail: (why?: string) => void): boolean {
   saveBlob(blob, name);
-  if (/Windows/.test(navigator.userAgent) && !isPhone() && helperCached() && !EMBEDDED) {
+  if (/Windows/.test(navigator.userAgent) && !isPhone() && helperV() >= 7 && !EMBEDDED) {   // openeml มีตั้งแต่ตัวช่วยรุ่น 7 — รุ่นเก่ากว่ารุ่นล่าสุดก็เปิดได้ (ไม่ต้องรออัปเดต)
     toast('กำลังเปิด Outlook…', 6000);
     launchHelper(`guru-outlook://openeml?file=${encodeURIComponent(name)}`, onOpen, onFail);
     return true;
