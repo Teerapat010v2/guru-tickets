@@ -750,7 +750,7 @@ const EN_MORE2: Record<string, string> = {
  "ขอสร้างบัญชี: อีเมลไม่ถูกต้อง (เช่น name@company.com)": "Account request: invalid email (e.g. name@company.com)",
  "ขอสร้างบัญชี: เบอร์โทรไม่ถูกต้อง (เช่น 0812345678)": "Account request: invalid phone number (e.g. 0812345678)",
  ">งาน MA เลือกช่างได้มากกว่า 1 คน — งานจะเข้าประวัติของทุกคน</p>' : ''}": "MA jobs can have more than 1 technician — the job goes into everyone's history",
- "หัวข้อ (ไม่ใส่ก็ได้ — ระบบตั้งเป็น IT Maintenance Service ให้)": "Title (optional — defaults to IT Maintenance Service)",
+ "หัวข้อ (ไม่ใส่ก็ได้ — ระบบตั้งเป็น IT Maintenance Service ให้)": "Title (optional — defaults to IT Maintenance Service)", "หัวข้องาน (กรอกให้อัตโนมัติ · แก้ได้)": "Job title (auto-filled · editable)",
  "ช่างที่ไปทำ MA (เลือกได้หลายคน · ไม่เลือก = มอบหมายทีหลัง)": "Technicians doing the MA (pick several · none = assign later)",
  ">ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)</span>": "Responsible technician (none = assign later)",
  "โหลดตัวสร้าง PDF ไม่ได้ (ต้องต่ออินเทอร์เน็ต)": "Cannot load the PDF generator (internet connection required)",

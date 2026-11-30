@@ -4883,3 +4883,9 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
 
 /* ปุ่มไอคอนเอไอข้าง สรุป: ไม่ยืดเต็มช่อง */
 .tchips button.tc-ic{flex:0 0 auto;padding:8px 12px}
+/* สร้างงาน: สถานที่/ชั้น/ความสำคัญ ทำให้เล็ก (ไม่ได้แก้บ่อย) · ความสำคัญเป็นปุ่มติ๊กเล็กๆ */
+.modal-card .fl-sm .fl,.modal-card .fl.fl-sm{font-size:.8125rem!important;color:var(--text-2)}
+.modal-card .fl-sm input,.modal-card .fl-sm select{padding:7px 10px;font-size:.875rem!important;border-radius:10px}
+.prio-sm{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px}
+.prio-sm label{display:inline-flex;align-items:center;gap:6px;font-size:.875rem;color:var(--text);cursor:pointer}
+.prio-sm input{width:16px;height:16px;margin:0;padding:0;accent-color:var(--primary)}

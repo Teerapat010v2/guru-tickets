@@ -4129,7 +4129,7 @@ const custMatches = q => {
   return n ? all.filter(c => custNorm(c.name).includes(n)).sort((a, b) => Number(custNorm(b.name).startsWith(n)) - Number(custNorm(a.name).startsWith(n))) : all;
 };
 function custSuggest(el) {
-  $('fCust').value = ''; $('fSite').innerHTML = `<option value="">${createKind() === 'project' ? 'ไม่ระบุ' : 'เลือกบริษัทก่อน'}</option>`;
+  $('fCust').value = ''; $('fSite').innerHTML = `<option value="">${createKind() === 'project' ? 'ไม่ระบุ' : 'เลือกบริษัทก่อน'}</option>`; autoSubj();
   const m = custMatches(el.value).slice(0, 50), list = $('fCustList');
   custHi = 0;
   list.innerHTML = m.length ? m.map((c, i) => `<li role="option" data-id="${c.id}" class="${i === 0 ? 'on' : ''}" onmousedown="event.preventDefault();pickCustId('${c.id}')">${esc(c.name)}</li>`).join('') : '<li class="none">ไม่พบบริษัทที่ตรงกัน</li>';
@@ -4138,6 +4138,13 @@ function custSuggest(el) {
 function pickCustId(id) {
   const c = customers[id]; if (!c) return;
   $('fCust').value = id; $('fCustQ').value = c.name; $('fSite').innerHTML = (createKind() === 'project' ? '<option value="">ไม่ระบุ</option>' : '') + siteOptions(id); $('fCustList').hidden = true; $('fCustQ').setAttribute('aria-expanded', 'false');
+  autoSubj();
+}
+/* งาน MA: หัวข้อกรอกให้เอง "IT Maintenance Service · ชื่อบริษัทภาษาอังกฤษ" (ถ้าผู้ใช้พิมพ์หัวข้อเองแล้ว ไม่ทับ) */
+function autoSubj() {
+  const s = document.getElementById('fSubj') as HTMLInputElement | null; if (!s || s.dataset.own) return;
+  const cid = (document.getElementById('fCust') as HTMLInputElement)?.value;
+  s.value = createKind() === 'ma' ? `IT Maintenance Service${cid ? ' · ' + enCust(cid) : ''}`.slice(0, 120) : '';
 }
 function custKey(e) {
   const list = $('fCustList'), items = [...document.querySelectorAll<HTMLElement>('#fCustList li[data-id]')];
@@ -4169,14 +4176,14 @@ function openCreate(mode = '', cat = '', date = '') {
     <div class="create-grid"><div class="cg-col">
     <div class="fl" id="fCatBox">ประเภท <em>*</em><div class="catpick">${Object.entries(CATEGORIES).map(([k, c]) =>
       `<label><input type="radio" name="cat" value="${k}"><span>${ic(c.icon, 18)}${c.label}</span></label>`).join('')}</div></div>
-    <label class="fl"><span id="fSubjL">หัวข้อ <em>*</em></span><input id="fSubj" placeholder="เช่น คอมพิวเตอร์เปิดไม่ติด"></label>
+    <label class="fl"><span id="fSubjL">หัวข้อ <em>*</em></span><input id="fSubj" placeholder="เช่น คอมพิวเตอร์เปิดไม่ติด" oninput="this.dataset.own = this.value.trim() ? '1' : ''"></label>
     <div class="fl">บริษัทลูกค้า <em id="fCustReq">*</em><div class="combo"><input id="fCustQ" autocomplete="off" role="combobox" aria-controls="fCustList" aria-expanded="false" placeholder="พิมพ์ชื่อบริษัท (ไม่ต้องพิมพ์คำว่า บริษัท)" oninput="custSuggest(this)" onfocus="custSuggest(this)" onkeydown="custKey(event)" onblur="custBlur()"><input type="hidden" id="fCust" value=""><ul class="combo-list" id="fCustList" role="listbox" hidden></ul></div></div>
-    <div class="two"><label class="fl"><span id="fSiteL">สถานที่ <em>*</em></span><select id="fSite"><option value="">เลือกบริษัทก่อน</option></select></label>
+    <div class="two fl-sm"><label class="fl"><span id="fSiteL">สถานที่ <em>*</em></span><select id="fSite"><option value="">เลือกบริษัทก่อน</option></select></label>
     <label class="fl" id="fLocBox">ชั้น / ห้อง / จุด<input id="fLoc" placeholder="เช่น ชั้น 2 ห้องบัญชี"></label></div>
     <label class="fl" id="fFeeBox">เบี้ยเลี้ยงงานบริการ (บาท ต่อช่าง 1 คน) <small>ไม่บังคับ — เว้นว่าง = ไม่มี</small><input id="fFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="เช่น 500"></label>
     <label class="fl" id="fAddrBox" hidden>ที่อยู่ / ลิงก์แผนที่ (ไม่บังคับ)<input id="fAddr" maxlength="300" placeholder="พิมพ์ที่อยู่ หรือวางลิงก์ Google Maps" autocomplete="off"></label>
-    <div class="fl" id="fPrioBox">ความสำคัญ<div class="urg">${['low', 'medium', 'high', 'urgent'].map(p =>
-      `<label class="u-${p}"><input type="radio" name="prio" value="${p}" ${p === 'medium' ? 'checked' : ''}><span><b>${PRIORITY_LABEL[p]}</b><small>${URGENCY_HELP[p]}</small></span></label>`).join('')}</div></div>
+    <div class="fl fl-sm" id="fPrioBox">ความสำคัญ<div class="prio-sm">${['low', 'medium', 'high', 'urgent'].map(p =>
+      `<label title="${URGENCY_HELP[p]}"><input type="radio" name="prio" value="${p}" ${p === 'medium' ? 'checked' : ''}>${PRIORITY_LABEL[p]}</label>`).join('')}</div></div>
     </div><div class="cg-col">
     <div class="fl"><span id="fTechL">ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)</span>
       <details class="techsel" id="fTechSel"><summary><span id="fTechSum">ยังไม่เลือก</span></summary>
@@ -4203,7 +4210,7 @@ function setCreateKind(k) {
   if (k === 'project') return openProjectForm('', $('fSubj')?.value.trim() || '');   // โปรเจกต์ใช้ฟอร์มโปรเจกต์ (ช่างหลายคน · สถานที่อื่นได้ · ประเภทไม่บังคับ)
   const ma = k === 'ma', pj = false;
   $('fCatBox').hidden = ma;
-  $('fSubjL').innerHTML = pj ? 'ชื่อโปรเจกต์ <em>*</em>' : ma ? 'หัวข้อ (ไม่ใส่ก็ได้ — ระบบตั้งเป็น IT Maintenance Service ให้)' : 'หัวข้อ <em>*</em>';
+  $('fSubjL').innerHTML = pj ? 'ชื่อโปรเจกต์ <em>*</em>' : ma ? 'หัวข้องาน (กรอกให้อัตโนมัติ · แก้ได้)' : 'หัวข้อ <em>*</em>';
   $('fSubj').placeholder = pj ? 'เช่น ติดตั้งกล้องวงจรปิด 8 จุด' : ma ? 'เช่น ตรวจเช็กประจำเดือน' : 'เช่น คอมพิวเตอร์เปิดไม่ติด';
   $('fTechL').textContent = ma ? 'ช่างที่ไปทำ MA (เลือกได้หลายคน · ไม่เลือก = มอบหมายทีหลัง)' : pj ? 'ผู้รับผิดชอบโปรเจกต์ (ช่าง 1 คน) *' : 'ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)';
   $('fDateL').innerHTML = pj ? 'กำหนดเสร็จ <em>*</em>' : 'วันนัด (ไม่ใส่ก็ได้ — วางแผนทีหลังได้)';
@@ -4217,7 +4224,7 @@ function setCreateKind(k) {
   if (pj && !$('fDate').value) $('fDate').value = isoToDmy(new Date(Date.now() + 7 * 86400000).toLocaleDateString('sv'));
   document.querySelectorAll<HTMLElement>('.tchk[data-self]').forEach(x => { x.hidden = pj; if (pj) x.querySelector<HTMLInputElement>('input').checked = false; });   // โปรเจกต์ต้องเป็นช่าง
   if (!ma) document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked').forEach((x, i) => { if (i) x.checked = false; });
-  updTechSum();
+  updTechSum(); autoSubj();
 }
 function pickCreateTech(el) {
   if (createKind() !== 'ma' && el.checked) document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked').forEach(x => { if (x !== el) x.checked = false; });
