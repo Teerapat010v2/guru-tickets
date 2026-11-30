@@ -3404,7 +3404,7 @@ function lineSummary(tk, u, acts0) {
   const head = `<div class="card lk">
     <div class="lk-top"><span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>${['urgent', 'high'].includes(tk.priority) || ['urgent', 'high'].includes(a.priority) ? `<span class="prio prio-${['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority}">${PRIORITY_LABEL[['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority]}</span>` : ''}<span class="sp"></span><small class="lk-ago">${esc(ago(new Date(openedAt(tk))))}</small>${claim}</div>
     <h3 class="tk-title" data-notr>${esc(tk.subject)}</h3>
-    <div class="lk-meta"><span>${ic('building', 14, 2)}${cust}</span><span>${ic('user', 14, 2)}${owner}</span></div>
+    <div class="lk-meta"><span>${ic('building', 14, 2)}${cust}</span><span>${ic('user', 14, 2)}${isManager(u) && canAssign(u, tk) ? `<button type="button" class="lk-cust" onclick="openOwnerPick('${tk.id}')" title="รับเอง หรือ ส่งให้คนอื่น">${owner}${ic('pen', 13, 2)}</button>` : owner}</span></div>
     ${a.summary && !sameAsTitle(a.summary) || a.next ? `<div class="lk-bot"><span class="lk-bot-ic" title="เอไอวิเคราะห์" aria-hidden="true">${ic('bot', 18, 1.9)}</span><div class="lk-say">${a.summary && !sameAsTitle(a.summary) ? `<p data-notr>${esc(a.summary)}</p>` : ''}${a.next ? `<p class="lk-next"><b>ควรทำ</b> <span data-notr>${esc(a.next)}</span></p>` : ''}</div></div>` : ''}
     ${chips.length ? `<div class="lc2-chips lk-chips">${chips.map(c => `<span>${c}</span>`).join('')}</div>` : ''}
   </div>`;
@@ -3418,6 +3418,14 @@ function lineSummary(tk, u, acts0) {
       ${l.chat ? '' : `<button class="ibtn sm" onclick="openLineChatLink('${tk.id}')" title="ผูกห้องแชท LINE" aria-label="ผูกห้องแชท LINE">${ic('link', 16, 2)}</button>`}
       <a class="btn sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" onclick="return openLineChat(event, ${esc(JSON.stringify(l.name || l.group || ''))}, this.href, '${tk.id}')" title="เปิดในหน้าแชท LINE OA">${ic('chat', 16, 2)}เปิดใน LINE</a></div>`;
   return { head, whoRow, foot };
+}
+/* แอดมิน/หัวหน้าทีม กดที่ "ผู้รับงาน" ในหัวงาน LINE: เลือกรับเอง หรือส่งให้คนอื่น */
+function openOwnerPick(id) {
+  const tk = tickets.find(x => x.id === id), u = currentUser; if (!tk) return;
+  if (!lineCanJoin(u, tk)) return openAssign(id);
+  openModal(`<div class="mh"><h3>ใครรับงานนี้ · ${tk.id}</h3>${xbtn()}</div>
+    <div class="own-pick"><button class="btn primary big" onclick="closeModal();claimLine('${id}')">${ic('check', 20, 2.4)}${lineUnclaimed(tk) ? 'รับเอง' : 'ร่วมทำงานนี้ด้วย'}</button>
+    <button class="btn big" onclick="closeModal();openAssign('${id}')">${ic('user', 20, 2)}ส่งให้คนอื่น</button></div>`);
 }
 /* ปุ่มตอบด่วน (งาน LINE): กดแล้วส่งข้อความเข้า LINE ของลูกค้าทันที */
 const LINE_QUICK = [
