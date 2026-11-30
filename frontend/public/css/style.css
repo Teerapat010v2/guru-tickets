@@ -5024,3 +5024,16 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
   #sheet[data-line="1"] .lk-c .lk-quick{margin:6px 0 0;gap:4px}
   #sheet[data-line="1"] .lk-c .lkq{padding:3px 10px;font-size:.75rem}
 }
+/* เอไอสรุปบนคอม: ลอยอยู่มุมขวาบนของกล่องแชท (ไม่อยู่ในหัวงานแล้ว) · แตะหุ่นยนต์เพื่อย่อเหลือแค่ไอคอน */
+.lk-ai-float{display:none}
+@media (min-width:1100px){
+  #sheet[data-line="1"] .lk-a .lk-bot{display:none}
+  #sheet[data-line="1"] .lk-chat{position:relative}
+  #sheet[data-line="1"] .lk-ai-float{display:block;position:absolute;top:62px;right:18px;z-index:3;max-width:min(380px,48%);filter:drop-shadow(0 6px 16px rgba(0,0,0,.12))}
+  #sheet[data-line="1"] .lk-ai-float .lk-bot{margin:0;flex-direction:row-reverse}
+  #sheet[data-line="1"] .lk-ai-float .lk-bot-ic{cursor:pointer;margin-top:0;width:30px;height:30px;background:var(--surface);border:1px solid var(--line)}
+  #sheet[data-line="1"] .lk-ai-float .lk-bot-b{align-items:flex-end}
+  #sheet[data-line="1"] .lk-ai-float .lk-say{background:var(--surface);border:1px solid color-mix(in srgb,var(--primary) 35%,var(--line));border-radius:14px 4px 14px 14px;-webkit-line-clamp:4}
+  #sheet[data-line="1"] .lk-ai-float .lk-todo{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:4px 8px}
+  #sheet[data-line="1"] .lk-ai-float.min .lk-bot-b{display:none}
+}

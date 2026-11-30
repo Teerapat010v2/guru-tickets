@@ -3403,11 +3403,13 @@ function lineSummary(tk, u, acts0) {
   const claimL = lineUnclaimed(tk) ? 'รับงานนี้' : 'ร่วมทำงานนี้';
   const claim = lineCanJoin(u, tk) ? `<button class="lk-claim-ic" onclick="claimLine('${tk.id}')" title="${claimL}" aria-label="${claimL}">${ic('check', 20, 2.6)}</button>` : '';   // ปุ่มรับงาน: เครื่องหมายถูกเล็ก ๆ มุมขวาบน
   const btns = acts.length ? `<div class="row sq">${acts.map(x => `<button class="btn sqb ${x.primary ? 'primary' : ''} ${x.danger ? 'ghost-red' : ''}" onclick="${x.fn}" title="${esc(x.label)}" aria-label="${esc(x.label)}">${ic(x.icon, 22, 1.8)}<span>${esc(x.short || x.label)}</span></button>`).join('')}</div>` : '';
+  /* เอไอสรุป: แสดงในหัวงาน (มือถือ/จอแคบ) · บนคอมลอยอยู่มุมขวาบนของกล่องแชท (CSS เลือกว่าจะโชว์ที่ไหน) */
+  const ai = `${a.summary && !sameAsTitle(a.summary) || a.next ? `<div class="lk-bot"><span class="lk-bot-ic" title="เอไอสรุป · แตะเพื่อย่อ/ขยาย" aria-label="เอไอสรุป" onclick="this.closest('.lk-ai-float')?.classList.toggle('min')">${ic('bot', 15, 2)}</span><div class="lk-bot-b">${a.summary && !sameAsTitle(a.summary) ? `<div class="lk-say" data-notr onclick="this.classList.toggle('open')" title="แตะเพื่ออ่านทั้งหมด">${esc(a.summary)}</div>` : ''}${a.next ? `<div class="lk-todo">${ic('right', 13, 2.4)}<b>ควรทำ</b><span data-notr>${esc(a.next)}</span></div>` : ''}</div></div>` : ''}`;
   const head = `<div class="card lk">
     <div class="lk-top"><span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>${['urgent', 'high'].includes(tk.priority) || ['urgent', 'high'].includes(a.priority) ? `<span class="prio prio-${['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority}">${PRIORITY_LABEL[['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority]}</span>` : ''}<span class="sp"></span><small class="lk-ago">${esc(ago(new Date(openedAt(tk))))}</small>${claim}</div>
     <h3 class="tk-title" data-notr>${esc(tk.subject)}</h3>
     <div class="lk-meta"><span class="lk-mr lk-mr1">${ic('building', 14, 2)}${cust}</span><span class="lk-mr">${ic('user', 14, 2)}${isManager(u) && canAssign(u, tk) ? `<button type="button" class="lk-cust" onclick="openOwnerPick('${tk.id}')" title="รับเอง หรือ ส่งให้คนอื่น">${owner}${ic('pen', 13, 2)}</button>` : owner}</span>${chips.map(c => `<span class="lk-chip">${c}</span>`).join('')}</div>
-    ${a.summary && !sameAsTitle(a.summary) || a.next ? `<div class="lk-bot"><span class="lk-bot-ic" title="เอไอสรุป" aria-label="เอไอสรุป">${ic('bot', 15, 2)}</span><div class="lk-bot-b">${a.summary && !sameAsTitle(a.summary) ? `<div class="lk-say" data-notr onclick="this.classList.toggle('open')" title="แตะเพื่ออ่านทั้งหมด">${esc(a.summary)}</div>` : ''}${a.next ? `<div class="lk-todo">${ic('right', 13, 2.4)}<b>ควรทำ</b><span data-notr>${esc(a.next)}</span></div>` : ''}</div></div>` : ''}
+    ${ai}
   </div>`;
   const manage = claim && !isManager(u) ? '' : btns;   // หัวหน้าทีม/แอดมิน: ปุ่มรับงาน + ปุ่มจัดการ (มอบหมายให้คนอื่น) คู่กัน
   const foot = `<div class="card lk lk-foot">
@@ -3418,7 +3420,7 @@ function lineSummary(tk, u, acts0) {
       <div class="lc2-who"><b data-notr>${esc(who)}</b><small>${l.group ? `กลุ่ม <span data-notr>${esc(l.group)}</span>` : 'แชทส่วนตัว'}</small></div>
       ${l.chat ? '' : `<button class="ibtn sm" onclick="openLineChatLink('${tk.id}')" title="ผูกห้องแชท LINE" aria-label="ผูกห้องแชท LINE">${ic('link', 16, 2)}</button>`}
       <a class="btn sm lc2-chat" href="${esc(l.chat || lineChatUrl())}" target="_blank" rel="noopener" onclick="return openLineChat(event, ${esc(JSON.stringify(l.name || l.group || ''))}, this.href, '${tk.id}')" title="เปิดในหน้าแชท LINE OA">${ic('chat', 16, 2)}เปิดใน LINE</a></div>`;
-  return { head, whoRow, foot };
+  return { head, whoRow, foot, ai };
 }
 /* แอดมิน/หัวหน้าทีม กดที่ "ผู้รับงาน" ในหัวงาน LINE: เลือกรับเอง หรือส่งให้คนอื่น */
 function openOwnerPick(id) {
@@ -3590,7 +3592,7 @@ function ticketSheet(id) {
   /* งาน LINE (ทีมงาน): หัวงาน → แชทกับลูกค้า (เด่น อยู่บนสุดรองจากหัวงาน + ปุ่มตอบด่วน) → การแก้ไขปัญหา/ปุ่มจัดการ → แท็บรายละเอียด */
   if (tk.line && isStaff(u)) {
     const ls = lineSummary(tk, u, acts);
-    const chat = `<div class="card lk-chat">${ls.whoRow}<div class="thread">${msgs}</div>${lineQuickBar(tk, u)}${composerHtml(tk)}</div>`;
+    const chat = `<div class="card lk-chat">${ls.whoRow}${ls.ai ? `<div class="lk-ai-float">${ls.ai}</div>` : ''}<div class="thread">${msgs}</div>${lineQuickBar(tk, u)}${composerHtml(tk)}</div>`;
     return [tk.id, `<div class="lk-grid"><div class="lk-a">${ls.head}</div><div class="lk-c">${chat}</div><div class="lk-r">` + ls.foot + reportCard(tk) + ratingCard(tk) + mission + tabsHtml([{ k: 'info', l: 'รายละเอียด', n: null, body: where }, canSeeWorklog(u) && { k: 'wl', l: 'Work log', n: tk.worklogs.length, body: worklog }, { k: 'hist', l: 'ประวัติ', n: tk.history.length, body: history }]) + '</div></div>' + stick];
   }
   return [tk.id, summary + lineCard(tk) + reportCard(tk) + ratingCard(tk) + mission + tabsHtml([{ k: 'chat', l: 'แชท', n: seen.length, body: convo }, { k: 'info', l: 'รายละเอียด', n: null, body: where }, canSeeWorklog(u) && { k: 'wl', l: 'Work log', n: tk.worklogs.length, body: worklog }, { k: 'hist', l: 'ประวัติ', n: tk.history.length, body: history }]) + stick];
