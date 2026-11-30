@@ -4961,6 +4961,7 @@ async function launchHelper(url, onOpen, onFail) {
   const finish = (opened) => {
     if (done) return; done = true;
     window.removeEventListener('blur', onBlur); document.removeEventListener('visibilitychange', onVis); clearInterval(poll); clearTimeout(to);
+    if (!opened) api('/helper/log?e=noack').catch(() => {});   // ให้ทีมดูได้ว่าเครื่องไหนเปิดตัวช่วยไม่ได้
     (opened ? onOpen : onFail)?.();
   };
   window.addEventListener('blur', onBlur); document.addEventListener('visibilitychange', onVis);

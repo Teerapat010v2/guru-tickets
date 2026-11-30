@@ -17,7 +17,7 @@ export function newNonce(uid: string, now = Date.now()): string | null {
 // ตัวช่วยเรียกกลับ (ไม่มีคุกกี้) — ยอมรับเฉพาะรหัสที่ออกให้ไว้และยังไม่หมดอายุ
 export function ack(t: string, v: number, now = Date.now()) {
   const p = pending.get(t);
-  if (p && now - p.at < TTL) p.v = v;
+  if (p && now - p.at < TTL) { p.v = v; console.log(`helper: ack user=${p.uid} v=${v} after=${now - p.at}ms`); }   // บันทึกไว้ไล่ปัญหา "ติดตั้งแล้วเปิดไม่ได้" (ตัวช่วยถูกเรียกจริงไหม)
 }
 // เฉพาะเจ้าของรหัสถามผลได้ · ยังไม่ตอบ = { v: null } · ไม่มีรหัส/หมดอายุ/ไม่ใช่เจ้าของ = undefined
 export function status(t: string, uid: string, now = Date.now()) {
