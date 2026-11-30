@@ -4969,3 +4969,17 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
 .lk-meta .lk-chip{order:0}
 .lk-meta .lk-mr{order:1}
 .lk-meta .lk-mr1{margin-left:auto}
+/* ===== งาน LINE บนคอม: แผงกว้าง 90% ของจอ · ซ้าย = หัวงาน/การแก้ไข/แท็บ · ขวา = แชท (สูงเต็มแผง ติดอยู่กับที่) ===== */
+@media (min-width:960px){
+  html:root body #sheet[data-line="1"]{width:90%;max-width:2200px}
+  html:root body #sheet[data-line="1"] .sheet-inner{max-width:none}
+}
+@media (min-width:1100px){
+  html:root body #sheet[data-line="1"] .lk-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);grid-template-areas:"a c" "r c";grid-template-rows:auto 1fr;gap:0 18px;align-items:start}
+  #sheet[data-line="1"] .lk-a{grid-area:a}
+  #sheet[data-line="1"] .lk-r{grid-area:r}
+  #sheet[data-line="1"] .lk-c{grid-area:c;position:sticky;top:0}
+  #sheet[data-line="1"] .lk-c .lk-chat{margin-top:0;display:flex;flex-direction:column;height:calc(100dvh - 120px)}
+  #sheet[data-line="1"] .lk-c .thread{flex:1;min-height:0;max-height:none}
+  #sheet[data-line="1"] .lk-a .card.lk{margin-top:0}
+}

@@ -3284,6 +3284,8 @@ function renderSheet() {
   const keep = body && body.dataset.key === v.t + v.id ? body.scrollTop : 0;
   const [title, inner] = ({ partner: partnerSheet, tech: techSheet, project: projectSheet, branch: branchSheet }[v.t] || ticketSheet)(v.id);
   $('sheet').dataset.t = v.t;   // โปรเจกต์ใช้แผงกว้าง (CSS)
+  const lt = v.t === 'ticket' && isStaff(currentUser) && tickets.find(x => x.id === v.id)?.line;
+  $('sheet').dataset.line = lt ? '1' : '';   // งาน LINE บนคอม: แผงกว้าง 90% · รายละเอียดซ้าย แชทขวา
   $('sheet').innerHTML = `<div class="sheet-bar"><button class="ibtn" onclick="backSheet()" aria-label="กลับ">${ic('back', 22, 2)}</button><h2>${esc(title)}</h2>
     ${ibtn('fold', 'ย่อ / ขยายทั้งหมด', "toggleAllFolds('sheetInner')")}</div>
     <div class="sheet-body" data-key="${v.t + v.id}"><div class="sheet-inner" id="sheetInner">${inner}</div></div>`;
@@ -3589,7 +3591,7 @@ function ticketSheet(id) {
   if (tk.line && isStaff(u)) {
     const ls = lineSummary(tk, u, acts);
     const chat = `<div class="card lk-chat">${ls.whoRow}<div class="thread">${msgs}</div>${lineQuickBar(tk, u)}${composerHtml(tk)}</div>`;
-    return [tk.id, ls.head + chat + ls.foot + reportCard(tk) + ratingCard(tk) + mission + tabsHtml([{ k: 'info', l: 'รายละเอียด', n: null, body: where }, canSeeWorklog(u) && { k: 'wl', l: 'Work log', n: tk.worklogs.length, body: worklog }, { k: 'hist', l: 'ประวัติ', n: tk.history.length, body: history }]) + stick];
+    return [tk.id, `<div class="lk-grid"><div class="lk-a">${ls.head}</div><div class="lk-c">${chat}</div><div class="lk-r">` + ls.foot + reportCard(tk) + ratingCard(tk) + mission + tabsHtml([{ k: 'info', l: 'รายละเอียด', n: null, body: where }, canSeeWorklog(u) && { k: 'wl', l: 'Work log', n: tk.worklogs.length, body: worklog }, { k: 'hist', l: 'ประวัติ', n: tk.history.length, body: history }]) + '</div></div>' + stick];
   }
   return [tk.id, summary + lineCard(tk) + reportCard(tk) + ratingCard(tk) + mission + tabsHtml([{ k: 'chat', l: 'แชท', n: seen.length, body: convo }, { k: 'info', l: 'รายละเอียด', n: null, body: where }, canSeeWorklog(u) && { k: 'wl', l: 'Work log', n: tk.worklogs.length, body: worklog }, { k: 'hist', l: 'ประวัติ', n: tk.history.length, body: history }]) + stick];
 }
