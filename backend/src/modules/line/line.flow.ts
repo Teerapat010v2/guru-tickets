@@ -95,8 +95,13 @@ export function reminderText(day: string, rows: { id: string; subject: string; a
   return `🔔 เตือนปิด Ticket ${day} (17:00)\nงานที่ทำเสร็จแล้วแต่ยังไม่ปิด ${rows.length} งาน — ผู้รับเรื่องกรุณาตรวจสอบและกด "ทำเสร็จ" บนเว็บ\n\n${parts.join('\n\n')}\n\n${webUrl}`.slice(0, 4900);
 }
 
-/** ถึงเวลาส่งเตือนไหม: จ–ศ (ไม่ใช่วันหยุด) ตั้งแต่ 17:00 ถึง 17:59 */
+/** วันเริ่มใช้งานจริงกับลูกค้า (เจ้าของสั่ง: 1 ธ.ค. 2026) · ก่อนวันนี้ .20 ไม่ส่งการ์ดปุ่มเอง และไม่ส่งเตือนปิดงาน 17:00
+    (ปุ่มที่ลูกค้ากดเอง/ทีมใช้งานในเว็บ ยังทำงานตามปกติ) · ตั้งทับได้ด้วย LINE_TICKET_START=YYYY-MM-DD */
+export const liveFrom = (env = process.env.LINE_TICKET_START) => /^\d{4}-\d{2}-\d{2}$/.test(String(env ?? '')) ? String(env) : '2026-12-01';
+export const isLive = (d = new Date(), start = liveFrom()) => bkkDay(d) >= start;
+
+/** ถึงเวลาส่งเตือนไหม: จ–ศ (ไม่ใช่วันหยุด) ตั้งแต่ 17:00 ถึง 17:59 · เริ่มตั้งแต่วันใช้งานจริง */
 export function reminderDue(d = new Date(), hol = holidays(), hour = Number(process.env.LINE_REMIND_HOUR ?? 17)) {
   const b = bkk(d);
-  return workday(b, hol) && b.getUTCHours() === hour;
+  return isLive(d) && workday(b, hol) && b.getUTCHours() === hour;
 }

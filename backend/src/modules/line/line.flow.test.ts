@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { officeHours, parsePostback, parseCommand, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays } from './line.flow.ts';
+import { liveFrom, isLive, officeHours, parsePostback, parseCommand, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays } from './line.flow.ts';
 
 // เวลาไทย = UTC+7 → สร้าง Date จากเวลาไทย
 const bkk = (s: string) => new Date(`${s}+07:00`);
@@ -90,11 +90,19 @@ test('แจ้งเตือนปิด Ticket: จัดกลุ่มต�
   assert.ok(t.length <= 4900);
 });
 
+test('เริ่มใช้งานจริง 1 ธ.ค. 2026 (ก่อนนั้นไม่ส่งการ์ด/ไม่เตือน)', () => {
+  assert.equal(liveFrom(''), '2026-12-01');
+  assert.equal(liveFrom('2026-12-03'), '2026-12-03');
+  assert.equal(isLive(bkk('2026-11-30T23:59:00'), '2026-12-01'), false);
+  assert.equal(isLive(bkk('2026-12-01T00:00:00'), '2026-12-01'), true);
+  assert.equal(reminderDue(bkk('2026-11-30T17:00:00'), none, 17), false);    // จันทร์ 30 พ.ย. = ยังไม่เริ่ม
+});
+
 test('เวลาส่งแจ้งเตือน 17:00 จ–ศ เท่านั้น', () => {
-  assert.equal(reminderDue(bkk('2026-11-30T17:00:00'), none, 17), true);
-  assert.equal(reminderDue(bkk('2026-11-30T17:55:00'), none, 17), true);
-  assert.equal(reminderDue(bkk('2026-11-30T16:59:00'), none, 17), false);
+  assert.equal(reminderDue(bkk('2026-12-07T17:00:00'), none, 17), true);
+  assert.equal(reminderDue(bkk('2026-12-07T17:55:00'), none, 17), true);
+  assert.equal(reminderDue(bkk('2026-12-07T16:59:00'), none, 17), false);
   assert.equal(reminderDue(bkk('2026-12-05T17:00:00'), none, 17), false);   // เสาร์
-  assert.equal(reminderDue(bkk('2026-11-30T17:00:00'), new Set(['2026-11-30']), 17), false);
+  assert.equal(reminderDue(bkk('2026-12-07T17:00:00'), new Set(['2026-12-07']), 17), false);
   assert.equal(bkkDay(bkk('2026-11-30T23:30:00')), '2026-11-30');
 });

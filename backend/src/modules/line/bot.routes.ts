@@ -11,7 +11,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay } from './line.flow.ts';
+import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -88,7 +88,12 @@ async function botSettings() {
   const { rows: [r] } = await pool.query('select enabled, mode, greet_text as "greetText", updated_by as "updatedBy", updated_at as "updatedAt" from bot_settings where id = 1').catch(() => ({ rows: [] as any[] }));
   return r ?? DEF_SET;
 }
-const forBot = s => ({ enabled: s.enabled, mode: s.mode, greetText: s.greetText, askCompany: s.enabled, allowGreet: s.enabled && s.mode !== 'collect', allowReply: s.enabled && ['normal', 'full'].includes(s.mode), allowSolve: s.enabled && s.mode === 'full' });
+/* เจ้าของสั่ง 30 พ.ย. 2026: "ให้ AI หยุดตอบแชททันที ให้เทรนนิ่งก่อน แล้วจะแจ้งวันให้ตอบแชทอีกที"
+   → ค่าเริ่ม = พักเอไอ: บอก AI บน VPS ว่าปิดอยู่ (ไม่ทักทาย/ไม่ตอบ/ไม่แก้เอง) + .20 ไม่ส่งการ์ดปุ่มเอง · ไม่แตะค่าที่แอดมินตั้งในเว็บ
+   เปิดกลับเมื่อเจ้าของแจ้งวัน: LINE_AI_HOLD=0 ใน backend/.env แล้ว restart guru-api (การเรียนรู้/เทรนนิ่งทำต่อตามปกติ) */
+export const aiHold = () => process.env.LINE_AI_HOLD !== '0';
+const forBot = s0 => { const s = aiHold() ? { ...s0, enabled: false } : s0; return forBotRaw(s); };
+const forBotRaw = s => ({ hold: aiHold(), enabled: s.enabled, mode: s.mode, greetText: s.greetText, askCompany: s.enabled, allowGreet: s.enabled && s.mode !== 'collect', allowReply: s.enabled && ['normal', 'full'].includes(s.mode), allowSolve: s.enabled && s.mode === 'full' });
 
 async function openFor(c, cs, customerId, by) {
   const tid = await openTicketTx(by, { type: 'service', customerId, siteId: null, location: null, subject: cs.subject, category: cs.category, priority: cs.priority },
@@ -489,7 +494,7 @@ const replyTo = (token: string): Send => m => replyMessages(token, m);
 const pushTo = (uid: string, gid: string | null): Send => m => pushMessages(gid || uid, m);
 /* ส่งการ์ดปุ่ม "เปิด Ticket" · ไม่เกินครั้งละ 30 นาทีต่อบทสนทนา · ไม่ส่งตอบคำทักทาย · แชทกลุ่มเฉพาะเรื่องขอความช่วยเหลือ */
 async function maybePrompt(caseId: string, send: Send | null, text: string, e: any = null) {
-  if (!send || SKIP_TEXT.test(text) || parseCommand(text) || process.env.LINE_TICKET_BUTTON === '0') return false;
+  if (!send || aiHold() || !isLive() || SKIP_TEXT.test(text) || parseCommand(text) || process.env.LINE_TICKET_BUTTON === '0') return false;
   if (e && !wantsHelp(e, text)) return false;
   const r = await pool.query("update line_cases set prompted_at = now() where id = $1 and ticket_id is null and (prompted_at is null or prompted_at < now() - interval '30 minutes') returning id", [caseId])
     .catch(err => { console.error('line prompt:', (err as Error).message); return { rowCount: 0 }; });   // ยังไม่รัน migration 046 = ไม่ส่งปุ่ม

@@ -2,6 +2,8 @@
 process.env.LINE_CHANNEL_SECRET = 'test-secret-1234567890'; process.env.LINE_BOT_URL = 'http://127.0.0.1:9/none';   // เฉพาะโปรเซสทดสอบ
 delete process.env.LINE_CHANNEL_TOKEN;   // ไม่ส่งข้อความจริงเข้า LINE ระหว่างทดสอบ (ปุ่ม/คำตอบ = ส่งไม่ได้ แต่ระบบยังทำงานครบ)
 process.env.TEAM_LINE_GROUP_ID = 'C' + 'a'.repeat(32);   // กลุ่มทีมสมมติ
+process.env.LINE_TICKET_START = '2026-01-01';             // ทดสอบการส่งปุ่มได้ทุกวัน (เครื่องจริงเริ่ม 1 ธ.ค. 2026)
+process.env.LINE_AI_HOLD = '0';                           // โปรเซสทดสอบเท่านั้น (เครื่องจริงพักเอไอตามคำสั่งเจ้าของ 30 พ.ย.)
 const { __test: T, botRoutes } = await import('/opt/guru-service/backend/src/modules/line/bot.routes.ts');
 const { Readable } = await import('node:stream'); const { createHmac } = await import('node:crypto');
 const { pool } = await import('/opt/guru-service/backend/src/database/pool.ts');
@@ -106,7 +108,8 @@ ok((await casesOf('Utst4')).length === 1, 'คนละคนในกลุ่�
 console.log('\n[7] API บอท: โหมด collect, ส่งเรื่อง, รวมกับที่ .20 เก็บแล้ว');
 await q("update bot_settings set enabled = true, mode = 'collect'");
 let r = await fetch('http://127.0.0.1:4000/api/bot/settings', { headers: { authorization: `Bearer ${TOKEN}` } }).then(x => x.json());
-ok(r.mode === 'collect' && r.allowGreet === false && r.allowReply === false && r.allowSolve === false && r.askCompany === true, 'settings: collect = ห้ามตอบ/ห้ามแก้ · ถามบริษัทได้', JSON.stringify(r));
+ok(r.mode === 'collect' && r.allowGreet === false && r.allowReply === false && r.allowSolve === false && r.askCompany === !r.hold, 'settings: collect = ห้ามตอบ/ห้ามแก้ · ถามบริษัทได้ (ยกเว้นพักเอไอ)', JSON.stringify(r));
+ok(!r.hold || (r.enabled === false && r.allowGreet === false && r.allowReply === false), 'พักเอไอ (LINE_AI_HOLD ไม่ใช่ 0) = บอก AI บน VPS ว่าปิด ไม่ตอบลูกค้า', JSON.stringify(r));
 ok((await fetch('http://127.0.0.1:4000/api/bot/settings', { headers: { authorization: 'Bearer wrong-token-xxxxxxxxxxxxxxxxxxxxxxxxxx' } })).status === 401, 'โทเคนผิด = 401');
 await T.captureEvent(ev('Utst5', 'โปรแกรมบัญชีเปิดไม่ขึ้น')); await press('Utst5');
 r = await bot({ lineUserId: 'Utst5', displayName: 'Tester - NTP', subject: 'บอทส่งต่อให้ทีม', detail: 'โปรแกรมบัญชีเปิดไม่ขึ้น', aiNote: 'รับทราบครับ', botSolved: true, solution: 'ลองรีสตาร์ท' });
