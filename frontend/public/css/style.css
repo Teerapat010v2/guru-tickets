@@ -4988,3 +4988,21 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
   #sheet[data-line="1"] .lk-c .lk-chat{height:calc(111.12dvh - 130px)}
 }
 #sheet[data-line="1"] .lk-c .composer textarea{min-height:44px}
+/* แชทงาน LINE บนคอม: ส่วนพิมพ์ตอบกระชับ (ไม่มีบรรทัดอธิบาย · แท็บ/ปุ่มเล็ก) ให้พื้นที่แชทมากที่สุด */
+@media (min-width:1100px){
+  #sheet[data-line="1"] .lk-c .lk-chat{padding:10px 14px 12px}
+  #sheet[data-line="1"] .lk-c .lk-who{padding-bottom:6px;margin-bottom:4px}
+  #sheet[data-line="1"] .lk-c .composer{margin-top:6px;padding-top:8px}
+  #sheet[data-line="1"] .lk-c .composer:not(.internal) .vis-hint{display:none}
+  #sheet[data-line="1"] .lk-c .seg{margin-bottom:6px;padding:2px;max-width:340px}
+  #sheet[data-line="1"] .lk-c .seg button{padding:5px 8px;font-size:.75rem}
+  #sheet[data-line="1"] .lk-c .composer textarea{min-height:40px;padding:8px 12px}
+  #sheet[data-line="1"] .lk-c .crow{margin-top:6px}
+  #sheet[data-line="1"] .lk-c .crow .tool-btn{width:34px;height:34px;min-height:0}
+  #sheet[data-line="1"] .lk-c .crow .btn.primary{padding:6px 14px;min-height:0}
+  #sheet[data-line="1"] .lk-c .lk-quick{margin:6px 0 0}
+  #sheet[data-line="1"] .lk-c .lkq{padding:4px 10px;font-size:.75rem}
+}
+@media (min-width:1100px) and (hover:hover) and (pointer:fine){
+  #sheet[data-line="1"] .lk-c .lk-chat{height:calc(111.12dvh - 112px)}
+}
