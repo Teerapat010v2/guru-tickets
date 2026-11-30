@@ -23,7 +23,7 @@ const botAuthed = req => {
   return want.length >= 32 && timingSafeEqual(sha(want), sha(got));
 };
 const fails = new Map<string, { n: number; at: number }>();   // ใส่โทเคนผิดซ้ำจาก IP เดิม = ปิดชั่วคราว
-const seenAnalysis = new Set<string>();   // พิมพ์รูปแบบข้อมูลวิเคราะห์จากบอทลง log ครั้งเดียวต่องาน (ดูว่าบอทส่งอะไรมา)
+const seenAnalysis = new Set<string>(), seenReply = new Set<string>();   // พิมพ์รูปแบบข้อมูลวิเคราะห์จากบอทลง log ครั้งเดียวต่องาน (ดูว่าบอทส่งอะไรมา)
 const CATS = ['printer', 'install', 'other'], PRIOS = ['urgent', 'high', 'medium', 'low'];
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 const caseId = () => 'LC-' + randomBytes(5).toString('hex');
@@ -725,6 +725,32 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       if (!seenAnalysis.has(an[1]) && seenAnalysis.size < 5000) { seenAnalysis.add(an[1]); console.log(`bot api: analysis ${an[1]} keys=${Object.keys(b).slice(0, 20).join(',')}`); }
       const r = await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('bot', $2::jsonb, 'botAt', now()) where id = $1", [an[1], raw]);
       return send(res, 200, { ok: true, saved: r.rowCount > 0 });
+    }
+    /* /api/bot/cases/:id/reply — AI บน VPS ส่งข้อความในบทสนทนามา (เริ่ม 27 พ.ย. · เดิมไม่มีเส้นทางนี้ → 404 และบอทส่งซ้ำทุก 5 วินาที)
+       รับรูปแบบที่ยืดหยุ่น: ข้อความ = text/reply/message/answer · ผู้พูด = from/role/sender (customer/user = ลูกค้า · อื่น ๆ = บอท)
+       ลูกค้า → ต่อเข้าแชทของงาน (กันซ้ำกับที่ .20 เก็บเอง) · บอท → บรรทัดเล็กในแชท "บอทตอบลูกค้า" (ทีมเห็นเท่านั้น) · ตอบ 200 เสมอเมื่อรูปแบบถูก */
+    const rp = /^\/api\/bot\/cases\/(LC-[0-9a-f]{10})\/reply$/.exec(url);
+    if (req.method === 'POST' && rp) {
+      const b = await readJson(req, 65536);
+      if (!b || typeof b !== 'object' || Array.isArray(b)) return send(res, 400, { error: 'invalid_reply' });
+      if (!seenReply.has(rp[1]) && seenReply.size < 5000) { seenReply.add(rp[1]); console.log(`bot api: reply ${rp[1]} keys=${Object.keys(b).slice(0, 20).join(',')} from=${clip(b.from ?? b.role ?? b.sender ?? '-', 20)}`); }
+      const pick = (...v) => v.find(x => typeof x === 'string' && x.trim()) as string | undefined;
+      const text = clip(pick(b.text, b.reply, b.message, b.answer, b.content) ?? '', 2000).trim();
+      if (!text) return send(res, 200, { ok: true, saved: false });
+      const fromCust = /^(customer|user|client|human)$/i.test(String(b.from ?? b.role ?? b.sender ?? ''));
+      const saved = await withLock(`case:${rp[1]}`, async () => {
+        const { rows: [rc] } = await pool.query('select id, ticket_id, detail from line_cases where id = $1', [rp[1]]);
+        if (!rc) return false;
+        if (fromCust) { const ok = await appendToCase(rc, text); if (ok) retitle(rc.id); return ok; }
+        if (!rc.ticket_id) return false;
+        const note = `บอทตอบลูกค้า: ${text}`.slice(0, 2000);
+        const dup = await pool.query("select 1 from comments where ticket_id = $1 and by_user = $2 and vis = 'internal' and text = $3 and at > now() - interval '30 minutes' limit 1", [rc.ticket_id, BOT.id, note]);
+        if (dup.rowCount) return false;
+        await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [rc.ticket_id, BOT.id, note]);
+        return true;
+      });
+      if (saved) bumpRev();
+      return send(res, 200, { ok: true, saved });
     }
     /* /api/bot/cases/:id/assign — AI บน VPS: ลูกค้าเลือก "รีโมท" หรือ "เปิด ticket" แล้ว → มอบงานให้ช่างในรายชื่อที่ส่งมา ที่มีงานค้างน้อยที่สุด
        (เสมอกัน = คนที่ได้งานล่าสุดนานที่สุด) · งานที่มีผู้รับแล้วไม่เปลี่ยน · แจ้งเตือนช่างในระบบ */
