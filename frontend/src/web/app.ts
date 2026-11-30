@@ -3406,6 +3406,7 @@ function lineSummary(tk, u, acts) {
     ${a.summary && !sameAsTitle(a.summary) || a.next ? `<div class="lk-ai">${a.summary && !sameAsTitle(a.summary) ? `<p data-notr>${esc(a.summary)}</p>` : ''}${a.next ? `<div class="lk-next"><b>ควรทำ</b><span data-notr>${esc(a.next)}</span></div>` : ''}</div>` : ''}
     ${chips.length ? `<div class="lc2-chips lk-chips">${chips.map(c => `<span>${c}</span>`).join('')}</div>` : ''}
     ${l.solution ? `<div class="lc2-x"><small>${l.byBot ? 'บอทแก้ให้แล้ว' : 'วิธีแก้'}</small><p data-notr>${esc(l.solution)}</p></div>` : ''}
+    ${resolutionBox(tk, u)}
     <div class="lk-who"><span class="lc2-av">${esc([...who.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•')}</span>
       <div class="lc2-who"><b data-notr>${esc(who)}</b><small>${l.group ? `กลุ่ม <span data-notr>${esc(l.group)}</span>` : 'แชทส่วนตัว'}</small></div>
       ${l.chat ? '' : `<button class="ibtn sm" onclick="openLineChatLink('${tk.id}')" title="ผูกห้องแชท LINE" aria-label="ผูกห้องแชท LINE">${ic('link', 16, 2)}</button>`}
@@ -3565,9 +3566,36 @@ const REASON_FOR = {
   sendback: ['ส่งกลับไปแก้ไข', 'สิ่งที่ต้องแก้ไขเพิ่ม', 'เช่น ทดสอบไม่ผ่านที่เครื่องลูกค้าอีก 1 เครื่อง'],
   nosign: ['ปิดงานโดยไม่มีลายเซ็นลูกค้า', 'เหตุผล (จะแสดงในใบรายงาน)', 'เช่น ลูกค้ายืนยันทางโทรศัพท์ / ติดต่อลูกค้าไม่ได้เกิน 7 วัน'],
 };
-/* งาน LINE: กดทำเสร็จครั้งเดียว = ปิดงาน */
+/* กล่อง "การแก้ไขปัญหา" ของงาน LINE (กฎ 29 พ.ย. 2026): IT Helpdesk อัปเดตระหว่างทำงานจนจบ · ต้องมีก่อนปิดงาน · ลูกค้าไม่เห็น */
+const canEditResolution = (u, tk) => tk.status !== 'closed' && (u.role === 'technician' || isManager(u));
+function resolutionBox(tk, u) {
+  if (!tk.line || !isStaff(u)) return '';
+  const edit = canEditResolution(u, tk) ? `<button class="btn sm" onclick="openResolution('${tk.id}')">${ic('pen', 14, 2)}${tk.resolution ? 'แก้ไข' : 'บันทึก'}</button>` : '';
+  return `<div class="lc2-x"><small>การแก้ไขปัญหา</small>${tk.resolution ? `<p data-notr style="white-space:pre-wrap">${esc(tk.resolution)}</p>` : '<p><em>ยังไม่ได้บันทึก — บันทึกวิธีแก้ระหว่างทำงานจนจบ (ต้องมีก่อนกดทำเสร็จ)</em></p>'}${edit}</div>`;
+}
+function openResolution(id, thenClose = false) {
+  const tk = tickets.find(x => x.id === id); if (!tk) return;
+  openModal(`<div class="mh"><h3>${thenClose ? 'ทำเสร็จ — ' : ''}การแก้ไขปัญหา · ${tk.id}</h3>${xbtn()}</div>
+    <label class="fl">สาเหตุ / สิ่งที่ทำ / ผลลัพธ์ <em>*</em><textarea id="resText" rows="6" maxlength="8000" placeholder="เช่น ลูกค้าพิมพ์ไม่ได้ → ล้างคิวงานพิมพ์ รีสตาร์ต Print Spooler ทดสอบพิมพ์ผ่าน ลูกค้ายืนยันใช้งานได้">${esc(tk.resolution || '')}</textarea></label>
+    <div class="err" id="resErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveResolution('${id}', ${thenClose})">${thenClose ? 'บันทึกและปิดงาน' : 'บันทึก'}</button></div>`);
+  focusLater('resText');
+}
+async function saveResolution(id, thenClose) {
+  const text = $('resText').value.trim();
+  if (text.length < 5) { $('resErr').textContent = 'กรุณาบันทึกการแก้ไขปัญหาอย่างน้อย 5 ตัวอักษร'; $('resText').focus(); return; }
+  try {
+    if (thenClose) { await api(`/line-tickets/${id}/done`, { resolution: text }); toast(`ปิดงาน ${id} แล้ว`); }
+    else { await api(`/line-tickets/${id}/resolution`, { text }); toast(`บันทึกการแก้ไขปัญหา ${id} แล้ว`); }
+    closeModal();
+  } catch (e) { $('resErr').textContent = e.message; return; }
+  await loadState().catch(() => {}); renderAll(); if (sheetStack.at(-1)?.id === id) renderSheet();
+}
+/* งาน LINE: กดทำเสร็จ = ปิดงาน (ผู้รับเรื่องปิดเองเท่านั้น) · ยังไม่ได้บันทึกการแก้ไขปัญหา = เปิดกล่องให้บันทึกก่อน */
 async function lineDone(id) {
-  try { await api(`/line-tickets/${id}/done`, {}); toast(`ปิดงาน ${id} แล้ว`); } catch (e) { toast(e.message); }
+  const tk = tickets.find(x => x.id === id);
+  if (tk && !(tk.resolution || '').trim()) return openResolution(id, true);
+  try { await api(`/line-tickets/${id}/done`, {}); toast(`ปิดงาน ${id} แล้ว`); } catch (e) { if (/การแก้ไขปัญหา/.test(e.message)) return openResolution(id, true); toast(e.message); }
   await loadState().catch(() => {}); renderAll(); if (sheetStack.at(-1)?.id === id) renderSheet();
 }
 function requestTransition(id, to) {
