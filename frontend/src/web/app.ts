@@ -4492,10 +4492,12 @@ const pdfBlob = buf => new Blob([buf], { type: 'application/pdf' });
 /* เนื้อเมล HTML แบบตาราง (Outlook Classic ใช้เครื่องมือ Word แสดงผล: ไม่รู้จัก max-width/กล่อง div จึงใช้ตารางกว้างคงที่ 600px + ขนาดตัวอักษรเป็น pt) */
 /* ภาษาไทยในเนื้อเมล: ไม่กำหนดฟอนต์ = Outlook ใช้ฟอนต์ไทยเริ่มต้นตัวใหญ่กว่าอังกฤษ → ใช้ Leelawadee UI (คู่กับ Segoe UI) ขนาด 9pt · ข้อความไทยอยู่ในเนื้อหาเท่านั้น ไม่อยู่ในแท็ก */
 const thaiFont = (html: string, pt = 9) => html.replace(/[฀-๿]+(?:[ ]+[฀-๿]+)*/g, m => `<span lang="TH" style="font-family:'Leelawadee UI',Tahoma,sans-serif;font-size:${pt}pt;mso-bidi-font-family:'Leelawadee UI';mso-bidi-font-size:${pt}pt">${m}</span>`);
+// ลิงก์ยาวในเมล → ข้อความสั้นกดได้ (ลิงก์ค้นหา Google Maps จากที่อยู่ภาษาไทยยาวหลายร้อยตัวอักษร)
+const mailLink = (u: string) => `<a href="${u}">${/google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(u) ? 'View location on Google Maps' : u.length > 60 ? u.slice(0, 57) + '…' : u}</a>`;
 function bodyHtml(text: string, title = '', logoSrc = 'cid:guru-logo') {
   const F = "font-family:Calibri,'Segoe UI',Arial,sans-serif";
   const isKV = (l: string) => /^[A-Za-z][A-Za-z .\/]{1,28}:\s/.test(l);
-  const hl = (t: string) => esc(t).replace(/==(.+?)==/g, '<span style="background:#FFF3A3;color:#111827;font-weight:bold;padding:1px 4px">$1</span>');   // ==ข้อความ== = ไฮไลต์ (ช่วงวันที่ · ยอดรวม)
+  const hl = (t: string) => esc(t).replace(/https?:\/\/[^\s<]+/g, mailLink).replace(/==(.+?)==/g, '<span style="background:#FFF3A3;color:#111827;font-weight:bold;padding:1px 4px">$1</span>');   // ==ข้อความ== = ไฮไลต์ (ช่วงวันที่ · ยอดรวม)
   const kv = (ls: string[]) => `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%">${ls.map(l => { const i = l.indexOf(':'); return `<tr><td width="120" valign="top" style="width:120px;padding:5px 10px 5px 0;color:#6b7480;font-size:9.5pt;border-bottom:1px solid #eceff3;${F}">${esc(l.slice(0, i))}</td><td valign="top" style="padding:5px 0;color:#111827;font-size:9.5pt;font-weight:bold;border-bottom:1px solid #eceff3;${F}">${hl(l.slice(i + 1).trim())}</td></tr>`; }).join('')}</table>`;
   const head = (s: string) => `<p style="margin:14px 0 4px;font-size:8.5pt;font-weight:bold;letter-spacing:.5px;color:#0f2a5c;${F}">${esc(s.toUpperCase())}</p>`;
   const parts = text.split(/\n[ \t]*\n/).map(para => {
@@ -4905,7 +4907,7 @@ function inviteIcs(d) {
    ใช้กับไฟล์ .eml (เครื่องที่ไม่มีตัวช่วย) — .eml ไม่ได้ลายเซ็นของ Outlook จึงสร้างจากโปรไฟล์ผู้ส่ง */
 function plainMailHtml(body: string, logoSrc = 'cid:guru-logo') {
   const F = "font-family:Calibri,'Segoe UI',Arial,sans-serif;font-size:11pt;color:#000000";
-  const line = (l: string) => esc(l).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}">${u}</a>`);
+  const line = (l: string) => esc(l).replace(/https?:\/\/[^\s<]+/g, mailLink);
   const paras = body.split(/\n[ \t]*\n/).map(p => `<p style="margin:0 0 11pt;${F}">${p.split('\n').map(line).join('<br>')}</p>`).join('');
   const me = users[currentUser.id] ?? currentUser, latin = (v: string) => !!v && /^[\x20-\x7E]+$/.test(v);
   const nm = me.engName || (latin(me.name) ? me.name : '') || me.name, nick = latin(me.nick) ? me.nick.toUpperCase() : '';

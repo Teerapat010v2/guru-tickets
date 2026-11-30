@@ -76,7 +76,7 @@ function BodyHtml($body) {
   $enc = { param($t) $h = [System.Net.WebUtility]::HtmlEncode($t); $sb = New-Object System.Text.StringBuilder; for ($i = 0; $i -lt $h.Length; $i++) { $c = $h[$i]; if ([int]$c -lt 128) { [void]$sb.Append($c) } elseif ([char]::IsHighSurrogate($c) -and $i + 1 -lt $h.Length) { [void]$sb.Append('&#' + [char]::ConvertToUtf32($c, $h[$i + 1]) + ';'); $i++ } else { [void]$sb.Append('&#' + [int]$c + ';') } }; $sb.ToString() }
   $F = 'font-family:''Segoe UI'',sans-serif;font-size:10.0pt;color:#1F2937;mso-bidi-font-family:''Leelawadee UI'';mso-bidi-font-size:9.5pt'
   $TH = 'font-family:''Leelawadee UI'',Tahoma,sans-serif;font-size:9.5pt;mso-bidi-font-family:''Leelawadee UI'';mso-bidi-font-size:9.5pt'
-  $txt = { param($t) (([regex]::Split($t, '([฀-๿]+(?:[ ]+[฀-๿]+)*)') | ForEach-Object { if ($_ -match '^[฀-๿]') { '<span lang=TH style="' + $TH + '">' + (& $enc $_) + '</span>' } else { (& $enc $_) -replace 'https?://[^\s<]+', '<a href="$0">$0</a>' } }) -join '') }
+  $txt = { param($t) (([regex]::Split($t, '([฀-๿]+(?:[ ]+[฀-๿]+)*)') | ForEach-Object { if ($_ -match '^[฀-๿]') { '<span lang=TH style="' + $TH + '">' + (& $enc $_) + '</span>' } else { [regex]::Replace((& $enc $_), 'https?://[^\s<]+', { param($m) $u = $m.Value; $t = if ($u -match 'google\.[a-z.]+/maps|maps\.app\.goo\.gl|goo\.gl/maps') { 'View location on Google Maps' } elseif ($u.Length -gt 60) { $u.Substring(0, 57) + '...' } else { $u }; '<a href="' + $u + '">' + $t + '</a>' }) } }) -join '') }
   $kvRe = '^[A-Za-z][A-Za-z ./]{1,28}:\s'
   $parts = foreach ($para in (($body -replace "`r", '') -split "`n[ `t]*`n")) {
     $ls = @($para -split "`n")
