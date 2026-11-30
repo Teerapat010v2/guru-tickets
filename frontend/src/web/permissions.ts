@@ -16,7 +16,7 @@ const lineCanJoin = (u, tk) => (u.role === 'technician' || isManager(u)) && !!tk
 function canSeeTicket(u, tk) { return !!tk && (visibleTickets(u).some(x => x.id === tk.id) || (u.role === 'technician' && !!tk.line)); }
 function canSeeComment(u, c) { return u.role === 'customer' ? c.vis === 'public' : true; }
 function canComment(u, vis) { return vis === 'public' || isStaff(u); }
-function canCreateTicket(u) { return u.role === 'customer' || isManager(u); }
+function canCreateTicket(u) { return u.role === 'customer' || isManager(u) || u.role === 'technician'; }   // ช่าง: บันทึกงานบริการของตัวเอง
 
 /* การมอบหมายเป็นการกระทำแยก (ต้องเลือกช่าง) ไม่ใช่ปุ่มเปลี่ยนสถานะทั่วไป */
 function canAssign(u, tk) { return isManager(u) && !!tk && tk.status !== 'closed'; }   // ทุกสถานะที่ยังไม่ปิดงาน (รวมกำลังทำ)

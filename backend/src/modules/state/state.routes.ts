@@ -141,6 +141,12 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       id: c.id, name: c.name, contract: c.contract, contact: c.contact ?? '', phone: c.phone ?? '', email: c.email ?? '', engName: c.eng_name ?? '', shortName: c.short_name ?? '', website: c.website ?? '', onsiteFee: staff && c.onsite_fee != null ? Number(c.onsite_fee) : null,   // ข้อมูลภายใน: ทีมงานเท่านั้น
       sites: (sites[c.id] ?? []).map(s => ({ id: s.id, name: s.name, address: s.address, contact: s.contact ?? '', phone: s.phone ?? '', lat: s.lat, lng: s.lng, mapUrl: s.map_url ?? '' })),
     }]));
+    /* ช่างบันทึกงานบริการของตัวเองได้ (ไปบริษัทไหนมา) → ต้องเลือกได้ทุกบริษัท: ส่งเฉพาะชื่อ + สถานที่ (ไม่มีผู้ติดต่อ/เบอร์/อีเมล/ค่า On-site)
+       lite = ใช้เลือกในฟอร์มเท่านั้น หน้า "บริษัทลูกค้า" ของช่างยังแสดงเฉพาะบริษัทที่เห็นอยู่เดิม */
+    if (me.role === 'technician') for (const c of cs.rows) if (!seeCust.has(c.id)) customers[c.id] = {
+      id: c.id, name: c.name, contract: c.contract, contact: '', phone: '', email: '', engName: c.eng_name ?? '', shortName: c.short_name ?? '', website: '', onsiteFee: null, lite: true,
+      sites: ss.rows.filter(x => x.customer_id === c.id).map(x => ({ id: x.id, name: x.name, address: x.address, contact: '', phone: '', lat: x.lat, lng: x.lng, mapUrl: x.map_url ?? '' })),
+    };
     // ข้อมูลติดต่อเต็ม: หัวหน้าทีม/ผู้ดูแลเห็นทุกคน · ช่างเห็นทีมงาน · ลูกค้าเห็นคนในบริษัทตัวเอง · คนอื่นเห็นแค่ชื่อ (ลูกค้าบริษัทอื่นไม่เห็นเลย)
     const users = {};
     for (const u of us.rows) {

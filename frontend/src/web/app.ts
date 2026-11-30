@@ -4108,8 +4108,8 @@ function openAssign(id) {
     .sort((a, b) => (b.fit - a.fit) || (a.load - b.load));
   openModal(`<div class="mh"><h3>มอบหมาย ${tk.id}</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 12px">${esc(tk.subject)} · <span class="prio-${tk.priority}">${PRIORITY_LABEL[tk.priority]}</span> · ${CATEGORIES[cat].label}<br>${esc(custName(tk.customer))} · ${esc(siteLabel(tk))}</p>
-    ${isMAJob(tk) ? '<p class="hint" style="margin:0 0 8px">งาน MA เลือกช่างได้มากกว่า 1 คน — งานจะเข้าประวัติของทุกคน</p>' : ''}
-    <div class="opts">${ranked.map((x, i) => `<label class="opt"><input type="${isMAJob(tk) ? 'checkbox' : 'radio'}" name="tech" value="${x.id}" ${(tk.assignee ? techsOf(tk).includes(x.id) : i === 0) ? 'checked' : ''}>
+    <p class="hint" style="margin:0 0 8px">เลือกช่างได้มากกว่า 1 คน — งานจะเข้าประวัติของทุกคน${isMAJob(tk) ? '' : ' · เบี้ยเลี้ยงคิดต่อช่าง 1 คน'}</p>
+    <div class="opts">${ranked.map((x, i) => `<label class="opt"><input type="checkbox" name="tech" value="${x.id}" ${(tk.assignee ? techsOf(tk).includes(x.id) : i === 0) ? 'checked' : ''}>
       ${avatarHtml(x, 36)}<div><b>${esc(x.name)}</b>${i === 0 ? ' <span class="tagok">แนะนำ</span>' : ''}<small>${x.fit ? `ถนัด${CATEGORIES[cat].label} · ` : ''}${x.load ? `${x.load} งานเปิดอยู่` : 'ว่าง'}</small></div></label>`).join('') || empty('ยังไม่มีช่างในทีม', 'team')}</div>
     <div class="fl" style="margin-top:12px">นัดหมาย (ไม่ใส่ก็ได้ — วางแผนทีหลังได้) <div class="two" style="margin-top:6px"><input id="asDate" type="date" value="${tk.plan?.date || ''}" aria-label="วันนัด"><div class="two"><input id="asFrom" type="time" value="${tk.plan?.from || '09:00'}" aria-label="เริ่ม"><input id="asTo" type="time" value="${tk.plan?.to || '12:00'}" aria-label="ถึง"></div></div></div>
     ${isMAJob(tk) ? '<p class="hint" style="margin:10px 0 0">เบี้ยเลี้ยง: ตามค่า On-site ของบริษัทลูกค้า (งาน MA)</p>' : `<label class="fl">เบี้ยเลี้ยง (บาท ต่อช่าง 1 คน) <small>ไม่บังคับ — เว้นว่าง = ไม่มีเบี้ยเลี้ยง</small><input id="asFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${tk.fee ?? ''}" placeholder="เช่น 500"></label>`}
@@ -4127,7 +4127,7 @@ async function confirmAssign(id) {
   readInviteKind();
   if (!await call(`/tickets/${id}/assign`, { ...(picked.length > 1 ? { techIds: picked } : { assigneeId: techId }), ...feeBody }, 'asErr')) return;
   if (date && !await call(`/tickets/${id}/schedule`, { date, from, to }, 'asErr')) return;   // มอบหมาย + นัดในขั้นตอนเดียว
-  notify([techId], `ได้รับมอบหมายงาน${tk.priority === 'urgent' ? ' · ด่วนมาก' : ''}`, `${tk.subject} — ${siteLabel(tk)}`, id);
+  notify(picked, `ได้รับมอบหมายงาน${tk.priority === 'urgent' ? ' · ด่วนมาก' : ''}`, `${tk.subject} — ${siteLabel(tk)}`, id);
   if (date) calSel = date;
   closeModal(); toast(`มอบหมาย ${id} ให้ ${picked.map(nameOf).join(', ')} แล้ว${date ? ' · นัด ' + date : ''}`); renderAll();
   if (date) offerInvite(id);   // มีวันนัด: ส่งคำเชิญ · ไม่มีวันนัดไม่ต้องขึ้นหน้าต่างเพิ่ม (ส่งเมลแจ้งซ้ำได้จากเมนูงาน)
@@ -4174,6 +4174,7 @@ async function submitCreateCustomer() {
 }
 
 /* ---------- สร้างงาน (ทีมงาน) ---------- */
+const TECH_SELF_FEE = 150;   // งานบริการที่ช่างบันทึกเอง: เบี้ยเลี้ยงคงที่ (ตรงกับ backend ticket.routes)
 const URGENCY_HELP = { low: 'ไม่เร่งด่วน', medium: 'ใช้งานได้บางส่วน', high: 'กระทบงานหลายคน', urgent: 'ใช้งานไม่ได้ทั้งหมด' };
 const siteOptions = cid => sitesFor(currentUser, cid).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
 /* วันที่ วว/ดด/ปปปป และเวลา 24 ชม. (พิมพ์เอง — ไม่ขึ้นกับภาษาของเบราว์เซอร์) · ปี ค.ศ. */
@@ -4234,11 +4235,12 @@ function openCreate(mode = '', cat = '', date = '') {
   const u = currentUser;
   if (!canCreateTicket(u)) return;
   if (u.role === 'customer') return openCreateCustomer(mode, cat);
-  const defMA = !mode && !cat;   // เปิดจากปุ่ม "สร้างงาน" ทั่วไป = งาน MA · แจ้งเหตุ/ร้องเรียนยังเป็นงานบริการ
-  openModal(`<div class="mh"><h3>สร้างงานใหม่</h3>${xbtn()}</div>
+  const selfTech = u.role === 'technician';   // ช่างบันทึกงานบริการของตัวเอง: งานบริการเท่านั้น · มอบให้ตัวเอง · เบี้ยเลี้ยงคงที่
+  const defMA = !mode && !cat && !selfTech;   // เปิดจากปุ่ม "สร้างงาน" ทั่วไป = งาน MA · แจ้งเหตุ/ร้องเรียนยังเป็นงานบริการ
+  openModal(`<div class="mh"><h3>${selfTech ? 'บันทึกงานบริการ' : 'สร้างงานใหม่'}</h3>${xbtn()}</div>
     <div class="fl">ชนิดงาน <em>*</em><div class="catpick kindpick"><label><input type="radio" name="kind" value="service" ${defMA ? '' : 'checked'} onchange="setCreateKind('service')"><span>${ic('tool', 18)}งานบริการ</span></label>
-      <label><input type="radio" name="kind" value="ma" ${defMA ? 'checked' : ''} onchange="setCreateKind('ma')"><span>${ic('clock', 18)}${MA_NAME()}</span></label>
-      <label><input type="radio" name="kind" value="project" onchange="setCreateKind('project')"><span>${ic('folder', 18)}โปรเจกต์</span></label></div></div>
+      <label ${selfTech ? 'hidden' : ''}><input type="radio" name="kind" value="ma" ${defMA ? 'checked' : ''} onchange="setCreateKind('ma')"><span>${ic('clock', 18)}${MA_NAME()}</span></label>
+      <label ${selfTech ? 'hidden' : ''}><input type="radio" name="kind" value="project" onchange="setCreateKind('project')"><span>${ic('folder', 18)}โปรเจกต์</span></label></div></div>
     <div class="create-grid"><div class="cg-col">
     <div class="fl" id="fCatBox">ประเภท <em>*</em><div class="catpick">${Object.entries(CATEGORIES).map(([k, c]) =>
       `<label><input type="radio" name="cat" value="${k}"><span>${ic(c.icon, 18)}${c.label}</span></label>`).join('')}</div></div>
@@ -4246,12 +4248,14 @@ function openCreate(mode = '', cat = '', date = '') {
     <div class="fl">บริษัทลูกค้า <em id="fCustReq">*</em><div class="combo"><input id="fCustQ" autocomplete="off" role="combobox" aria-controls="fCustList" aria-expanded="false" placeholder="พิมพ์ชื่อบริษัท (ไม่ต้องพิมพ์คำว่า บริษัท)" oninput="custSuggest(this)" onfocus="custSuggest(this)" onkeydown="custKey(event)" onblur="custBlur()"><input type="hidden" id="fCust" value=""><ul class="combo-list" id="fCustList" role="listbox" hidden></ul></div></div>
     <div class="two fl-sm"><label class="fl"><span id="fSiteL">สถานที่ <em>*</em></span><select id="fSite"><option value="">เลือกบริษัทก่อน</option></select></label>
     <label class="fl" id="fLocBox">ชั้น / ห้อง / จุด<input id="fLoc" placeholder="เช่น ชั้น 2 ห้องบัญชี"></label></div>
-    <label class="fl" id="fFeeBox">เบี้ยเลี้ยงงานบริการ (บาท ต่อช่าง 1 คน) <small>ไม่บังคับ — เว้นว่าง = ไม่มี</small><input id="fFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="เช่น 500"></label>
+    ${selfTech ? `<div class="fl" id="fFeeBox">เบี้ยเลี้ยงงานบริการ<div class="fee-fixed"><b>${TECH_SELF_FEE} บาท</b><small>งานที่ช่างบันทึกเอง — เบี้ยเลี้ยงคงที่ เปลี่ยนไม่ได้</small></div></div>`
+      : '<label class="fl" id="fFeeBox">เบี้ยเลี้ยงงานบริการ (บาท ต่อช่าง 1 คน) <small>ไม่บังคับ — เว้นว่าง = ไม่มี</small><input id="fFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="เช่น 500"></label>'}
     <label class="fl" id="fAddrBox" hidden>ที่อยู่ / ลิงก์แผนที่ (ไม่บังคับ)<input id="fAddr" maxlength="300" placeholder="พิมพ์ที่อยู่ หรือวางลิงก์ Google Maps" autocomplete="off"></label>
     <div class="fl fl-sm" id="fPrioBox">ความสำคัญ<div class="prio-sm">${['low', 'medium', 'high', 'urgent'].map(p =>
       `<label title="${URGENCY_HELP[p]}"><input type="radio" name="prio" value="${p}" ${p === 'medium' ? 'checked' : ''}>${PRIORITY_LABEL[p]}</label>`).join('')}</div></div>
     </div><div class="cg-col">
-    <div class="fl"><span id="fTechL">ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)</span>
+    ${selfTech ? `<div class="fl">ผู้รับผิดชอบ<div class="fee-fixed"><b>${esc(u.name)}</b><small>งานที่คุณบันทึกเองจะเป็นของคุณ</small></div></div>` : ''}
+    <div class="fl" ${selfTech ? 'hidden' : ''}><span id="fTechL">ช่างผู้รับผิดชอบ (เลือกได้หลายคน · ไม่เลือก = มอบหมายทีหลัง)</span>
       <details class="techsel" id="fTechSel"><summary><span id="fTechSum">ยังไม่เลือก</span></summary>
       <div class="tech-opts" id="fTechs">${[{ ...u, name: `ตัวเอง (${u.name})`, self: true }, ...assignableTechs(u)].map(x => `<label class="tchk" ${x.self ? 'data-self="1"' : ''}><input type="checkbox" name="ftech" value="${x.id}" data-name="${esc(x.name)}" ${date && x.id === u.id ? 'checked' : ''} onchange="pickCreateTech(this)">${avatarHtml(x, 26)}<b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิด` : 'ว่าง'}</small></label>`).join('') || '<small class="hint">ยังไม่มีช่างในทีม</small>'}</div></details></div>
     <label class="fl"><span id="fDateL">วันนัด${date ? ' <em>*</em>' : ' (ไม่ใส่ก็ได้ — วางแผนทีหลังได้)'}</span><span class="dpick"><input id="fDate" type="text" inputmode="numeric" placeholder="วว/ดด/ปปปป" maxlength="10" autocomplete="off" oninput="maskDate(this)" value="${isoToDmy(date)}"><button type="button" class="btn sm" onclick="pickDateNative()">เลือกวัน</button><input id="fDateN" type="date" tabindex="-1" aria-hidden="true" onchange="dateFromNative(this)"></span></label>
@@ -4278,7 +4282,7 @@ function setCreateKind(k) {
   $('fCatBox').hidden = ma;
   $('fSubjL').innerHTML = pj ? 'ชื่อโปรเจกต์ <em>*</em>' : ma ? 'หัวข้องาน (กรอกให้อัตโนมัติ · แก้ได้)' : 'หัวข้อ <em>*</em>';
   $('fSubj').placeholder = pj ? 'เช่น ติดตั้งกล้องวงจรปิด 8 จุด' : ma ? 'เช่น ตรวจเช็กประจำเดือน' : 'เช่น คอมพิวเตอร์เปิดไม่ติด';
-  $('fTechL').textContent = ma ? 'ช่างที่ไปทำ MA (เลือกได้หลายคน · ไม่เลือก = มอบหมายทีหลัง)' : pj ? 'ผู้รับผิดชอบโปรเจกต์ (ช่าง 1 คน) *' : 'ช่างผู้รับผิดชอบ (ไม่เลือก = มอบหมายทีหลัง)';
+  $('fTechL').textContent = ma ? 'ช่างที่ไปทำ MA (เลือกได้หลายคน · ไม่เลือก = มอบหมายทีหลัง)' : pj ? 'ผู้รับผิดชอบโปรเจกต์ (ช่าง 1 คน) *' : 'ช่างผู้รับผิดชอบ (เลือกได้หลายคน · ไม่เลือก = มอบหมายทีหลัง)';
   $('fDateL').innerHTML = pj ? 'กำหนดเสร็จ <em>*</em>' : 'วันนัด (ไม่ใส่ก็ได้ — วางแผนทีหลังได้)';
   for (const id of ['fPrioBox', 'fLocBox', 'fTimeRow', 'fDescBox']) $(id).hidden = pj;
   $('fFeeBox').hidden = ma || pj;   // เบี้ยเลี้ยงเฉพาะงานบริการ (MA ใช้ค่า On-site ของบริษัท)
@@ -4289,13 +4293,10 @@ function setCreateKind(k) {
   $('fGo').textContent = pj ? 'สร้างโปรเจกต์' : 'สร้างงาน';
   if (pj && !$('fDate').value) $('fDate').value = isoToDmy(new Date(Date.now() + 7 * 86400000).toLocaleDateString('sv'));
   document.querySelectorAll<HTMLElement>('.tchk[data-self]').forEach(x => { x.hidden = pj; if (pj) x.querySelector<HTMLInputElement>('input').checked = false; });   // โปรเจกต์ต้องเป็นช่าง
-  if (!ma) document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked').forEach((x, i) => { if (i) x.checked = false; });
   updTechSum(); autoSubj();
 }
 function pickCreateTech(el) {
-  if (createKind() !== 'ma' && el.checked) document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked').forEach(x => { if (x !== el) x.checked = false; });
-  updTechSum();
-  if (createKind() !== 'ma' && el.checked) $('fTechSel').removeAttribute('open');   // เลือกคนเดียวแล้วพับเก็บ
+  updTechSum();   // งาน MA และงานบริการ เลือกช่างได้หลายคน
 }
 async function submitCreate() {
   const u = currentUser, kind = createKind(), cat = document.querySelector<HTMLInputElement>('input[name=cat]:checked')?.value;
@@ -4305,7 +4306,7 @@ async function submitCreate() {
   const err = rawDate && !pDate ? 'วันที่ไม่ถูกต้อง (พิมพ์เป็น วว/ดด/ปปปป)' : pDate && (!hmOk(pFrom) || !hmOk(pTo)) ? 'เวลาไม่ถูกต้อง (พิมพ์เป็น ชช:นน เช่น 17:00)' : !customer ? 'กรุณาเลือกบริษัท (พิมพ์ค้นหาแล้วเลือกจากรายการ)' : pDate && pTo <= pFrom ? 'เวลาถึงต้องหลังเวลาเริ่ม' : kind === 'service' && !cat ? 'กรุณาเลือกประเภทปัญหา' : !subj ? 'กรุณากรอกหัวข้อ' : !sitesFor(u, customer).some(s => s.id === siteId) ? 'กรุณาเลือกสถานที่' : '';
   if (err) { $('fErr').textContent = err; return; }
   stopVoice();
-  const feeV = $('fFee')?.value.trim() ?? '';
+  const feeV = (document.getElementById('fFee') as HTMLInputElement | null)?.value.trim() ?? '';
   if (kind === 'service' && feeV !== '' && !(Number(feeV) >= 0 && Number(feeV) <= 1000000)) { $('fErr').textContent = 'เบี้ยเลี้ยงต้องเป็นจำนวนเงิน 0–1,000,000 บาท'; return; }
   const d = await call('/tickets', { kind, techIds, ...(kind === 'service' && feeV !== '' ? { fee: Number(feeV) } : {}), customerId: customer, siteId, location: $('fLoc').value.trim(), subject: subj, category: cat || 'other',
     priority: document.querySelector<HTMLInputElement>('input[name=prio]:checked').value, desc: $('fDesc').value.trim(), photos: pending.create.map(p => PHOTOS[p]) }, 'fErr');
@@ -5999,7 +6000,7 @@ function partnerMatches(c) {
   return top && (pfilter === 'all' || c.contract === pfilter) && (!q || [c.name, c.contact, ...c.sites.flatMap(s => [s.name, s.address])].some(v => String(v || '').toLowerCase().includes(q)));
 }
 function partnerListHtml() {
-  const arr = Object.values(customers).filter(partnerMatches);
+  const arr = Object.values(customers).filter(c => !c.lite && partnerMatches(c));   // lite = บริษัทที่ช่างเลือกได้ตอนบันทึกงานเท่านั้น
   if (!arr.length) return empty('ไม่พบบริษัทลูกค้าที่ตรงเงื่อนไข', 'search');
   return `<div class="list ${dense ? 'dense' : ''}">${arr.map(c => dense
     ? `<div class="trow" onclick="openPartner('${c.id}')" role="button" tabindex="0"><span class="sdot ${openCount(c.id) ? 'd-in_progress' : 'd-closed'}"></span><div class="tr-m"><b>${esc(c.name)}</b><small>${c.sites.length} สถานที่${openCount(c.id) ? ` · ${openCount(c.id)} งานเปิด` : ''}</small></div>${ic('right', 16, 2)}</div>`
@@ -6012,7 +6013,7 @@ function togglePSearch() { showSearch = !showSearch; if (!showSearch) pquery = '
 /* หน้าเดียว สามแท็บ: บริษัทลูกค้า (MA/รายครั้ง) · ลูกค้าโปรเจกต์ · พาร์ทเนอร์ (ผู้นำงานมาให้) — แท็บเห็นเฉพาะผู้ดูแล/หัวหน้าทีม */
 let ptab = 'cust';
 function setPTab(k) { ptab = k; pfilter = 'all'; renderAll(); }
-const ptabs = () => { const all = Object.values(customers), pj = all.filter(c => c.contract === 'project').length;
+const ptabs = () => { const all = Object.values(customers).filter(c => !c.lite), pj = all.filter(c => c.contract === 'project').length;
   return `<div class="tbar">${textTabs([['cust', 'บริษัทลูกค้า', all.length - pj], ['proj', 'ลูกค้าโปรเจกต์', pj], ['partner', 'พาร์ทเนอร์', partners.length]], ptab, 'setPTab')}</div>`; };
 function renderPartners() { return ptab === 'partner' && canManagePartners(currentUser) ? renderRefs() : renderCustomers(); }
 function renderRefs() {
@@ -6050,7 +6051,7 @@ function delRef(id) {
 }
 function renderCustomers() {
   const u = currentUser, mgr = canManagePartners(u), proj = mgr && ptab === 'proj';
-  const all = Object.values(customers).filter(c => !mgr || (proj ? c.contract === 'project' : c.contract !== 'project'));
+  const all = Object.values(customers).filter(c => !c.lite && (!mgr || (proj ? c.contract === 'project' : c.contract !== 'project')));
   const kinds = Object.entries(CONTRACT_LABEL).filter(([k]) => !mgr || k !== 'project');
   return pageHead(mgr ? 'บริษัทลูกค้าและพาร์ทเนอร์' : 'บริษัทลูกค้า', proj ? `${all.length} ลูกค้าโปรเจกต์ · ${projects.length} โปรเจกต์` : `ดูแลอยู่ ${allSites().length} สถานที่ จาก ${Object.keys(customers).length} บริษัทลูกค้า`,
     ibtn('search', 'ค้นหา', 'togglePSearch()', showSearch) + (mgr ? ibtn('plus', proj ? 'เพิ่มลูกค้าโปรเจกต์' : 'เพิ่มบริษัทลูกค้า', proj ? "openPartnerForm('', 'project')" : 'openPartnerForm()') : ''))

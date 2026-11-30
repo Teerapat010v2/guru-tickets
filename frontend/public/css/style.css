@@ -5039,3 +5039,8 @@ html:root body .drv-full{color:var(--danger,#c0392b);font-weight:600}
 }
 /* กล่องแชท: เดิมมีสามเหลี่ยม ▲ จาก CSS ซ้อนกับตัวชี้เลื่อนของสคริปต์ (.sh-ind) → ขึ้น 2 อัน · ใช้ของสคริปต์อย่างเดียว */
 html:root body .thread::before{content:none}
+/* สร้างงาน: ช่างบันทึกงานบริการเอง — ซ่อนชนิดงานอื่น · เบี้ยเลี้ยง/ผู้รับผิดชอบแสดงเป็นค่าคงที่ */
+.kindpick label[hidden],.create-grid .fl[hidden]{display:none}
+.fee-fixed{display:flex;flex-direction:column;gap:2px;margin-top:6px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;background:var(--card)}
+.fee-fixed b{font-size:1rem}
+.fee-fixed small{color:var(--text-2);font-size:.75rem}

@@ -17,7 +17,8 @@ export function canTransition(u, t, to) {
 }
 
 // เปิดงานใหม่: ลูกค้า (เฉพาะบริษัทตัวเอง) หรือหัวหน้าทีม/ผู้ดูแล (แทนลูกค้ารายใดก็ได้) · ช่างเปิดงานเองไม่ได้
-export const canCreateTicket = u => u.role === 'customer' ? !!u.customer_id : isManager(u);
+// ช่างบันทึกงานบริการของตัวเองได้ (ไปที่ไหน บริษัทไหน) — เฉพาะงานบริการ มอบให้ตัวเอง เบี้ยเลี้ยงคงที่ TECH_SELF_FEE (ticket.routes)
+export const canCreateTicket = u => u.role === 'customer' ? !!u.customer_id : isManager(u) || u.role === 'technician';
 export const canAssign =(u, t) => isManager(u) && t.status !== 'closed';   // ทุกสถานะที่ยังไม่ปิดงาน (รวมกำลังทำ)
 // หัวหน้าทีมมอบหมายได้เฉพาะช่างในทีมตัวเอง (ต้องมีทีมจริง) ผู้ดูแลได้ทุกคน
 export const canAssignTech = (u, tech) => u.role === 'admin' || (!!u.team && tech.team === u.team);

@@ -59,14 +59,17 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         priority: type === 'complaint' ? 'high' : b.urgent === true ? 'urgent' : 'medium' };
     } else {
       // ฟอร์มเดียว เลือกชนิดงานก่อน: งาน MA (ชื่อขึ้นต้น "ตรวจเช็ก MA" · ไม่ต้องเลือกประเภทปัญหา · มอบช่างได้หลายคน) หรืองานบริการ (ช่างคนเดียว)
-      const ma = b.kind === 'ma';
+      const ma = b.kind === 'ma', techSelf = me.role === 'technician';
+      if (techSelf && b.kind && b.kind !== 'service') return send(res, 403, { error: 'forbidden' });   // ช่างบันทึกได้เฉพาะงานบริการ
       t = { type, customerId: String(b.customerId ?? ''), location: String(b.location ?? '').trim().slice(0, 100) || null,
         category: ma ? 'other' : String(b.category ?? ''), subject: String(b.subject ?? '').trim(), priority: String(b.priority ?? '') };
+      if (techSelf) t.type = 'service';
       if (ma && !/^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(t.subject)) t.subject = `IT Maintenance Service · ${t.subject}`.replace(/ · $/, '');
       if (!t.subject || t.subject.length > 120) return send(res, 400, { error: 'invalid_subject' });
       if (!CATEGORIES.includes(t.category)) return send(res, 400, { error: 'invalid_category' });
       if (!PRIORITIES.includes(t.priority)) return send(res, 400, { error: 'invalid_priority' });
-      techs = await validTechs(me, ma ? b.techIds : (Array.isArray(b.techIds) ? b.techIds.slice(0, 1) : []), canAssignTech);
+      // ช่างบันทึกเอง = มอบให้ตัวเองเท่านั้น · หัวหน้าทีม/แอดมิน: งาน MA และงานบริการ มอบช่างได้หลายคน
+      techs = techSelf ? [{ id: me.id, name: me.name }] : await validTechs(me, Array.isArray(b.techIds) ? b.techIds : [], canAssignTech);
       if (!techs) return send(res, 400, { error: 'invalid_assignee' });
       if (techs.length > 1 && !(await schemaHas('ticket_techs', 'user_id'))) return send(res, 400, { error: 'migration_needed' });
     }
@@ -82,7 +85,8 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         await audit(c, me, `มอบหมาย ${id}`, `→ ${names}`);
         await notify(c, techs.map(x => x.id).filter(x => x !== me.id), `ได้รับมอบหมาย${/^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(t.subject) ? ' MA' : 'งาน'}แล้ว`, t.subject, id);
       });
-      if (b.kind !== 'ma' && b.fee !== undefined && b.fee !== null && b.fee !== '') { const bad = await setJobFee(me, id, b.fee); if (bad && bad !== 'migration_needed') return send(res, 200, { id, feeError: bad }); }   // เบี้ยเลี้ยงงานบริการที่ระบุตอนสร้าง
+      if (me.role === 'technician') { const bad = await setJobFee(me, id, TECH_SELF_FEE); if (bad && bad !== 'migration_needed') return send(res, 200, { id, feeError: bad }); }   // ช่างบันทึกเอง: เบี้ยเลี้ยงคงที่ เลือกเองไม่ได้
+      else if (b.kind !== 'ma' && b.fee !== undefined && b.fee !== null && b.fee !== '') { const bad = await setJobFee(me, id, b.fee); if (bad && bad !== 'migration_needed') return send(res, 200, { id, feeError: bad }); }   // เบี้ยเลี้ยงงานบริการที่ระบุตอนสร้าง
       return send(res, 200, { id });
     } catch (err) {
       if (err.code === '23503') return send(res, 400, { error: 'invalid_company' });   // บริษัทไม่มีอยู่จริง
@@ -126,9 +130,8 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       if (!canAssign(me, t)) return send(res, 403, { error: 'forbidden' });
       if (body.fee !== undefined) { const bad = await setJobFee(me, id, body.fee); if (bad) return send(res, 400, { error: bad }); }   // เบี้ยเลี้ยงงานที่ไม่ใช่ MA: แอดมินระบุเอง (ไม่บังคับ)
       // หัวหน้าทีม/ผู้ดูแลรับงานเองได้ (สร้างงานในปฏิทินให้ตัวเอง) · ที่เหลือต้องเป็นช่าง
-      if (Array.isArray(body.techIds) && body.techIds.length > 1) {   // งาน MA ไปหลายคน
+      if (Array.isArray(body.techIds) && body.techIds.length > 1) {   // มอบช่างหลายคน (งาน MA และงานบริการ)
         const subj = (await pool.query('select subject from tickets where id = $1', [id])).rows[0]?.subject ?? '';
-        if (!/^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(subj)) return send(res, 400, { error: 'invalid_assignee' });
         if (!(await schemaHas('ticket_techs', 'user_id'))) return send(res, 400, { error: 'migration_needed' });
         const list = await validTechs(me, body.techIds, canAssignTech);
         if (!list || list.length < 2) return send(res, 400, { error: 'invalid_assignee' });
@@ -141,7 +144,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
           const names = list.map(x => x.name).join(', ');
           await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, $2, $3, $4, $5)', [id, t.status, t.status === 'new' ? 'assigned' : t.status, me.id, `มอบหมายให้ ${names}`]);
           await audit(c, me, `มอบหมาย ${id}`, `→ ${names}`);
-          await notify(c, list.map(x => x.id).filter(x => x !== me.id), 'ได้รับมอบหมาย MA แล้ว', subj, id);
+          await notify(c, list.map(x => x.id).filter(x => x !== me.id), /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(subj) ? 'ได้รับมอบหมาย MA แล้ว' : 'ได้รับมอบหมายงานแล้ว', subj, id);
           return true;
         });
         return ok ? send(res, 200, { ok: true }) : send(res, 409, { error: 'status_changed' });
@@ -447,6 +450,8 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
   return false;
 }
 
+/* งานบริการที่ช่างบันทึกเอง: เบี้ยเลี้ยงคงที่ 150 บาท (ช่างเปลี่ยนไม่ได้ · หัวหน้าทีม/แอดมินแก้ได้ภายหลัง) */
+export const TECH_SELF_FEE = 150;
 /* เบี้ยเลี้ยงต่องาน (บาท ต่อช่างหนึ่งคน): ว่าง/null = ไม่มี · เฉพาะงานที่ไม่ใช่ MA (งาน MA ใช้ค่า On-site ของบริษัท) · คืนรหัสข้อผิดพลาด หรือ '' ถ้าสำเร็จ */
 async function setJobFee(me, id: string, v: unknown) {
   if (!(await schemaHas('tickets', 'fee'))) return 'migration_needed';
