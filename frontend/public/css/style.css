@@ -959,8 +959,6 @@ textarea,input,select{border-radius:14px}
   .pg-home>.sec-h{break-after:avoid}
   .pg-tickets .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
   .pg-projects .list,.pg-team .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
-  /* รายการแบบย่อ (ทุกหน้าจอตั้งแต่ 1 ธ.ค. 2026) = แถวเต็มความกว้าง คอลัมน์เดียว ไม่แตกเป็นการ์ดเล็กหลายคอลัมน์ */
-  .pg-tickets .list.dense,.pg-projects .list.dense,.pg-team .list.dense{display:flex}
 }
 @media (min-width:1500px){ .pg-home{column-count:3} }
 
