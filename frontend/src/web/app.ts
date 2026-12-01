@@ -4318,7 +4318,8 @@ function openCreate(mode = '', cat = '', date = '') {
     <div class="fl" id="fCatBox">ประเภท <em>*</em><div class="catpick">${Object.entries(CATEGORIES).map(([k, c]) =>
       `<label><input type="radio" name="cat" value="${k}"><span>${ic(c.icon, 18)}${c.label}</span></label>`).join('')}</div></div>
     <label class="fl"><span id="fSubjL">หัวข้อ <em>*</em></span><input id="fSubj" placeholder="เช่น คอมพิวเตอร์เปิดไม่ติด" oninput="this.dataset.own = this.value.trim() ? '1' : ''"></label>
-    ${selfTech ? `<label class="fl" id="fBranchBox" hidden>สาขา <em>*</em><select id="fBranch"><option value="">เลือกสาขา</option>${branches.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label>` : ''}
+    ${!selfTech ? `<div class="fl" id="fSubKindBox">งานช่าง หรือ งานบริการ <em>*</em><div class="catpick subkind"><label><input type="radio" name="subkind" value="service" checked onchange="setCreateKind('service')"><span>${ic('tool', 16)}งานบริการ</span></label><label><input type="radio" name="subkind" value="tech" onchange="setCreateKind('service')"><span>${ic('gear', 16)}งานช่าง <small class="muted">ไม่ต้องเซ็น · รูป ≥ 2</small></span></label></div></div>` : ''}
+    ${true ? `<label class="fl" id="fBranchBox" hidden>สาขา <em>*</em><select id="fBranch"><option value="">เลือกสาขา</option>${branches.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label>` : ''}
     <div class="fl"><span id="fCustL">บริษัทลูกค้า</span> <em id="fCustReq">*</em><div class="combo"><input id="fCustQ" autocomplete="off" role="combobox" aria-controls="fCustList" aria-expanded="false" placeholder="พิมพ์ชื่อบริษัท (ไม่ต้องพิมพ์คำว่า บริษัท)" oninput="custSuggest(this)" onfocus="custSuggest(this)" onkeydown="custKey(event)" onblur="custBlur()"><input type="hidden" id="fCust" value=""><ul class="combo-list" id="fCustList" role="listbox" hidden></ul></div></div>
     <div class="two fl-sm"><label class="fl"><span id="fSiteL">สถานที่ <em>*</em></span><select id="fSite"><option value="">เลือกบริษัทก่อน</option></select></label>
     <label class="fl" id="fLocBox">ชั้น / ห้อง / จุด<input id="fLoc" placeholder="เช่น ชั้น 2 ห้องบัญชี"></label></div>
@@ -4349,12 +4350,16 @@ function updTechSum() {
   const n = [...document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked')].map(x => x.dataset.name);
   $('fTechSum').textContent = n.length ? n.join(', ') : 'ยังไม่เลือก';
 }
+/* งานช่าง: ช่างเลือกปุ่ม งานช่าง · หัวหน้าทีม/แอดมินเลือก งานช่าง/บริการ แล้วเลือก งานช่าง */
+const isTechPick = () => { const k = document.querySelector<HTMLInputElement>('input[name=kind]:checked')?.value; return k === 'tech' || (k === 'service' && document.querySelector<HTMLInputElement>('input[name=subkind]:checked')?.value === 'tech'); };
 function setCreateKind(k) {
   if (k === 'project') return openProjectForm('', $('fSubj')?.value.trim() || '');   // โปรเจกต์ใช้ฟอร์มโปรเจกต์ (ช่างหลายคน · สถานที่อื่นได้ · ประเภทไม่บังคับ)
-  const ma = k === 'ma', pj = false;
+  const ma = k === 'ma', pj = false, tk = isTechPick();   // tk = งานช่าง (ช่างเลือกเอง หรือหัวหน้าทีม/แอดมินเลือก งานช่าง ใต้งานช่าง/บริการ)
+  if ($('fSubKindBox')) $('fSubKindBox').hidden = k !== 'service';
+  if ($('fFee')) ($('fFee') as HTMLInputElement).placeholder = tk ? `${TECH_JOB_FEE} (งานช่าง · เว้นว่าง = ${TECH_JOB_FEE})` : 'เช่น 500';
   if ($('fSelfFee')) { $('fSelfFee').textContent = `${selfFeeOf(k)} บาท`; $('fSelfFeeL').textContent = k === 'tech' ? 'เบี้ยเลี้ยงงานช่าง' : 'เบี้ยเลี้ยงงานบริการ'; }   // ช่างบันทึกเอง: งานบริการ 150 · งานช่าง 200
   if ($('fBranchBox')) {   // งานช่าง: บังคับสาขา · บริษัท/สถานที่ไม่บังคับ
-    const tj = k === 'tech'; $('fBranchBox').hidden = !tj;
+    const tj = tk; $('fBranchBox').hidden = !tj;
     $('fCustL').textContent = tj ? 'บริษัทลูกค้า (ไม่บังคับ)' : 'บริษัทลูกค้า';
     if (tj && !$('fBranch').value && branches.length === 1) ($('fBranch') as HTMLSelectElement).value = branches[0].id;   // มีสาขาเดียว = เลือกให้เลย
   }
@@ -4365,8 +4370,8 @@ function setCreateKind(k) {
   $('fDateL').innerHTML = pj ? 'กำหนดเสร็จ <em>*</em>' : 'วันนัด (ไม่ใส่ก็ได้ — วางแผนทีหลังได้)';
   for (const id of ['fPrioBox', 'fLocBox', 'fTimeRow', 'fDescBox']) $(id).hidden = pj;
   $('fFeeBox').hidden = ma || pj;   // เบี้ยเลี้ยงเฉพาะงานบริการ (MA ใช้ค่า On-site ของบริษัท)
-  $('fAddrBox').hidden = !pj; $('fCustReq').hidden = pj || k === 'tech';   // โปรเจกต์: บริษัทและสถานที่ไม่บังคับ + ใส่ที่อยู่/ลิงก์เองได้
-  $('fSiteL').innerHTML = pj ? 'สถานที่ของบริษัท (ไม่บังคับ)' : k === 'tech' ? 'สถานที่ (ไม่บังคับ)' : 'สถานที่ <em>*</em>';
+  $('fAddrBox').hidden = !pj; $('fCustReq').hidden = pj || tk;   // โปรเจกต์: บริษัทและสถานที่ไม่บังคับ + ใส่ที่อยู่/ลิงก์เองได้
+  $('fSiteL').innerHTML = pj ? 'สถานที่ของบริษัท (ไม่บังคับ)' : tk ? 'สถานที่ (ไม่บังคับ)' : 'สถานที่ <em>*</em>';
   if (!$('fCust').value) $('fSite').innerHTML = `<option value="">${pj ? 'ไม่ระบุ' : 'เลือกบริษัทก่อน'}</option>`;
   $('fTasksBox').hidden = !pj;
   $('fGo').textContent = pj ? 'สร้างโปรเจกต์' : 'สร้างงาน';
@@ -4383,7 +4388,7 @@ async function submitCreate() {
   const techIds = [...document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked')].map(x => x.value);
   const customer = $('fCust').value, siteId = $('fSite').value, rawDate = $('fDate').value.trim(), pDate = dmyToIso(rawDate), pFrom = $('fFrom').value.trim(), pTo = $('fTo').value.trim();
   // งานช่าง (ช่างบันทึกเอง): ไม่บังคับบริษัท/สถานที่ แต่บังคับสาขา · เบี้ยเลี้ยง 200 (server ตั้งให้)
-  const techJob = document.querySelector<HTMLInputElement>('input[name=kind]:checked')?.value === 'tech', branchId = (document.getElementById('fBranch') as HTMLSelectElement | null)?.value || '';
+  const techJob = isTechPick(), branchId = (document.getElementById('fBranch') as HTMLSelectElement | null)?.value || '';
   const err = rawDate && !pDate ? 'วันที่ไม่ถูกต้อง (พิมพ์เป็น วว/ดด/ปปปป)' : pDate && (!hmOk(pFrom) || !hmOk(pTo)) ? 'เวลาไม่ถูกต้อง (พิมพ์เป็น ชช:นน เช่น 17:00)' : techJob && !branchId ? 'กรุณาเลือกสาขา' : !customer && !techJob ? 'กรุณาเลือกบริษัท (พิมพ์ค้นหาแล้วเลือกจากรายการ)' : pDate && pTo <= pFrom ? 'เวลาถึงต้องหลังเวลาเริ่ม' : kind === 'service' && !cat ? 'กรุณาเลือกประเภทปัญหา' : !subj ? 'กรุณากรอกหัวข้อ' : !(techJob && (!customer || !siteId)) && !sitesFor(u, customer).some(s => s.id === siteId) ? 'กรุณาเลือกสถานที่' : '';
   if (err) { $('fErr').textContent = err; return; }
   stopVoice();
