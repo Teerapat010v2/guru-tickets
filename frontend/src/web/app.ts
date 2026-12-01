@@ -169,7 +169,8 @@ const pending = { create: [], cmt: [], report: [], wl: [], claim: [], pay: [], p
 let folds = store.get('gitsd-folds', {});            // ส่วนที่ผู้ใช้ย่อ/ขยายไว้
 /* ค่าเริ่มต้นใหม่ของหน้าหลัก: ปฏิทินเปิด · MA เดือนนี้ย่อ — ล้างค่าที่เคยจำไว้ของสองส่วนนี้ครั้งเดียว */
 if (!store.get('gitsd-folds-v2', false)) { for (const k of ['a-plan', 'l-plan', 'a-ma', 'l-ma']) delete folds[k]; store.set('gitsd-folds', folds); store.set('gitsd-folds-v2', true); }
-let dense = store.get('gitsd-dense', false);         // มุมมองรายการแบบย่อ
+// รายการงานแบบย่อ (แถวเดียว) ทุกหน้าจอ ไม่มีปุ่มสลับ — เจ้าของสั่ง 1 ธ.ค. 2026: การ์ดแบบเต็มข้อมูลเยอะเกินไป ดูรก (เดิมแต่ละเบราว์เซอร์จำค่าเอง หน้าจอเลยไม่เหมือนกัน)
+const dense = true;
 
 const isOpen = tk => !['resolved', 'closed'].includes(tk.status);
 // เรียงงาน: ค้างอยู่ก่อนเสมอ · ความสำคัญ (ด่วนมาก→ต่ำ) ถ้าเท่ากันให้งานที่แจ้งเก่าสุดก่อน · หรือเรียงตามวันที่แจ้ง (เก่าสุดก่อน)
@@ -223,7 +224,6 @@ function toggleAllFolds(scopeId) {
   secs.forEach(s => toggleFold(s.dataset.fold, !anyOpen));
   toast(anyOpen ? 'ย่อทั้งหมดแล้ว' : 'ขยายทั้งหมดแล้ว');
 }
-function setDense(v) { dense = v; store.set('gitsd-dense', v); renderAll(); }
 
 /* ---------- ปุ่มย้อนกลับของมือถือ/เบราว์เซอร์: ปิดหน้าซ้อนแทนการออกจากเว็บ ---------- */
 let ovEntry = false, ignorePop = false;
@@ -660,7 +660,7 @@ function textTabs(items, cur, setter) {
   /* ปุ่มเม็ดยา: ตัวเลขอยู่ในวงกลม · เลข 0 = ปุ่มจาง ไม่แสดงเลข (ยังกดได้ ตำแหน่งปุ่มไม่ขยับ) */
   return `<div class="ttabs" role="tablist">${items.map(([k, l, n]) => `<button role="tab" data-k="${k}" aria-selected="${cur === k}" class="${cur === k ? 'on' : ''}${n === 0 ? ' z' : ''}" onclick="animSwap();${setter}('${k}')">${l}${n ? `<span class="tn">${n}</span>` : ''}</button>`).join('')}</div>`;
 }
-const densityBtn = () => ibtn(dense ? 'cards' : 'rows', dense ? 'ขยายรายการ (แสดงรายละเอียด)' : 'ย่อรายการ (แสดงแบบสั้น)', `setDense(${!dense})`);
+const densityBtn = () => '';   // เลิกปุ่มสลับมุมมองรายการแล้ว (ดู dense)
 const empty = (msg, icon = 'check') => `<div class="empty">${ic(icon, 30, 1.5)}<div>${msg}</div></div>`;
 /* ไอคอนงาน: รูปที่ลูกค้าถ่ายมา (ถ้ามี) ไม่งั้นใช้ไอคอนตามหมวดงาน */
 const catOf = tk => CATEGORIES[tk.category] ? tk.category : 'other';
@@ -3148,7 +3148,6 @@ function renderSettings() {
     <div class="theme-pick" role="radiogroup" aria-label="โหมดสี">${THEMES.map(([k, l, i]) => `<button role="radio" aria-checked="${theme === k}" class="${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><span class="sw sw-${k}">${ic(i, 20, 1.8)}</span>${l}</button>`).join('')}</div>
     <div class="srow static"><i>${ic('globe', 20, 1.8)}</i><span>ภาษา</span></div>
     <div class="theme-pick" role="radiogroup" aria-label="ภาษา">${LANGS.map(([k, l]) => `<button role="radio" aria-checked="${lang === k}" class="${lang === k ? 'on' : ''}" onclick="setLang('${k}')"><span class="sw sw-lang">${k.toUpperCase()}</span>${l}</button>`).join('')}</div>
-    <button class="srow" onclick="setDense(${!dense})"><i>${ic(dense ? 'rows' : 'cards', 20, 1.8)}</i><span>มุมมองรายการ<small>${dense ? 'แบบย่อ — แถวเดียว' : 'แบบเต็ม — แสดงรายละเอียด'}</small></span><span class="switch ${dense ? 'on' : ''}" aria-hidden="true"></span></button>
   </div>`}</div></div>`;
 }
 /* หน้า ฉัน: ทุกรายการเป็นปุ่มไอคอนตาราง 4 ช่อง (มือถือ) เห็นครบในจอเดียวไม่ต้องเลื่อนหา · ส่วนเงินของช่างพับไว้ด้านล่าง */
