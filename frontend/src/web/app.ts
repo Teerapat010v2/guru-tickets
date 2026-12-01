@@ -906,6 +906,17 @@ function homeAdmin(u) {
 }
 
 /* ---------- รายการงาน ---------- */
+/* หน้างาน › MA: งาน MA ที่ยังไม่เสร็จ (มอบหมายแล้ว/กำลังทำ · รอมอบหมาย · พักงาน · รอเซ็นรับ) อยู่เหนือรายชื่อบริษัท MA เดือนนี้
+   (เจ้าของสั่ง 1 ธ.ค. 2026 — เดิมเห็นแต่รายชื่อบริษัท ไม่เห็นงานที่กำลังทำหรือจ่ายงานไปแล้ว) · ตัวเลือกจำค่าไว้ เลือกแท็บแรกที่มีงานให้เองถ้าแท็บเดิมว่าง */
+let maStat = 'active';
+const setMaStat = k => { maStat = k; renderAll(); };
+function maOpenJobs(u, vis) {
+  const fs = filtersFor(u).filter(([k]) => k !== 'all' && k !== 'closed'), counts = fs.map(([k, l, fn]) => [k, l, vis.filter(fn).length]);
+  if (!counts.some(c => c[2])) return '';
+  if (!counts.some(c => c[0] === maStat && c[2])) maStat = counts.find(c => c[2])[0];
+  const fn = fs.find(x => x[0] === maStat)[2];
+  return `<h4 class="sec-h">งาน MA ที่ยังไม่เสร็จ <small class="muted">${vis.filter(isOpen).length}</small></h4><div class="tbar">${textTabs(counts, maStat, 'setMaStat')}</div>${list(vis.filter(fn), { quick: true })}<div style="height:14px"></div>`;
+}
 function filtersFor(u) {
   const waiting = ['resolved', 'รอเซ็นรับ', x => x.status === 'resolved'];
   if (u.role === 'customer') return [['all', 'ทั้งหมด', () => true], ['open', 'ยังไม่เสร็จ', x => x.status !== 'closed'], ['closed', 'เสร็จแล้ว', x => x.status === 'closed']];
@@ -929,7 +940,7 @@ function renderTickets() {
   if (u.role === 'customer' && filter !== 'all') filter = 'all';   // แท็บ ยังไม่เสร็จ/เสร็จแล้ว ทำหน้าที่เดียวกับตัวเลือกสถานะ จึงไม่แสดงตัวเลือกซ้ำ
   const vis = ofType(u, jobVis(u));
   // ช่างในหมวด MA: เห็นเฉพาะบริษัทที่รับผิดชอบ เรียงแบบหน้าหัวหน้าทีม ไม่มีแท็บยังไม่เสร็จ/เสร็จแล้ว
-  if ((u.role === 'technician' || isManager(u)) && jobType === 'ma' && maView === 'co') return pageHead(title, isManager(u) ? 'บริษัท MA ทั้งหมด' : 'บริษัท MA ที่คุณรับผิดชอบ') + typeChips(u) + maMonthFold('t-ma', true);
+  if ((u.role === 'technician' || isManager(u)) && jobType === 'ma' && maView === 'co') return pageHead(title, isManager(u) ? 'บริษัท MA ทั้งหมด' : 'บริษัท MA ที่คุณรับผิดชอบ') + typeChips(u) + maOpenJobs(u, vis) + maMonthFold('t-ma', true);
   return pageHead(title, sub, ibtn('search', 'ค้นหา', 'toggleSearch()', showSearch))
   + (showSearch ? `<div class="searchbox">${ic('search', 18)}<input id="q" type="search" placeholder="ค้นหาเลขงาน หัวข้อ สถานที่…" value="${esc(query)}" oninput="query=this.value;$('tlist').innerHTML=ticketListHtml()" aria-label="ค้นหางาน"></div>` : '')
   + (isStaff(u) ? typeChips(u) : '')
