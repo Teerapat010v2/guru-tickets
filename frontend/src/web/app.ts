@@ -4174,6 +4174,8 @@ async function submitCreateCustomer() {
 
 /* ---------- สร้างงาน (ทีมงาน) ---------- */
 const TECH_SELF_FEE = 150;   // งานบริการที่ช่างบันทึกเอง: เบี้ยเลี้ยงคงที่ (ตรงกับ backend ticket.routes)
+const TECH_JOB_FEE = 200;    // "งานช่าง" ที่ช่างบันทึกเอง (เจ้าของสั่ง 1 ธ.ค. 2026) — ตรงกับ backend ticket.routes
+const selfFeeOf = (k: string) => k === 'tech' ? TECH_JOB_FEE : TECH_SELF_FEE;
 const URGENCY_HELP = { low: 'ไม่เร่งด่วน', medium: 'ใช้งานได้บางส่วน', high: 'กระทบงานหลายคน', urgent: 'ใช้งานไม่ได้ทั้งหมด' };
 const siteOptions = cid => sitesFor(currentUser, cid).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
 /* วันที่ วว/ดด/ปปปป และเวลา 24 ชม. (พิมพ์เอง — ไม่ขึ้นกับภาษาของเบราว์เซอร์) · ปี ค.ศ. */
@@ -4236,8 +4238,9 @@ function openCreate(mode = '', cat = '', date = '') {
   if (u.role === 'customer') return openCreateCustomer(mode, cat);
   const selfTech = u.role === 'technician';   // ช่างบันทึกงานบริการของตัวเอง: งานบริการเท่านั้น · มอบให้ตัวเอง · เบี้ยเลี้ยงคงที่
   const defMA = !mode && !cat && !selfTech;   // เปิดจากปุ่ม "สร้างงาน" ทั่วไป = งาน MA · แจ้งเหตุ/ร้องเรียนยังเป็นงานบริการ
-  openModal(`<div class="mh"><h3>${selfTech ? 'บันทึกงานบริการ' : 'สร้างงานใหม่'}</h3>${xbtn()}</div>
+  openModal(`<div class="mh"><h3>${selfTech ? 'บันทึกงาน' : 'สร้างงานใหม่'}</h3>${xbtn()}</div>
     <div class="fl">ชนิดงาน <em>*</em><div class="catpick kindpick"><label><input type="radio" name="kind" value="service" ${defMA ? '' : 'checked'} onchange="setCreateKind('service')"><span>${ic('tool', 18)}งานบริการ</span></label>
+      ${selfTech ? `<label><input type="radio" name="kind" value="tech" onchange="setCreateKind('tech')"><span>${ic('gear', 18)}งานช่าง</span></label>` : ''}
       <label ${selfTech ? 'hidden' : ''}><input type="radio" name="kind" value="ma" ${defMA ? 'checked' : ''} onchange="setCreateKind('ma')"><span>${ic('clock', 18)}${MA_NAME()}</span></label>
       <label ${selfTech ? 'hidden' : ''}><input type="radio" name="kind" value="project" onchange="setCreateKind('project')"><span>${ic('folder', 18)}โปรเจกต์</span></label></div></div>
     <div class="create-grid"><div class="cg-col">
@@ -4247,7 +4250,7 @@ function openCreate(mode = '', cat = '', date = '') {
     <div class="fl">บริษัทลูกค้า <em id="fCustReq">*</em><div class="combo"><input id="fCustQ" autocomplete="off" role="combobox" aria-controls="fCustList" aria-expanded="false" placeholder="พิมพ์ชื่อบริษัท (ไม่ต้องพิมพ์คำว่า บริษัท)" oninput="custSuggest(this)" onfocus="custSuggest(this)" onkeydown="custKey(event)" onblur="custBlur()"><input type="hidden" id="fCust" value=""><ul class="combo-list" id="fCustList" role="listbox" hidden></ul></div></div>
     <div class="two fl-sm"><label class="fl"><span id="fSiteL">สถานที่ <em>*</em></span><select id="fSite"><option value="">เลือกบริษัทก่อน</option></select></label>
     <label class="fl" id="fLocBox">ชั้น / ห้อง / จุด<input id="fLoc" placeholder="เช่น ชั้น 2 ห้องบัญชี"></label></div>
-    ${selfTech ? `<div class="fl" id="fFeeBox">เบี้ยเลี้ยงงานบริการ<div class="fee-fixed"><b>${TECH_SELF_FEE} บาท</b><small>งานที่ช่างบันทึกเอง — เบี้ยเลี้ยงคงที่ เปลี่ยนไม่ได้</small></div></div>`
+    ${selfTech ? `<div class="fl" id="fFeeBox"><span id="fSelfFeeL">เบี้ยเลี้ยงงานบริการ</span><div class="fee-fixed"><b id="fSelfFee">${TECH_SELF_FEE} บาท</b><small>งานที่ช่างบันทึกเอง — เบี้ยเลี้ยงคงที่ เปลี่ยนไม่ได้ (งานบริการ ${TECH_SELF_FEE} · งานช่าง ${TECH_JOB_FEE} บาท)</small></div></div>`
       : '<label class="fl" id="fFeeBox">เบี้ยเลี้ยงงานบริการ (บาท ต่อช่าง 1 คน) <small>ไม่บังคับ — เว้นว่าง = ไม่มี</small><input id="fFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="เช่น 500"></label>'}
     <label class="fl" id="fAddrBox" hidden>ที่อยู่ / ลิงก์แผนที่ (ไม่บังคับ)<input id="fAddr" maxlength="300" placeholder="พิมพ์ที่อยู่ หรือวางลิงก์ Google Maps" autocomplete="off"></label>
     <div class="fl fl-sm" id="fPrioBox">ความสำคัญ<div class="prio-sm">${['low', 'medium', 'high', 'urgent'].map(p =>
@@ -4278,6 +4281,7 @@ function updTechSum() {
 function setCreateKind(k) {
   if (k === 'project') return openProjectForm('', $('fSubj')?.value.trim() || '');   // โปรเจกต์ใช้ฟอร์มโปรเจกต์ (ช่างหลายคน · สถานที่อื่นได้ · ประเภทไม่บังคับ)
   const ma = k === 'ma', pj = false;
+  if ($('fSelfFee')) { $('fSelfFee').textContent = `${selfFeeOf(k)} บาท`; $('fSelfFeeL').textContent = k === 'tech' ? 'เบี้ยเลี้ยงงานช่าง' : 'เบี้ยเลี้ยงงานบริการ'; }   // ช่างบันทึกเอง: งานบริการ 150 · งานช่าง 200
   $('fCatBox').hidden = ma;
   $('fSubjL').innerHTML = pj ? 'ชื่อโปรเจกต์ <em>*</em>' : ma ? 'หัวข้องาน (กรอกให้อัตโนมัติ · แก้ได้)' : 'หัวข้อ <em>*</em>';
   $('fSubj').placeholder = pj ? 'เช่น ติดตั้งกล้องวงจรปิด 8 จุด' : ma ? 'เช่น ตรวจเช็กประจำเดือน' : 'เช่น คอมพิวเตอร์เปิดไม่ติด';
@@ -4307,7 +4311,8 @@ async function submitCreate() {
   stopVoice();
   const feeV = (document.getElementById('fFee') as HTMLInputElement | null)?.value.trim() ?? '';
   if (kind === 'service' && feeV !== '' && !(Number(feeV) >= 0 && Number(feeV) <= 1000000)) { $('fErr').textContent = 'เบี้ยเลี้ยงต้องเป็นจำนวนเงิน 0–1,000,000 บาท'; return; }
-  const d = await call('/tickets', { kind, techIds, ...(kind === 'service' && feeV !== '' ? { fee: Number(feeV) } : {}), customerId: customer, siteId, location: $('fLoc').value.trim(), subject: subj, category: cat || 'other',
+  const techJob = document.querySelector<HTMLInputElement>('input[name=kind]:checked')?.value === 'tech';   // ช่างบันทึก "งานช่าง" = งานบริการ เบี้ยเลี้ยง 200 (server ตั้งให้)
+  const d = await call('/tickets', { kind, techIds, ...(techJob ? { techJob: true } : {}), ...(kind === 'service' && feeV !== '' ? { fee: Number(feeV) } : {}), customerId: customer, siteId, location: $('fLoc').value.trim(), subject: subj, category: cat || 'other',
     priority: document.querySelector<HTMLInputElement>('input[name=prio]:checked').value, desc: $('fDesc').value.trim(), photos: pending.create.map(p => PHOTOS[p]) }, 'fErr');
   if (!d) return;
   clearPending('create');

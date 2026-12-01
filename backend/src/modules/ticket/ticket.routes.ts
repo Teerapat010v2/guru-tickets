@@ -85,7 +85,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         await audit(c, me, `มอบหมาย ${id}`, `→ ${names}`);
         await notify(c, techs.map(x => x.id).filter(x => x !== me.id), `ได้รับมอบหมาย${/^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(t.subject) ? ' MA' : 'งาน'}แล้ว`, t.subject, id);
       });
-      if (me.role === 'technician') { const bad = await setJobFee(me, id, TECH_SELF_FEE); if (bad && bad !== 'migration_needed') return send(res, 200, { id, feeError: bad }); }   // ช่างบันทึกเอง: เบี้ยเลี้ยงคงที่ เลือกเองไม่ได้
+      if (me.role === 'technician') { const bad = await setJobFee(me, id, b.techJob === true ? TECH_JOB_FEE : TECH_SELF_FEE); if (bad && bad !== 'migration_needed') return send(res, 200, { id, feeError: bad }); }   // ช่างบันทึกเอง: เบี้ยเลี้ยงคงที่ เลือกเองไม่ได้
       else if (b.kind !== 'ma' && b.fee !== undefined && b.fee !== null && b.fee !== '') { const bad = await setJobFee(me, id, b.fee); if (bad && bad !== 'migration_needed') return send(res, 200, { id, feeError: bad }); }   // เบี้ยเลี้ยงงานบริการที่ระบุตอนสร้าง
       return send(res, 200, { id });
     } catch (err) {
@@ -452,6 +452,8 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
 
 /* งานบริการที่ช่างบันทึกเอง: เบี้ยเลี้ยงคงที่ 150 บาท (ช่างเปลี่ยนไม่ได้ · หัวหน้าทีม/แอดมินแก้ได้ภายหลัง) */
 export const TECH_SELF_FEE = 150;
+/* "งานช่าง" ที่ช่างบันทึกเอง (ส่ง techJob:true · เจ้าของสั่ง 1 ธ.ค. 2026): เป็นงานบริการเหมือนกัน แต่เบี้ยเลี้ยงคงที่ 200 บาท */
+export const TECH_JOB_FEE = 200;
 /* เบี้ยเลี้ยงต่องาน (บาท ต่อช่างหนึ่งคน): ว่าง/null = ไม่มี · เฉพาะงานที่ไม่ใช่ MA (งาน MA ใช้ค่า On-site ของบริษัท) · คืนรหัสข้อผิดพลาด หรือ '' ถ้าสำเร็จ */
 async function setJobFee(me, id: string, v: unknown) {
   if (!(await schemaHas('tickets', 'fee'))) return 'migration_needed';
