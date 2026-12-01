@@ -908,14 +908,14 @@ function homeAdmin(u) {
 /* ---------- รายการงาน ---------- */
 /* หน้างาน › MA: งาน MA ที่ยังไม่เสร็จ (มอบหมายแล้ว/กำลังทำ · รอมอบหมาย · พักงาน · รอเซ็นรับ) อยู่เหนือรายชื่อบริษัท MA เดือนนี้
    (เจ้าของสั่ง 1 ธ.ค. 2026 — เดิมเห็นแต่รายชื่อบริษัท ไม่เห็นงานที่กำลังทำหรือจ่ายงานไปแล้ว) · ตัวเลือกจำค่าไว้ เลือกแท็บแรกที่มีงานให้เองถ้าแท็บเดิมว่าง */
-let maStat = 'active';
-const setMaStat = k => { maStat = k; renderAll(); };
+let maStat = 'active', maStatPicked = false;   // กดแท็บเอง = อยู่แท็บนั้นแม้ว่าง (เดิมเด้งกลับแท็บที่มีงาน ดูเหมือนกดไม่ได้)
+const setMaStat = k => { maStat = k; maStatPicked = true; renderAll(); };
 function maOpenJobs(u, vis) {
   const fs = filtersFor(u).filter(([k]) => k !== 'all' && k !== 'closed'), counts = fs.map(([k, l, fn]) => [k, l, vis.filter(fn).length]);
   if (!counts.some(c => c[2])) return '';
-  if (!counts.some(c => c[0] === maStat && c[2])) maStat = counts.find(c => c[2])[0];
+  if (!maStatPicked && !counts.some(c => c[0] === maStat && c[2])) maStat = counts.find(c => c[2])[0];
   const fn = fs.find(x => x[0] === maStat)[2];
-  return `<h4 class="sec-h">งาน MA ที่ยังไม่เสร็จ <small class="muted">${vis.filter(isOpen).length}</small></h4><div class="tbar">${textTabs(counts, maStat, 'setMaStat')}</div>${list(vis.filter(fn), { quick: true })}<div style="height:14px"></div>`;
+  return `<h4 class="sec-h">งาน MA ที่ยังไม่เสร็จ <small class="muted">${vis.filter(isOpen).length}</small></h4><div class="tbar">${textTabs(counts, maStat, 'setMaStat')}</div>${vis.some(fn) ? list(vis.filter(fn), { quick: true }) : `<p class="hint" style="margin:6px 0 0">ไม่มีงาน MA ในสถานะนี้</p>`}<div style="height:14px"></div>`;
 }
 function filtersFor(u) {
   const waiting = ['resolved', 'รอเซ็นรับ', x => x.status === 'resolved'];
