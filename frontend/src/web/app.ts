@@ -2071,7 +2071,9 @@ const brOf = p => (p?.branch ? branches.find(b => b.id === p.branch) : null);
 const brLabel = (b: any) => (/^สาขา/.test(b.name.trim()) ? b.name.trim() : `สาขา ${b.name.trim()}`);   // ชื่อที่ขึ้นต้นด้วย "สาขา" อยู่แล้ว ไม่ต้องเติมซ้ำ
 const brProjects = (id: string) => projects.filter(p => p.branch === id && canSeeProject(currentUser, p));
 /* ลูกค้าในสาขา (migration 048 · เจ้าของสั่ง 1 ธ.ค. 2026): ลูกค้า 1 บริษัทอยู่ได้ 1 สาขา · หัวหน้าทีม/ผู้ดูแลเพิ่มลูกค้าที่มีอยู่ หรือสร้างลูกค้าใหม่เข้าสาขาได้ */
-const brCustomers = (id: string) => Object.values(customers).filter((c: any) => c.branch === id && !c.lite).sort((a: any, b: any) => a.name.localeCompare(b.name, 'th')) as any[];
+/* ช่างเห็นเฉพาะลูกค้าในสาขาที่ตัวเองเคยทำงานให้ (เป็นช่างในงาน/โปรเจกต์) หรือรับผิดชอบงาน MA — ลูกค้าอื่นในสาขาไม่แสดง (เจ้าของสั่ง 1 ธ.ค. 2026) */
+const techServes = (u, cid: string) => maCust.includes(cid) || tickets.some(t => t.customer === cid && (t.assignee === u.id || t.techs?.includes(u.id))) || projects.some(p => p.customer === cid && pjTechs(p).includes(u.id));
+const brCustomers = (id: string) => Object.values(customers).filter((c: any) => c.branch === id && !c.lite && (currentUser.role !== 'technician' || techServes(currentUser, c.id))).sort((a: any, b: any) => a.name.localeCompare(b.name, 'th')) as any[];
 let partnerBranchAfter = '';   // สร้างลูกค้าใหม่จากหน้าสาขา: บันทึกเสร็จแล้วใส่เข้าสาขานี้ให้เลย
 function newCustInBranch(id: string) { openPartnerForm(''); partnerBranchAfter = id; }
 let brPickSel = new Set<string>();
@@ -2127,9 +2129,9 @@ function branchSheet(id: string) {
       ${b.address || b.note ? `<div class="pj-rows">${b.address ? `<div class="pj-row">${ic('pin', 15, 2)}<span>${esc(b.address)}</span></div>` : ''}${b.note ? `<div class="pj-row">${ic('note', 15, 2)}<span>${esc(b.note)}</span></div>` : ''}</div>` : ''}
       <div class="pj-stats"><div class="pj-st"><small>ลูกค้า</small><b>${cs.length}</b></div><div class="pj-st"><small>โปรเจกต์</small><b>${ps.length}</b></div><div class="pj-st"><small>กำลังทำ</small><b>${act.length}</b></div><div class="pj-st ok"><small>เสร็จแล้ว</small><b>${done.length}</b></div></div></section>
     ${mgr ? `<div class="row" style="margin:12px 0"><button class="btn primary sm" onclick="openProjectForm('', '', '${id}')">${ic('plus', 15, 2.2)}สร้างโปรเจกต์ในสาขานี้</button></div>` : ''}
-    <h4 class="sec-h br-ch">ลูกค้าในสาขา${cs.length ? ` <small>${cs.length}</small>` : ''}${mgr ? `<span class="sp"></span><button class="btn soft sm" onclick="openBranchCustPick('${id}')">${ic('plus', 14, 2.2)}เพิ่มลูกค้า</button>` : ''}</h4>
+    <h4 class="sec-h br-ch">${currentUser.role === 'technician' ? 'ลูกค้าในสาขาที่คุณดูแล' : 'ลูกค้าในสาขา'}${cs.length ? ` <small>${cs.length}</small>` : ''}${mgr ? `<span class="sp"></span><button class="btn soft sm" onclick="openBranchCustPick('${id}')">${ic('plus', 14, 2.2)}เพิ่มลูกค้า</button>` : ''}</h4>
     ${cs.length ? `<div class="list dense br-custs">${cs.map(c => `<div class="trow" onclick="openPartner('${c.id}')" role="button" tabindex="0"><i class="br-ic">${ic('building', 16, 2)}</i><div class="tr-m"><b>${esc(c.name)}</b><small>${esc([c.contract === 'ma' ? 'สัญญา MA' : '', (c.sites || []).length ? `${c.sites.length} สถานที่` : ''].filter(Boolean).join(' · ') || 'ลูกค้า')}</small></div>${mgr ? `<button class="pj-ib" onclick="event.stopPropagation();removeBranchCust('${id}', '${c.id}')" title="เอาออกจากสาขา" aria-label="เอา ${esc(c.name)} ออกจากสาขา">${ic('x', 15, 2)}</button>` : ic('right', 16, 2)}</div>`).join('')}</div>`
-      : `<p class="hint" style="margin:4px 0 10px">ยังไม่มีลูกค้าในสาขานี้${mgr ? ' — กด "เพิ่มลูกค้า" เพื่อเลือกลูกค้าที่มีอยู่ หรือสร้างลูกค้าใหม่' : ''}</p>`}
+      : `<p class="hint" style="margin:4px 0 10px">${currentUser.role === 'technician' ? 'ยังไม่มีลูกค้าในสาขานี้ที่คุณเคยทำงานให้หรือรับผิดชอบ' : 'ยังไม่มีลูกค้าในสาขานี้'}${mgr ? ' — กด "เพิ่มลูกค้า" เพื่อเลือกลูกค้าที่มีอยู่ หรือสร้างลูกค้าใหม่' : ''}</p>`}
     ${act.length ? `<h4 class="sec-h">กำลังทำ</h4><div class="list">${act.map(projCard).join('')}</div>` : ''}
     ${done.length ? `<h4 class="sec-h">เสร็จแล้ว</h4><div class="list">${done.map(projCard).join('')}</div>` : ''}
     ${ps.length ? '' : empty('ยังไม่มีโปรเจกต์ในสาขานี้', 'folder')}`];
