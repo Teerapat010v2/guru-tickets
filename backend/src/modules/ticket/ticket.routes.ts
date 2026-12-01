@@ -47,7 +47,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
     const photos = parsePhotos(b.photos);
     if (desc.length > 2000) return send(res, 400, { error: 'invalid_text' });
     if (!photos) return send(res, 400, { error: 'invalid_photo' });
-    let t, techs: any[] = [];
+    let t, techs: any[] = [], techBranch = '';
     if (me.role === 'customer') {
       // ลูกค้าเล่าปัญหาช่องเดียว: บรรทัดแรกเป็นหัวข้อ ทีมงานแก้หมวดทีหลังได้ · ร้องเรียนให้ความสำคัญสูงเสมอ
       // แนบรูปอย่างเดียวได้ (ไม่ต้องพิมพ์)
@@ -64,6 +64,13 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       t = { type, customerId: String(b.customerId ?? ''), location: String(b.location ?? '').trim().slice(0, 100) || null,
         category: ma ? 'other' : String(b.category ?? ''), subject: String(b.subject ?? '').trim(), priority: String(b.priority ?? '') };
       if (techSelf) t.type = 'service';
+      // งานช่าง (ช่างบันทึกเอง · migration 047): ไม่บังคับบริษัท แต่บังคับสาขา
+      if (techSelf && b.techJob === true) {
+        if (!(await schemaHas('tickets', 'branch_id'))) return send(res, 400, { error: 'migration_needed' });
+        techBranch = String(b.branchId ?? '');
+        if (!techBranch || !(await pool.query('select 1 from branches where id = $1', [techBranch])).rowCount) return send(res, 400, { error: 'tech_job_branch' });
+        if (!t.customerId) t.customerId = null;
+      }
       if (ma && !/^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(t.subject)) t.subject = `IT Maintenance Service · ${t.subject}`.replace(/ · $/, '');
       if (!t.subject || t.subject.length > 120) return send(res, 400, { error: 'invalid_subject' });
       if (!CATEGORIES.includes(t.category)) return send(res, 400, { error: 'invalid_category' });
@@ -86,7 +93,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         await notify(c, techs.map(x => x.id).filter(x => x !== me.id), `ได้รับมอบหมาย${/^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(t.subject) ? ' MA' : 'งาน'}แล้ว`, t.subject, id);
       });
       // งานช่าง: ติดป้ายในงาน (migration 047) — ปิดงานไม่ต้องเซ็นรับ แต่ต้องมีรูป ≥ 2 + งานที่ทำ (ดู resolve)
-      if (me.role === 'technician' && b.techJob === true && await schemaHas('tickets', 'job_kind')) await pool.query("update tickets set job_kind = 'tech' where id = $1", [id]);
+      if (me.role === 'technician' && b.techJob === true && await schemaHas('tickets', 'job_kind')) await pool.query("update tickets set job_kind = 'tech', branch_id = $2 where id = $1", [id, techBranch || null]);
       if (me.role === 'technician') { const bad = await setJobFee(me, id, b.techJob === true ? TECH_JOB_FEE : TECH_SELF_FEE); if (bad && bad !== 'migration_needed') return send(res, 200, { id, feeError: bad }); }   // ช่างบันทึกเอง: เบี้ยเลี้ยงคงที่ เลือกเองไม่ได้
       else if (b.kind !== 'ma' && b.fee !== undefined && b.fee !== null && b.fee !== '') { const bad = await setJobFee(me, id, b.fee); if (bad && bad !== 'migration_needed') return send(res, 200, { id, feeError: bad }); }   // เบี้ยเลี้ยงงานบริการที่ระบุตอนสร้าง
       return send(res, 200, { id });
@@ -355,7 +362,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       // ลบงาน: หัวหน้าทีม/ผู้ดูแล · ย้ายเข้าถังขยะ (กู้คืนได้ 30 วัน แล้วระบบลบถาวรเอง) · งานที่มีใบรายงานก็ลบได้ แต่ต้องกู้ได้
       // ถ้ายังไม่ได้รัน migration 018 = ลบถาวรเหมือนเดิม และห้ามลบงานที่มีใบรายงาน
       if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
-      const { rows: [x] } = await pool.query('select t.subject, c.name as customer, exists(select 1 from reports r where r.ticket_id = t.id) as has_report from tickets t join customers c on c.id = t.customer_id where t.id = $1', [id]);
+      const { rows: [x] } = await pool.query('select t.subject, c.name as customer, exists(select 1 from reports r where r.ticket_id = t.id) as has_report from tickets t left join customers c on c.id = t.customer_id where t.id = $1', [id]);
       if (!x) return send(res, 404, { error: 'not_found' });
       const bin = await schemaHas('tickets', 'deleted_at');
       if (!bin && x.has_report) return send(res, 409, { error: 'has_report' });

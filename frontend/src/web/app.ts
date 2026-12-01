@@ -689,7 +689,7 @@ function ticketCard(tk, opts: any = {}) {
   if (dense) {
     const st = cust ? custStatus(tk).t : STATUS_LABEL[tk.status];
     return `<div class="trow s-${tk.status} ${isUnread(tk) ? 'tkun' : ''}" onclick="openTicket('${tk.id}')" role="button" tabindex="0">${rowIc(tk)}
-      <div class="tr-m"><b>${esc(tk.subject)}</b><small><span class="st">${esc(st)}</span>${!cust && tk.priority === 'urgent' ? ' · <em>ด่วนมาก</em>' : ''} · ${fmtW(openedAt(tk))}</small></div>
+      <div class="tr-m"><b>${esc(tk.subject)}</b><small><span class="st">${esc(st)}</span>${!cust && tk.priority === 'urgent' ? ' · <em>ด่วนมาก</em>' : ''}${!cust && tk.jobKind === 'tech' ? ' · งานช่าง' : ''} · ${fmtW(openedAt(tk))}</small></div>
       ${quick && cust ? `<span class="tr-flag">${ic('pen', 14, 2)}เซ็นรับ</span>` : ''}${ic('right', 16, 2)}</div>`;
   }
   const qbtn = quick ? `<button class="btn ${cust ? 'primary block-sm' : 'soft'} sm" onclick="event.stopPropagation();${quick.fn}">${ic(quick.icon, 16, 2)}${quick.label}</button>` : '';
@@ -1648,11 +1648,22 @@ function payRangeCard(id: string) {
     ${paySignBlock(id, f, e, m.total)}</div>`;
 }
 /* ประวัติการทำงานโปรเจกต์ (แยกจากงานแจ้งเหตุ/MA) ตามช่วงวันที่เดียวกัน */
+/* งานช่างของช่างคนนี้ในช่วงวันที่ที่เลือก (หน้า ฉัน › โปรเจกต์ · เจ้าของสั่ง 1 ธ.ค. 2026): วันที่ = วันปิดงาน (ยังไม่เสร็จ = วันที่บันทึก) */
+const techJobsOf = (id: string, f: string, e: string) => tickets.filter(t => t.jobKind === 'tech' && (t.assignee === id || t.techs?.includes(id)))
+  .map(t => ({ t, d: t.report?.at ? new Date(t.report.at) : openedAt(t) })).filter(x => { const s = x.d.toLocaleDateString('sv'); return s >= f && s <= e; })
+  .sort((a, b) => +b.d - +a.d);
+function techJobsHtml(id: string, f: string, e: string) {
+  const l = techJobsOf(id, f, e); if (!l.length) return '';
+  const brName = (t) => branches.find(b => b.id === t.branch)?.name || '';
+  return `<section class="ph-p tj-sec"><div class="ph-h tj-h"><b>${ic('gear', 15, 2)}งานช่าง</b><small>${l.length} งาน · ปิดแล้ว ${l.filter(x => !isOpen(x.t)).length} · ฿${num(l.reduce((a, x) => a + (jobFee(x.t) || 0), 0))}</small></div>
+    <ul class="ph-l">${l.map(({ t, d }) => `<li class="tj-li" onclick="openTicket('${t.id}')" role="button" tabindex="0"><span class="ph-d">${d.toLocaleDateString(loc(), { day: 'numeric', month: 'short' })}</span><span>${esc(t.subject)}<small class="hint"> · ${esc([brName(t), t.customer ? custName(t.customer) : ''].filter(Boolean).join(' · ') || '-')} · ${esc(STATUS_LABEL[t.status])}</small></span></li>`).join('')}</ul></section>`;
+}
 function projHistoryCard(id: string) {
   const [f, e] = payBounds(), w = payTypes.pj ? projWork(id, f, e) : [], nS = w.reduce((a, x) => a + x.steps.length, 0), nD = w.reduce((a, x) => a + x.days.length, 0);
   const hm = (d: Date) => d.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) + ' ' + hm2(d);
-  return `<h4 class="sec-h">ประวัติการทำงานโปรเจกต์</h4><div class="card paycard prc">
+  return `<h4 class="sec-h">ประวัติการทำงานโปรเจกต์ และงานช่าง</h4><div class="card paycard prc">
     <div class="paysum" style="grid-template-columns:repeat(3,1fr)"><div><b>${w.length}</b><span>โปรเจกต์</span></div><div><b>${nD}</b><span>วันที่ไปทำงาน</span></div><div><b>${nS}</b><span>ขั้นตอนที่ทำเสร็จ</span></div></div>
+    ${techJobsHtml(id, f, e)}
     ${w.length ? w.map(x => `<section class="ph-p"><button class="ph-h" onclick="openProject('${x.p.id}')"><b>${esc(x.p.name)}</b><small>${x.p.customer ? esc(custName(x.p.customer)) + ' · ' : ''}ความคืบหน้า ${pct(x.p)}% · ${x.days.length} วัน${x.p.dayFee > 0 ? ` × ${num(x.p.dayFee)} = ${num(x.days.length * x.p.dayFee)} ฿` : ''}</small>${ic('right', 15, 2)}</button>
       <ul class="ph-l">${x.steps.map(s => `<li><span class="ph-d">${hm(s.at)}</span><span>${ic('check', 13, 2)}${esc(s.text)}</span></li>`).join('')}${x.reps.map(r => `<li><span class="ph-d">${pjDayShort(r.day)}</span><span>${ic('doc', 13, 2)}รายงานประจำวัน · ${esc(drLines(r.done).slice(0, 2).join('; '))}</span></li>`).join('')}${x.vis.filter(v => !x.steps.some(s => dayOf(s.at) === v.day) && !x.reps.some(r => r.day === v.day)).map(v => `<li><span class="ph-d">${pjDayShort(v.day)}</span><span>${ic('pin', 13, 2)}มาทำงาน${v.note ? ' · ' + esc(v.note) : ''}</span></li>`).join('')}</ul></section>`).join('')
       : `<p class="hint" style="margin:8px 0 0;text-align:center">${payTypes.pj ? `ไม่มีงานโปรเจกต์ในช่วง ${esc(rngLabel(f, e))}` : 'ปิดการนับโปรเจกต์อยู่ (ติ๊ก "โปรเจกต์" ด้านบนเพื่อรวม)'}</p>`}
@@ -4247,20 +4258,20 @@ function openCreate(mode = '', cat = '', date = '') {
       ${selfTech ? `<label><input type="radio" name="kind" value="tech" onchange="setCreateKind('tech')"><span>${ic('gear', 18)}งานช่าง</span></label>` : ''}
       <label ${selfTech ? 'hidden' : ''}><input type="radio" name="kind" value="ma" ${defMA ? 'checked' : ''} onchange="setCreateKind('ma')"><span>${ic('clock', 18)}${MA_NAME()}</span></label>
       <label ${selfTech ? 'hidden' : ''}><input type="radio" name="kind" value="project" onchange="setCreateKind('project')"><span>${ic('folder', 18)}โปรเจกต์</span></label></div></div>
-    <div class="create-grid"><div class="cg-col">
-    <div class="fl" id="fCatBox">ประเภท <em>*</em><div class="catpick">${Object.entries(CATEGORIES).map(([k, c]) =>
+    <div class="create-grid${selfTech ? ' cg-tight' : ''}"><div class="cg-col">
+    <div class="fl" id="fCatBox">ประเภท <em>*</em><div class="catpick${selfTech ? ' cp-sm' : ''}">${Object.entries(CATEGORIES).map(([k, c]) =>
       `<label><input type="radio" name="cat" value="${k}"><span>${ic(c.icon, 18)}${c.label}</span></label>`).join('')}</div></div>
     <label class="fl"><span id="fSubjL">หัวข้อ <em>*</em></span><input id="fSubj" placeholder="เช่น คอมพิวเตอร์เปิดไม่ติด" oninput="this.dataset.own = this.value.trim() ? '1' : ''"></label>
-    <div class="fl">บริษัทลูกค้า <em id="fCustReq">*</em><div class="combo"><input id="fCustQ" autocomplete="off" role="combobox" aria-controls="fCustList" aria-expanded="false" placeholder="พิมพ์ชื่อบริษัท (ไม่ต้องพิมพ์คำว่า บริษัท)" oninput="custSuggest(this)" onfocus="custSuggest(this)" onkeydown="custKey(event)" onblur="custBlur()"><input type="hidden" id="fCust" value=""><ul class="combo-list" id="fCustList" role="listbox" hidden></ul></div></div>
+    ${selfTech ? `<label class="fl" id="fBranchBox" hidden>สาขา <em>*</em><select id="fBranch"><option value="">เลือกสาขา</option>${branches.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label>` : ''}
+    <div class="fl"><span id="fCustL">บริษัทลูกค้า</span> <em id="fCustReq">*</em><div class="combo"><input id="fCustQ" autocomplete="off" role="combobox" aria-controls="fCustList" aria-expanded="false" placeholder="พิมพ์ชื่อบริษัท (ไม่ต้องพิมพ์คำว่า บริษัท)" oninput="custSuggest(this)" onfocus="custSuggest(this)" onkeydown="custKey(event)" onblur="custBlur()"><input type="hidden" id="fCust" value=""><ul class="combo-list" id="fCustList" role="listbox" hidden></ul></div></div>
     <div class="two fl-sm"><label class="fl"><span id="fSiteL">สถานที่ <em>*</em></span><select id="fSite"><option value="">เลือกบริษัทก่อน</option></select></label>
     <label class="fl" id="fLocBox">ชั้น / ห้อง / จุด<input id="fLoc" placeholder="เช่น ชั้น 2 ห้องบัญชี"></label></div>
-    ${selfTech ? `<div class="fl" id="fFeeBox"><span id="fSelfFeeL">เบี้ยเลี้ยงงานบริการ</span><div class="fee-fixed"><b id="fSelfFee">${TECH_SELF_FEE} บาท</b><small>งานที่ช่างบันทึกเอง — เบี้ยเลี้ยงคงที่ เปลี่ยนไม่ได้ (งานบริการ ${TECH_SELF_FEE} · งานช่าง ${TECH_JOB_FEE} บาท)</small></div></div>`
+    ${selfTech ? `<p class="hint fee-line" id="fFeeBox"><span id="fSelfFeeL">เบี้ยเลี้ยงงานบริการ</span> <b id="fSelfFee">${TECH_SELF_FEE} บาท</b> · ผู้รับผิดชอบ <b>${esc(u.name)}</b> <small>(คงที่ เปลี่ยนไม่ได้)</small></p>`
       : '<label class="fl" id="fFeeBox">เบี้ยเลี้ยงงานบริการ (บาท ต่อช่าง 1 คน) <small>ไม่บังคับ — เว้นว่าง = ไม่มี</small><input id="fFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="เช่น 500"></label>'}
     <label class="fl" id="fAddrBox" hidden>ที่อยู่ / ลิงก์แผนที่ (ไม่บังคับ)<input id="fAddr" maxlength="300" placeholder="พิมพ์ที่อยู่ หรือวางลิงก์ Google Maps" autocomplete="off"></label>
     <div class="fl fl-sm" id="fPrioBox">ความสำคัญ<div class="prio-sm">${['low', 'medium', 'high', 'urgent'].map(p =>
       `<label title="${URGENCY_HELP[p]}"><input type="radio" name="prio" value="${p}" ${p === 'medium' ? 'checked' : ''}>${PRIORITY_LABEL[p]}</label>`).join('')}</div></div>
     </div><div class="cg-col">
-    ${selfTech ? `<div class="fl">ผู้รับผิดชอบ<div class="fee-fixed"><b>${esc(u.name)}</b><small>งานที่คุณบันทึกเองจะเป็นของคุณ</small></div></div>` : ''}
     <div class="fl" ${selfTech ? 'hidden' : ''}><span id="fTechL">ช่างผู้รับผิดชอบ (เลือกได้หลายคน · ไม่เลือก = มอบหมายทีหลัง)</span>
       <details class="techsel" id="fTechSel"><summary><span id="fTechSum">ยังไม่เลือก</span></summary>
       <div class="tech-opts" id="fTechs">${[{ ...u, name: `ตัวเอง (${u.name})`, self: true }, ...assignableTechs(u)].map(x => `<label class="tchk" ${x.self ? 'data-self="1"' : ''}><input type="checkbox" name="ftech" value="${x.id}" data-name="${esc(x.name)}" ${date && x.id === u.id ? 'checked' : ''} onchange="pickCreateTech(this)">${avatarHtml(x, 26)}<b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิด` : 'ว่าง'}</small></label>`).join('') || '<small class="hint">ยังไม่มีช่างในทีม</small>'}</div></details></div>
@@ -4268,7 +4279,7 @@ function openCreate(mode = '', cat = '', date = '') {
     <div class="two" id="fTimeRow"><label class="fl">เริ่ม (24 ชม.)<input id="fFrom" type="text" inputmode="numeric" placeholder="ชช:นน" maxlength="5" autocomplete="off" oninput="maskTime(this)" value="09:00"></label><label class="fl">ถึง (24 ชม.)<input id="fTo" type="text" inputmode="numeric" placeholder="ชช:นน" maxlength="5" autocomplete="off" oninput="maskTime(this)" value="17:00"></label></div>
     <label class="fl" id="fTasksBox" hidden>ขั้นตอนงาน (บรรทัดละ 1 ขั้น)<textarea id="fTasks" rows="4" placeholder="สำรวจหน้างาน&#10;เดินสาย&#10;ติดตั้ง&#10;ส่งมอบ"></textarea></label>
     <div id="fDescBox"><label class="fl" for="fDesc">รายละเอียด</label>
-    ${voiceBox('fDesc', 'rows="3" placeholder="อาการที่พบ เกิดตั้งแต่เมื่อไร"')}
+    ${voiceBox('fDesc', `rows="${selfTech ? 2 : 3}" placeholder="อาการที่พบ เกิดตั้งแต่เมื่อไร"`)}
     <div class="tools">${voiceBtn('fDesc', 'พูด')}${photoBtn('create', 'แนบรูป')}</div>
     ${thumbsBox('create')}</div>
     </div></div>
@@ -4286,6 +4297,11 @@ function setCreateKind(k) {
   if (k === 'project') return openProjectForm('', $('fSubj')?.value.trim() || '');   // โปรเจกต์ใช้ฟอร์มโปรเจกต์ (ช่างหลายคน · สถานที่อื่นได้ · ประเภทไม่บังคับ)
   const ma = k === 'ma', pj = false;
   if ($('fSelfFee')) { $('fSelfFee').textContent = `${selfFeeOf(k)} บาท`; $('fSelfFeeL').textContent = k === 'tech' ? 'เบี้ยเลี้ยงงานช่าง' : 'เบี้ยเลี้ยงงานบริการ'; }   // ช่างบันทึกเอง: งานบริการ 150 · งานช่าง 200
+  if ($('fBranchBox')) {   // งานช่าง: บังคับสาขา · บริษัท/สถานที่ไม่บังคับ
+    const tj = k === 'tech'; $('fBranchBox').hidden = !tj;
+    $('fCustL').textContent = tj ? 'บริษัทลูกค้า (ไม่บังคับ)' : 'บริษัทลูกค้า';
+    if (tj && !$('fBranch').value && branches.length === 1) ($('fBranch') as HTMLSelectElement).value = branches[0].id;   // มีสาขาเดียว = เลือกให้เลย
+  }
   $('fCatBox').hidden = ma;
   $('fSubjL').innerHTML = pj ? 'ชื่อโปรเจกต์ <em>*</em>' : ma ? 'หัวข้องาน (กรอกให้อัตโนมัติ · แก้ได้)' : 'หัวข้อ <em>*</em>';
   $('fSubj').placeholder = pj ? 'เช่น ติดตั้งกล้องวงจรปิด 8 จุด' : ma ? 'เช่น ตรวจเช็กประจำเดือน' : 'เช่น คอมพิวเตอร์เปิดไม่ติด';
@@ -4293,8 +4309,8 @@ function setCreateKind(k) {
   $('fDateL').innerHTML = pj ? 'กำหนดเสร็จ <em>*</em>' : 'วันนัด (ไม่ใส่ก็ได้ — วางแผนทีหลังได้)';
   for (const id of ['fPrioBox', 'fLocBox', 'fTimeRow', 'fDescBox']) $(id).hidden = pj;
   $('fFeeBox').hidden = ma || pj;   // เบี้ยเลี้ยงเฉพาะงานบริการ (MA ใช้ค่า On-site ของบริษัท)
-  $('fAddrBox').hidden = !pj; $('fCustReq').hidden = pj;   // โปรเจกต์: บริษัทและสถานที่ไม่บังคับ + ใส่ที่อยู่/ลิงก์เองได้
-  $('fSiteL').innerHTML = pj ? 'สถานที่ของบริษัท (ไม่บังคับ)' : 'สถานที่ <em>*</em>';
+  $('fAddrBox').hidden = !pj; $('fCustReq').hidden = pj || k === 'tech';   // โปรเจกต์: บริษัทและสถานที่ไม่บังคับ + ใส่ที่อยู่/ลิงก์เองได้
+  $('fSiteL').innerHTML = pj ? 'สถานที่ของบริษัท (ไม่บังคับ)' : k === 'tech' ? 'สถานที่ (ไม่บังคับ)' : 'สถานที่ <em>*</em>';
   if (!$('fCust').value) $('fSite').innerHTML = `<option value="">${pj ? 'ไม่ระบุ' : 'เลือกบริษัทก่อน'}</option>`;
   $('fTasksBox').hidden = !pj;
   $('fGo').textContent = pj ? 'สร้างโปรเจกต์' : 'สร้างงาน';
@@ -4310,13 +4326,14 @@ async function submitCreate() {
   const subj = $('fSubj').value.trim() || (kind === 'ma' ? `IT Maintenance Service · ${maAuto($('fCust').value, $('fSite').value)}`.slice(0, 120) : '');
   const techIds = [...document.querySelectorAll<HTMLInputElement>('input[name=ftech]:checked')].map(x => x.value);
   const customer = $('fCust').value, siteId = $('fSite').value, rawDate = $('fDate').value.trim(), pDate = dmyToIso(rawDate), pFrom = $('fFrom').value.trim(), pTo = $('fTo').value.trim();
-  const err = rawDate && !pDate ? 'วันที่ไม่ถูกต้อง (พิมพ์เป็น วว/ดด/ปปปป)' : pDate && (!hmOk(pFrom) || !hmOk(pTo)) ? 'เวลาไม่ถูกต้อง (พิมพ์เป็น ชช:นน เช่น 17:00)' : !customer ? 'กรุณาเลือกบริษัท (พิมพ์ค้นหาแล้วเลือกจากรายการ)' : pDate && pTo <= pFrom ? 'เวลาถึงต้องหลังเวลาเริ่ม' : kind === 'service' && !cat ? 'กรุณาเลือกประเภทปัญหา' : !subj ? 'กรุณากรอกหัวข้อ' : !sitesFor(u, customer).some(s => s.id === siteId) ? 'กรุณาเลือกสถานที่' : '';
+  // งานช่าง (ช่างบันทึกเอง): ไม่บังคับบริษัท/สถานที่ แต่บังคับสาขา · เบี้ยเลี้ยง 200 (server ตั้งให้)
+  const techJob = document.querySelector<HTMLInputElement>('input[name=kind]:checked')?.value === 'tech', branchId = (document.getElementById('fBranch') as HTMLSelectElement | null)?.value || '';
+  const err = rawDate && !pDate ? 'วันที่ไม่ถูกต้อง (พิมพ์เป็น วว/ดด/ปปปป)' : pDate && (!hmOk(pFrom) || !hmOk(pTo)) ? 'เวลาไม่ถูกต้อง (พิมพ์เป็น ชช:นน เช่น 17:00)' : techJob && !branchId ? 'กรุณาเลือกสาขา' : !customer && !techJob ? 'กรุณาเลือกบริษัท (พิมพ์ค้นหาแล้วเลือกจากรายการ)' : pDate && pTo <= pFrom ? 'เวลาถึงต้องหลังเวลาเริ่ม' : kind === 'service' && !cat ? 'กรุณาเลือกประเภทปัญหา' : !subj ? 'กรุณากรอกหัวข้อ' : !(techJob && (!customer || !siteId)) && !sitesFor(u, customer).some(s => s.id === siteId) ? 'กรุณาเลือกสถานที่' : '';
   if (err) { $('fErr').textContent = err; return; }
   stopVoice();
   const feeV = (document.getElementById('fFee') as HTMLInputElement | null)?.value.trim() ?? '';
   if (kind === 'service' && feeV !== '' && !(Number(feeV) >= 0 && Number(feeV) <= 1000000)) { $('fErr').textContent = 'เบี้ยเลี้ยงต้องเป็นจำนวนเงิน 0–1,000,000 บาท'; return; }
-  const techJob = document.querySelector<HTMLInputElement>('input[name=kind]:checked')?.value === 'tech';   // ช่างบันทึก "งานช่าง" = งานบริการ เบี้ยเลี้ยง 200 (server ตั้งให้)
-  const d = await call('/tickets', { kind, techIds, ...(techJob ? { techJob: true } : {}), ...(kind === 'service' && feeV !== '' ? { fee: Number(feeV) } : {}), customerId: customer, siteId, location: $('fLoc').value.trim(), subject: subj, category: cat || 'other',
+  const d = await call('/tickets', { kind, techIds, ...(techJob ? { techJob: true, branchId } : {}), ...(kind === 'service' && feeV !== '' ? { fee: Number(feeV) } : {}), customerId: customer, siteId, location: $('fLoc').value.trim(), subject: subj, category: cat || 'other',
     priority: document.querySelector<HTMLInputElement>('input[name=prio]:checked').value, desc: $('fDesc').value.trim(), photos: pending.create.map(p => PHOTOS[p]) }, 'fErr');
   if (!d) return;
   clearPending('create');
