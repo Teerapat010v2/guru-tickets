@@ -1528,7 +1528,7 @@ function techMonthCard(id, showOt = true) {
   const ym = payYm || curYm(), m = techMonth(id, ym), ot = otsYm === ym ? otOf(id) : { n: 0, amt: 0 }, [y, mo] = ym.split('-'), label = new Date(+y, +mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' });
   const jobs = m.jobs.slice().sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)).map(t => {
     const fee = jobFee(t) || 0;
-    return `<button class="paylist" onclick="openTicket('${t.id}')"><span><b>${esc(t.subject)}</b><small>${new Date(t.report.at).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })} · ${esc(custName(t.customer))}</small></span><span class="paynum">${fee ? num(fee) + ' ฿' : '–'}${t.report.km ? `<small>${num(t.report.km)} กม.</small>` : ''}</span></button>`; }).join('');
+    return `<button class="paylist" onclick="openTicket('${t.id}')"><span><b>${esc(t.subject)}</b><small>${jobKindTag(t, currentUser)}${new Date(t.report.at).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })} · ${esc(t.customer ? custName(t.customer) : (branches.find(b => b.id === t.branch)?.name || '-'))}</small></span><span class="paynum">${fee ? num(fee) + ' ฿' : '–'}${t.report.km ? `<small>${num(t.report.km)} กม.</small>` : ''}</span></button>`; }).join('');
   return `<div class="card paycard"><div class="paynav"><button class="ibtn" onclick="setPayMonth(-1)" aria-label="เดือนก่อน">${ic('back', 20, 2)}</button><b>${label}</b><button class="ibtn" onclick="setPayMonth(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 20, 2)}</button></div>
     <div class="paysum"><div><b>${m.jobs.length}</b><span>งาน</span></div><div><b>${num(m.fee)}</b><span>บาท</span></div><div><b>${num(m.km)}</b><span>กม.</span></div>${showOt ? `<div><b>${num(ot.amt)}</b><span>OT บาท (${ot.n})</span></div>` : ''}</div>
     ${jobs ? `<div class="paylist-box">${jobs}</div>` : '<p class="hint" style="margin:8px 0 0;text-align:center">ไม่มีงานที่ออกใบรายงานในเดือนนี้</p>'}
@@ -1614,7 +1614,7 @@ function exclJob(tid: string, uid: string, on = true) {
   confirmDo(`เอางานนี้ออกจากประวัติ/ยอดเงินของ ${nameOf(uid)}?`, `${t.id} · ${t.subject} — งานยังอยู่ในระบบ ช่างคนอื่นในงานไม่กระทบ (คืนกลับได้ที่แท็บ "เสร็จแล้ว" ของช่าง)`, go, undefined, 'เอาออก');
 }
 const payJobRow = (t, id) => { const fee = jobFee(t) || 0, adm = currentUser.role === 'admin';
-  const b = `<button class="paylist" onclick="openTicket('${t.id}')"><span><b>${esc(t.subject)}</b><small>${new Date(t.report.at).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })} · ${esc(custName(t.customer))}</small></span><span class="paynum">${fee ? num(fee) + ' ฿' : '–'}</span></button>`;
+  const b = `<button class="paylist" onclick="openTicket('${t.id}')"><span><b>${esc(t.subject)}</b><small>${jobKindTag(t, currentUser)}${new Date(t.report.at).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })} · ${esc(t.customer ? custName(t.customer) : (branches.find(b => b.id === t.branch)?.name || '-'))}</small></span><span class="paynum">${fee ? num(fee) + ' ฿' : '–'}</span></button>`;
   return adm ? `<div class="pl-x">${b}<button type="button" class="pj-ib" onclick="exclJob('${t.id}','${id}')" title="เอาออกจากยอดของช่างคนนี้" aria-label="เอางาน ${t.id} ออกจากยอดของช่างคนนี้">${ic('x', 15, 2)}</button></div>` : b; };
 /* รายการงานในการ์ดยอดเงิน: แยกหัวข้อ MA / โปรเจกต์ / งานบริการ / OT พร้อมยอดของแต่ละหัวข้อ */
 function payGroups(id: string, m: ReturnType<typeof techPay>) {
@@ -1622,7 +1622,7 @@ function payGroups(id: string, m: ReturnType<typeof techPay>) {
   const desc = (l: any[]) => l.slice().sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)).slice(0, 60);
   return [payTypes.ma ? g('งาน MA', `${m.ma.jobs.length} งาน`, m.ma.fee, desc(m.ma.jobs).map(t => payJobRow(t, id)).join('')) : '',
     payTypes.pj ? g('โปรเจกต์', `${m.pjDays} วัน`, m.pj.total, m.pw.map(x => `<button class="paylist" onclick="openProject('${x.p.id}')"><span><b>${esc(x.p.name)}</b><small>${x.days.length} วัน${x.p.dayFee > 0 ? ` × ${num(x.p.dayFee)} บาท` : ' · ไม่มีค่าเดินทาง'}</small></span><span class="paynum">${x.p.dayFee > 0 ? num(x.days.length * x.p.dayFee) + ' ฿' : '–'}</span></button>`).join('')) : '',
-    payTypes.sv ? g('งานบริการ', `${m.sv.jobs.length} งาน`, m.sv.fee, desc(m.sv.jobs).map(t => payJobRow(t, id)).join('')) : '',
+    payTypes.sv ? g('งานช่าง/บริการ', `${m.sv.jobs.length} งาน`, m.sv.fee, desc(m.sv.jobs).map(t => payJobRow(t, id)).join('')) : '',
     m.ot?.n ? g('OT', `${m.ot.n} ครั้ง`, m.ot.amt, (m.ot.list || []).map(o => `<div class="paylist"><span><b>${otDay(o.date)}${o.subject ? ' · ' + esc(o.subject) : ''}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><span class="paynum">${num(o.amount)} ฿</span></div>`).join('')) : ''].join('');
 }
 function payRangeCard(id: string) {
@@ -1642,8 +1642,8 @@ function payRangeCard(id: string) {
     <div class="rc"${payCalOpen ? '' : ' hidden'}><div class="rc-h"><button class="ibtn" onclick="payMonthGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${new Date(y, mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><button class="ibtn" onclick="payMonthGo(1)" aria-label="เดือนถัดไป" ${ym >= tdy.slice(0, 7) ? 'disabled' : ''}>${ic('right', 18, 2)}</button></div>
       <div class="rc-g">${(lang === 'en' ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']).map(w => `<span>${w}</span>`).join('')}${cells.join('')}</div>
       <div class="rc-f"><small>แตะวันเริ่มต้น แล้วแตะวันสิ้นสุด · จุด = วันที่มีงาน</small><button class="btn link sm" onclick="payWholeMonth()">ทั้งเดือน</button></div></div>
-    <div class="pt-row"><small>นับงานประเภท</small>${tb('ma', 'MA')}${tb('pj', 'โปรเจกต์')}${tb('sv', 'งานบริการ')}</div>
-    <div class="paysum pay4">${cell(payTypes.ma, m.ma.fee, `MA · ${m.ma.jobs.length} งาน`)}${cell(payTypes.pj, m.pj.total, `โปรเจกต์ · ${m.pjDays} วัน`)}${cell(payTypes.sv, m.sv.fee, `บริการ · ${m.sv.jobs.length} งาน`)}${cell(true, m.ot ? m.ot.amt : 0, `OT${m.ot?.n ? ` · ${m.ot.n}` : ''}`)}</div>
+    <div class="pt-row"><small>นับงานประเภท</small>${tb('ma', 'MA')}${tb('pj', 'โปรเจกต์')}${tb('sv', 'ช่าง/บริการ')}</div>
+    <div class="paysum pay4">${cell(payTypes.ma, m.ma.fee, `MA · ${m.ma.jobs.length} งาน`)}${cell(payTypes.pj, m.pj.total, `โปรเจกต์ · ${m.pjDays} วัน`)}${cell(payTypes.sv, m.sv.fee, `ช่าง/บริการ · ${m.sv.jobs.length} งาน`)}${cell(true, m.ot ? m.ot.amt : 0, `OT${m.ot?.n ? ` · ${m.ot.n}` : ''}`)}</div>
     <div class="pay-tot"><span>รวมทั้งหมด</span><b>${m.ot ? '' : '… '}฿${num(m.total)}</b></div>
     ${list ? `<div class="paylist-box">${list}</div>` : '<p class="hint" style="margin:8px 0 0;text-align:center">ไม่มีงานในช่วงนี้</p>'}
     <div class="row sq" style="margin-top:12px"><button class="btn" style="flex:1" onclick="openRangeReport('${id}')">${ic('doc', 16, 2)}ดูรายงาน</button><button class="btn" style="flex:1" onclick="downloadRangePdf('${id}')">${ic('download', 16, 2)}PDF</button></div>
@@ -1684,12 +1684,12 @@ function workReportHtml(id: string, f: string, e: string, title: string, en: str
   const sigBox = (src: string | undefined) => `<div class="p-sigbox">${src ? `<img src="${src}" alt="ลายเซ็น">` : ''}</div>`;
   let n = 0; const h = (s: string) => `<h2>${++n}. ${s}</h2>`;
   return `${paperHead(title, en, `<div class="p-no p-period"><b>ช่วงวันที่</b> <mark>${esc(thRange(f, e))}</mark></div>`)}
-    <table class="p-grid"><tr><th>ชื่อพนักงาน</th><td>${esc(nameOf(id))}</td></tr><tr><th>ประเภทงานที่นับ</th><td>${[payTypes.ma && 'งาน MA', payTypes.pj && 'งานโปรเจกต์', payTypes.sv && 'งานบริการ (แจ้งเหตุ/ทิกเก็ต)'].filter(Boolean).join(' · ')}</td></tr></table>
+    <table class="p-grid"><tr><th>ชื่อพนักงาน</th><td>${esc(nameOf(id))}</td></tr><tr><th>ประเภทงานที่นับ</th><td>${[payTypes.ma && 'งาน MA', payTypes.pj && 'งานโปรเจกต์', payTypes.sv && 'งานช่าง/บริการ (แจ้งเหตุ/ทิกเก็ต)'].filter(Boolean).join(' · ')}</td></tr></table>
     ${h('สรุปยอดเงินแยกประเภทงาน')}
     <table class="p-table wr-sum"><colgroup><col><col style="width:26%"><col style="width:24%"></colgroup><thead><tr><th>ประเภท</th><th class="c">จำนวน</th><th class="c">ยอดเงิน (บาท)</th></tr></thead><tbody>
       ${payTypes.ma ? `<tr><td>งาน MA</td><td class="c">${m.ma.jobs.length} งาน</td><td class="c">${num(m.ma.fee)}</td></tr>` : ''}
       ${payTypes.pj ? `<tr><td>งานโปรเจกต์ (ค่าเดินทาง)</td><td class="c">${m.pjDays} วัน</td><td class="c">${num(m.pj.total)}</td></tr>` : ''}
-      ${payTypes.sv ? `<tr><td>งานบริการ (แจ้งเหตุ / ทิกเก็ต)</td><td class="c">${m.sv.jobs.length} งาน</td><td class="c">${num(m.sv.fee)}</td></tr>` : ''}
+      ${payTypes.sv ? `<tr><td>งานช่าง/บริการ (แจ้งเหตุ / ทิกเก็ต)</td><td class="c">${m.sv.jobs.length} งาน</td><td class="c">${num(m.sv.fee)}</td></tr>` : ''}
       <tr><td>OT ที่อนุมัติ</td><td class="c">${ot ? `${ot.n} ครั้ง` : '-'}</td><td class="c">${ot ? num(ot.amt) : '-'}</td></tr>
       <tr class="tot"><td>รวมเป็นเงินทั้งสิ้น</td><td class="c"></td><td class="c"><mark>${num(m.total)}</mark></td></tr></tbody></table>
     <p class="p-note" style="margin-top:4px">งานทั้งหมด ${m.jobs.length} งาน (หน้างาน ${m.visits} · รีโมท ${nRemote}) · ชั่วโมงรวม ${num(sumH)} ชม.${pw.length ? ` · โปรเจกต์ที่ร่วมทำ ${pw.length} โปรเจกต์` : ''}</p>
@@ -1697,10 +1697,10 @@ function workReportHtml(id: string, f: string, e: string, title: string, en: str
     ${payTypes.pj ? `${h('งานโปรเจกต์')}<table class="p-table mr-jobs"><colgroup><col style="width:30%"><col><col style="width:13%"></colgroup><thead><tr><th>โปรเจกต์</th><th>วันที่ไปทำงาน / สิ่งที่ปฏิบัติ</th><th class="c">บาท</th></tr></thead><tbody>
       ${pw.map(x => `<tr><td>${esc(x.p.name)}${x.p.customer ? `<br><small>${esc(custName(x.p.customer))}</small>` : ''}</td><td>${x.days.map(d => esc(d2(d + 'T12:00'))).join(', ')}${x.steps.length ? `<br><small>ขั้นตอนที่เสร็จ: ${x.steps.map(s => esc(s.text)).join(' · ')}</small>` : ''}</td><td class="c">${x.p.dayFee > 0 ? `${x.days.length} × ${num(x.p.dayFee)}<br><b>${num(x.days.length * x.p.dayFee)}</b>` : '-'}</td></tr>`).join('') || '<tr><td colspan="3" class="c">ไม่มีงานโปรเจกต์ในช่วงนี้</td></tr>'}
       ${pw.length ? `<tr class="sub"><td colspan="2" class="r">รวม</td><td class="c"><b>${num(m.pj.total)}</b></td></tr>` : ''}</tbody></table>` : ''}
-    ${payTypes.sv ? h('งานบริการ (แจ้งเหตุ / ทิกเก็ต)') + jobTable(m.sv.jobs, 'ไม่มีงานบริการในช่วงนี้') : ''}
+    ${payTypes.sv ? h('งานช่าง/บริการ (แจ้งเหตุ / ทิกเก็ต)') + jobTable(m.sv.jobs, 'ไม่มีงานช่าง/บริการในช่วงนี้') : ''}
     ${ot?.n ? `${h('OT ที่อนุมัติ')}<table class="p-table mr-jobs"><colgroup><col style="width:16%"><col><col style="width:13%"></colgroup><thead><tr><th>วันที่</th><th>งาน / เหตุผล</th><th class="c">บาท</th></tr></thead><tbody>
       ${(ot.list || []).map(o => `<tr><td class="nw">${esc(d2(o.date + 'T12:00'))}</td><td>${esc([o.subject, o.note].filter(Boolean).join(' · ') || '-')}</td><td class="c">${num(o.amount)}</td></tr>`).join('')}</tbody></table>` : ''}
-    <p class="p-note">หมายเหตุ: นับเฉพาะงานที่ออกใบรายงานแล้ว (งาน MA ตามอัตรา On-site ของบริษัท เฉพาะที่ไปหน้างาน · งานบริการตามยอดที่หัวหน้าทีมระบุ) · โปรเจกต์คิดวันละครั้งตามวันที่ไปทำงาน (ลงชื่อมาทำงาน ติ๊กขั้นตอน หรือเขียนรายงานประจำวัน)</p>
+    <p class="p-note">หมายเหตุ: นับเฉพาะงานที่ออกใบรายงานแล้ว (งาน MA ตามอัตรา On-site ของบริษัท เฉพาะที่ไปหน้างาน · งานช่าง/บริการตามยอดที่หัวหน้าทีมระบุ) · โปรเจกต์คิดวันละครั้งตามวันที่ไปทำงาน (ลงชื่อมาทำงาน ติ๊กขั้นตอน หรือเขียนรายงานประจำวัน)</p>
     <div class="p-signs"><div class="p-sign">${sigBox(sg?.techSig)}<b>${esc(nameOf(id))}</b><small>ผู้จัดทำรายงาน (เจ้าหน้าที่เทคนิค)${r ? ` · ${esc(fmtD(new Date(r.techAt)))}` : ''}</small></div>
       <div class="p-sign">${sigBox(sg?.leadSig)}<b>${r?.leadId ? esc(nameOf(r.leadId)) : '&nbsp;'}</b><small>ผู้อนุมัติ (หัวหน้าทีม / ผู้ดูแลระบบ)${r?.leadAt ? ` · ${esc(fmtD(new Date(r.leadAt)))}` : ''}</small></div></div>
     <footer class="p-foot">ออกเอกสารโดย ${esc(issuedBy())} · เอกสารนี้สร้างโดยระบบ Guru IT Service Desk · ${esc(fmtS(new Date()))}</footer>`;
@@ -1733,7 +1733,7 @@ function openPaySign(kind: 'tech' | 'lead', id: string, after = '') {
   const [f, e] = payBounds(), m = techPay(id, f, e);
   openModal(`<div class="mh"><h3>${kind === 'tech' ? 'เซ็นรายงานยอดเงิน' : 'เซ็นอนุมัติรายงานยอดเงิน'}</h3>${xbtn()}</div>
     <div class="ps-box"><div><small>ชื่อ</small><b>${esc(nameOf(id))}</b></div><div><small>ช่วงวันที่</small><b class="hl">${esc(rngLabel(f, e))}</b></div>
-      <div><small>MA · โปรเจกต์ · บริการ · OT</small><b>${num(m.ma.fee)} · ${num(m.pj.total)} · ${num(m.sv.fee)} · ${num(m.ot ? m.ot.amt : 0)}</b></div><div><small>ยอดรวม</small><b class="hl">฿${num(m.total)}</b></div></div>
+      <div><small>MA · โปรเจกต์ · ช่าง/บริการ · OT</small><b>${num(m.ma.fee)} · ${num(m.pj.total)} · ${num(m.sv.fee)} · ${num(m.ot ? m.ot.amt : 0)}</b></div><div><small>ยอดรวม</small><b class="hl">฿${num(m.total)}</b></div></div>
     <button type="button" class="btn link sm" onclick="closeModal();openRangeReport('${id}')">${ic('doc', 14, 2)}ดูรายงานฉบับเต็มก่อนเซ็น</button>
     <div class="fl">เซ็นชื่อ <em>*</em>
       <div class="sigwrap" id="sigwrap"><canvas id="sigpad" aria-label="ช่องเซ็นชื่อ"></canvas><span class="sig-ph">ใช้นิ้วหรือเมาส์เซ็นในกรอบนี้</span>
@@ -1946,7 +1946,7 @@ const notesKey = () => `gitsd-notes-${currentUser.id}`;
 const HELP_STEPS: Record<string, string[]> = {
   customer: ['กดปุ่ม "แจ้งปัญหา" เล่าอาการสั้น ๆ แนบรูปได้ แล้วส่ง', 'ติดตามสถานะที่หน้า "งานของฉัน" ทีมงานจะติดต่อกลับและนัดวันเข้าไป', 'เมื่อช่างทำเสร็จ จะมีรายการ "รอคุณเซ็นรับ" — ตรวจงานแล้วเซ็นรับและให้คะแนน', 'ติดต่อทีมงานหรือร้องเรียนได้จากปุ่มบนหน้าแรก', 'เปิดแจ้งเตือนในหน้า ฉัน > ตั้งค่า จะได้ไม่พลาดความคืบหน้า'],
   technician: ['งานที่ได้รับมอบหมายอยู่ที่หน้าแรก กดเปิดดูรายละเอียดและกดเริ่มงาน', 'บันทึกความคืบหน้าและแนบรูประหว่างทำงานได้ที่หน้างานนั้น', 'ทำเสร็จกด "ทำเสร็จ" กรอกใบรายงาน แล้วให้ลูกค้าเซ็นบนเครื่อง หรือส่งให้เซ็นในแอป', 'หลังออกใบรายงาน ต้องกดส่งอีเมลยืนยันถึงลูกค้า ระบบแนบ PDF ให้', 'ค่าน้ำมัน/ทางด่วน: กด "แนบสลิป" ในหน้า ฉัน ดูสรุปรายสัปดาห์และสถานะอนุมัติได้ที่เดียวกัน'],
-  manager: ['งานใหม่ที่ยังไม่มีผู้รับอยู่ที่หน้าแรก กด "มอบหมาย" เลือกช่างและวันนัดในขั้นตอนเดียว', 'สร้างงานเองด้วยปุ่ม "สร้างงาน" เลือกประเภท งานบริการ MA หรือโปรเจกต์ ได้ในฟอร์มเดียว', 'อนุมัติใบเบิกค่าเดินทางที่ สรุปผล > เบี้ยเลี้ยงช่าง (ดูรายสัปดาห์หรือรายเดือน ส่งออก CSV ได้)', 'อุปกรณ์ลูกค้า: ดูสเปคและสร้างรายงาน PDF เลือกเฉพาะเครื่องที่ต้องดูแลได้', 'ลบงานหรือบริษัทแล้วกู้คืนได้ในถังขยะภายใน 30 วัน (หน้า ฉัน)']
+  manager: ['งานใหม่ที่ยังไม่มีผู้รับอยู่ที่หน้าแรก กด "มอบหมาย" เลือกช่างและวันนัดในขั้นตอนเดียว', 'สร้างงานเองด้วยปุ่ม "สร้างงาน" เลือกประเภท งานช่าง/บริการ MA หรือโปรเจกต์ ได้ในฟอร์มเดียว', 'อนุมัติใบเบิกค่าเดินทางที่ สรุปผล > เบี้ยเลี้ยงช่าง (ดูรายสัปดาห์หรือรายเดือน ส่งออก CSV ได้)', 'อุปกรณ์ลูกค้า: ดูสเปคและสร้างรายงาน PDF เลือกเฉพาะเครื่องที่ต้องดูแลได้', 'ลบงานหรือบริษัทแล้วกู้คืนได้ในถังขยะภายใน 30 วัน (หน้า ฉัน)']
 };
 function openHelp() {
   const steps = HELP_STEPS[isManager(currentUser) ? 'manager' : currentUser.role] || HELP_STEPS.customer;
@@ -2608,7 +2608,7 @@ function openProjectForm(id = '', name = '', branchId = '') {
       <div class="tech-opts">${techs().map(x => `<label class="tchk"><input type="checkbox" name="pjtech" value="${x.id}" data-name="${esc(x.name)}" ${sel.has(x.id) ? 'checked' : ''} onchange="pjTechSum()">${avatarHtml(x, 26)}<b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิด` : 'ว่าง'}</small></label>`).join('') || '<small class="hint">ยังไม่มีช่างในทีม</small>'}</div></details></div>
     <label class="fl">สาขา (ไม่บังคับ)<select id="pjBranch" onchange="$('pjBrNewBox').hidden = this.value !== '__new'; if (this.value === '__new') $('pjBrNew').focus()"><option value="">ไม่ระบุสาขา</option>${branches.map(b => `<option value="${b.id}" ${p?.branch === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}<option value="__new">+ เพิ่มสาขาใหม่</option></select></label>
     <label class="fl" id="pjBrNewBox" hidden>ชื่อสาขาใหม่ <em>*</em><input id="pjBrNew" maxlength="100" placeholder="เช่น สาขาบางนา"></label>
-    <label class="fl">ลูกค้า (ไม่บังคับ)<select id="pjCust" onchange="pjCustChange()"><option value="">ไม่ระบุบริษัท</option><option value="__new">+ เพิ่มลูกค้าใหม่ (ลูกค้าโปรเจกต์)</option>${custOpts('ลูกค้าโปรเจกต์', c => c.contract === 'project')}${custOpts('ลูกค้า MA / งานบริการ', c => c.contract !== 'project')}</select></label>
+    <label class="fl">ลูกค้า (ไม่บังคับ)<select id="pjCust" onchange="pjCustChange()"><option value="">ไม่ระบุบริษัท</option><option value="__new">+ เพิ่มลูกค้าใหม่ (ลูกค้าโปรเจกต์)</option>${custOpts('ลูกค้าโปรเจกต์', c => c.contract === 'project')}${custOpts('ลูกค้า MA / งานช่าง/บริการ', c => c.contract !== 'project')}</select></label>
     <div class="card pj-newcust" id="pjNewBox" hidden><p class="hint" style="margin:0 0 8px">ลูกค้าใหม่จะอยู่ในหมวด "ลูกค้าโปรเจกต์" ในหน้าลูกค้า — เข้าไปเพิ่ม/แก้ข้อมูลทีหลังได้</p>
       <label class="fl">ชื่อลูกค้า / บริษัท <em>*</em><input id="pjNcName" maxlength="100" placeholder="เช่น บริษัท เอบีซี จำกัด หรือ คุณสมชาย"></label>
       <label class="fl">ที่อยู่<input id="pjNcAddr" maxlength="300" placeholder="ที่อยู่หน้างาน (ใส่ทีหลังได้)"></label>
@@ -2689,7 +2689,7 @@ let calMonth = null, calSel = null;   // calMonth = วันที่ 1 ขอ�
 const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 /* หัวข้อในปฏิทิน: งาน MA ตัดคำนำ "IT Maintenance Service ·" ที่เหมือนกันทุกงานออก ให้เห็นชื่อบริษัททันที (บรรทัดล่างไม่ซ้ำชื่อบริษัท) */
 const calTitle = t => (isMAJob(t) ? t.subject.replace(/^(?:ตรวจเช็ก MA|IT Maintenance Service)\s*·?\s*/, '') || t.subject : t.subject);
-const calRow = t => `<button class="trow k-${calKind(t)}${dueNotStarted(t) ? ' tkun' : ''}" onclick="closeModal();openTicket('${t.id}')"><div class="tr-m"><b>${t.plan.from === t.plan.to ? t.plan.from : t.plan.from + '–' + t.plan.to} · ${esc(calTitle(t))}</b><small>${TYPE_LABEL[typeOf(t)] || 'งานบริการ'}${calTitle(t).includes(custName(t.customer)) ? '' : ' · ' + esc(custName(t.customer))}${calTitle(t).includes(siteLabel(t)) ? '' : ' · ' + esc(siteLabel(t))}${isManager(currentUser) ? ' · ' + esc(t.assignee ? shortOf(t.assignee) : 'ยังไม่มอบหมาย') : ''}</small></div><span class="ck ck-${calKind(t)}">${CAL_KIND_LABEL[calKind(t)]}</span>${ic('right', 16, 2)}</button>`;
+const calRow = t => `<button class="trow k-${calKind(t)}${dueNotStarted(t) ? ' tkun' : ''}" onclick="closeModal();openTicket('${t.id}')"><div class="tr-m"><b>${t.plan.from === t.plan.to ? t.plan.from : t.plan.from + '–' + t.plan.to} · ${esc(calTitle(t))}</b><small>${TYPE_LABEL[typeOf(t)] || 'งานช่าง/บริการ'}${calTitle(t).includes(custName(t.customer)) ? '' : ' · ' + esc(custName(t.customer))}${calTitle(t).includes(siteLabel(t)) ? '' : ' · ' + esc(siteLabel(t))}${isManager(currentUser) ? ' · ' + esc(t.assignee ? shortOf(t.assignee) : 'ยังไม่มอบหมาย') : ''}</small></div><span class="ck ck-${calKind(t)}">${CAL_KIND_LABEL[calKind(t)]}</span>${ic('right', 16, 2)}</button>`;
 /* นัดส่วนตัวของทีมงาน (ช่าง/หัวหน้า/ผู้ดูแล): เลือกวันในปฏิทินก่อน แล้วค่อยใส่รายละเอียด + เตือนความจำ
    shortcut: เก็บในเบราว์เซอร์เครื่องนี้ (เหมือนโน้ตส่วนตัว) และเตือนได้เฉพาะตอนเปิดหน้าเว็บค้างไว้ — เพิ่มลงปฏิทินในเครื่อง (.ics) เพื่อให้มือถือเตือนแม้ปิดเว็บ; ย้ายไปเก็บที่ server + Web Push เมื่อมีโดเมน HTTPS */
 const evKey = () => `gitsd-events-${currentUser.id}`, firedKey = () => `gitsd-events-fired-${currentUser.id}`;
@@ -2887,7 +2887,7 @@ const lineTickets = () => tickets.filter(t => t.line);
 let tkCat = store.get('gitsd-tkcat', 'line');
 // กติกาเดียวกับหน้าหลัก/หน้างาน (typeGroup) — เดิมเรียงต่างกัน: งาน LINE ที่เป็น MA / ร้องเรียนที่ทีมงานสร้าง ไปคนละหมวด ตัวเลขไม่ตรงกัน
 const tkCatOf = t => { const g = typeGroup(t); return g === 'ma' ? '' : g; };
-const TK_CATS = (): [string, string][] => [['incident', 'แจ้งเหตุ'], ...(lineOk ? [['line', 'งานจากไลน์'] as [string, string]] : []), ['service', 'งานบริการ']];
+const TK_CATS = (): [string, string][] => [['incident', 'แจ้งเหตุ'], ...(lineOk ? [['line', 'งานจากไลน์'] as [string, string]] : []), ['service', 'งานช่าง/บริการ']];
 const curTkCat = () => (TK_CATS().some(([k]) => k === tkCat) ? tkCat : TK_CATS()[0][0]);
 const tkTickets = () => { const k = curTkCat(); return tickets.filter(t => tkCatOf(t) === k); };
 function setTkCat(k) { tkCat = k; store.set('gitsd-tkcat', k); lineSumCo = ''; lineFilter = 'all'; if (['sum', 'ai'].includes(lineView) || (k !== 'line' && ['new', 'ai', 'active'].includes(lineView))) lineView = 'all'; renderAll(); }
@@ -3189,7 +3189,7 @@ const monthAll = u => techPay(u.id, curYm() + '-01', todayS(), ALL_TYPES, { n: 0
 function monthTotalChip(u) {
   ensureMyOt();
   const m = monthAll(u), ot = m.ot ? m.ot.amt : 0;
-  return `<span class="mtot" title="MA ${num(m.ma.fee)} + โปรเจกต์ ${num(m.pj.total)} + งานบริการ ${num(m.sv.fee)} + OT ${num(ot)} บาท" aria-label="ยอดเงินรวมเดือนนี้ ${num(m.total)} บาท"><small>เดือนนี้</small><b>฿${num(m.total)}</b></span>`;
+  return `<span class="mtot" title="MA ${num(m.ma.fee)} + โปรเจกต์ ${num(m.pj.total)} + งานช่าง/บริการ ${num(m.sv.fee)} + OT ${num(ot)} บาท" aria-label="ยอดเงินรวมเดือนนี้ ${num(m.total)} บาท"><small>เดือนนี้</small><b>฿${num(m.total)}</b></span>`;
 }
 function renderSettings() {
   const u = currentUser;
@@ -4071,7 +4071,7 @@ function openTicketEdit(id) {
   for (const t of on) if (!techs.some(x => x.id === t) && users[t]) techs.push(users[t]);   // ช่างทีมอื่นที่อยู่ในงานแล้วยังเห็น
   openModal(`<div class="mh"><h3>แก้ไข ${tk.id}</h3>${xbtn()}</div>
     <p class="hint" style="margin:0"><span>${STATUS_LABEL[tk.status]}</span> · <span>แก้ได้ทุกช่อง</span></p>
-    <div class="fl">ชนิดงาน<div class="catpick kindpick"><label><input type="radio" name="teKind" value="service" ${ma ? '' : 'checked'} onchange="teKind()"><span>${ic('tool', 18)}งานบริการ</span></label>
+    <div class="fl">ชนิดงาน<div class="catpick kindpick"><label><input type="radio" name="teKind" value="service" ${ma ? '' : 'checked'} onchange="teKind()"><span>${ic('tool', 18)}งานช่าง/บริการ</span></label>
       <label><input type="radio" name="teKind" value="ma" ${ma ? 'checked' : ''} onchange="teKind()"><span>${ic('clock', 18)}${MA_NAME()}</span></label></div></div>
     <div class="fl" id="teCatBox">ประเภท<div class="catpick">${Object.entries(CATEGORIES).map(([k, x]) => `<label><input type="radio" name="teCat" value="${k}" ${(tk.category || 'other') === k ? 'checked' : ''}><span>${ic(x.icon, 18)}${x.label}</span></label>`).join('')}</div></div>
     <label class="fl">หัวข้อ <em>*</em><input id="teSubj" maxlength="120" value="${esc(ma ? tk.subject.replace(MA_RX, '') : tk.subject)}" placeholder="${ma ? 'ไม่ใส่ก็ได้' : ''}"></label>
@@ -4079,7 +4079,7 @@ function openTicketEdit(id) {
     <label class="fl">สถานที่<select id="teSite"></select></label></div>
     <div class="two"><label class="fl">ชั้น / ห้อง / จุด<input id="teLoc" maxlength="100" value="${esc(tk.location || '')}"></label>
     <label class="fl">ความสำคัญ<select id="tePrio">${Object.entries(PRIORITY_LABEL).map(([k, l]) => `<option value="${k}" ${tk.priority === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    ${ma ? '' : `<label class="fl">เบี้ยเลี้ยงงานบริการ (บาท ต่อช่าง 1 คน) <small>ไม่บังคับ — เว้นว่าง = ไม่มี</small><input id="teFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${tk.fee ?? ''}" placeholder="เช่น 500"></label>`}
+    ${ma ? '' : `<label class="fl">เบี้ยเลี้ยงงานช่าง/บริการ (บาท ต่อช่าง 1 คน) <small>ไม่บังคับ — เว้นว่าง = ไม่มี</small><input id="teFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${tk.fee ?? ''}" placeholder="เช่น 500"></label>`}
     <label class="fl">รูปแบบงาน<select id="teMode"><option value="onsite" ${tk.mode !== 'remote' ? 'selected' : ''}>ลงพื้นที่</option><option value="remote" ${tk.mode === 'remote' ? 'selected' : ''}>รีโมท</option></select></label>
     ${assign ? `<div class="fl"><span id="teTechL"></span><div class="tech-opts">${techs.map(x => `<label class="tchk"><input type="${ma ? 'checkbox' : 'radio'}" name="teTech" value="${x.id}" ${on.includes(x.id) ? 'checked' : ''}>${avatarHtml(x, 26)}<b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิด` : 'ว่าง'}</small></label>`).join('')}</div></div>` : ''}
     <div class="fl">วันนัด (เว้นว่าง = ไม่มีนัด)<div class="two" style="margin-top:6px"><input id="teDate" type="date" value="${tk.plan?.date || ''}" aria-label="วันนัด"><div class="two"><input id="teFrom" type="time" value="${tk.plan?.from || '09:00'}" aria-label="เริ่ม"><input id="teTo" type="time" value="${tk.plan?.to || '17:00'}" aria-label="ถึง"></div></div></div>
@@ -4094,7 +4094,7 @@ async function saveTicketEdit(id) {
   const category = ma ? (tk.category || 'other') : document.querySelector<HTMLInputElement>('input[name=teCat]:checked')?.value;
   const picked = [...document.querySelectorAll<HTMLInputElement>('input[name=teTech]:checked')].map(x => x.value);
   const date = $('teDate').value, from = $('teFrom').value, to = $('teTo').value, before = techsOf(tk);
-  const err = !subject ? 'กรุณากรอกหัวข้อ' : !category ? 'กรุณาเลือกประเภท' : !ma && picked.length > 1 ? 'งานบริการเลือกช่างได้ 1 คน' : date && (!from || !to || to <= from) ? 'เวลาถึงต้องหลังเวลาเริ่ม' : '';
+  const err = !subject ? 'กรุณากรอกหัวข้อ' : !category ? 'กรุณาเลือกประเภท' : !ma && picked.length > 1 ? 'งานช่าง/บริการเลือกช่างได้ 1 คน' : date && (!from || !to || to <= from) ? 'เวลาถึงต้องหลังเวลาเริ่ม' : '';
   if (err) { $('teErr').textContent = err; return; }
   if (!await call(`/tickets/${id}/edit`, { subject, category, priority: $('tePrio').value, customerId: $('teCust').value, siteId: $('teSite').value, location: $('teLoc').value.trim(), mode: $('teMode').value, ...($('teFee') && !ma ? { fee: $('teFee').value.trim() === '' ? null : Number($('teFee').value) } : {}) }, 'teErr')) return;
   const techChanged = picked.length > 0 && (picked.length !== before.length || picked.some(x => !before.includes(x)));
@@ -4297,7 +4297,7 @@ function openCreate(mode = '', cat = '', date = '') {
   const selfTech = u.role === 'technician';   // ช่างบันทึกงานบริการของตัวเอง: งานบริการเท่านั้น · มอบให้ตัวเอง · เบี้ยเลี้ยงคงที่
   const defMA = !mode && !cat && !selfTech;   // เปิดจากปุ่ม "สร้างงาน" ทั่วไป = งาน MA · แจ้งเหตุ/ร้องเรียนยังเป็นงานบริการ
   openModal(`<div class="mh"><h3>${selfTech ? 'บันทึกงาน' : 'สร้างงานใหม่'}</h3>${xbtn()}</div>
-    <div class="fl">ชนิดงาน <em>*</em><div class="catpick kindpick"><label><input type="radio" name="kind" value="service" ${defMA ? '' : 'checked'} onchange="setCreateKind('service')"><span>${ic('tool', 18)}งานบริการ</span></label>
+    <div class="fl">ชนิดงาน <em>*</em><div class="catpick kindpick"><label><input type="radio" name="kind" value="service" ${defMA ? '' : 'checked'} onchange="setCreateKind('service')"><span>${ic('tool', 18)}${selfTech ? 'งานบริการ' : 'งานช่าง/บริการ'}</span></label>
       ${selfTech ? `<label><input type="radio" name="kind" value="tech" onchange="setCreateKind('tech')"><span>${ic('gear', 18)}งานช่าง</span></label>` : ''}
       <label ${selfTech ? 'hidden' : ''}><input type="radio" name="kind" value="ma" ${defMA ? 'checked' : ''} onchange="setCreateKind('ma')"><span>${ic('clock', 18)}${MA_NAME()}</span></label>
       <label ${selfTech ? 'hidden' : ''}><input type="radio" name="kind" value="project" onchange="setCreateKind('project')"><span>${ic('folder', 18)}โปรเจกต์</span></label></div></div>
@@ -4310,7 +4310,7 @@ function openCreate(mode = '', cat = '', date = '') {
     <div class="two fl-sm"><label class="fl"><span id="fSiteL">สถานที่ <em>*</em></span><select id="fSite"><option value="">เลือกบริษัทก่อน</option></select></label>
     <label class="fl" id="fLocBox">ชั้น / ห้อง / จุด<input id="fLoc" placeholder="เช่น ชั้น 2 ห้องบัญชี"></label></div>
     ${selfTech ? `<p class="hint fee-line" id="fFeeBox"><span id="fSelfFeeL">เบี้ยเลี้ยงงานบริการ</span> <b id="fSelfFee">${TECH_SELF_FEE} บาท</b> · ผู้รับผิดชอบ <b>${esc(u.name)}</b> <small>(คงที่ เปลี่ยนไม่ได้)</small></p>`
-      : '<label class="fl" id="fFeeBox">เบี้ยเลี้ยงงานบริการ (บาท ต่อช่าง 1 คน) <small>ไม่บังคับ — เว้นว่าง = ไม่มี</small><input id="fFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="เช่น 500"></label>'}
+      : '<label class="fl" id="fFeeBox">เบี้ยเลี้ยงงานช่าง/บริการ (บาท ต่อช่าง 1 คน) <small>ไม่บังคับ — เว้นว่าง = ไม่มี</small><input id="fFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="เช่น 500"></label>'}
     <label class="fl" id="fAddrBox" hidden>ที่อยู่ / ลิงก์แผนที่ (ไม่บังคับ)<input id="fAddr" maxlength="300" placeholder="พิมพ์ที่อยู่ หรือวางลิงก์ Google Maps" autocomplete="off"></label>
     <div class="fl fl-sm" id="fPrioBox">ความสำคัญ<div class="prio-sm">${['low', 'medium', 'high', 'urgent'].map(p =>
       `<label title="${URGENCY_HELP[p]}"><input type="radio" name="prio" value="${p}" ${p === 'medium' ? 'checked' : ''}>${PRIORITY_LABEL[p]}</label>`).join('')}</div></div>
@@ -5314,7 +5314,7 @@ function purpleDash(chartsOnly = false) {
   const doneFoot = !span ? 'ทั้งหมดในระบบ' : chg === null ? (done.length ? 'ช่วงก่อนหน้าไม่มีงาน' : 'ยังไม่มีงานเสร็จ') : chg === 0 ? 'เท่ากับช่วงก่อนหน้า' : `${chg > 0 ? 'เพิ่มขึ้น' : 'ลดลง'} ${Math.abs(chg)}% จากช่วงก่อนหน้า`;
   const card = (cls, title, val, foot, icon) => `<div class="pd-card ${cls}"><div class="pd-ic">${ic(icon, 26, 1.8)}</div><div class="pd-t">${title}</div><div class="pd-v">${val}</div><div class="pd-f">${foot}</div></div>`;
   // กราฟแท่ง: งานใหม่ 8 เดือนล่าสุด แยกแจ้งเหตุ / MA / ร้องเรียน / ทิกเก็ต (LINE)
-  const TY = [['service', 'งานบริการ'], ['incident', 'แจ้งเหตุ'], ['ma', 'MA'], ['complaint', 'ร้องเรียน'], ['line', 'ทิกเก็ต']] as const;
+  const TY = [['service', 'งานช่าง/บริการ'], ['incident', 'แจ้งเหตุ'], ['ma', 'MA'], ['complaint', 'ร้องเรียน'], ['line', 'ทิกเก็ต']] as const;
   const months = Array.from({ length: 8 }, (_, i) => { const d = new Date(new Date().getFullYear(), new Date().getMonth() - (7 - i), 1); return { key: d.toLocaleDateString('sv').slice(0, 7), label: d.toLocaleDateString(loc(), { month: 'short' }) }; });
   const cnt = months.map(m => TY.map(([k]) => all.filter(x => typeOf(x) === k && x.history[0].at.toLocaleDateString('sv').slice(0, 7) === m.key).length));
   const raw = Math.max(1, ...cnt.flat()), step = raw <= 5 ? 1 : raw <= 10 ? 2 : raw <= 25 ? 5 : raw <= 50 ? 10 : raw <= 100 ? 20 : Math.pow(10, Math.floor(Math.log10(raw))) , top = Math.ceil(raw / step) * step;
@@ -5656,9 +5656,9 @@ const csvCell = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? '"' 
 function downloadPayCsv(detail) {
   const ym = payYm || curYm(), rows0 = payRows(ym);
   const head = detail ? ['วันที่', 'เลขงาน', 'ประเภท', 'บริษัท / โปรเจกต์', 'ช่าง', 'ไปหน้างาน', 'ยอดเงิน(บาท)', 'ระยะทาง(กม.)']
-    : ['ช่าง', 'งาน MA', 'MA(บาท)', 'โปรเจกต์(วัน)', 'โปรเจกต์(บาท)', 'งานบริการ', 'งานบริการ(บาท)', 'OT(ครั้ง)', 'OT(บาท)', 'รวม(บาท)', 'ระยะทาง(กม.)', 'ใบเบิกที่อนุมัติ/จ่ายแล้ว(บาท)'];
+    : ['ช่าง', 'งาน MA', 'MA(บาท)', 'โปรเจกต์(วัน)', 'โปรเจกต์(บาท)', 'งานช่าง/บริการ', 'งานช่าง/บริการ(บาท)', 'OT(ครั้ง)', 'OT(บาท)', 'รวม(บาท)', 'ระยะทาง(กม.)', 'ใบเบิกที่อนุมัติ/จ่ายแล้ว(บาท)'];
   const rows = detail
-    ? [...rows0.flatMap(x => x.jobs.map(t => [new Date(t.report.at).toLocaleDateString('sv'), t.id, isMAJob(t) ? 'MA' : 'งานบริการ', custName(t.customer), x.name, t.mode === 'remote' ? 'ไม่ใช่ (รีโมท)' : 'ใช่', jobFee(t) || 0, t.report.km || 0])),
+    ? [...rows0.flatMap(x => x.jobs.map(t => [new Date(t.report.at).toLocaleDateString('sv'), t.id, isMAJob(t) ? 'MA' : t.jobKind === 'tech' ? 'งานช่าง' : 'งานบริการ', custName(t.customer), x.name, t.mode === 'remote' ? 'ไม่ใช่ (รีโมท)' : 'ใช่', jobFee(t) || 0, t.report.km || 0])),
       ...rows0.flatMap(x => x.pw.map(w => [w.days.join(' '), '', 'โปรเจกต์', w.p.name, x.name, `${w.days.length} วัน`, w.p.dayFee > 0 ? w.days.length * w.p.dayFee : 0, ''])),
       ...(otsYm === ym ? ots.filter(o => o.status === 'approved').map(o => [o.date, o.ticketId || '', 'OT', o.ticketId ? custName(tickets.find(t => t.id === o.ticketId)?.customer) : '', nameOf(o.user), '', o.amount, '']) : [])]
     : rows0.map(x => [x.name, x.ma.jobs.length, x.ma.fee, x.pjDays, x.pj.total, x.sv.jobs.length, x.sv.fee, x.ot?.n || 0, x.ot?.amt || 0, x.total, Math.round(x.km * 10) / 10, claimSum(x.id, ['approved', 'paid'])]);
@@ -5738,9 +5738,9 @@ function payView() {
   const tot = { ma: add(x => x.ma.fee), pj: add(x => x.pj.total), sv: add(x => x.sv.fee), ot: add(x => x.ot?.amt || 0), all: add(x => x.total) };
   ensurePayReps(); const wait = payReps.filter(r => !r.leadId && canLeadSign(r.user));
   return `<div class="card paycard"><div class="paynav"><button class="ibtn" onclick="setPayMonth(-1)" aria-label="เดือนก่อน">${ic('back', 20, 2)}</button><b>${label}</b><button class="ibtn" onclick="setPayMonth(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 20, 2)}</button></div>
-    <div class="paysum pay4"><div><b>${num(tot.ma)}</b><span>MA</span></div><div><b>${num(tot.pj)}</b><span>โปรเจกต์</span></div><div><b>${num(tot.sv)}</b><span>งานบริการ</span></div><div><b>${num(tot.ot)}</b><span>OT</span></div></div>
+    <div class="paysum pay4"><div><b>${num(tot.ma)}</b><span>MA</span></div><div><b>${num(tot.pj)}</b><span>โปรเจกต์</span></div><div><b>${num(tot.sv)}</b><span>งานช่าง/บริการ</span></div><div><b>${num(tot.ot)}</b><span>OT</span></div></div>
     <div class="pay-tot"><span>รวมทั้งทีม (บาท)</span><b>฿${num(tot.all)}</b></div>
-    <div class="tblwrap" style="margin-top:12px"><table class="matrix"><thead><tr><th>ช่าง</th><th>MA</th><th>โปรเจกต์</th><th>งานบริการ</th><th>OT</th><th>รวม (บาท)</th><th>กม.</th><th>เบิกที่อนุมัติ</th></tr></thead><tbody>
+    <div class="tblwrap" style="margin-top:12px"><table class="matrix"><thead><tr><th>ช่าง</th><th>MA</th><th>โปรเจกต์</th><th>งานช่าง/บริการ</th><th>OT</th><th>รวม (บาท)</th><th>กม.</th><th>เบิกที่อนุมัติ</th></tr></thead><tbody>
     ${rows.map(x => `<tr><td><button class="btn link sm" onclick="openTech('${x.id}')">${esc(x.name)}</button></td><td>${num(x.ma.fee)}<small> · ${x.ma.jobs.length} งาน</small></td><td>${num(x.pj.total)}<small> · ${x.pjDays} วัน</small></td><td>${num(x.sv.fee)}<small> · ${x.sv.jobs.length} งาน</small></td><td>${num(x.ot?.amt || 0)}<small> · ${x.ot?.n || 0} ครั้ง</small></td><td><b>${num(x.total)}</b></td><td>${num(x.km)}</td><td>${num(claimSum(x.id, ['approved', 'paid']))}</td></tr>`).join('') || '<tr><td colspan="8" class="hint">ไม่มีงานหรือ OT ในเดือนนี้</td></tr>'}</tbody></table></div>
     ${wait.length ? `<h4 class="sec-h" style="margin:16px 0 6px">รายงานยอดเงินรอเซ็นอนุมัติ <span class="cnt hot">${wait.length}</span></h4><div class="card">${wait.map(r => `<button class="paylist" onclick="openPayReport('${r.id}')"><span><b>${esc(nameOf(r.user))}</b><small>${esc(rngLabel(r.from, r.to))} · ช่างเซ็น ${esc(fmtD(new Date(r.techAt)))}</small></span><span class="paynum">฿${num(r.total)}<small>เปิดและเซ็น</small></span></button>`).join('')}</div>` : ''}
     ${otTeamList()}
@@ -6632,7 +6632,7 @@ function partnerSheet(id) {
   // ประวัติงาน: แยก งาน MA กับ แจ้งเหตุ เป็นแท็บย่อย (งานค้างอยู่ด้านบนของแต่ละกลุ่ม)
   const histMA = tks.filter(isMAJob), histSvc = tks.filter(t => !isMAJob(t) && typeOf(t) !== 'line'), histLine = tks.filter(t => typeOf(t) === 'line');   // แยกตาม typeOf เดียวกับทุกหน้า
   const histTabNow = ['svc', 'line'].includes(histTab) ? histTab : 'ma', histNow = histTabNow === 'svc' ? histSvc : histTabNow === 'line' ? histLine : histMA;
-  const histBody = `<div class="tbar tk-tabs">${textTabs([['ma', MA_NAME(), histMA.length], ['svc', 'งานบริการ', histSvc.length], ['line', 'ทิกเก็ต', histLine.length]], histTabNow, 'setHistTab')}</div>${histNow.length ? list(histNow) : empty(histTabNow === 'svc' ? 'ยังไม่มีงานแจ้งเหตุ' : histTabNow === 'line' ? 'ยังไม่มีทิกเก็ต' : 'ยังไม่มีงาน MA', 'list')}`;
+  const histBody = `<div class="tbar tk-tabs">${textTabs([['ma', MA_NAME(), histMA.length], ['svc', 'งานช่าง/บริการ', histSvc.length], ['line', 'ทิกเก็ต', histLine.length]], histTabNow, 'setHistTab')}</div>${histNow.length ? list(histNow) : empty(histTabNow === 'svc' ? 'ยังไม่มีงานแจ้งเหตุ' : histTabNow === 'line' ? 'ยังไม่มีทิกเก็ต' : 'ยังไม่มีงาน MA', 'list')}`;
   const info = `<div class="card">
       <div class="badges"><span class="tag">${CONTRACT_LABEL[c.contract] || '-'}</span><span class="sp"></span>${manage ? `<button class="btn sm" onclick="openPartnerForm('${id}')">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm ghost-red" onclick="openCompanyDelete('${id}')">${ic('trash', 15, 2)}ลบ</button>` : ''}</div>
       <h3 class="tk-title">${esc(c.name)}</h3>
