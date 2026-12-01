@@ -150,8 +150,9 @@ state="resolved" เฉพาะเมื่อ ลูกค้ายืนย�
 บทสนทนา:
 ${transcript.slice(-3500)}`;
   try {
+    // think:false = gemma4 (and other thinking models) answer straight away; with thinking on, the 400-token budget is spent thinking and response comes back empty
     const r = await fetch(`${base.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: process.env.OLLAMA_MODEL || 'gemma3:12b', prompt, stream: false, format: 'json', options: { temperature: 0.1, num_predict: 400 } }), signal: AbortSignal.timeout(90000) });
+      body: JSON.stringify({ model: process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', prompt, stream: false, format: 'json', think: false, options: { temperature: 0.1, num_predict: 400 } }), signal: AbortSignal.timeout(90000) });
     if (!r.ok) return null;
     const j = JSON.parse(String(((await r.json()) as any).response ?? '{}'));
     const t = clip(String(j.title ?? '').replace(/^["'“”‘’]+|["'“”‘’.]+$/g, ''), 80);
