@@ -5044,3 +5044,6 @@ html:root body .thread::before{content:none}
 .fee-fixed{display:flex;flex-direction:column;gap:2px;margin-top:6px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;background:var(--card)}
 .fee-fixed b{font-size:1rem}
 .fee-fixed small{color:var(--text-2);font-size:.75rem}
+/* เส้นแบ่งใต้แถวแท็บ = สีน้ำเงิน ทุกหน้า ทุกธีม (เจ้าของสั่ง 1 ธ.ค. 2026) — เปลี่ยนแค่สีเส้นที่มีอยู่แล้ว ไม่เพิ่มเส้นที่ธีมเอาออก */
+html:root body :is(.tchips,.rpt-tabs .ttabs,.ys-tabs,.pg-home .ttabs,.tbar .ttabs,.rpt-nav){border-bottom-color:#0668D3!important}
+html:root[data-theme=dark] body :is(.tchips,.rpt-tabs .ttabs,.ys-tabs,.pg-home .ttabs,.tbar .ttabs,.rpt-nav){border-bottom-color:#3D8BF0!important}   /* ธีมมืด --primary เป็นสีขาว จึงใส่สีน้ำเงินตรง ๆ */
