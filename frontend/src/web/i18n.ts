@@ -34,7 +34,7 @@ const EN = {
   'ไม่เร่งด่วน': 'Not urgent', 'กระทบงานหลายคน': 'Affects several people', 'มีงานด่วน': 'has urgent jobs',
 
   /* ประเภทงาน / หมวดหมู่ */
-  'ประเภท': 'Type', 'ประเภทงาน': 'Job type', 'งานบริการ': 'Service', 'ร้องเรียน': 'Complaint', 'งานโครงการ': 'Project work',
+  'ประเภท': 'Type', 'ประเภทงาน': 'Job type', 'งานบริการ': 'Service', 'งานช่าง/บริการ': 'Tech / Service', 'งานช่าง': 'Tech job', 'ร้องเรียน': 'Complaint', 'งานโครงการ': 'Project work',
   'เครื่องพิมพ์': 'Printer', 'อินเทอร์เน็ต/เครือข่าย': 'Internet / network', 'บัญชี/รหัสผ่าน': 'Account / password',
   'ติดตั้งเครื่อง': 'Installation', 'ซ่อมอุปกรณ์': 'Repair', 'กล้องวงจรปิด': 'CCTV', 'อื่น ๆ': 'Other',
 

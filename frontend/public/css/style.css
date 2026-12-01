@@ -5068,3 +5068,9 @@ html:root body .br-ch small{color:var(--text-2);font-weight:500}
 html:root body .br-custs{margin-bottom:12px}
 html:root body .brc-opts{max-height:50vh;overflow:auto;margin-top:8px}
 html:root body .pjh .pj-stats:has(> :nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+/* ป้ายชนิดงานในหน้า งานช่าง/บริการ */
+html:root body .jk{display:inline-block;padding:0 6px;margin-right:6px;border-radius:6px;font-size:.6875rem;font-weight:600;line-height:1.6;vertical-align:1px}
+html:root body .jk-svc{background:var(--primary-s);color:#0668D3}
+html:root body .jk-tech{background:#FEF3C7;color:#92400E}
+html:root[data-theme=dark] body .jk-svc{background:rgba(61,139,240,.18);color:#8DBBFF}
+html:root[data-theme=dark] body .jk-tech{background:rgba(245,158,11,.18);color:#FBBF24}

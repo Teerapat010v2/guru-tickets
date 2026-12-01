@@ -680,6 +680,8 @@ const sourceOf = tk => (tk.line ? 'line' : tk.source && TK_SOURCES[tk.source] ? 
 /* เวลาที่ลูกค้าแจ้ง: งานจาก LINE ใช้เวลาที่ลูกค้าส่งข้อความ (บอทอาจเปิดงานทีหลังตอนยืนยันบริษัท) · งานอื่นใช้เวลาเปิดงาน */
 const openedAt = tk => new Date(tk.line?.at || tk.history[0].at);
 const sourceTag = tk => { const k = sourceOf(tk); return k ? `<span class="tag src src-${k}">${ic(TK_SOURCES[k].icon, 13, 2)}${TK_SOURCES[k].label}</span>` : ''; };
+/* หน้า งานช่าง/บริการ: ทีมงานเห็นทันทีว่าแต่ละงานเป็น "งานช่าง" (ช่างบันทึกเอง · ไม่ต้องเซ็น) หรือ "งานบริการ" (เจ้าของสั่ง 1 ธ.ค. 2026) */
+const jobKindTag = (tk, u) => !isStaff(u) || typeGroup(tk) !== 'service' ? '' : tk.jobKind === 'tech' ? '<span class="jk jk-tech">งานช่าง</span>' : '<span class="jk jk-svc">งานบริการ</span>';
 function ticketCard(tk, opts: any = {}) {
   const u = currentUser, cust = u.role === 'customer';
   /* หน้าทิกเก็ต LINE: งานที่ยังไม่มีคนรับ = ปุ่ม "รับงาน" (ทีมงานทุกคนกดได้) · ช่างที่ยังไม่อยู่ในงาน = "ร่วมทำงาน" */
@@ -689,7 +691,7 @@ function ticketCard(tk, opts: any = {}) {
   if (dense) {
     const st = cust ? custStatus(tk).t : STATUS_LABEL[tk.status];
     return `<div class="trow s-${tk.status} ${isUnread(tk) ? 'tkun' : ''}" onclick="openTicket('${tk.id}')" role="button" tabindex="0">${rowIc(tk)}
-      <div class="tr-m"><b>${esc(tk.subject)}</b><small><span class="st">${esc(st)}</span>${!cust && tk.priority === 'urgent' ? ' · <em>ด่วนมาก</em>' : ''}${!cust && tk.jobKind === 'tech' ? ' · งานช่าง' : ''} · ${fmtW(openedAt(tk))}</small></div>
+      <div class="tr-m"><b>${esc(tk.subject)}</b><small>${jobKindTag(tk, u)}<span class="st">${esc(st)}</span>${!cust && tk.priority === 'urgent' ? ' · <em>ด่วนมาก</em>' : ''} · ${fmtW(openedAt(tk))}</small></div>
       ${quick && cust ? `<span class="tr-flag">${ic('pen', 14, 2)}เซ็นรับ</span>` : ''}${ic('right', 16, 2)}</div>`;
   }
   const qbtn = quick ? `<button class="btn ${cust ? 'primary block-sm' : 'soft'} sm" onclick="event.stopPropagation();${quick.fn}">${ic(quick.icon, 16, 2)}${quick.label}</button>` : '';
