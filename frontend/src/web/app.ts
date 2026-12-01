@@ -691,7 +691,7 @@ function ticketCard(tk, opts: any = {}) {
   if (dense) {
     const st = cust ? custStatus(tk).t : STATUS_LABEL[tk.status];
     return `<div class="trow s-${tk.status} ${isUnread(tk) ? 'tkun' : ''}" onclick="openTicket('${tk.id}')" role="button" tabindex="0">${rowIc(tk)}
-      <div class="tr-m"><b>${esc(tk.subject)}</b><small>${jobKindTag(tk, u)}<span class="st">${esc(st)}</span>${!cust && tk.priority === 'urgent' ? ' · <em>ด่วนมาก</em>' : ''} · ${fmtW(openedAt(tk))}</small></div>
+      <div class="tr-m"><b>${esc(tk.subject)}</b><small>${jobKindTag(tk, u)}<span class="st">${esc(st)}</span>${!cust && tk.priority === 'urgent' ? ' · <em>ด่วนมาก</em>' : ''} · ${isOpen(tk) || isNaN(tkDoneT(tk)) ? fmtW(openedAt(tk)) : 'เสร็จ ' + fmtW(new Date(tkDoneT(tk)))}</small></div>
       ${quick && cust ? `<span class="tr-flag">${ic('pen', 14, 2)}เซ็นรับ</span>` : ''}${ic('right', 16, 2)}</div>`;
   }
   const qbtn = quick ? `<button class="btn ${cust ? 'primary block-sm' : 'soft'} sm" onclick="event.stopPropagation();${quick.fn}">${ic(quick.icon, 16, 2)}${quick.label}</button>` : '';
@@ -6063,7 +6063,8 @@ const barList = (items: [string, number, string?][]) => { const max = Math.max(1
    · ค้าง (open) = เลือกวัน/เดือน/ปี: งานในช่วงที่ยังไม่เสร็จ · ช่วงล่าสุด (7/28/90 วัน) และทั้งหมด: งานค้างทั้งหมด ณ ตอนนี้ */
 const tkOpenT = x => x.history[0].at.getTime();
 const tkPlanT = x => (x.plan?.date ? new Date(x.plan.date + 'T00:00').getTime() : NaN);
-const tkDoneT = x => (isOpen(x) ? NaN : x.report ? x.report.at.getTime() : (() => { const h = x.history.filter(h => h.to === 'closed' || h.to === 'resolved').at(-1); return h ? new Date(h.at).getTime() : NaN; })());
+/* วันที่เสร็จ = วันที่ปิดงานจริง (ลูกค้าเซ็น/ปิดงาน) · รอเซ็นรับ = วันที่ออกใบรายงาน — เดิมใช้วันออกใบรายงานเสมอ: ออกใบรายงาน 30 แล้วเซ็นวันนี้ ขึ้นว่าเสร็จวันที่ 30 (แก้ 1 ธ.ค. 2026) */
+const tkDoneT = x => { if (isOpen(x)) return NaN; const h = x.history.filter(h => h.to === (x.status === 'closed' ? 'closed' : 'resolved')).at(-1); return h ? new Date(h.at).getTime() : x.report ? x.report.at.getTime() : NaN; };
 function rptScope(u) {
   const rr = rptRange(), since = rr.from, to = rr.to, today = new Date().toLocaleDateString('sv'), tech = rpt.tech || 'all';
   const all = rptTickets(u).filter(x => (rpt.partner === 'all' || x.customer === rpt.partner) && (tech === 'all' || techsOf(x).includes(tech)));
