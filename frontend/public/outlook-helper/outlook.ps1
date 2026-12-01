@@ -21,10 +21,18 @@ $script:ackTask = $null
 function Ack {
   if ($cb -match '^https?://[A-Za-z0-9.:\[\]-]+/api/helper/ack$' -and $t -match '^[0-9a-f]{24}$') {
     if ($DryRun) { "ack cb=$cb t=$t v=$HelperVersion"; return }
-    try { $script:ackTask = (New-Object System.Net.WebClient).DownloadStringTaskAsync("${cb}?t=$t&v=$HelperVersion") } catch { }
+    $script:ackUrl = "${cb}?t=$t&v=$HelperVersion"
+    # PowerShell 5.1 on some PCs still defaults to TLS 1.0 (server needs 1.2) = the reply silently fails: turn TLS 1.2 on
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
+    try { $script:ackTask = (New-Object System.Net.WebClient).DownloadStringTaskAsync($script:ackUrl) } catch { }
   }
 }
-function AckWait { if ($script:ackTask) { try { $null = $script:ackTask.Wait(4000) } catch { } } }
+# reply failed (TLS/proxy) = try once more with Windows' own curl.exe (Windows 10 1803+)
+function AckWait {
+  if (-not $script:ackUrl) { return }
+  $ok = $false; if ($script:ackTask) { try { $ok = $script:ackTask.Wait(4000) } catch { } }
+  if (-not $ok) { try { & curl.exe -s -m 5 -o NUL $script:ackUrl } catch { } }
+}
 if ($uri.Host -eq 'ping') { Ack; AckWait; exit 0 }
 # guru-outlook://openeml?file=ชื่อ.eml : เปิดร่างอีเมล (.eml ที่หน้าเว็บเพิ่งดาวน์โหลดไว้ใน Downloads) ใน Outlook คลาสสิกทันที (รุ่น 7)
 if ($uri.Host -eq 'openeml') {

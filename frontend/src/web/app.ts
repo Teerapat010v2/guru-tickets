@@ -4722,7 +4722,8 @@ async function installHelper(then = null) {
     const t = (await api('/helper/nonce')).t;
     const get = u => fetch(u, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(u); return r; });
     const enc = b64(new Uint8Array(await (await get('outlook-helper/outlook.ps1')).arrayBuffer())), tpl = (await (await get('outlook-helper/install.template.cmd')).text()).replace(/\r?\n/g, '\r\n');
-    const chunks = enc.match(/.{1,3000}/g).map(c => `set "B=%B%${c}"`).join('\r\n');
+    // ต่อท้ายไฟล์ชั่วคราวทีละบรรทัด — ห้ามรวมในตัวแปรเดียว: cmd รับบรรทัดได้ 8191 ตัวอักษร (เกิน = "The input line is too long" ไม่ได้ติดตั้งอะไรเลย)
+    const chunks = enc.match(/.{1,3000}/g).map(c => `>>"%T%" echo ${c}`).join('\r\n');
     const ping = `powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "%D%\\outlook.ps1" "guru-outlook://ping?cb=${encodeURIComponent(helperAck())}&t=${t}"`;
     saveBlob(new Blob([tpl.replace('__CHUNKS__', chunks).replace('__PING__', ping)], { type: 'application/octet-stream' }), 'install-guru-outlook.cmd');
     helperThen = then;
@@ -4762,8 +4763,9 @@ async function toolsSetup() {
   if (!needO && !needL) return toast(`ตัวช่วย Guru ติดตั้งครบแล้ว (Outlook รุ่น ${v} · แชท LINE)`, 4000);
   try {
     const get = u => fetch(u, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(u); return r; });
-    const chunk = async u => b64(new Uint8Array(await (await get(u)).arrayBuffer())).match(/.{1,3000}/g).map(c => `set "B=%B%${c}"`).join('\r\n');
-    const write = (dst, chunks) => `set "B="\r\n${chunks}\r\npowershell -NoProfile -ExecutionPolicy Bypass -Command "[IO.File]::WriteAllBytes('${dst}', [Convert]::FromBase64String($env:B))"`;
+    // base64 ต่อท้ายไฟล์ชั่วคราว %T% ทีละบรรทัด (cmd รับบรรทัดได้ 8191 ตัวอักษร — ใส่ตัวแปรเดียวแล้วตัวช่วยใหญ่เกิน ติดตั้งไม่ได้)
+    const chunk = async u => b64(new Uint8Array(await (await get(u)).arrayBuffer())).match(/.{1,3000}/g).map(c => `>>"%T%" echo ${c}`).join('\r\n');
+    const write = (dst, chunks) => `set "T=%D%\\part.b64"\r\ndel "%T%" 2>nul\r\n${chunks}\r\npowershell -NoProfile -ExecutionPolicy Bypass -Command "[IO.File]::WriteAllBytes('${dst}', [Convert]::FromBase64String(([IO.File]::ReadAllText($env:T) -replace '\\s','')))"\r\ndel "%T%" 2>nul`;
     const parts = ['@echo off', 'rem Guru IT helpers: installs only what this PC is missing (no admin rights needed). Safe to run again.', 'set "D=%LOCALAPPDATA%\\GuruITSM"', 'mkdir "%D%" 2>nul'];
     let t = null;
     if (needO) {
