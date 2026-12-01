@@ -5074,3 +5074,72 @@ html:root body .jk-svc{background:var(--primary-s);color:#0668D3}
 html:root body .jk-tech{background:#FEF3C7;color:#92400E}
 html:root[data-theme=dark] body .jk-svc{background:rgba(61,139,240,.18);color:#8DBBFF}
 html:root[data-theme=dark] body .jk-tech{background:rgba(245,158,11,.18);color:#FBBF24}
+/* ---------- แดชบอร์ดภาพรวมงาน (หน้าหลัก เฉพาะบัญชีใน DASH_EMAILS) — สีกราฟจากชุดสีที่ผ่านตัวตรวจ (ตาบอดสี/ความต่าง) ทั้งธีมสว่าง/มืด ---------- */
+html:root body .dsh{--c1:#2a78d6;--c2:#eb6834;--c3:#1baf7a;--c4:#eda100;display:flex;flex-direction:column;gap:14px;margin-bottom:18px}
+html:root[data-theme=dark] body .dsh{--c1:#3987e5;--c2:#d95926;--c3:#199e70;--c4:#c98500}
+html:root body .dsh-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+html:root body .dsh-mini{grid-template-columns:repeat(3,minmax(0,1fr))}
+html:root body .dsh-kpi{display:flex;align-items:center;gap:12px;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);font:inherit;cursor:pointer;min-width:0}
+html:root body .dsh-kpi:hover{border-color:var(--c1)}
+html:root body .dsh-ki{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:var(--primary-s);color:var(--c1)}
+html:root body .dsh-kpi span{display:flex;flex-direction:column;min-width:0}
+html:root body .dsh-kpi small{color:var(--text-2);font-size:.8125rem}
+html:root body .dsh-kpi b{font-size:1.625rem;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
+html:root body .dsh-kpi em{font-style:normal;font-size:.75rem;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root body .dsh-kpi em.hot{color:var(--danger,#d92d20);font-weight:600}
+html:root body .dsh-row{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px}
+html:root body .dsh-card{padding:16px;margin:0;min-width:0}
+html:root body .dsh-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+html:root body .dsh-h h3{margin:0;font-size:1rem}
+html:root body .dsh-h small{color:var(--text-2);font-size:.75rem}
+html:root body .dsh-leg{display:flex;gap:14px;font-size:.75rem;color:var(--text-2);margin-bottom:4px}
+html:root body .dsh-leg span{display:inline-flex;align-items:center;gap:6px}
+html:root body .dsh-leg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+html:root body .dsh-svg{width:100%;height:auto;display:block}
+html:root body .dsh-grid{stroke:var(--line);stroke-width:1}
+html:root body .dsh-ax{fill:var(--text-2);font-size:11px}
+html:root body .dsh .dsh-s1{fill:var(--c1);background:var(--c1)}
+html:root body .dsh .dsh-s2{fill:var(--c2);background:var(--c2)}
+html:root body .dsh-hit:hover path{opacity:.8}
+html:root body .dsh-dn{display:flex;align-items:center;gap:14px}
+html:root body .dsh-donut{width:140px;height:140px;flex:none}
+html:root body .dsh-donut .dsh-c1{stroke:var(--c1)} html:root body .dsh-donut .dsh-c2{stroke:var(--c2)} html:root body .dsh-donut .dsh-c3{stroke:var(--c3)} html:root body .dsh-donut .dsh-c4{stroke:var(--c4)}
+html:root body .dsh-donut .dsh-empty{stroke:var(--line)}
+html:root body .dsh-dn-l{fill:var(--text-2);font-size:11px}
+html:root body .dsh-dn-n{fill:var(--text);font-size:22px;font-weight:700}
+html:root body .dsh-dl{list-style:none;margin:0;padding:0;flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+html:root body .dsh-dl button{display:grid;grid-template-columns:10px minmax(0,1fr) auto 38px;align-items:center;gap:8px;width:100%;padding:6px 4px;border:0;background:none;font:inherit;color:var(--text);text-align:left;border-radius:8px;cursor:pointer}
+html:root body .dsh-dl button:hover{background:var(--primary-s)}
+html:root body .dsh-dl i{width:10px;height:10px;border-radius:50%}
+html:root body .dsh-dl .dsh-c1{background:var(--c1)} html:root body .dsh-dl .dsh-c2{background:var(--c2)} html:root body .dsh-dl .dsh-c3{background:var(--c3)} html:root body .dsh-dl .dsh-c4{background:var(--c4)}
+html:root body .dsh-dl span{font-size:.8125rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root body .dsh-dl small{color:var(--text-2);text-align:right;font-size:.75rem}
+html:root body .dsh-tbl{display:flex;flex-direction:column}
+html:root body .dsh-tr{display:grid;grid-template-columns:62px minmax(0,1fr) 90px auto 92px;align-items:center;gap:10px;padding:9px 4px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:var(--text);text-align:left;cursor:pointer}
+html:root body .dsh-tr:last-child{border-bottom:0}
+html:root body .dsh-tr:hover{background:var(--primary-s)}
+html:root body .dsh-tr .mono{font-size:.75rem;color:var(--text-2)}
+html:root body .dsh-sub{display:flex;flex-direction:column;min-width:0}
+html:root body .dsh-sub b{font-size:.875rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root body .dsh-sub small{font-size:.75rem;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root body .dsh-who,html:root body .dsh-time{font-size:.75rem;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root body .dsh-time{text-align:right}
+html:root body .dsh-top{list-style:none;margin:0;padding:0}
+html:root body .dsh-top button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 4px;border:0;background:none;font:inherit;color:var(--text);text-align:left;border-radius:8px;cursor:pointer}
+html:root body .dsh-top button:hover{background:var(--primary-s)}
+html:root body .dsh-rk{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--primary-s);color:var(--c1);font-size:.75rem;font-weight:700}
+html:root body .dsh-top .dsh-sub{flex:1}
+html:root body .dsh-n{font-size:1.125rem;font-variant-numeric:tabular-nums}
+html:root body .dsh-more{margin-top:6px}
+@media (max-width:959px){
+  html:root body .dsh-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  html:root body .dsh-mini{grid-template-columns:repeat(3,minmax(0,1fr))}
+  html:root body .dsh-mini .dsh-ki{display:none}
+  html:root body .dsh-row{grid-template-columns:minmax(0,1fr)}
+  html:root body .dsh-kpi{padding:12px}
+  html:root body .dsh-kpi b{font-size:1.375rem}
+  html:root body .dsh-tr{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
+  html:root body .dsh-tr .mono,html:root body .dsh-tr .dsh-who,html:root body .dsh-tr .dsh-time{display:none}
+}
+html:root body .pg-home > .dsh,html:root body .pg-home > .dsh-more{column-span:all;grid-column:1 / -1}
+html:root body .dsh-dl span{white-space:normal;line-height:1.25}

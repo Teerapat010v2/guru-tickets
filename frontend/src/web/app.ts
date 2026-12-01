@@ -879,6 +879,68 @@ function maMonthFold(key, always = false) {
   const open = rows.filter(r => r.rank < 2).length;
   return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card">${rows.map(({ c, t, flags, visit, due, rank }) => `<button class="trow ma-r${t ? ' s-' + t.status : ''}${t && isUnread(t) ? ' tkun' : ''}" onclick="${t && !always ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><span class="tr-ic">${ic('ma', 20, 1.8)}</span><div class="tr-m"><b>${always && tickets.some(x => x.customer === c.id && isMAJob(x) && (isOpen(x) || x.status === 'resolved')) ? `<span class="mdot${t && t.status === 'in_progress' ? ' ip' : ''}" aria-label="มีงานค้างหรือยังไม่เซ็น"></span>` : ''}${esc(c.name)}</b><small>${t ? `<span class="st">${STATUS_LABEL[t.status]}</span>` + (siteLabel(t) !== '-' ? ' · ' + esc(siteLabel(t)) : '') : esc(c.sites[0]?.name || '')}${always && (visit || due) ? ` · ${visit || due.slice(0, 7) === new Date().toLocaleDateString('sv').slice(0, 7) ? 'ต้องไปวันที่' : 'ครั้งถัดไป'} ${fmtD(new Date((visit || due) + 'T00:00'))}` : ''}${flags.length ? `<span class="ma-flag">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${visit === isoDay() && t && isOpen(t) ? maMapBtn(c, t) : ''}${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: always || open > 0, start: ['r-ma', 'a-ma', 'l-ma'].includes(key) ? 'closed' : undefined });
 }
+/* ---------- หน้าหลักแบบแดชบอร์ด (ภาพรวมงาน) — เฉพาะบัญชีที่เจ้าของระบุ (สั่ง 1 ธ.ค. 2026) · บัญชีอื่นใช้หน้าหลักเดิม ----------
+   การ์ดตัวเลข 4 ช่อง · กราฟงานเข้า/งานเสร็จ 7 วัน · งานเปิดตามประเภท (โดนัท) · งานล่าสุด · ช่างที่ปิดงานมากสุดเดือนนี้
+   หน้าหลักเดิมของบัญชีนี้ยังอยู่ต่อด้านล่าง (ไม่ลบหน้าจอเดิม) */
+const DASH_EMAILS = ['teerapatchiaram5@gmail.com'];
+const wantsDash = u => isManager(u) && DASH_EMAILS.includes(String(u.email || users[u.id]?.email || '').trim().toLowerCase());
+function homeDash(u, base) {
+  const day = (t: number) => new Date(t).toLocaleDateString('sv'), today = day(Date.now()), ym = today.slice(0, 7);
+  const prevYm = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toLocaleDateString('sv').slice(0, 7); })();
+  const all = visibleTickets(u), open = all.filter(isOpen), urgent = open.filter(t => t.priority === 'urgent').length;
+  const waiting = open.filter(t => t.status === 'new' && !t.assignee).length, signWait = all.filter(t => t.status === 'resolved').length;
+  const doneIn = (m: string) => all.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && day(tkDoneT(t)).slice(0, 7) === m).length;
+  const doneM = doneIn(ym), doneP = doneIn(prevYm), delta = doneP ? Math.round((doneM - doneP) / doneP * 100) : null;
+  const ma = all.filter(t => isMAJob(t) && day(t.history[0].at.getTime()).slice(0, 7) === ym), maDone = ma.filter(t => !isOpen(t)).length;
+  const kpi = (icon: string, label: string, val: string, sub: string, fn: string, hot = false) =>
+    `<button class="dsh-kpi" onclick="${fn}"><i class="dsh-ki">${ic(icon, 22, 1.8)}</i><span><small>${label}</small><b>${val}</b><em class="${hot ? 'hot' : ''}">${sub}</em></span></button>`;
+  const kpis = `<div class="dsh-kpis">
+    ${kpi('ticket', 'งานที่ยังไม่เสร็จ', num(open.length), urgent ? `ด่วนมาก ${urgent} งาน` : 'ไม่มีงานด่วน', "goTab('tickets')", urgent > 0)}
+    ${kpi('user', 'รอมอบหมายช่าง', num(waiting), signWait ? `รอลูกค้าเซ็น ${signWait} งาน` : 'ไม่มีงานรอเซ็น', "goTab('tickets');setFilter('new')", waiting > 0)}
+    ${kpi('check', 'เสร็จเดือนนี้', num(doneM), delta == null ? `เดือนก่อน ${doneP} งาน` : `${delta >= 0 ? '↑' : '↓'} ${Math.abs(delta)}% จากเดือนก่อน`, "goTab('reports')")}
+    ${kpi('ma', 'MA เดือนนี้', `${maDone}/${ma.length}`, ma.length ? `เสร็จแล้ว ${Math.round(maDone / ma.length * 100)}%` : 'ยังไม่มีงาน MA', "goTab('tickets');setJobType('ma')")}
+  </div>`;
+  // กราฟแท่งคู่: งานเข้า (เปิดใหม่) กับ งานเสร็จ ต่อวัน 7 วันล่าสุด
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d.toLocaleDateString('sv'); });
+  const inN = days.map(d => all.filter(t => day(t.history[0].at.getTime()) === d).length);
+  const outN = days.map(d => all.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && day(tkDoneT(t)) === d).length);
+  const max = Math.max(4, ...inN, ...outN), W = 560, H = 200, L = 28, B = 26, T = 10, cw = (W - L) / 7, bw = Math.min(18, cw / 3.2);
+  const y = (v: number) => T + (H - T - B) * (1 - v / max), step = Math.max(1, Math.ceil(max / 4));
+  const grid = Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step).map(v => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="dsh-grid"/><text x="${L - 6}" y="${y(v) + 4}" class="dsh-ax" text-anchor="end">${v}</text>`).join('');
+  const bar = (x: number, v: number, cls: string, tip: string) => { const h = Math.max(0, H - B - y(v)); return `<g class="dsh-hit"><title>${tip}</title><rect x="${x - 4}" y="${T}" width="${bw + 8}" height="${H - B - T}" fill="transparent"/>${v ? `<path class="${cls}" d="M${x},${H - B} v${-(h - 4)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${h - 4} z"/>` : ''}</g>`; };
+  const dl = (d: string) => new Date(d + 'T12:00').toLocaleDateString(loc(), { weekday: 'short', day: 'numeric' });
+  const bars = days.map((d, i) => { const cx = L + cw * i + cw / 2; return bar(cx - bw - 1, inN[i], 'dsh-s1', `${dl(d)} · งานเข้า ${inN[i]}`) + bar(cx + 1, outN[i], 'dsh-s2', `${dl(d)} · งานเสร็จ ${outN[i]}`) + `<text x="${cx}" y="${H - 8}" class="dsh-ax" text-anchor="middle">${dl(d)}</text>`; }).join('');
+  const chart = `<section class="card dsh-card dsh-chart"><div class="dsh-h"><h3>งานเข้า / งานเสร็จ</h3><small>7 วันล่าสุด · รวมเข้า ${inN.reduce((a, b) => a + b, 0)} · เสร็จ ${outN.reduce((a, b) => a + b, 0)}</small></div>
+    <div class="dsh-leg"><span><i class="dsh-s1"></i>งานเข้า</span><span><i class="dsh-s2"></i>งานเสร็จ</span></div>
+    <svg viewBox="0 0 ${W} ${H}" class="dsh-svg" role="img" aria-label="กราฟงานเข้าและงานเสร็จ 7 วันล่าสุด">${grid}${bars}</svg></section>`;
+  // โดนัท: งานที่ยังไม่เสร็จ แยกตามประเภท (สีตามประเภท ไม่ตามอันดับ)
+  const kinds: [string, string, string][] = [['service', TYPE_LABEL.service, 'dsh-c1'], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'dsh-c2'], ['line', TYPE_LABEL.line, 'dsh-c3'], ['ma', 'MA', 'dsh-c4']];
+  const kc = kinds.map(([k, l, c]) => ({ k, l, c, n: open.filter(t => typeGroup(t) === k).length })), tot = kc.reduce((a, x) => a + x.n, 0);
+  const R = 52, C = 2 * Math.PI * R; let acc = 0;
+  const arcs = tot ? kc.filter(x => x.n).map(x => { const len = x.n / tot * C, gap = kc.filter(z => z.n).length > 1 ? 3 : 0, s = `<circle r="${R}" cx="70" cy="70" class="${x.c}" fill="none" stroke-width="18" stroke-dasharray="${Math.max(0, len - gap)} ${C}" stroke-dashoffset="${-acc}" transform="rotate(-90 70 70)"><title>${x.l} ${x.n} งาน</title></circle>`; acc += len; return s; }).join('') : `<circle r="${R}" cx="70" cy="70" fill="none" stroke-width="18" class="dsh-empty"/>`;
+  const donut = `<section class="card dsh-card"><div class="dsh-h"><h3>งานค้างตามประเภท</h3><small>งานที่ยังไม่เสร็จ</small></div>
+    <div class="dsh-dn"><svg viewBox="0 0 140 140" class="dsh-donut" role="img" aria-label="งานค้าง ${tot} งาน">${arcs}<text x="70" y="66" text-anchor="middle" class="dsh-dn-l">ทั้งหมด</text><text x="70" y="88" text-anchor="middle" class="dsh-dn-n">${tot}</text></svg>
+    <ul class="dsh-dl">${kc.map(x => `<li><button onclick="goTab('tickets');setJobType('${x.k}')"><i class="${x.c}"></i><span>${esc(x.l)}</span><b>${x.n}</b><small>${tot ? Math.round(x.n / tot * 100) : 0}%</small></button></li>`).join('')}</ul></div></section>`;
+  // งานล่าสุด (อัปเดตล่าสุดก่อน) · ช่างที่ปิดงานมากสุดเดือนนี้
+  const lastT = (t) => Math.max(...t.history.map(h => new Date(h.at).getTime()));
+  const recent = all.slice().sort((a, b) => lastT(b) - lastT(a)).slice(0, 6);
+  const where = t => t.customer ? custName(t.customer) : branches.find(b => b.id === t.branch)?.name || '-';
+  const recentCard = `<section class="card dsh-card dsh-recent"><div class="dsh-h"><h3>งานล่าสุด</h3><button class="lnk" onclick="goTab('tickets')">ดูทั้งหมด ›</button></div>
+    <div class="dsh-tbl" role="table">${recent.map(t => `<button class="dsh-tr" role="row" onclick="openTicket('${t.id}')"><span class="mono">${t.id}</span><span class="dsh-sub"><b>${esc(t.subject)}</b><small>${esc(where(t))}</small></span><span class="dsh-who">${esc(t.assignee ? shortOf(t.assignee) : '—')}</span><span class="pill p-${t.status}">${STATUS_LABEL[t.status]}</span><span class="dsh-time">${fmtW(new Date(lastT(t)))}</span></button>`).join('') || '<p class="hint">ยังไม่มีงาน</p>'}</div></section>`;
+  const rank = assignableTechs(u).map(x => ({ x, n: all.filter(t => !isOpen(t) && techsOf(t).includes(x.id) && !isNaN(tkDoneT(t)) && day(tkDoneT(t)).slice(0, 7) === ym).length, o: open.filter(t => techsOf(t).includes(x.id)).length }))
+    .sort((a, b) => b.n - a.n || a.o - b.o).slice(0, 5);
+  const topCard = `<section class="card dsh-card"><div class="dsh-h"><h3>ช่างปิดงานมากสุด</h3><small>เดือนนี้</small></div>
+    <ol class="dsh-top">${rank.map((r, i) => `<li><button onclick="openTech('${r.x.id}')"><span class="dsh-rk">${i + 1}</span>${avatarHtml(r.x, 30)}<span class="dsh-sub"><b>${esc(r.x.name)}</b><small>งานค้าง ${r.o}</small></span><b class="dsh-n">${r.n}</b></button></li>`).join('') || '<p class="hint">ยังไม่มีช่างในทีม</p>'}</ol></section>`;
+  const rated = reportRows({ partner: 'all', period: '28' }), avg = avgRating(rated);
+  const minis = `<div class="dsh-kpis dsh-mini">
+    ${kpi('building', 'ลูกค้าทั้งหมด', num(Object.values(customers).filter((c: any) => !c.lite).length), `สัญญา MA ${Object.values(customers).filter((c: any) => c.contract === 'ma').length} บริษัท`, "goTab('partners')")}
+    ${kpi('team', 'ช่างในทีม', num(assignableTechs(u).length), `งานค้างเฉลี่ย ${assignableTechs(u).length ? (open.length / assignableTechs(u).length).toFixed(1) : 0} งาน/คน`, "goTab('users')")}
+    ${kpi('star', 'ความพึงพอใจ', avg ? String(avg) : '–', `28 วันล่าสุด · ${rated.filter(x => x.rating).length} รีวิว`, "goTab('reports')")}
+  </div>`;
+  const ph = pageHead('หน้าหลัก'), rest = base.startsWith(ph) ? base.slice(ph.length) : base;
+  return pageHead('ภาพรวมงาน', `อัปเดต ${new Date().toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}`) + `<div class="dsh">${kpis}<div class="dsh-row">${chart}${donut}</div><div class="dsh-row dsh-row2">${recentCard}${topCard}</div>${minis}</div>`
+    + `<h4 class="sec-h dsh-more">รายละเอียดงานวันนี้</h4>` + rest;
+}
 function homeLead(u) {
   const techs = assignableTechs(u);
   const done7 = reportRows({ partner: 'all', period: '7' }), avg = avgRating(done7);
@@ -6970,7 +7032,8 @@ function renderAll() {
   if (joinCid || !u) { $('shell').className = 'shell joining'; $('fab').hidden = true; $('screen').innerHTML = `<div class="page">${resetToken ? renderReset() : joinCid ? renderJoin() : renderLogin()}</div>`; return; }
   $('shell').className = `shell role-${u.role}`;
   renderTabbar();
-  const home = { customer: homeCustomer, technician: homeTech, team_leader: homeLead, admin: homeAdmin }[u.role];
+  const home0 = { customer: homeCustomer, technician: homeTech, team_leader: homeLead, admin: homeAdmin }[u.role];
+  const home = wantsDash(u) ? (x => homeDash(x, home0(x))) : home0;   // แดชบอร์ดภาพรวม: เฉพาะบัญชีใน DASH_EMAILS
   const screens = { home: () => home(u), tickets: renderTickets, mission: renderMission, partners: renderPartners, reports: renderReports, users: renderUsers, me: renderMe, settings: renderSettings, projects: renderProjects, line: renderLine, team: renderTeam, history: renderHistory };
   const enter = tab !== lastShownTab; lastShownTab = tab;   // แอนิเมชันเข้าหน้าเฉพาะตอนเปลี่ยนหน้า ไม่ใช่ทุกครั้งที่ระบบรีเฟรช
   $('screen').innerHTML = `<div class="page pg-${tab}${enter ? ' pg-enter' : swapAnim ? ' pg-swap' : ''}">${screens[tab]()}</div>`;
