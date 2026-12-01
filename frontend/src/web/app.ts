@@ -4259,7 +4259,7 @@ function openCreate(mode = '', cat = '', date = '') {
       <label ${selfTech ? 'hidden' : ''}><input type="radio" name="kind" value="ma" ${defMA ? 'checked' : ''} onchange="setCreateKind('ma')"><span>${ic('clock', 18)}${MA_NAME()}</span></label>
       <label ${selfTech ? 'hidden' : ''}><input type="radio" name="kind" value="project" onchange="setCreateKind('project')"><span>${ic('folder', 18)}โปรเจกต์</span></label></div></div>
     <div class="create-grid${selfTech ? ' cg-tight' : ''}"><div class="cg-col">
-    <div class="fl" id="fCatBox">ประเภท <em>*</em><div class="catpick${selfTech ? ' cp-sm' : ''}">${Object.entries(CATEGORIES).map(([k, c]) =>
+    <div class="fl" id="fCatBox">ประเภท <em>*</em><div class="catpick">${Object.entries(CATEGORIES).map(([k, c]) =>
       `<label><input type="radio" name="cat" value="${k}"><span>${ic(c.icon, 18)}${c.label}</span></label>`).join('')}</div></div>
     <label class="fl"><span id="fSubjL">หัวข้อ <em>*</em></span><input id="fSubj" placeholder="เช่น คอมพิวเตอร์เปิดไม่ติด" oninput="this.dataset.own = this.value.trim() ? '1' : ''"></label>
     ${selfTech ? `<label class="fl" id="fBranchBox" hidden>สาขา <em>*</em><select id="fBranch"><option value="">เลือกสาขา</option>${branches.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label>` : ''}

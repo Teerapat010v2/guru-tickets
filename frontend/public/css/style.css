@@ -5049,9 +5049,6 @@ html:root body :is(.tchips,.rpt-tabs .ttabs,.ys-tabs,.pg-home .ttabs,.tbar .ttab
 html:root[data-theme=dark] body :is(.tchips,.rpt-tabs .ttabs,.ys-tabs,.pg-home .ttabs,.tbar .ttabs,.rpt-nav){border-bottom-color:#3D8BF0!important}   /* ธีมมืด --primary เป็นสีขาว จึงใส่สีน้ำเงินตรง ๆ */
 /* ฟอร์ม "บันทึกงาน" ของช่าง: กระชับ เลื่อนน้อย (เจ้าของสั่ง 1 ธ.ค. 2026) — ประเภทเป็นปุ่มเล็ก 4 คอลัมน์ · ช่องห่างกันน้อยลง · เบี้ยเลี้ยง+ผู้รับผิดชอบรวมบรรทัดเดียว */
 html:root body .create-grid.cg-tight .fl{margin-top:10px}
-html:root body .create-grid.cg-tight #fCatBox .catpick.cp-sm{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:4px}
-html:root body .create-grid.cg-tight .catpick.cp-sm span{flex-direction:column;justify-content:center;gap:2px;padding:6px 4px;font-size:.75rem;line-height:1.2;text-align:center;border-radius:10px;min-height:52px}
-html:root body .create-grid.cg-tight .catpick.cp-sm span svg{width:16px;height:16px}
 html:root body .create-grid.cg-tight .fl :is(input:not([type=checkbox]):not([type=radio]),select){min-height:42px}
 html:root body .create-grid.cg-tight .fee-line{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:var(--primary-s);font-size:.8125rem;line-height:1.5}
 html:root body .create-grid.cg-tight .fee-line small{color:var(--text-2)}
@@ -5060,3 +5057,8 @@ html:root body .tj-sec .tj-h{display:flex;flex-direction:column;align-items:flex
 html:root body .tj-sec .tj-h b{display:inline-flex;align-items:center;gap:6px}
 html:root body .tj-sec .tj-li{cursor:pointer;border-radius:8px}
 html:root body .tj-sec .tj-li:hover{background:var(--primary-s)}
+/* ช่อง "ประเภท" ในฟอร์มสร้าง/บันทึกงาน = ปุ่มเม็ดยาเล็ก เรียงต่อกันตามความยาวข้อความ (เจ้าของสั่ง 1 ธ.ค. 2026 — เดิมกล่องใหญ่ 2 คอลัมน์ 4 แถว) */
+html:root body #fCatBox .catpick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+html:root body #fCatBox .catpick label{flex:0 0 auto;display:flex}
+html:root body #fCatBox .catpick span{flex:none;flex-direction:row;align-items:center;gap:5px;padding:5px 11px;min-height:34px;font-size:.8125rem;line-height:1.2;border-radius:999px;white-space:nowrap}
+html:root body #fCatBox .catpick span svg{width:15px;height:15px;flex:none}
