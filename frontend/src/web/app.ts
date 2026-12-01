@@ -4695,7 +4695,7 @@ function helperModal(id, why = '') {
 // หน้าต่างเบราว์เซอร์ในแอป Claude (Electron) ส่งลิงก์ guru-outlook:// ให้ Windows ไม่ได้ — รู้ล่วงหน้าไม่ต้องรอ 12 วินาที
 const EMBEDDED = /Electron|Claude\//.test(navigator.userAgent);
 const EMBEDDED_MSG = 'เบราว์เซอร์ที่ใช้อยู่ตอนนี้ (หน้าต่างในแอป Claude) เปิดโปรแกรมบน Windows ไม่ได้ — เปิดหน้านี้ใน Edge หรือ Chrome แล้วกดอีกครั้ง หรือใช้ Outlook เว็บไปก่อน';
-const HELPER_VERSION = 11;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
+const HELPER_VERSION = 12;   // ต้องเท่ากับ $HelperVersion ใน public/outlook-helper/outlook.ps1
 // ตัวช่วยติดตั้งต่อเครื่อง (ไม่ใช่ต่อบัญชี) → จำผลไว้ต่อเบราว์เซอร์ · อ่านค่าเดิมที่เคยจำแยกตามบัญชีด้วย
 const helperKey = () => 'gitsd-helper-v';
 const helperV = () => Math.max(+store.get(helperKey(), 0), +store.get(`gitsd-helper-v-${currentUser?.id}`, 0));
@@ -4938,9 +4938,10 @@ function inviteIcsPublish(d) {
     ...d.to.split(',').filter(Boolean).map(a => `ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:${a}`), ...d.cc.split(',').filter(Boolean).map(a => `ATTENDEE;ROLE=OPT-PARTICIPANT;RSVP=TRUE:mailto:${a}`),
     'TRANSP:OPAQUE', 'X-MICROSOFT-CDO-BUSYSTATUS:TENTATIVE', 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
 }
-function downloadInviteIcs(id, d) {
+function downloadInviteIcs(id, d, quiet = false) {
   const name = `meeting-${id}-${Date.now().toString(36)}.ics`;
   saveBlob(new Blob([inviteIcsPublish(d)], { type: 'text/calendar' }), name);
+  if (quiet) return name;
   let again = false; try { again = localStorage.getItem('inviteIcs') === '1'; localStorage.setItem('inviteIcs', '1'); localStorage.setItem('inviteVia', 'eml'); } catch { /* ไม่จำก็ได้ */ }
   if (again) return toast('ดาวน์โหลดนัดประชุมแล้ว — กดไฟล์ที่แถบดาวน์โหลด แล้วกด "ส่ง" ใน Outlook', 7000);
   openModal(`<div class="mh"><h3>เปิดนัดประชุม (มีทติ้ง) ใน Outlook</h3>${xbtn()}</div>
@@ -4950,13 +4951,15 @@ function downloadInviteIcs(id, d) {
     
     <div class="row end"><button class="btn primary" onclick="closeModal()">ตกลง</button></div>`);
 }
-async function downloadInviteDraft(id, meeting = inviteKind === 'meeting') {
+// quiet = แค่ดาวน์โหลดไฟล์ (ไม่เปิดผ่านตัวช่วย ไม่ขึ้นคำอธิบาย) คืนชื่อไฟล์ — ใช้ตอนเปิด Outlook ผ่านตัวช่วยไม่สำเร็จ
+async function downloadInviteDraft(id, meeting = inviteKind === 'meeting', quiet = false): Promise<string | undefined> {
   const d = inviteDraft(id); if (!d) return;
   // .eml เปิดคำเชิญมีทติ้งเป็น "ร่างที่ส่งได้" ไม่ได้ (Outlook เปิดเป็นคำเชิญที่ได้รับ) → เครื่องที่ไม่มีตัวช่วยส่งเป็นอีเมลนัดหมายปกติ
   if (meeting && !d.start) { toast('ยังไม่มีวันเวลานัด — ส่งเป็นอีเมลนัดหมายปกติ', 6000); meeting = false; }
-  if (meeting) return downloadInviteIcs(id, d);
+  if (meeting) return downloadInviteIcs(id, d, quiet) || undefined;
   const name = `invite-${id}-${Date.now().toString(36)}.eml`;
   const dd = { ...d, body: `${d.body}\n\n${plainSigText()}`, html: plainMailHtml(d.body) };
+  if (quiet) { saveBlob(new Blob([await composeEml(dd)], { type: 'message/rfc822' }), name); return name; }
   const help = `<div class="mh"><h3>เปิดเมลนัดหมายใน Outlook</h3>${xbtn()}</div>
     <p class="hint">ดาวน์โหลดร่างอีเมลนัดหมายแล้ว (อีเมลปกติ + ลายเซ็น) — <b>กดไฟล์ ${esc(name)}</b> ที่แถบดาวน์โหลดของเบราว์เซอร์ (มุมขวาบน) Outlook จะเปิดร่างพร้อมผู้รับ ตรวจแล้วกดส่ง</p>
     <p class="hint" style="margin-top:6px"><b>ให้เปิดเองทุกครั้ง (ทำครั้งเดียว):</b> ที่แถบดาวน์โหลดของ Edge กด ⋯ ข้างไฟล์ .eml → <b>"เปิดไฟล์ประเภทนี้เสมอ"</b> (Chrome: กดลูกศรข้างไฟล์ → "เปิดไฟล์ประเภทนี้เสมอ")</p>
@@ -4984,7 +4987,7 @@ async function offerInvite(id) {
     ${d.noCust ? `<p class="hint redt" style="margin:6px 0 0">${ic('alert', 14, 2)} บริษัทนี้ยังไม่มีอีเมลของลูกค้า (Contact Person หรืออีเมลบริษัท) — ถ้าส่งตอนนี้ จะส่งถึงช่างอย่างเดียว${isManager(currentUser) ? ` · <a class="lnk" onclick="closeModal();openPartner('${tk.customer}')">เพิ่มอีเมลที่หน้าบริษัท</a>` : ''}</p>` : ''}
     ${tk.plan ? inviteKindPick() : '<p class="hint">ยังไม่มีวันเวลานัด — ส่งได้เฉพาะอีเมลปกติ</p>'}
     <p class="hint" style="margin:8px 0 0">${auto ? 'ระบบส่งจากอีเมลของบริษัทให้เลย ไม่ต้องเปิด Outlook' : 'ระบบเขียนข้อความภาษาอังกฤษให้ แล้วเปิด Outlook บนเครื่องนี้ทันที — ตรวจแล้วกดส่งใน Outlook'}</p>
-    <div class="row end"><button class="btn" onclick="closeModal()">ข้าม</button><button class="btn primary" onclick="sendInviteNow('${id}', ${auto})">${ic('send', 16, 2)}${auto ? 'ส่งเลย' : 'เปิดใน Outlook'}</button></div>`);
+    <div class="row end" style="flex-wrap:wrap"><button class="btn" onclick="closeModal()">ข้าม</button>${auto ? '' : `<button class="btn" onclick="sendInviteFile('${id}')" title="สำรอง: ใช้เมื่อ Outlook ไม่เปิด — กดไฟล์ที่ดาวน์โหลดแล้ว Outlook เปิดให้">${ic('download', 16, 2)}ดาวน์โหลดไฟล์</button>`}<button class="btn primary" onclick="sendInviteNow('${id}', ${auto})">${ic('send', 16, 2)}${auto ? 'ส่งเลย' : 'เปิดใน Outlook'}</button></div>`);
 }
 async function sendInviteNow(id, auto) {
   const tk = tickets.find(x => x.id === id);
@@ -5040,7 +5043,7 @@ function openMeetingInvite(id, useHelper = false) {
     const url = meeting ? `guru-outlook://meeting?${mailQuery(d)}&start=${encodeURIComponent(d.start)}&end=${encodeURIComponent(d.end)}&location=${encodeURIComponent(d.location)}` : `guru-outlook://compose?${mailQuery(d)}`;
     launchHelper(url, () => { const v = +store.get(helperKey(), 0);
       if (v && v < HELPER_VERSION) return helperOldModal(v);   // ตัวช่วยรุ่นเก่า: เปิดได้ แต่มีทติ้งไม่มีลายเซ็น/รูปแบบ และเปิดช้ากว่า
-      toast(meeting ? 'เปิดคำเชิญนัดประชุมใน Outlook แล้ว — กด "ส่ง" (Send) แล้วนัดจะขึ้นในปฏิทิน' : 'เปิดร่างอีเมลใน Outlook แล้ว — ตรวจแล้วกด "ส่ง"', 7000); }, why => inviteHelperModal(id, why));
+      toast(meeting ? 'เปิดคำเชิญนัดประชุมใน Outlook แล้ว — กด "ส่ง" (Send) แล้วนัดจะขึ้นในปฏิทิน' : 'เปิดร่างอีเมลใน Outlook แล้ว — ตรวจแล้วกด "ส่ง"', 7000); }, why => why === 'embedded' ? inviteHelperModal(id, why) : inviteFileFallback(id, meeting));
     return;
   }
   if (meeting) outlookCalendarInvite(id); else location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`;
@@ -5059,9 +5062,29 @@ async function saveFee(id) {
   if (v !== '' && !(Number(v) >= 0 && Number(v) <= 1000000)) { $('feeErr').textContent = 'ใส่จำนวนเงิน 0–1,000,000 บาท'; return; }
   if (await call(`/tickets/${id}/fee`, { fee: v === '' ? null : Number(v) }, 'feeErr')) { closeModal(); toast('บันทึกเบี้ยเลี้ยงแล้ว'); renderAll(); if (sheetStack.length) renderSheet(); }
 }
+/* ตัวช่วยไม่ตอบ (Outlook ไม่ขึ้น) → ดาวน์โหลดไฟล์ให้ทันทีโดยไม่ต้องกดอะไรเพิ่ม: .ics = นัดประชุมลงปฏิทิน · .eml = อีเมลนัดหมายปกติ (ทั้งคู่มีลายเซ็น) แล้วชวนติดตั้งตัวช่วยไว้ครั้งหน้า */
+async function inviteFileFallback(id, meeting) {
+  let name; try { name = await downloadInviteDraft(id, meeting, true); } catch { /* สร้างไฟล์ไม่ได้ */ }
+  if (!name) return inviteHelperModal(id, 'fail');
+  const ics = name.endsWith('.ics');
+  openModal(`<div class="mh"><h3>Outlook ไม่เปิด — ดาวน์โหลดไฟล์ให้แล้ว</h3>${xbtn()}</div>
+    <p class="hint"><b>กดไฟล์ ${esc(name)}</b> ที่แถบดาวน์โหลดของเบราว์เซอร์ (มุมขวาบน) Outlook จะเปิด${ics ? 'นัดประชุม มีผู้เข้าร่วม วันเวลา สถานที่ ข้อความและลายเซ็นครบ → ตรวจแล้วกด <b>Send / Send Update</b> นัดจะขึ้นในปฏิทิน' : 'ร่างอีเมลนัดหมาย มีผู้รับและลายเซ็นครบ → ตรวจแล้วกด <b>ส่ง</b>'}</p>
+    ${ics ? `<p class="hint redt" style="margin-top:6px">${ic('alert', 14, 2)} ถ้าในนัดมีลิงก์ Teams ให้กด <b>Don't Host Online</b> ด้านบนของนัดก่อนส่ง</p>` : ''}
+    <p class="hint" style="margin-top:6px">ครั้งหน้าให้ Outlook เปิดเองทันที (ไม่ต้องกดไฟล์): ติดตั้งตัวช่วย Outlook ครั้งเดียวต่อเครื่อง</p>
+    <div class="row end" style="flex-wrap:wrap"><button class="btn" onclick="installHelper()">${ic('download', 16, 2)}ติดตั้งตัวช่วย</button><button class="btn primary" onclick="closeModal()">ตกลง</button></div>`);
+}
+async function sendInviteFile(id) {
+  const tk = tickets.find(x => x.id === id);
+  if (tk?.plan) readInviteKind(); else inviteKind = 'mail';
+  closeModal();
+  const name = await downloadInviteDraft(id, inviteKind === 'meeting', true);
+  if (name) openModal(`<div class="mh"><h3>ดาวน์โหลดไฟล์แล้ว</h3>${xbtn()}</div>
+    <p class="hint"><b>กดไฟล์ ${esc(name)}</b> ที่แถบดาวน์โหลด (มุมขวาบน) Outlook จะเปิด${name.endsWith('.ics') ? 'นัดประชุมให้ → กด <b>Send / Send Update</b> นัดจะขึ้นในปฏิทิน · ถ้ามีลิงก์ Teams ให้กด <b>Don\'t Host Online</b> ก่อนส่ง' : 'ร่างอีเมลนัดหมาย → ตรวจแล้วกด <b>ส่ง</b>'}</p>
+    <div class="row end"><button class="btn primary" onclick="closeModal()">ตกลง</button></div>`);
+}
 function helperOldModal(v) {
   openModal(`<div class="mh"><h3>อัปเดตตัวช่วย Outlook</h3>${xbtn()}</div>
-    <p class="hint">เครื่องนี้ใช้ตัวช่วย Outlook รุ่น ${v} (ล่าสุดรุ่น ${HELPER_VERSION}) — รุ่นเก่ายังเปิด Outlook ได้ แต่เปิดช้ากว่า และคำเชิญมีทติ้งจะไม่มีลายเซ็นและรูปแบบเหมือนอีเมลปกติ · อัปเดตครั้งเดียวต่อเครื่อง ไม่ต้องเป็นผู้ดูแลระบบ</p>
+    <p class="hint">เครื่องนี้ใช้ตัวช่วย Outlook รุ่น ${v} (ล่าสุดรุ่น ${HELPER_VERSION}) — รุ่นเก่ายังเปิด Outlook ได้ แต่เนื้อเมลยังเป็นแบบเก่า (ตาราง) — รุ่นใหม่เป็นอีเมลปกติ · อัปเดตครั้งเดียวต่อเครื่อง ไม่ต้องเป็นผู้ดูแลระบบ</p>
     <div class="row end"><button class="btn" onclick="closeModal()">ไว้ทีหลัง</button><button class="btn primary" onclick="installHelper()">${ic('download', 16, 2)}อัปเดตตัวช่วย</button></div>`);
 }
 /* เปิด Outlook ไม่ได้: ส่วนใหญ่ = เครื่องนี้ยังไม่ได้ติดตั้งตัวช่วย Outlook (ติดตั้งครั้งเดียวต่อเครื่อง ไม่ต้องเป็นผู้ดูแลระบบ) → ติดตั้งแล้วเปิดต่อให้ทันที */
