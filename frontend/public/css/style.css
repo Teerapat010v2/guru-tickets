@@ -957,7 +957,7 @@ textarea,input,select{border-radius:14px}
   .pg-home .phead{column-span:all}
   .pg-home>*{break-inside:avoid}
   .pg-home>.sec-h{break-after:avoid}
-  .pg-tickets .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+  .pg-tickets .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}   /* หน้างาน: 2 คอลัมน์เสมอบนคอม (เจ้าของสั่ง 1 ธ.ค. 2026 — 3 คอลัมน์แน่นไป · คอลัมน์เดียวยาวเกิน) */
   .pg-projects .list,.pg-team .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
 }
 @media (min-width:1500px){ .pg-home{column-count:3} }
