@@ -548,7 +548,7 @@ function actionsFor(u, tk) {
   if (u.role === 'customer' && isOpen(tk)) acts.push({ label: 'ขอเลื่อนนัด', short: 'เลื่อนนัด', fn: `openReschedule('${tk.id}')`, primary: false, icon: 'clock' });
   if (isManager(u) && tk.status !== 'closed') acts.push({ label: tk.plan ? 'แก้ไขวันและเวลา' : 'วางแผนวันและเวลา', short: 'วางแผน', fn: `openPlan('${tk.id}')`, primary: false, icon: 'clock', manage: true });
   if (canAssign(u, tk)) acts.push({ label: tk.assignee ? 'ย้ายผู้รับผิดชอบ' : 'มอบหมายช่าง', short: 'มอบหมาย', fn: `openAssign('${tk.id}')`, primary: !tk.assignee, icon: 'user', manage: true });
-  if (isStaff(u) && tk.status !== 'closed' && (isManager(u) || tk.assignee === u.id)) {
+  if (isStaff(u) && tk.status !== 'closed' && tk.jobKind !== 'tech' && (isManager(u) || tk.assignee === u.id)) {   // งานช่าง: ไม่มีรีโมท
     const to = tk.mode === 'remote' ? 'ลงพื้นที่' : 'รีโมท';
     acts.push({ label: `เปลี่ยนเป็น${to}`, short: `เปลี่ยนเป็น${to}`, fn: `setMode('${tk.id}', '${tk.mode === 'remote' ? 'onsite' : 'remote'}')`, primary: false, icon: tk.mode === 'remote' ? 'car' : 'globe', manage: isManager(u) });
   }
@@ -563,7 +563,7 @@ function actionsFor(u, tk) {
   // แผนที่ไปหน้างาน: งานที่ยังไม่เสร็จ ลงพื้นที่ และสถานที่มีที่อยู่/ลิงก์แผนที่ (ไม่ต้องไปเปิดดูในหน้าบริษัท)
   if (isStaff(u) && isOpen(tk) && tk.mode !== 'remote' && tkMapUrl(tk)) acts.push({ label: 'เปิดแผนที่ไปหน้างาน', short: 'แผนที่', fn: `openTkMap('${tk.id}')`, primary: false, icon: 'pin' });
   if (u.role === 'technician' && techsOf(tk).includes(u.id)) acts.push({ label: 'แนบสลิปค่าเดินทาง/ค่าน้ำมัน', short: 'แนบสลิป', fn: `openClaimForm('${tk.id}')`, primary: false, icon: 'camera' });
-  if (isStaff(u) && tk.status !== 'closed' && (isManager(u) || techsOf(tk).includes(u.id) || tk.assignee === u.id)) acts.push({ label: 'เพิ่มอุปกรณ์ของลูกค้า', short: 'เพิ่มอุปกรณ์', fn: `openAssetFromTicket('${tk.id}')`, primary: false, icon: 'devices' });
+  if (isStaff(u) && tk.status !== 'closed' && tk.jobKind !== 'tech' && (isManager(u) || techsOf(tk).includes(u.id) || tk.assignee === u.id)) acts.push({ label: 'เพิ่มอุปกรณ์ของลูกค้า', short: 'เพิ่มอุปกรณ์', fn: `openAssetFromTicket('${tk.id}')`, primary: false, icon: 'devices' });
   if (isManager(u)) acts.push({ label: 'ลบงาน', short: 'ลบ', fn: `openTicketDelete('${tk.id}')`, primary: false, icon: 'trash', danger: true });   // ปุ่มลบแสดงตรงๆ ไม่ซ่อนในเมนู (ย้ายเข้าถังขยะ กู้คืนได้ 30 วัน)
   return acts;
 }
@@ -739,10 +739,10 @@ function homeCustomer(u) {
 const isMAJob = tk => /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(tk.subject) || !!tk.report?.checklist;
 /* งานที่มาจาก LINE = "ทิกเก็ต" แยกจาก "แจ้งเหตุ" (งานที่ลูกค้า/ทีมเปิดเองในระบบ) ทั้งชิปหน้างาน ตัวกรอง กราฟ และรายงาน */
 /* งานบริการ = งานที่ทีมสั่งให้ช่างไปทำ (รวมงานที่ไปทำให้ลูกค้าแล้ว) · แจ้งเหตุ = เรื่องจาก LINE ที่เอไอคิดว่าต้องไปหน้างาน และยังไม่มีช่างรับ · ทิกเก็ต = เรื่องจาก LINE ที่แก้รีโมท */
-const typeOf = tk => tk.type === 'complaint' ? 'complaint' : isMAJob(tk) ? 'ma' : tk.line ? 'line' : (b => b && isStaff(b) ? 'service' : 'incident')(users[tk.history?.[0]?.by]);   // ลูกค้าแจ้งเอง = แจ้งเหตุ · ทีมงานสร้าง = งานบริการ (กติกาเดียวกับหน้า ทิกเก็ต: tkCatOf)   // ทุกงานจาก LINE = ทิกเก็ต (รีโมทหรือลงพื้นที่ก็อยู่หมวดเดียวกัน ตัวเลขตรงกับหน้า ทิกเก็ต) · ลงพื้นที่มีป้าย "ลงพื้นที่" บอก
+const typeOf = tk => tk.jobKind === 'tech' ? 'service' : tk.type === 'complaint' ? 'complaint' : isMAJob(tk) ? 'ma' : tk.line ? 'line' : (b => b && isStaff(b) ? 'service' : 'incident')(users[tk.history?.[0]?.by]);   // ลูกค้าแจ้งเอง = แจ้งเหตุ · ทีมงานสร้าง = งานบริการ (กติกาเดียวกับหน้า ทิกเก็ต: tkCatOf)   // ทุกงานจาก LINE = ทิกเก็ต (รีโมทหรือลงพื้นที่ก็อยู่หมวดเดียวกัน ตัวเลขตรงกับหน้า ทิกเก็ต) · ลงพื้นที่มีป้าย "ลงพื้นที่" บอก
 /* ป้ายประเภทงานให้ทีมงานแยกออกทันที: MA (น้ำเงินเข้ม) · แจ้งเหตุ (เทา) · ทิกเก็ต (จาก LINE) · ร้องเรียนมีป้ายของตัวเอง */
 /* ป้ายประเภทงานใช้ typeOf เดียวกับทุกหน้า: ทิกเก็ต (ทุกงานจาก LINE) · แจ้งเหตุ · MA · ร้องเรียนมีป้ายของตัวเอง */
-const typeTag = tk => { const k = typeOf(tk); return k === 'complaint' ? '' : k === 'ma' ? '<span class="tag ma" title="MA = Maintenance Agreement (สัญญาบำรุงรักษา)">MA</span>' : k === 'line' ? '<span class="tag" title="งานจาก LINE">ทิกเก็ต</span>' : '<span class="tag" title="งานที่ต้องลงพื้นที่">แจ้งเหตุ</span>'; };
+const typeTag = tk => { const k = typeOf(tk); return tk.jobKind === 'tech' ? '<span class="tag jk-tech" title="งานช่าง: ไม่ต้องให้ลูกค้าเซ็น · ปิดงานต้องมีรูป ≥ 2">งานช่าง</span>' : k === 'complaint' ? '' : k === 'ma' ? '<span class="tag ma" title="MA = Maintenance Agreement (สัญญาบำรุงรักษา)">MA</span>' : k === 'line' ? '<span class="tag" title="งานจาก LINE">ทิกเก็ต</span>' : '<span class="tag" title="งานที่ต้องลงพื้นที่">แจ้งเหตุ</span>'; };
 /* แจ้งเหตุ + ร้องเรียน อยู่ปุ่ม/หน้าเดียวกัน (กลุ่ม 'incident') */
 const typeGroup = tk => { const k = typeOf(tk); return k === 'complaint' ? 'incident' : k; };
 /* หน้า งาน: ช่างเห็นทิกเก็ต LINE ทุกงาน (รวมที่ยังไม่มีคนรับ = กดรับได้) — ตรงกับหน้า ทิกเก็ต · หมวดอื่นยังเป็นงานของตัวเอง */
@@ -3637,11 +3637,12 @@ function ticketSheet(id) {
     <div class="badges">${typeTag(tk)}<span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>${['urgent', 'high'].includes(tk.priority) ? `<span class="prio prio-${tk.priority}">${PRIORITY_LABEL[tk.priority]}</span>` : ''}<span class="sp"></span><span class="hint">${cat.label}</span></div>
     <h3 class="tk-title">${esc(tk.subject)}</h3>
     <dl class="facts">
-      <dt>ลูกค้า</dt><dd>${canSeeCompany(u, tk.customer) ? `<a class="lnk" onclick="openPartner('${tk.customer}')">${esc(custName(tk.customer))}</a>` : esc(custName(tk.customer))}</dd>
+      ${tk.jobKind === 'tech' && tk.branch ? `<dt>สาขา</dt><dd>${esc(branches.find(b => b.id === tk.branch)?.name || '-')}</dd>` : ''}${tk.jobKind === 'tech' && !tk.customer ? '' : `<dt>ลูกค้า</dt><dd>${canSeeCompany(u, tk.customer) ? `<a class="lnk" onclick="openPartner('${tk.customer}')">${esc(custName(tk.customer))}</a>` : esc(custName(tk.customer))}</dd>`}
       <dt>ผู้รับผิดชอบ</dt><dd>${techsOf(tk).length > 1 ? techsOf(tk).map(x => esc(nameOf(x))).join(', ') : tk.assignee ? (isManager(u) && users[tk.assignee]?.role === 'technician' ? `<a class="lnk" onclick="openTech('${tk.assignee}')">${esc(nameOf(tk.assignee))}</a>` : esc(nameOf(tk.assignee))) : '<span class="prio-urgent">ยังไม่มอบหมาย</span>'}</dd>
       ${isStaff(u) && !(tk.line && tk.mode === 'remote') ? `<dt>เบี้ยเลี้ยง</dt><dd>${tk.mode === 'remote' ? 'รีโมท — ไม่มีเบี้ยเลี้ยง On-site' : jobFee(tk) ? `<b>${num(jobFee(tk))} บาท</b>${techsOf(tk).length > 1 ? ' ต่อช่าง 1 คน' : ''}` : isMAJob(tk) ? '<span class="hint">ยังไม่ได้ตั้งค่า On-site ของบริษัทนี้</span>' : '<span class="hint">ไม่มี</span>'}${isManager(u) && !isMAJob(tk) && tk.status !== 'closed' ? ` <a class="lnk" onclick="openFeeEdit('${tk.id}')">${jobFee(tk) ? 'แก้' : 'ระบุ'}</a>` : ''}</dd>` : ''}
       ${tk.line && !tk.plan ? '' : `<dt>วันและเวลา</dt><dd>${tk.plan ? `${thDate(tk.plan.date)} · ${tk.plan.from}–${tk.plan.to}${lang === 'en' ? '' : ' น.'}` : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>`}
     </dl>
+    ${tk.jobKind === 'tech' ? resolutionBox(tk, u) : ''}
     ${acts.length ? `<div class="row sq">${acts.map(a => `<button class="btn sqb ${a.primary ? 'primary' : ''} ${a.danger ? 'ghost-red' : ''}" onclick="${a.fn}" title="${esc(a.label)}" aria-label="${esc(a.label)}">${ic(a.icon, 22, 1.8)}<span>${esc(a.short || a.label)}</span></button>`).join('')}</div>`
       : `<div class="locked" style="margin-top:12px">${ic('info', 18)}<div>${whyNoAction(u, tk)}</div></div>`}
   </div>`;
@@ -3676,13 +3677,14 @@ const REASON_FOR = {
 /* กล่อง "การแก้ไขปัญหา" ของงาน LINE (กฎ 29 พ.ย. 2026): IT Helpdesk อัปเดตระหว่างทำงานจนจบ · ต้องมีก่อนปิดงาน · ลูกค้าไม่เห็น */
 const canEditResolution = (u, tk) => tk.status !== 'closed' && (u.role === 'technician' || isManager(u));
 function resolutionBox(tk, u) {
-  if (!tk.line || !isStaff(u)) return '';
+  const tj = tk.jobKind === 'tech';   // งานช่าง: กล่อง "รายละเอียดการทำงาน" เขียนระหว่างทำงาน (ใช้เป็นข้อความตั้งต้นตอนปิดงาน)
+  if ((!tk.line && !tj) || !isStaff(u)) return '';
   const edit = canEditResolution(u, tk) ? `<button class="btn sm" onclick="openResolution('${tk.id}')">${ic('pen', 14, 2)}${tk.resolution ? 'แก้ไข' : 'บันทึก'}</button>` : '';
-  return `<div class="lc2-x"><small>การแก้ไขปัญหา</small>${tk.resolution ? `<p data-notr style="white-space:pre-wrap">${esc(tk.resolution)}</p>` : '<p><em>ยังไม่ได้บันทึก — บันทึกวิธีแก้ระหว่างทำงานจนจบ (ต้องมีก่อนกดทำเสร็จ)</em></p>'}${edit}</div>`;
+  return `<div class="lc2-x"><small>${tj ? 'รายละเอียดการทำงาน' : 'การแก้ไขปัญหา'}</small>${tk.resolution ? `<p data-notr style="white-space:pre-wrap">${esc(tk.resolution)}</p>` : (tj ? '<p><em>ยังไม่ได้เขียน — เขียนว่าทำอะไรบ้างระหว่างทำงาน (ใช้เป็นสรุปตอนกดทำเสร็จ)</em></p>' : '<p><em>ยังไม่ได้บันทึก — บันทึกวิธีแก้ระหว่างทำงานจนจบ (ต้องมีก่อนกดทำเสร็จ)</em></p>')}${edit}</div>`;
 }
 function openResolution(id, thenClose = false) {
   const tk = tickets.find(x => x.id === id); if (!tk) return;
-  openModal(`<div class="mh"><h3>${thenClose ? 'ทำเสร็จ — ' : ''}การแก้ไขปัญหา · ${tk.id}</h3>${xbtn()}</div>
+  openModal(`<div class="mh"><h3>${thenClose ? 'ทำเสร็จ — ' : ''}${tk.jobKind === 'tech' ? 'รายละเอียดการทำงาน' : 'การแก้ไขปัญหา'} · ${tk.id}</h3>${xbtn()}</div>
     <label class="fl">สาเหตุ / สิ่งที่ทำ / ผลลัพธ์ <em>*</em><textarea id="resText" rows="6" maxlength="8000" placeholder="เช่น ลูกค้าพิมพ์ไม่ได้ → ล้างคิวงานพิมพ์ รีสตาร์ต Print Spooler ทดสอบพิมพ์ผ่าน ลูกค้ายืนยันใช้งานได้">${esc(tk.resolution || '')}</textarea></label>
     <div class="err" id="resErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveResolution('${id}', ${thenClose})">${thenClose ? 'บันทึกและปิดงาน' : 'บันทึก'}</button></div>`);
@@ -3814,13 +3816,13 @@ function openResolve(id) {
     <div class="rs-grid"><div class="rs-a">
     <p class="hint" style="margin:0 0 4px">${tk.id} · ${esc(tk.subject)}<br>${tj ? 'งานช่างไม่ต้องให้ลูกค้าเซ็นรับ — กดปิดงานได้เลย แต่ต้อง <b>เขียนว่าทำอะไรบ้าง</b> และ <b>เพิ่มรูปอย่างน้อย 2 รูป</b>' : 'ลูกค้าจะเห็นใบรายงานนี้และใช้เซ็นรับงาน — เขียนให้ลูกค้าเข้าใจ'}</p>
     <label class="fl" for="rSum">${tj ? 'งานที่ทำ <em>*</em> <small class="hint">(ทำอะไรบ้าง)</small>' : 'สรุปงานที่ทำ <small class="hint">(ว่างไว้ = IT Maintenance Service)</small>'}</label>
-    ${voiceBox('rSum', `rows="${tj ? 3 : 2}" placeholder="${tj ? 'เช่น เดินสาย LAN ใหม่ 3 จุด ชั้น 2 · เปลี่ยนหัวสาย · ทดสอบเน็ตใช้ได้ทุกเครื่อง' : esc(defReportSum(tk))}"`)}
+    ${voiceBox('rSum', `rows="${tj ? 4 : 2}" placeholder="${tj ? 'เช่น เดินสาย LAN ใหม่ 3 จุด ชั้น 2 · เปลี่ยนหัวสาย · ทดสอบเน็ตใช้ได้ทุกเครื่อง' : esc(defReportSum(tk))}"`)}
     <div class="tools">${voiceBtn('rSum', 'พูดแทนพิมพ์')}${photoBtn('report', tj ? 'รูปงาน (อย่างน้อย 2 รูป)' : 'รูปหลังซ่อม')}</div>
     ${thumbsBox('report')}
     <div class="two"><label class="fl">อุปกรณ์ / อะไหล่ที่ใช้<input id="rParts" placeholder="ไม่มีให้เว้นว่าง"></label>
     <label class="fl">เวลาที่ใช้ (ชั่วโมง)<input id="rHours" type="number" min="0" step="0.5" value="${suggestHours(tk)}" inputmode="decimal"></label></div>
     <label class="fl">ระยะทางที่ไปหน้างาน (กม.)<input id="rKm" type="number" min="0" step="0.1" inputmode="decimal" placeholder="ไม่มีให้เว้นว่าง" value="${esc(tk.report?.km ?? '')}"></label>
-    ${isMA(tk) ? '' : devPick(tk)}
+    ${isMA(tk) || tj ? '' : devPick(tk)}
     <div class="fl" ${tj ? 'hidden' : ''}>ขั้นตอนถัดไป<div class="opts" style="margin-top:6px">
       ${onsite ? `<label class="opt"><input type="radio" name="nextSign" value="now" checked><div><b>ให้ลูกค้าเซ็นบนเครื่องนี้ทันที</b><small>เหมาะเมื่ออยู่หน้างานกับลูกค้า</small></div></label>` : ''}
       <label class="opt"><input type="radio" name="nextSign" value="app" ${onsite ? '' : 'checked'}><div><b>ส่งให้ลูกค้าเซ็นในแอป</b><small>ลูกค้าจะเห็น "รอคุณเซ็นรับ"</small></div></label>
@@ -3829,6 +3831,7 @@ function openResolve(id) {
     <div class="mailreq" ${tj ? 'hidden' : ''}>${ic('alert', 16, 2)}หลังออกใบรายงาน ต้องส่งอีเมลยืนยันถึงลูกค้าทุกครั้ง (ระบบแนบ PDF ภาษาอังกฤษให้)</div>
     <div class="err" id="rErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="submitResolve('${id}')">${ic(tj ? 'check' : 'doc', 16, 2)}${tj ? 'ปิดงาน' : 'ออกใบรายงาน'}</button></div>`);
+  if (tj && tk.resolution && !$('rSum').value) $('rSum').value = tk.resolution;   // งานช่าง: ใช้รายละเอียดการทำงานที่เขียนไว้เป็นข้อความตั้งต้น
   rdCount(); focusLater('rSum');
 }
 const defReportSum = tk => `IT Maintenance Service - ${enCust(tk.customer)}`;

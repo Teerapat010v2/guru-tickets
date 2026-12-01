@@ -961,7 +961,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (me.role !== 'technician' && !isManager(me)) return send(res, 403, { error: 'forbidden' });
     if (!(await visibleTicket(me, rs[1]))) return send(res, 404, { error: 'not_found' });
     const b = await readJson(req), text = clip(b.text, 8000);
-    const r = await pool.query("update tickets set resolution = $2, version = version + 1 where id = $1 and status <> 'closed' and to_jsonb(tickets)->>'deleted_at' is null and exists (select 1 from line_cases lc where lc.ticket_id = tickets.id) returning id", [rs[1], text || null])
+    const r = await pool.query("update tickets set resolution = $2, version = version + 1 where id = $1 and status <> 'closed' and to_jsonb(tickets)->>'deleted_at' is null and (exists (select 1 from line_cases lc where lc.ticket_id = tickets.id) or to_jsonb(tickets)->>'job_kind' = 'tech') returning id", [rs[1], text || null])
       .catch(err => { if (err.code === '42703') return null; throw err; });
     if (!r) return send(res, 503, { error: 'migration_046_required' });
     if (!r.rowCount) return send(res, 409, { error: 'status_changed' });
