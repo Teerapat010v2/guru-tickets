@@ -9,6 +9,29 @@ import { schemaHas } from '../../common/schema.ts';
 /* สาขา (migration 045): POST /api/branches {name, address?, note?} = เพิ่ม → {id}
    POST /api/branches/:id {name, address?, note?} = แก้ไข · {delete: true} = ลบ (โปรเจกต์ของสาขานี้กลายเป็นไม่ระบุสาขา) — หัวหน้าทีม/ผู้ดูแลเท่านั้น */
 export async function branchRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
+  /* ลูกค้าในสาขา (migration 048): POST /api/branches/:id/customers {add?: [customerId], remove?: [customerId]}
+     ลูกค้า 1 บริษัทอยู่ได้ 1 สาขา — เพิ่มเข้าสาขานี้ = ย้ายออกจากสาขาเดิม · ลูกค้าในถังขยะเพิ่มไม่ได้ — หัวหน้าทีม/ผู้ดูแลเท่านั้น */
+  const mc = req.method === 'POST' && req.url.match(/^\/api\/branches\/(B[0-9a-f]{8})\/customers$/);
+  if (mc) {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
+    if (!(await schemaHas('customers', 'branch_id'))) return send(res, 400, { error: 'migration_needed' });
+    const b = await readJson(req, 20_000), bid = mc[1];
+    const ids = (v) => [...new Set((Array.isArray(v) ? v : []).map(x => String(x)).filter(x => /^[A-Za-z0-9_-]{1,40}$/.test(x)))].slice(0, 500);
+    const add = ids(b.add), remove = ids(b.remove);
+    if (!add.length && !remove.length) return send(res, 400, { error: 'invalid_request' });
+    const out = await inTx(async c => {
+      const { rows: [br] } = await c.query('select name from branches where id = $1', [bid]);
+      if (!br) return 'not_found';
+      const a = add.length ? await c.query("update customers set branch_id = $1 where id = any($2) and to_jsonb(customers)->>'deleted_at' is null returning name", [bid, add]) : { rows: [] };
+      const r = remove.length ? await c.query('update customers set branch_id = null where id = any($2) and branch_id = $1 returning name', [bid, remove]) : { rows: [] };
+      if (a.rows.length) await audit(c, me, `เพิ่มลูกค้าเข้าสาขา ${br.name}`, a.rows.map(x => x.name).join(', ').slice(0, 300));
+      if (r.rows.length) await audit(c, me, `เอาลูกค้าออกจากสาขา ${br.name}`, r.rows.map(x => x.name).join(', ').slice(0, 300));
+      return { ok: true, added: a.rows.length, removed: r.rows.length };
+    });
+    return typeof out === 'object' ? send(res, 200, out) : send(res, 404, { error: out });
+  }
   const m = req.method === 'POST' && req.url.match(/^\/api\/branches(?:\/(B[0-9a-f]{8}))?$/);
   if (!m) return false;
   const me = await currentUser(req);

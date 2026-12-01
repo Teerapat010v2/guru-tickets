@@ -40,7 +40,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
           or ($1 = 'customer' and t.customer_id = $3))
       order by t.created_at desc`, [scopeOf(me), me.id, me.customer_id, lineViewer(me)])));
     const usP = early(pool.query('select id, name, role, team, phone, email, customer_id, site_id, approver, skills, removed, to_jsonb(users)->>\'nickname\' as nickname, to_jsonb(users)->>\'eng_name\' as eng_name, (to_jsonb(users)->>\'line_user_id\') is not null as line_linked from users order by name'));
-    const csP = early(pool.query("select id, name, contract, contact, phone, email, to_jsonb(customers)->>'eng_name' as eng_name, to_jsonb(customers)->>'short_name' as short_name, to_jsonb(customers)->>'website' as website, to_jsonb(customers)->>'onsite_fee' as onsite_fee from customers where to_jsonb(customers)->>'deleted_at' is null order by name"));
+    const csP = early(pool.query("select id, name, contract, contact, phone, email, to_jsonb(customers)->>'eng_name' as eng_name, to_jsonb(customers)->>'short_name' as short_name, to_jsonb(customers)->>'website' as website, to_jsonb(customers)->>'onsite_fee' as onsite_fee, to_jsonb(customers)->>'branch_id' as branch_id from customers where to_jsonb(customers)->>'deleted_at' is null order by name"));
     const ssP = early(pool.query("select id, customer_id, name, address, contact, phone, lat, lng, to_jsonb(s)->>'map_url' as map_url from sites s where not exists (select 1 from customers c where c.id = s.customer_id and to_jsonb(c)->>'deleted_at' is not null) order by id"));
     const notesP = early(pool.query('select id, title, body, ticket_id, go, read, at from notifications where to_user = $1 order by at desc limit 100', [me.id]));
     // บันทึกตรวจสอบ: หัวหน้าทีม/ผู้ดูแลเท่านั้น (ล่าสุด 300 รายการ)
@@ -138,7 +138,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const seeCust = new Set(isManager(me) ? cs.rows.map(c => c.id) : me.role === 'customer' ? [me.customer_id] : [...tks.map(t => t.customer_id), ...maCust]);
     const sites = by(ss.rows.filter(s => seeCust.has(s.customer_id)), 'customer_id');
     const customers = Object.fromEntries(cs.rows.filter(c => seeCust.has(c.id)).map(c => [c.id, {
-      id: c.id, name: c.name, contract: c.contract, contact: c.contact ?? '', phone: c.phone ?? '', email: c.email ?? '', engName: c.eng_name ?? '', shortName: c.short_name ?? '', website: c.website ?? '', onsiteFee: staff && c.onsite_fee != null ? Number(c.onsite_fee) : null,   // ข้อมูลภายใน: ทีมงานเท่านั้น
+      id: c.id, name: c.name, contract: c.contract, contact: c.contact ?? '', phone: c.phone ?? '', email: c.email ?? '', engName: c.eng_name ?? '', shortName: c.short_name ?? '', website: c.website ?? '', branch: c.branch_id ?? null, onsiteFee: staff && c.onsite_fee != null ? Number(c.onsite_fee) : null,   // ข้อมูลภายใน: ทีมงานเท่านั้น
       sites: (sites[c.id] ?? []).map(s => ({ id: s.id, name: s.name, address: s.address, contact: s.contact ?? '', phone: s.phone ?? '', lat: s.lat, lng: s.lng, mapUrl: s.map_url ?? '' })),
     }]));
     /* ช่างบันทึกงานบริการของตัวเองได้ (ไปบริษัทไหนมา) → ต้องเลือกได้ทุกบริษัท: ส่งเฉพาะชื่อ + สถานที่ (ไม่มีผู้ติดต่อ/เบอร์/อีเมล/ค่า On-site)

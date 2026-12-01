@@ -2057,12 +2057,50 @@ const projCard = p => `<div class="tcard" onclick="openProject('${p.id}')" role=
 const brOf = p => (p?.branch ? branches.find(b => b.id === p.branch) : null);
 const brLabel = (b: any) => (/^สาขา/.test(b.name.trim()) ? b.name.trim() : `สาขา ${b.name.trim()}`);   // ชื่อที่ขึ้นต้นด้วย "สาขา" อยู่แล้ว ไม่ต้องเติมซ้ำ
 const brProjects = (id: string) => projects.filter(p => p.branch === id && canSeeProject(currentUser, p));
+/* ลูกค้าในสาขา (migration 048 · เจ้าของสั่ง 1 ธ.ค. 2026): ลูกค้า 1 บริษัทอยู่ได้ 1 สาขา · หัวหน้าทีม/ผู้ดูแลเพิ่มลูกค้าที่มีอยู่ หรือสร้างลูกค้าใหม่เข้าสาขาได้ */
+const brCustomers = (id: string) => Object.values(customers).filter((c: any) => c.branch === id && !c.lite).sort((a: any, b: any) => a.name.localeCompare(b.name, 'th')) as any[];
+let partnerBranchAfter = '';   // สร้างลูกค้าใหม่จากหน้าสาขา: บันทึกเสร็จแล้วใส่เข้าสาขานี้ให้เลย
+function newCustInBranch(id: string) { openPartnerForm(''); partnerBranchAfter = id; }
+let brPickSel = new Set<string>();
+function openBranchCustPick(id: string) {
+  const b = branches.find(x => x.id === id); if (!b || !isManager(currentUser)) return;
+  brPickSel = new Set();
+  openModal(`<div class="mh"><h3>เพิ่มลูกค้าเข้า ${esc(b.name)}</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 6px">เลือกลูกค้าที่มีอยู่ (เลือกได้หลายบริษัท) · ลูกค้าที่อยู่สาขาอื่นจะย้ายมาสาขานี้</p>
+    <div class="searchbox">${ic('search', 18)}<input id="brcQ" type="search" placeholder="ค้นหาชื่อบริษัท" oninput="brPickList('${id}')" aria-label="ค้นหาลูกค้า"></div>
+    <div class="tech-opts brc-opts" id="brcList"></div>
+    <div class="err" id="brcErr" role="alert"></div>
+    <div class="row end" style="flex-wrap:wrap"><button class="btn" onclick="closeModal();newCustInBranch('${id}')">${ic('plus', 15, 2.2)}ลูกค้าใหม่</button><button class="btn primary" id="brcGo" onclick="saveBranchCust('${id}')" disabled>เพิ่มเข้าสาขา</button></div>`);
+  brPickList(id); focusLater('brcQ');
+}
+function brPickList(id: string) {
+  const q = (($('brcQ') as HTMLInputElement)?.value || '').trim().toLowerCase();
+  const l = Object.values(customers).filter((c: any) => !c.lite && c.branch !== id && (!q || `${c.name} ${c.engName || ''} ${c.shortName || ''}`.toLowerCase().includes(q))).sort((a: any, b: any) => a.name.localeCompare(b.name, 'th')).slice(0, 200) as any[];
+  $('brcList').innerHTML = l.map(c => { const ob = c.branch ? branches.find(x => x.id === c.branch) : null;
+    return `<label class="tchk"><input type="checkbox" value="${c.id}" ${brPickSel.has(c.id) ? 'checked' : ''} onchange="brPickToggle(this)"><b>${esc(c.name)}</b><small>${ob ? `อยู่ ${esc(ob.name)}` : 'ยังไม่มีสาขา'}</small></label>`; }).join('')
+    || `<p class="hint" style="margin:8px 0">${q ? 'ไม่พบบริษัทนี้ — กด "ลูกค้าใหม่" เพื่อเพิ่ม' : 'ลูกค้าทุกบริษัทอยู่ในสาขานี้แล้ว'}</p>`;
+}
+function brPickToggle(el: HTMLInputElement) { el.checked ? brPickSel.add(el.value) : brPickSel.delete(el.value); const go = $('brcGo') as HTMLButtonElement; go.disabled = !brPickSel.size; go.textContent = brPickSel.size ? `เพิ่มเข้าสาขา (${brPickSel.size})` : 'เพิ่มเข้าสาขา'; }
+async function saveBranchCust(id: string) {
+  if (!brPickSel.size) return;
+  const r = await call(`/branches/${id}/customers`, { add: [...brPickSel] }, 'brcErr'); if (!r) return;
+  closeModal(); toast(`เพิ่มลูกค้าเข้าสาขาแล้ว ${r.added} บริษัท`); renderAll(); if (sheetStack.length) renderSheet();
+}
+function removeBranchCust(id: string, cid: string) {
+  const b = branches.find(x => x.id === id); if (!b || !isManager(currentUser)) return;
+  openModal(`<div class="mh"><h3>เอาออกจากสาขา</h3>${xbtn()}</div><p>เอา <b>${esc(custName(cid))}</b> ออกจาก ${esc(b.name)}? (ข้อมูลลูกค้าไม่ถูกลบ)</p><div class="err" id="cfErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn danger" onclick="doRemoveBranchCust('${id}', '${cid}')">เอาออก</button></div>`);
+}
+async function doRemoveBranchCust(id: string, cid: string) {
+  if (!await call(`/branches/${id}/customers`, { remove: [cid] }, 'cfErr')) return;
+  closeModal(); toast('เอาลูกค้าออกจากสาขาแล้ว'); renderAll(); if (sheetStack.length) renderSheet();
+}
 function openBranches() {
   const u = currentUser, mgr = isManager(u), none = projects.filter(p => !p.branch && canSeeProject(u, p)).length;
   openModal(`<div class="mh"><h3>สาขา</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 8px">${branches.length} สาขา · แตะเพื่อดูโปรเจกต์ของสาขา${mgr ? ' · เลือกสาขาให้โปรเจกต์ได้ที่ฟอร์มโปรเจกต์' : ''}</p>
     ${branches.length ? `<div class="br-list">${branches.map(b => { const ps = brProjects(b.id), act = ps.filter(p => pct(p) < 100).length;
-      return `<button class="trow" onclick="closeModal();openBranch('${b.id}')"><i class="br-ic">${ic('f:flag', 18, 2)}</i><div class="tr-m"><b>${esc(b.name)}</b><small>${ps.length ? `โปรเจกต์ ${ps.length}${act ? ` · กำลังทำ ${act}` : ''}` : 'ยังไม่มีโปรเจกต์'}${b.address ? ' · ' + esc(b.address) : ''}</small></div>${ic('right', 16, 2)}</button>`; }).join('')}</div>`
+      return `<button class="trow" onclick="closeModal();openBranch('${b.id}')"><i class="br-ic">${ic('f:flag', 18, 2)}</i><div class="tr-m"><b>${esc(b.name)}</b><small>${brCustomers(b.id).length ? `ลูกค้า ${brCustomers(b.id).length} · ` : ''}${ps.length ? `โปรเจกต์ ${ps.length}${act ? ` · กำลังทำ ${act}` : ''}` : 'ยังไม่มีโปรเจกต์'}${b.address ? ' · ' + esc(b.address) : ''}</small></div>${ic('right', 16, 2)}</button>`; }).join('')}</div>`
       : empty('ยังไม่มีสาขา' + (mgr ? ' — กด "เพิ่มสาขา"' : ''), 'f:flag')}
     ${none ? `<p class="hint" style="margin:8px 0 0">โปรเจกต์ที่ยังไม่ระบุสาขา ${none} โปรเจกต์</p>` : ''}
     <div class="row end" style="margin-top:12px"><button class="btn" onclick="closeModal()">ปิด</button>${mgr ? `<button class="btn primary" onclick="openBranchForm()">${ic('plus', 16, 2.2)}เพิ่มสาขา</button>` : ''}</div>`);
@@ -2070,12 +2108,15 @@ function openBranches() {
 function openBranch(id: string) { if (branches.some(b => b.id === id)) pushSheet({ t: 'branch', id }); }
 function branchSheet(id: string) {
   const b = branches.find(x => x.id === id); if (!b) return [id, empty('ไม่พบสาขา', 'search')];
-  const ps = brProjects(id), act = ps.filter(p => pct(p) < 100), done = ps.filter(p => pct(p) === 100), mgr = isManager(currentUser);
+  const ps = brProjects(id), act = ps.filter(p => pct(p) < 100), done = ps.filter(p => pct(p) === 100), mgr = isManager(currentUser), cs = brCustomers(id);
   return [brLabel(b), `<section class="card pjh"><div class="pjh3-top"><span class="pjh-ic">${ic('f:flag', 20, 1.8)}</span><div class="pjh-t"><h3>${esc(b.name)}</h3></div>
       ${mgr ? `<div class="pjh-acts"><button class="pj-ib" onclick="openBranchForm('${id}')" title="แก้ไขสาขา" aria-label="แก้ไขสาขา">${ic('pen', 16, 2)}</button><button class="pj-ib danger" onclick="delBranch('${id}')" title="ลบสาขา" aria-label="ลบสาขา">${ic('trash', 16, 2)}</button></div>` : ''}</div>
       ${b.address || b.note ? `<div class="pj-rows">${b.address ? `<div class="pj-row">${ic('pin', 15, 2)}<span>${esc(b.address)}</span></div>` : ''}${b.note ? `<div class="pj-row">${ic('note', 15, 2)}<span>${esc(b.note)}</span></div>` : ''}</div>` : ''}
-      <div class="pj-stats"><div class="pj-st"><small>โปรเจกต์</small><b>${ps.length}</b></div><div class="pj-st"><small>กำลังทำ</small><b>${act.length}</b></div><div class="pj-st ok"><small>เสร็จแล้ว</small><b>${done.length}</b></div></div></section>
+      <div class="pj-stats"><div class="pj-st"><small>ลูกค้า</small><b>${cs.length}</b></div><div class="pj-st"><small>โปรเจกต์</small><b>${ps.length}</b></div><div class="pj-st"><small>กำลังทำ</small><b>${act.length}</b></div><div class="pj-st ok"><small>เสร็จแล้ว</small><b>${done.length}</b></div></div></section>
     ${mgr ? `<div class="row" style="margin:12px 0"><button class="btn primary sm" onclick="openProjectForm('', '', '${id}')">${ic('plus', 15, 2.2)}สร้างโปรเจกต์ในสาขานี้</button></div>` : ''}
+    <h4 class="sec-h br-ch">ลูกค้าในสาขา${cs.length ? ` <small>${cs.length}</small>` : ''}${mgr ? `<span class="sp"></span><button class="btn soft sm" onclick="openBranchCustPick('${id}')">${ic('plus', 14, 2.2)}เพิ่มลูกค้า</button>` : ''}</h4>
+    ${cs.length ? `<div class="list dense br-custs">${cs.map(c => `<div class="trow" onclick="openPartner('${c.id}')" role="button" tabindex="0"><i class="br-ic">${ic('building', 16, 2)}</i><div class="tr-m"><b>${esc(c.name)}</b><small>${esc([c.contract === 'ma' ? 'สัญญา MA' : '', (c.sites || []).length ? `${c.sites.length} สถานที่` : ''].filter(Boolean).join(' · ') || 'ลูกค้า')}</small></div>${mgr ? `<button class="pj-ib" onclick="event.stopPropagation();removeBranchCust('${id}', '${c.id}')" title="เอาออกจากสาขา" aria-label="เอา ${esc(c.name)} ออกจากสาขา">${ic('x', 15, 2)}</button>` : ic('right', 16, 2)}</div>`).join('')}</div>`
+      : `<p class="hint" style="margin:4px 0 10px">ยังไม่มีลูกค้าในสาขานี้${mgr ? ' — กด "เพิ่มลูกค้า" เพื่อเลือกลูกค้าที่มีอยู่ หรือสร้างลูกค้าใหม่' : ''}</p>`}
     ${act.length ? `<h4 class="sec-h">กำลังทำ</h4><div class="list">${act.map(projCard).join('')}</div>` : ''}
     ${done.length ? `<h4 class="sec-h">เสร็จแล้ว</h4><div class="list">${done.map(projCard).join('')}</div>` : ''}
     ${ps.length ? '' : empty('ยังไม่มีโปรเจกต์ในสาขานี้', 'folder')}`];
@@ -6614,6 +6655,7 @@ function emlDel(b: HTMLElement) { const row = b.parentElement, list = row.parent
 const emlVals = (id: string) => [...(($(id) as HTMLElement).querySelectorAll("input") as NodeListOf<HTMLInputElement>)].map(x => x.value.trim()).filter(Boolean);
 function openPartnerForm(id, defContract = '') {
   if (!canManagePartners(currentUser)) return;
+  partnerBranchAfter = '';   // เปิดฟอร์มจากที่อื่น = ไม่ใส่สาขาให้ (newCustInBranch ตั้งค่าหลังเปิดฟอร์ม)
   const c = id ? customers[id] : null;
   openModal(`<div class="mh"><h3>${c ? 'แก้ไขบริษัทลูกค้า' : defContract === 'project' ? 'เพิ่มลูกค้าโปรเจกต์' : 'เพิ่มบริษัทลูกค้า'}</h3>${xbtn()}</div>
     <label class="fl">ชื่อบริษัท / องค์กร <em>*</em><input id="pName" value="${esc(c?.name || '')}" placeholder="เช่น บริษัท ตัวอย่าง จำกัด"></label>
@@ -6656,6 +6698,7 @@ async function savePartner(id) {
   const d = await call(id ? `/customers/${id}` : '/customers', { ...data, site, repEmail: rep, repPassword }, 'pErr');
   if (!d) return;
   if (ma) { try { await api('/ma-schedules', { customerId: d.id, name: customers[d.id]?.name || name, description: '', startTime: '', siteId: '', priority: 'medium', active: true, ...ma }); maLoaded = false; } catch (e) { toast(e.message); } }
+  if (!id && partnerBranchAfter) { const bid = partnerBranchAfter; partnerBranchAfter = ''; try { await api(`/branches/${bid}/customers`, { add: [d.id] }); if (customers[d.id]) customers[d.id].branch = bid; } catch (e) { toast(e.message); } }
   closeModal(); toast(id ? 'บันทึกแล้ว' : rep ? `เพิ่ม ${name} แล้ว — ตัวแทนเข้าระบบด้วย ${rep}` : `เพิ่ม ${name} แล้ว`); renderAll();
   if (ma) await runMaNow();   // ถึงกำหนดแล้วก็สร้างงานเดือนนี้ให้เลย
   if (!id) openPartner(d.id);
