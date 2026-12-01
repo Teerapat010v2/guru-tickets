@@ -882,7 +882,7 @@ function maMonthFold(key, always = false) {
 /* ---------- หน้าหลักแบบแดชบอร์ด (ภาพรวมงาน) — เฉพาะบัญชีที่เจ้าของระบุ (สั่ง 1 ธ.ค. 2026) · บัญชีอื่นใช้หน้าหลักเดิม ----------
    การ์ดตัวเลข 4 ช่อง · กราฟงานเข้า/งานเสร็จ 7 วัน · งานเปิดตามประเภท (โดนัท) · งานล่าสุด · ช่างที่ปิดงานมากสุดเดือนนี้
    หน้าหลักเดิมของบัญชีนี้ยังอยู่ต่อด้านล่าง (ไม่ลบหน้าจอเดิม) */
-const DASH_EMAILS = ['teerapatchiaram5@gmail.com'];
+const DASH_EMAILS = ['teerapatchiaram5@gmail.com', 'teerapatchiamram5@gmail.com'];   // สะกดได้ทั้งสองแบบ (ชื่อบัญชี Chiamram)
 const wantsDash = u => isManager(u) && DASH_EMAILS.includes(String(u.email || users[u.id]?.email || '').trim().toLowerCase());
 function homeDash(u, base) {
   const day = (t: number) => new Date(t).toLocaleDateString('sv'), today = day(Date.now()), ym = today.slice(0, 7);
