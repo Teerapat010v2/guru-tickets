@@ -85,6 +85,8 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         await audit(c, me, `มอบหมาย ${id}`, `→ ${names}`);
         await notify(c, techs.map(x => x.id).filter(x => x !== me.id), `ได้รับมอบหมาย${/^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(t.subject) ? ' MA' : 'งาน'}แล้ว`, t.subject, id);
       });
+      // งานช่าง: ติดป้ายในงาน (migration 047) — ปิดงานไม่ต้องเซ็นรับ แต่ต้องมีรูป ≥ 2 + งานที่ทำ (ดู resolve)
+      if (me.role === 'technician' && b.techJob === true && await schemaHas('tickets', 'job_kind')) await pool.query("update tickets set job_kind = 'tech' where id = $1", [id]);
       if (me.role === 'technician') { const bad = await setJobFee(me, id, b.techJob === true ? TECH_JOB_FEE : TECH_SELF_FEE); if (bad && bad !== 'migration_needed') return send(res, 200, { id, feeError: bad }); }   // ช่างบันทึกเอง: เบี้ยเลี้ยงคงที่ เลือกเองไม่ได้
       else if (b.kind !== 'ma' && b.fee !== undefined && b.fee !== null && b.fee !== '') { const bad = await setJobFee(me, id, b.fee); if (bad && bad !== 'migration_needed') return send(res, 200, { id, feeError: bad }); }   // เบี้ยเลี้ยงงานบริการที่ระบุตอนสร้าง
       return send(res, 200, { id });
@@ -176,6 +178,10 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       const hours = Number(body.hours ?? 0);
       if (!summary || summary.length > 2000) return send(res, 400, { error: 'invalid_text' });
       if (!Number.isFinite(hours) || hours < 0 || hours > 999) return send(res, 400, { error: 'invalid_hours' });
+      // งานช่าง (migration 047): ไม่ต้องให้ลูกค้าเซ็น → ปิดงานทันที · แต่ต้องเขียนงานที่ทำ และมีรูปอย่างน้อย 2 รูป
+      const techJob = (await pool.query("select to_jsonb(t) ->> 'job_kind' as k from tickets t where id = $1", [id])).rows[0]?.k === 'tech';
+      if (techJob && summary.length < 10) return send(res, 400, { error: 'tech_job_summary' });
+      if (techJob && photos.length < 2) return send(res, 400, { error: 'tech_job_photos' });
       const km = body.km === '' || body.km == null ? null : Number(body.km);   // ระยะทาง (กม.) ไม่กรอกได้
       if (km !== null && (!Number.isFinite(km) || km < 0 || km > 9999)) return send(res, 400, { error: 'invalid_km' });
       // เช็กลิสต์ MA (ไม่ส่ง = ไม่มี): จำกัดจำนวนแถวและความยาวข้อความ
@@ -197,7 +203,8 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         if (!devices.length) devices = null;
       }
       const done = await inTx(async c => {
-        const r = await c.query("update tickets set status = 'resolved', version = version + 1 where id = $1 and status = $2", [id, t.status]);
+        const to = techJob ? 'closed' : 'resolved';
+        const r = await c.query('update tickets set status = $3, version = version + 1 where id = $1 and status = $2', [id, t.status, to]);
         if (r.rowCount === 0) return false;
         // งานที่เคยลงนามแล้วถูกเปิดใหม่: ลายเซ็นและคะแนนเดิมใช้กับใบรายงานใหม่ไม่ได้
         await c.query('delete from ratings where ticket_id = $1', [id]);
@@ -212,16 +219,16 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         if (km !== null) await c.query('update reports set km = $2 where ticket_id = $1', [id, km]);
         await c.query('update reports set devices = $2::jsonb where ticket_id = $1', [id, devices && JSON.stringify(devices)]);
         await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, $2, $3, $4, $5)',
-          [id, t.status, 'resolved', me.id, summary.slice(0, 500)]);
+          [id, t.status, to, me.id, (techJob ? `ปิดงานช่าง (ไม่ต้องเซ็นรับ): ${summary}` : summary).slice(0, 500)]);
         // รูปหลังซ่อมของใบรายงานใหม่แทนชุดเดิม (งานที่ถูกเปิดซ้ำแล้วทำเสร็จอีกครั้ง)
         await c.query('delete from photos where id like $1', [`${id}:r:%`]);
         await savePhotos(c, id, 'r', photos);
-        await audit(c, me, `ออกใบรายงาน ${id}`, '→ รอลูกค้าเซ็นรับ');
+        await audit(c, me, `ออกใบรายงาน ${id}`, techJob ? 'งานช่าง → ปิดงาน (ไม่ต้องเซ็นรับ)' : '→ รอลูกค้าเซ็นรับ');
         const { rows: [x] } = await c.query('select subject, customer_id from tickets where id = $1', [id]);
         // หัวหน้าทีม/ผู้ดูแลรู้ว่ามีใบรายงานรอตรวจ (พิมพ์ PDF/ส่งอีเมลได้จากใบรายงาน)
-        await notify(c, (await dispatchers(c)).filter(u => u !== me.id), 'ช่างออกใบรายงานแล้ว', `${x.subject} · ${body.checklist ? 'มีเช็กลิสต์ MA' : 'รอลูกค้าเซ็นรับ'}`, id);
+        await notify(c, (await dispatchers(c)).filter(u => u !== me.id), 'ช่างออกใบรายงานแล้ว', `${x.subject} · ${techJob ? `งานช่าง ปิดแล้ว (รูป ${photos.length})` : body.checklist ? 'มีเช็กลิสต์ MA' : 'รอลูกค้าเซ็นรับ'}`, id);
         // ให้ลูกค้าเซ็นในแอป: แจ้งทุกคนในบริษัท · เซ็นหน้างานทันที (signNow) ไม่ต้องแจ้ง
-        if (body.signNow !== true) await notify(c, await companyUsers(c, x.customer_id), 'งานเสร็จแล้ว · กรุณาเซ็นรับ', x.subject, id);
+        if (!techJob && body.signNow !== true) await notify(c, await companyUsers(c, x.customer_id), 'งานเสร็จแล้ว · กรุณาเซ็นรับ', x.subject, id);
         return true;
       });
       return done ? send(res, 200, { ok: true }) : send(res, 409, { error: 'status_changed' });

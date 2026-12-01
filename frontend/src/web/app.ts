@@ -3741,38 +3741,42 @@ const rdOut = () => Object.entries(rdSel).map(([id, v]) => ({ id, acts: v.acts, 
 function openResolve(id) {
   const tk = tickets.find(x => x.id === id), u = currentUser;
   if (!canResolveWithReport(u, tk)) return;
-  const onsite = u.role === 'technician';
+  const onsite = u.role === 'technician', tj = tk.jobKind === 'tech';   // งานช่าง: ไม่ต้องเซ็นรับ · ต้องเขียนงานที่ทำ + รูป ≥ 2
   clearPending('report');
-  openModal(`<div class="mh"><h3>ทำเสร็จ — ออกใบรายงาน</h3>${xbtn()}</div>
+  openModal(`<div class="mh"><h3>${tj ? 'ทำเสร็จ — งานช่าง' : 'ทำเสร็จ — ออกใบรายงาน'}</h3>${xbtn()}</div>
     <div class="rs-grid"><div class="rs-a">
-    <p class="hint" style="margin:0 0 4px">${tk.id} · ${esc(tk.subject)}<br>ลูกค้าจะเห็นใบรายงานนี้และใช้เซ็นรับงาน — เขียนให้ลูกค้าเข้าใจ</p>
-    <label class="fl" for="rSum">สรุปงานที่ทำ <small class="hint">(ว่างไว้ = IT Maintenance Service)</small></label>
-    ${voiceBox('rSum', `rows="2" placeholder="${esc(defReportSum(tk))}"`)}
-    <div class="tools">${voiceBtn('rSum', 'พูดแทนพิมพ์')}${photoBtn('report', 'รูปหลังซ่อม')}</div>
+    <p class="hint" style="margin:0 0 4px">${tk.id} · ${esc(tk.subject)}<br>${tj ? 'งานช่างไม่ต้องให้ลูกค้าเซ็นรับ — กดปิดงานได้เลย แต่ต้อง <b>เขียนว่าทำอะไรบ้าง</b> และ <b>เพิ่มรูปอย่างน้อย 2 รูป</b>' : 'ลูกค้าจะเห็นใบรายงานนี้และใช้เซ็นรับงาน — เขียนให้ลูกค้าเข้าใจ'}</p>
+    <label class="fl" for="rSum">${tj ? 'งานที่ทำ <em>*</em> <small class="hint">(ทำอะไรบ้าง)</small>' : 'สรุปงานที่ทำ <small class="hint">(ว่างไว้ = IT Maintenance Service)</small>'}</label>
+    ${voiceBox('rSum', `rows="${tj ? 3 : 2}" placeholder="${tj ? 'เช่น เดินสาย LAN ใหม่ 3 จุด ชั้น 2 · เปลี่ยนหัวสาย · ทดสอบเน็ตใช้ได้ทุกเครื่อง' : esc(defReportSum(tk))}"`)}
+    <div class="tools">${voiceBtn('rSum', 'พูดแทนพิมพ์')}${photoBtn('report', tj ? 'รูปงาน (อย่างน้อย 2 รูป)' : 'รูปหลังซ่อม')}</div>
     ${thumbsBox('report')}
     <div class="two"><label class="fl">อุปกรณ์ / อะไหล่ที่ใช้<input id="rParts" placeholder="ไม่มีให้เว้นว่าง"></label>
     <label class="fl">เวลาที่ใช้ (ชั่วโมง)<input id="rHours" type="number" min="0" step="0.5" value="${suggestHours(tk)}" inputmode="decimal"></label></div>
     <label class="fl">ระยะทางที่ไปหน้างาน (กม.)<input id="rKm" type="number" min="0" step="0.1" inputmode="decimal" placeholder="ไม่มีให้เว้นว่าง" value="${esc(tk.report?.km ?? '')}"></label>
     ${isMA(tk) ? '' : devPick(tk)}
-    <div class="fl">ขั้นตอนถัดไป<div class="opts" style="margin-top:6px">
+    <div class="fl" ${tj ? 'hidden' : ''}>ขั้นตอนถัดไป<div class="opts" style="margin-top:6px">
       ${onsite ? `<label class="opt"><input type="radio" name="nextSign" value="now" checked><div><b>ให้ลูกค้าเซ็นบนเครื่องนี้ทันที</b><small>เหมาะเมื่ออยู่หน้างานกับลูกค้า</small></div></label>` : ''}
       <label class="opt"><input type="radio" name="nextSign" value="app" ${onsite ? '' : 'checked'}><div><b>ส่งให้ลูกค้าเซ็นในแอป</b><small>ลูกค้าจะเห็น "รอคุณเซ็นรับ"</small></div></label>
     </div></div>
     </div>${isMA(tk) ? `<div class="rs-b">${maForm(tk)}</div>` : ''}</div>
-    <div class="mailreq">${ic('alert', 16, 2)}หลังออกใบรายงาน ต้องส่งอีเมลยืนยันถึงลูกค้าทุกครั้ง (ระบบแนบ PDF ภาษาอังกฤษให้)</div>
+    <div class="mailreq" ${tj ? 'hidden' : ''}>${ic('alert', 16, 2)}หลังออกใบรายงาน ต้องส่งอีเมลยืนยันถึงลูกค้าทุกครั้ง (ระบบแนบ PDF ภาษาอังกฤษให้)</div>
     <div class="err" id="rErr" role="alert"></div>
-    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="submitResolve('${id}')">${ic('doc', 16, 2)}ออกใบรายงาน</button></div>`);
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="submitResolve('${id}')">${ic(tj ? 'check' : 'doc', 16, 2)}${tj ? 'ปิดงาน' : 'ออกใบรายงาน'}</button></div>`);
   rdCount(); focusLater('rSum');
 }
 const defReportSum = tk => `IT Maintenance Service - ${enCust(tk.customer)}`;
 async function submitResolve(id) {
-  const tk = tickets.find(x => x.id === id), u = currentUser, summary = $('rSum').value.trim() || defReportSum(tk);
+  const tk = tickets.find(x => x.id === id), u = currentUser, tj = tk?.jobKind === 'tech', summary = $('rSum').value.trim() || (tj ? '' : defReportSum(tk));
   if (!canResolveWithReport(u, tk)) return;
+  // งานช่าง: ต้องเขียนงานที่ทำ (ไม่ใช้ข้อความอัตโนมัติ) และมีรูป ≥ 2 · server ตรวจซ้ำ
+  if (tj && summary.length < 10) { $('rErr').textContent = 'เขียนว่าทำอะไรบ้าง (อย่างน้อย 10 ตัวอักษร)'; $('rSum').focus(); return; }
+  if (tj && pending.report.length < 2) { $('rErr').textContent = `เพิ่มรูปถ่ายอย่างน้อย 2 รูป (ตอนนี้ ${pending.report.length} รูป)`; return; }
   stopVoice();
-  const next = document.querySelector<HTMLInputElement>('input[name=nextSign]:checked')?.value;
+  const next = tj ? 'none' : document.querySelector<HTMLInputElement>('input[name=nextSign]:checked')?.value;
   if (!await call(`/tickets/${id}/resolve`, { summary, parts: $('rParts').value.trim(), hours: Math.max(0, +$('rHours').value || 0), km: $('rKm').value.trim(), photos: pending.report.map(p => PHOTOS[p]), checklist: maBox(tk), devices: rdOut() }, 'rErr')) return;
   clearPending('report');
   const no = tickets.find(x => x.id === id)?.report?.no;
+  if (tj) { renderAll(); closeModal(); toast(`ปิดงาน ${id} แล้ว — งานช่างไม่ต้องให้ลูกค้าเซ็นรับ`); return; }
   if (next !== 'now') notify(Object.values(users).filter(x => x.customer === tk.customer).map(x => x.id), 'งานเสร็จแล้ว — กรุณาเซ็นรับ', tk.subject, id);
   renderAll();
   if (next === 'now') openSignOff(id); else { closeModal(); toast(`ออกใบรายงาน ${no} แล้ว — รอลูกค้าเซ็นรับ`); }
