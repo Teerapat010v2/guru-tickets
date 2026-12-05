@@ -941,7 +941,7 @@ function homeDash(u, base) {
     const tip = `${dl(d)} · ${tots[i]} งาน` + kc.map((x, k) => perK[k][i] ? ` · ${x.l} ${perK[k][i]}` : '').join('');
     let base = 0;
     const col = kc.map((x, k) => { const n = perK[k][i]; if (!n) return ''; const top = y(base + n), h = y(base) - top; base += n;
-      return `<rect x="${cx - bw / 2}" y="${top}" width="${bw}" height="${Math.max(1, h - 1.5)}" rx="3" class="dsh-seg ${x.c}"/>${h >= 15 ? `<text x="${cx}" y="${top + h / 2 + 5}" class="dsh-sn" text-anchor="middle">${n}</text>` : ''}`; }).join('')
+      return `<rect x="${cx - bw / 2}" y="${top}" width="${bw}" height="${Math.max(1, h - 1.5)}" rx="3" class="dsh-seg ${x.c}"/>${h >= 12 ? `<text x="${cx}" y="${top + h / 2 + 4}" class="dsh-sn" text-anchor="middle">${n}</text>` : ''}`; }).join('')
       + (tots[i] ? `<text x="${cx}" y="${y(tots[i]) - 5}" class="dsh-peak" text-anchor="middle">${nd <= 10 && !hourly ? `${tots[i]} งาน` : tots[i]}</text>` : '');
     return `<g class="dsh-hit"><title>${tip}</title><rect x="${cx - cw / 2}" y="${T}" width="${cw}" height="${H - B - T}" fill="transparent"/>${col}</g><text x="${cx}" y="${H - 8}" class="dsh-ax" text-anchor="middle">${axl(d, i)}</text>`; }).join('');
   const legend = `<div class="dsh-leg dsh-kl">${kc.map((x, k) => `<span><i class="${x.c}"></i>${esc(x.l)} <b>${perK[k].reduce((a, n) => a + n, 0)}</b></span>`).join('')}</div>`;
