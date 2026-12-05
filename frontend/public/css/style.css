@@ -5317,8 +5317,8 @@ html:root body .jc-f .jk{margin:0}
 html:root body .jc.tkun::after{content:'';position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:var(--danger,#D93025)}
 /* แบ่งส่วนชัดแบบโปรแกรมอีเมลบนคอม (เจ้าของสั่ง 5 ธ.ค. 2026): พื้นเทา · เมนูซ้าย/แถบหัว/กล่องเนื้อหาเป็นแผ่นมีเส้นขอบ · หัวข้อมีเส้นคั่น — แค่สีและเส้น ไม่ย้ายตำแหน่ง */
 @media (min-width:960px){
-  html:root{--pn:#FFFFFF;--pl:#DDE1E7;--pbg:#F1F3F5}
-  html:root[data-theme=dark]{--pn:var(--card);--pl:var(--line);--pbg:var(--bg)}
+  html:root{--pn:#FFFFFF;--pl:#AEB8C6;--pbg:#F1F3F5}
+  html:root[data-theme=dark]{--pn:var(--card);--pl:#5A6270;--pbg:var(--bg)}
   html:root body .shell,html:root body .shell>.scroll,html:root body .shell .page{background:var(--pbg)!important}
   html:root body .shell>.tabbar{background:var(--pn)!important;border-right:1px solid var(--pl)!important}
   html:root body .shell .page>.phead{background:var(--pn)!important;border:1px solid var(--pl)!important;box-shadow:none!important;clip-path:none!important;border-radius:12px;padding:10px 14px;margin-bottom:14px}
@@ -5347,3 +5347,22 @@ html:root body .shell .jc .pill{color:var(--text)!important}
 html:root body .shell .jc .pill::before{background:var(--bar,#A5ADBA)!important}
 html:root body .shell .jc .jk{background:var(--card)!important;color:var(--text-2)!important}
 html:root body .shell .trow.ma-r .st{color:var(--text)!important}
+/* แถบหัวน้ำเงินสีเดียวกับปุ่มสร้างงาน เต็มความกว้างติดขอบบน ไม่ลอย · ขอบทุกกล่องเข้มขึ้น (เจ้าของสั่ง 5 ธ.ค. 2026) — เฉพาะคอม */
+@media (min-width:960px){
+  html:root{--hdr:#0668D3}
+  html:root[data-theme=dark]{--hdr:#1F62BD}
+  html:root body .shell>.scroll>.page{padding-top:0!important}
+  html:root body .shell>.scroll>.page>.phead{background:var(--hdr)!important;border:0!important;border-radius:0!important;margin:0 0 16px!important;padding:14px 0!important;box-shadow:0 0 0 100vmax var(--hdr)!important;clip-path:inset(0 -100vmax)!important;color:#fff}
+  html:root body .shell .page>.phead :is(h1,.ph-t small,.ph-t p){color:#fff!important}
+  html:root body .shell .page>.phead .btn.primary{background:#fff!important;color:#0552A8!important;border-color:#fff!important}
+  html:root body .shell .page>.phead .tchips button{background:#fff!important;color:#17202E!important;border-color:#fff!important}
+  html:root body .shell .page>.phead .tchips button.on{background:#0B3A75!important;color:#fff!important;border-color:#fff!important}
+  html:root body .shell .page>.phead .tchips button.on *{color:#fff!important}
+  html:root body .shell .page>.phead .ibtn{background:#fff!important;color:#17202E!important}
+  html:root body .shell>.tabbar{border-right:1px solid var(--pl)!important}
+  html:root body .shell .page :is(.hm-main,.hm-side,.card,.mcard,.fold,.dsh-card,.dsh-kpi,.statesel,.sortbtn){border-color:var(--pl)}
+  html:root body .shell .page .dsh :is(.dsh-card,.dsh-kpi){border:1px solid var(--pl)!important}
+  html:root body .shell .page :is(.hm-main,.hm-side){border:1px solid var(--pl)!important}
+  html:root body .shell :is(.jc,.trow.ma-r):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){box-shadow:inset 6px 0 0 var(--bar),inset 0 0 0 1.5px color-mix(in srgb,var(--bar) 80%,#4B5563)!important}
+  html:root body .shell .jc :is(.jc-h,.jc-f){border-color:color-mix(in srgb,var(--bar,#AEB8C6) 55%,transparent)!important}
+}
