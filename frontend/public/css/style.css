@@ -1589,8 +1589,9 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 @media (prefers-reduced-motion:reduce){.banner{animation:none}}
 
 /* ===== คอม: หน้าแอดมิน/หัวหน้าทีมให้สะอาดขึ้น — สีน้อยลง ปุ่มสร้างงานอยู่หัวหน้า แถวทางลัดอยู่แถวเดียว ===== */
-.hd-create{display:none}
+.hd-create,.hd-print{display:none}
 @media (min-width:960px){
+  .hd-print{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border-radius:20px;margin-right:6px}
   .hd-create{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 16px;border-radius:20px;margin-right:6px}
   .shell.role-admin .fab,.shell.role-team_leader .fab{display:none}
   .pg-home .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:none;margin-bottom:14px}
@@ -5143,3 +5144,126 @@ html:root body .dsh-more{margin-top:6px}
 }
 html:root body .pg-home > .dsh,html:root body .pg-home > .dsh-more{column-span:all;grid-column:1 / -1}
 html:root body .dsh-dl span{white-space:normal;line-height:1.25}
+
+/* งาน MA วันนี้/กำลังทำ: ขอบส้ม · กดเริ่มงานแล้ว = ส้มอ่อนทั้งการ์ด */
+html:root body :is(.tcard,.trow).ma-hot{box-shadow:inset 0 0 0 2px var(--s-prog)!important;border-color:var(--s-prog)!important}
+html:root body :is(.tcard,.trow).ma-go,html:root body .card>.trow.ma-go,html:root body .list.dense>.trow.ma-go{background:color-mix(in srgb,var(--s-prog) 14%,var(--card))!important}
+
+/* ชิปประเภทงาน: ไม่ให้ชิปสุดท้ายถูกตัดขอบจอ (โดยเฉพาะข้อความอังกฤษที่ยาว) — ขึ้นบรรทัดใหม่แทนการเลื่อนข้าง */
+html:root body .tchips.tc-type{display:flex;flex-wrap:wrap;overflow:visible}
+
+/* เบี้ยเลี้ยงรายคนในฟอร์มโปรเจกต์ */
+html:root body .tchk .pj-tfee{width:96px;min-height:32px;padding:4px 8px;margin-left:auto;font-size:0.8125rem;text-align:right;flex:none}
+
+/* ฟอร์มสร้างงาน/โปรเจกต์: กว้าง 80% ของจอบนคอม (ไม่ต้องเลื่อนหาข้อมูลมาก) · รายชื่อช่างในโปรเจกต์เปิดไว้เสมอ */
+@media (min-width:900px){html:root body .modal-card:has(.create-grid){width:min(80vw,1600px)}}
+html:root body #pjTechSel .tech-opts{max-height:max(180px,calc(100dvh - 440px));overflow:auto}
+
+/* ตัวเลือกช่วงเวลาของแดชบอร์ด */
+html:root body .dsh-per{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+html:root body .dsh-seg{display:inline-flex;gap:4px;padding:3px;border-radius:12px;background:var(--card-2)}
+html:root body .dsh-seg button{border:0;background:transparent;color:var(--text-2);padding:7px 14px;min-height:36px;border-radius:9px;font-size:0.875rem;white-space:nowrap}
+html:root body .dsh-seg button.on{background:var(--card);color:var(--text);font-weight:600;box-shadow:0 0 0 1px var(--line)}
+html:root body .dsh-rg{display:inline-flex;align-items:center;gap:6px;color:var(--text-2)}
+html:root body .dsh-rg input{min-height:36px;padding:4px 10px;font-size:0.875rem}
+
+/* แดชบอร์ดบนคอม: กระชับให้เห็นทั้งหมดในจอเดียว */
+@media (min-width:960px){
+  html:root body .dsh{gap:10px;margin-bottom:12px}
+  html:root body .dsh-kpis,html:root body .dsh-row{gap:10px}
+  html:root body .dsh-kpi{padding:8px 14px;gap:10px;border-radius:14px}
+  html:root body .dsh-ki{width:36px;height:36px;border-radius:10px}
+  html:root body .dsh-kpi b{font-size:1.375rem;line-height:1.1}
+  html:root body .dsh-card{padding:12px 14px}
+  html:root body .dsh-h{margin-bottom:4px}
+  html:root body .dsh-donut{width:120px;height:120px}
+  html:root body .dsh-dl button{padding:4px}
+  html:root body .dsh-tr{padding:6px 4px}
+  html:root body .dsh-top button{padding:5px 4px}
+  html:root body .dsh-seg button{min-height:32px;padding:5px 12px}
+}
+
+/* แถวล่างของแดชบอร์ด 4 ใบ · ตัวเลขค้างในการ์ดประเภทงาน */
+html:root body .dsh-mini{grid-template-columns:repeat(4,minmax(0,1fr))}
+html:root body .dsh-kpi b small{font-size:.75rem;font-weight:400;color:var(--text-2)}
+@media (max-width:959px){html:root body .dsh-mini{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* แดชบอร์ด: บริษัทที่มีงานมากที่สุด */
+html:root body .dsh-co li{display:flex;align-items:center;gap:10px;padding:7px 4px}
+html:root body .dsh-co .dsh-bar{flex:0 0 38%;height:8px;border-radius:99px;background:var(--primary-s);overflow:hidden;display:block}
+html:root body .dsh-co .dsh-bar u{display:block;height:100%;border-radius:99px;background:var(--c1);text-decoration:none}
+@media (max-width:959px){html:root body .dsh-co .dsh-bar{flex-basis:26%}html:root body .dsh-co li{padding:5px 4px}}
+
+/* กราฟงานตามประเภท: สีตามประเภทเดียวกับการ์ดและโดนัท */
+html:root body .dsh-svg .dsh-c1{fill:var(--c1)} html:root body .dsh-svg .dsh-c2{fill:var(--c2)} html:root body .dsh-svg .dsh-c3{fill:var(--c3)} html:root body .dsh-svg .dsh-c4{fill:var(--c4)}
+html:root body .dsh-leg .dsh-c1{background:var(--c1)} html:root body .dsh-leg .dsh-c2{background:var(--c2)} html:root body .dsh-leg .dsh-c3{background:var(--c3)} html:root body .dsh-leg .dsh-c4{background:var(--c4)}
+html:root body .dsh-hit:hover rect[class]{opacity:.85}
+html:root body .dsh-leg{flex-wrap:wrap}
+
+/* ปุ่มช่วงเวลา: จอแคบเลื่อนข้างได้ ไม่ล้นจอ */
+html:root body .dsh-seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
+@media (max-width:480px){html:root body .dsh-seg button{padding:5px 9px;font-size:0.8125rem}}
+
+/* ปุ่มเลือกช่วงเวลา: ปุ่มเดียวชิดขวาสุดของแถวแท็บ */
+.perpick{position:relative;display:inline-flex;flex:none;margin-left:auto}
+.perpick select{appearance:none;-webkit-appearance:none;border:0;border-radius:999px;background:var(--card-2);color:var(--text);font:inherit;font-size:0.8125rem;font-weight:500;min-height:34px;padding:4px 30px 4px 14px;cursor:pointer}
+.perpick::after{content:'';position:absolute;right:13px;top:50%;width:7px;height:7px;margin-top:-6px;border-right:2px solid var(--text-2);border-bottom:2px solid var(--text-2);transform:rotate(45deg);pointer-events:none}
+.perpick.on select{background:var(--primary-s);color:var(--primary);font-weight:600}
+.perpick.on::after{border-color:var(--primary)}
+.perpick select:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.dsh-per .perpick{margin-left:0}
+
+/* รายงานรายเดือนรายบริษัท: ตารางยาวข้ามหน้า — หัวตารางซ้ำทุกหน้า แถวไม่ขาดครึ่ง */
+.co-mo thead{display:table-header-group}
+.co-mo tr{break-inside:avoid;page-break-inside:avoid}
+.co-mo td.nw{white-space:nowrap}
+
+/* ===== โทนน้ำเงินอ่อน: แถบเมนูข้างและหัวหน้าจอ · ตัวหนังสือจางเข้มขึ้น (อ่านง่ายขึ้น) ===== */
+:root[data-theme=light]{--text-2:#3A4452;--text-3:#566070;--text-ph:#46505E;--sb-blue:#DCEAFB;--sb-blue-2:#C9DDF6}
+:root[data-theme=dark]{--text-2:#C6D1DD;--text-3:#9DAAB8;--text-ph:#B0BBC7}
+:root[data-theme=light] .tabbar{background:var(--sb-blue)!important;border-right:0}
+:root[data-theme=light] .tabbar .tab.on i{background:#fff!important;box-shadow:0 1px 3px rgba(6,104,211,.18)}
+:root[data-theme=light] .tabbar .tab:hover i{background:rgba(255,255,255,.65)}
+:root[data-theme=light] .phead{background:var(--sb-blue);border-radius:0;box-shadow:0 0 0 100vmax var(--sb-blue);clip-path:inset(0 -100vmax);margin-bottom:12px}   /* แถบเต็มความกว้างจอ ต่อกับแถบเมนูข้าง ไม่ขาดเป็นกล่อง */
+:root[data-theme=light] .phead .ibtn,:root[data-theme=light] .phead .me-av{background:transparent}
+
+/* ===== แดชบอร์ดหน้าหลัก: ตัวหนังสือใหญ่ขึ้น ===== */
+html:root body .dsh-kpi small{font-size:.9375rem}
+html:root body .dsh-kpi b{font-size:2rem}
+html:root body .dsh-kpi b small{font-size:.9375rem}
+html:root body .dsh-kpi em{font-size:.875rem}
+html:root body .dsh-h h3{font-size:1.1875rem}
+html:root body .dsh-h small,html:root body .dsh-leg{font-size:.875rem}
+html:root body .dsh-ax{font-size:13px}
+html:root body .dsh-dn-l{font-size:12px}
+html:root body .dsh-dn-n{font-size:26px}
+html:root body .dsh-dl span{font-size:1rem}
+html:root body .dsh-dl small,html:root body .dsh-who,html:root body .dsh-time,html:root body .dsh-tr .mono,html:root body .dsh-sub small{font-size:.875rem}
+html:root body .dsh-sub b{font-size:1rem}
+html:root body .dsh-rk{width:26px;height:26px;font-size:.875rem}
+html:root body .dsh-n{font-size:1.375rem}
+html:root body .dsh-seg button,html:root body .dsh-rg input,html:root body .perpick select{font-size:1rem}
+html:root body .dsh-co .dsh-sub b{font-size:1rem}
+@media (max-width:959px){html:root body .dsh-kpi b{font-size:1.625rem}}
+
+/* ทิกเก็ต (LINE): ทั้งแถวเป็นสีอ่อนตามสถานะ — ใหม่ = น้ำเงินอ่อน · กำลังทำ = ส้มอ่อน (ไม่ใช่แค่แถบขอบ) */
+.lr.lr-new{background:#E4EFFC}.lr.lr-new:hover{background:#D6E7FA}
+.lr.lr-doing{background:#FFEFDC}.lr.lr-doing:hover{background:#FFE5C6}
+.lr.lr-new .lr-bar{--sc:#0668D3}.lr.lr-doing .lr-bar{--sc:#E07B00}
+.lr.lr-new .lt-st-b{--sb:#CFE1F8;--sc:#0552A8}.lr.lr-doing .lt-st-b{--sb:#FFDDB8;--sc:#B45309;background:var(--sb);color:var(--sc)}
+:root[data-theme=dark] .lr.lr-new{background:rgba(70,140,230,.16)}:root[data-theme=dark] .lr.lr-new:hover{background:rgba(70,140,230,.24)}
+:root[data-theme=dark] .lr.lr-doing{background:rgba(240,150,40,.16)}:root[data-theme=dark] .lr.lr-doing:hover{background:rgba(240,150,40,.24)}
+:root[data-theme=dark] .lr.lr-new .lt-st-b{--sb:rgba(106,174,255,.22);--sc:#9CCBFF}:root[data-theme=dark] .lr.lr-doing .lt-st-b{--sb:rgba(255,170,70,.22);--sc:#FFC27A;background:var(--sb);color:var(--sc)}
+
+/* แดชบอร์ด: ขอบการ์ดชัดขึ้น แบ่งแต่ละส่วนออกจากกันได้ง่าย */
+html:root body .dsh-kpi,html:root body .dsh-card{border:1.5px solid #B7C8DD;box-shadow:0 1px 3px rgba(20,50,90,.10)}
+html:root body .dsh-kpi:hover{border-color:var(--primary);box-shadow:0 2px 8px rgba(6,104,211,.16)}
+html:root body .dsh-card{border-radius:16px}
+:root[data-theme=dark] .dsh-kpi,:root[data-theme=dark] .dsh-card{border-color:#43526A;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+
+/* รายการการ์ดยาว (MA เดือนนี้, รายชื่อบริษัท): บนคอมแสดง 2 คอลัมน์ */
+@media (min-width:960px){
+  .card.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:none;padding:0}
+  .card.cols2>.trow{background:var(--card);border-radius:var(--radius);border-top:0}
+  .card.cols2>.trow+.trow{border-top:0}
+}

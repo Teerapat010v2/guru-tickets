@@ -472,6 +472,7 @@ function tabBadge(u, id) {
   const vis = visibleTickets(u);
   if (id === 'home' && u.role === 'customer') return vis.filter(x => canSignOff(u, x)).length + pendingJoins(u).length;
   if (id === 'line') return isManager(u) ? lineBadge() : u.role === 'technician' ? tickets.filter(lineUnclaimed).length : 0;   // ช่าง: งาน LINE ที่ยังไม่มีคนรับ
+  if (id === 'projects') return isStaff(u) ? projects.filter(pjDueToday).length : 0;
   if (id !== 'tickets') return 0;
   if (isManager(u)) return vis.filter(x => x.status === 'new').length;
   if (u.role === 'technician') return vis.filter(x => x.status === 'assigned').length;
@@ -650,7 +651,7 @@ function pageHead(title, sub = '', actions = '', opt: any = {}) {
     ${back ? '' : `<button class="ibtn hb-m" onclick="toggleNav()" aria-label="เมนู" title="เมนู">${hbIcon}</button>`}
     ${back ? '' : `<button class="me-av${tab === 'me' ? ' on' : ''}" onclick="goTab('me')" aria-label="ฉัน · ${esc(currentUser.name)}" title="ฉัน">${avatarHtml(currentUser, 38)}</button>`}
     <div class="ph-t">${opt.logo ? '<button class="logo-btn" onclick="goHome()" aria-label="กลับหน้าหลัก">' + wordmark() + '</button>' : ''}<h1>${title}</h1>${sub ? `<small>${esc(sub)}</small>` : ''}${inl ? hdt : ''}</div>
-    <div class="ph-a">${actions}${isManager(currentUser) && ['home', 'tickets', 'projects', 'reports', 'line', 'mission'].includes(tab) ? `<button class="btn primary sm hd-create" onclick="openCreate()">${ic('plus', 16, 2.2)}สร้างงาน</button>` : ''}${isStaff(currentUser) ? `<button class="ibtn cal-btn${tickets.some(dueToday) ? ' has-dot' : ''}" onclick="calView='agenda';openCalendar()" title="ปฏิทินงาน (เลื่อนดูรายวัน)" aria-label="ปฏิทินงาน${tickets.some(dueToday) ? ' · มีงานถึงวันทำที่ยังไม่เริ่ม' : ''}">${ic('calendar', 22, 1.9)}</button>` : ''}${isStaff(currentUser) ? `<button class="ibtn bell" onclick="openDm()" title="แชทส่วนตัว" aria-label="แชทส่วนตัว${dmUnread ? ` ยังไม่อ่าน ${dmUnread}` : ''}">${ic('chat', 24, 1.9)}${dmUnread ? `<b class="tbdg">${dmUnread}</b>` : ''}</button>` : ''}<button class="ibtn bell" onclick="openNotifs()" title="การแจ้งเตือน" aria-label="การแจ้งเตือน${unread ? ` ยังไม่อ่าน ${unread}` : ''}">${ic('bell', 24, 1.9)}${unread ? `<b class="tbdg">${unread}</b>` : ''}</button></div></header>${hdt && !inl ? `<div class="hd-tiles">${hdt}</div>` : ''}${banner ? `<div class="banrow">${banner}</div>` : ''}`;
+    <div class="ph-a">${actions}${tab === 'home' && canSeeSummaryReport(currentUser) ? `<button class="btn sm hd-print" onclick="openCoMonthly()">${ic('print', 16, 2)}พิมพ์รายงาน</button>` : ''}${isManager(currentUser) && ['home', 'tickets', 'projects', 'reports', 'line', 'mission'].includes(tab) ? `<button class="btn primary sm hd-create" onclick="openCreate()">${ic('plus', 16, 2.2)}สร้างงาน</button>` : ''}${isStaff(currentUser) ? `<button class="ibtn cal-btn${tickets.some(dueToday) ? ' has-dot' : ''}" onclick="openCalendar()" title="ปฏิทินงาน (เลื่อนดูรายวัน)" aria-label="ปฏิทินงาน${tickets.some(dueToday) ? ' · มีงานถึงวันทำที่ยังไม่เริ่ม' : ''}">${ic('calendar', 22, 1.9)}</button>` : ''}${isStaff(currentUser) ? `<button class="ibtn bell" onclick="openDm()" title="แชทส่วนตัว" aria-label="แชทส่วนตัว${dmUnread ? ` ยังไม่อ่าน ${dmUnread}` : ''}">${ic('chat', 24, 1.9)}${dmUnread ? `<b class="tbdg">${dmUnread}</b>` : ''}</button>` : ''}<button class="ibtn bell" onclick="openNotifs()" title="การแจ้งเตือน" aria-label="การแจ้งเตือน${unread ? ` ยังไม่อ่าน ${unread}` : ''}">${ic('bell', 24, 1.9)}${unread ? `<b class="tbdg">${unread}</b>` : ''}</button></div></header>${hdt && !inl ? `<div class="hd-tiles">${hdt}</div>` : ''}${banner ? `<div class="banrow">${banner}</div>` : ''}`;
 }
 const tiles = (items, cls = '') => `<div class="tiles ${cls}" style="--n:${items.filter(Boolean).length}">${items.filter(Boolean).map(t => `<button class="tile" onclick="${t.fn}"><i>${ic(t.icon, 26, 1.7)}${t.badge ? `<b class="tbdg">${t.badge}</b>` : ''}</i><span>${t.label}</span>${t.sub ? `<small>${t.sub}</small>` : ''}</button>`).join('')}</div>`;
 /* เปลี่ยนแท็บ/หมวดภายในหน้า: เนื้อหาเฟดเข้านุ่ม ๆ ครั้งถัดไปที่วาดหน้า (ไม่ใช่ทุกครั้งที่ระบบรีเฟรชข้อมูลเอง) */
@@ -690,20 +691,20 @@ function ticketCard(tk, opts: any = {}) {
   const quick = lc ?? (opts.quick ? quickFor(u, tk) : null);
   if (dense) {
     const st = cust ? custStatus(tk).t : STATUS_LABEL[tk.status];
-    return `<div class="trow s-${tk.status} ${isUnread(tk) ? 'tkun' : ''}" onclick="openTicket('${tk.id}')" role="button" tabindex="0">${rowIc(tk)}
-      <div class="tr-m"><b>${esc(tk.subject)}</b><small>${jobKindTag(tk, u)}<span class="st">${esc(st)}</span>${!cust && tk.priority === 'urgent' ? ' · <em>ด่วนมาก</em>' : ''} · ${isOpen(tk) || isNaN(tkDoneT(tk)) ? fmtW(openedAt(tk)) : 'เสร็จ ' + fmtW(new Date(tkDoneT(tk)))}</small></div>
+    return `<div class="trow s-${tk.status} ${isUnread(tk) ? 'tkun' : ''}${maCls(tk)}" onclick="openTicket('${tk.id}')" role="button" tabindex="0">${rowIc(tk)}
+      <div class="tr-m"><b>${esc(tk.subject)}</b><small>${jobKindTag(tk, u)}<span class="st">${esc(st)}</span>${!cust && tk.priority === 'urgent' ? ' · <em>ด่วนมาก</em>' : ''} · ${isOpen(tk) && tk.plan?.date ? 'นัด ' + planLabel(tk) : isOpen(tk) || isNaN(tkDoneT(tk)) ? fmtW(openedAt(tk)) : 'เสร็จ ' + fmtW(new Date(tkDoneT(tk)))}</small></div>
       ${quick && cust ? `<span class="tr-flag">${ic('pen', 14, 2)}เซ็นรับ</span>` : ''}${ic('right', 16, 2)}</div>`;
   }
   const qbtn = quick ? `<button class="btn ${cust ? 'primary block-sm' : 'soft'} sm" onclick="event.stopPropagation();${quick.fn}">${ic(quick.icon, 16, 2)}${quick.label}</button>` : '';
   if (cust) {
     const cs = custStatus(tk);
-    return `<div class="tcard s-${tk.status} ${tk.status === 'resolved' ? 'attn' : ''} ${isUnread(tk) ? 'tkun' : ''}" onclick="openTicket('${tk.id}')" role="group" tabindex="0">
+    return `<div class="tcard s-${tk.status} ${tk.status === 'resolved' ? 'attn' : ''} ${isUnread(tk) ? 'tkun' : ''}${maCls(tk)}" onclick="openTicket('${tk.id}')" role="group" tabindex="0">
       <div class="tc-h">${ticketIcon(tk)}<div class="tc-t"><b>${esc(tk.subject)}</b><small>${tk.id} · แจ้ง ${ago(tk.history[0].at)}</small></div></div>
       <div class="tc-f">${complaintTag(tk)}<span class="pill p-${tk.status}">${esc(cs.t)}</span>${tk.photos?.length ? `<span class="tag">${ic('camera', 13, 2)}${tk.photos.length}</span>` : ''}</div>
       ${qbtn}
     </div>`;
   }
-  return `<div class="tcard s-${tk.status} ${isUnread(tk) ? 'tkun' : ''}" onclick="openTicket('${tk.id}')" role="group" tabindex="0">
+  return `<div class="tcard s-${tk.status} ${isUnread(tk) ? 'tkun' : ''}${maCls(tk)}" onclick="openTicket('${tk.id}')" role="group" tabindex="0">
     <div class="tc-h">${ticketIcon(tk)}<div class="tc-t"><b>${esc(tk.subject)}</b><small>${tk.id} · <span class="tc-when" title="แจ้งเมื่อ">${ic('clock', 12, 2)}${fmtW(openedAt(tk))}</span> · ${canLineCust(u, tk) ? `<button type="button" class="lk-cust sm" onclick="event.stopPropagation();openLineCustomer('${tk.id}')" title="แก้บริษัทลูกค้า">${tk.customer === 'C-LINE-UNKNOWN' ? '<em class="lk-warn">ยังไม่ระบุบริษัท</em>' : esc(custName(tk.customer))}${ic('pen', 12, 2)}</button>` : esc(custName(tk.customer))}</small></div>
       ${['urgent', 'high'].includes(tk.priority) ? `<span class="prio prio-${tk.priority}">${PRIORITY_LABEL[tk.priority]}</span>` : ''}</div>
     <div class="tc-f">${complaintTag(tk)}<span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>
@@ -754,7 +755,7 @@ function typeChips(u) {
   if (!lineOk && jobType === 'line') jobType = 'service';
   if (jobType === 'complaint') jobType = 'incident';
   const items = [['service', TYPE_LABEL.service, 'tool', open('service')], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'siren', open('incident')], ...(lineOk ? [['line', TYPE_LABEL.line, 'ticket', open('line')]] : []), ['ma', TYPE_LABEL.ma, 'ma', open('ma')]];
-  return `<div class="tchips" role="tablist" aria-label="ประเภทงาน">${items.map(([k, l, icon, n]) =>
+  return `<div class="tchips tc-type" role="tablist" aria-label="ประเภทงาน">${items.map(([k, l, icon, n]) =>
     `<button role="tab" aria-selected="${jobType === k}" class="${jobType === k ? 'on' : ''}" onclick="animSwap();setJobType('${k}')">${ic(icon, 18, 1.9)}<span class="tc-l">${k === 'ma' ? `<span class="tl-f">${l}</span><span class="tl-s">งาน MA</span>` : k === 'incident' ? `<span class="tl-f">${l}</span><span class="tl-s">แจ้งเหตุ/ร้องเรียน</span>` : l}${n ? ` <b>${n}</b>` : ''}</span></button>`).join('')}</div>`;
 }
 /* ค่าตัวกรองงานของแดชบอร์ด (ประเภทงาน · ความสำคัญ) — ตั้งในหน้าต่างตัวกรอง (openRptFilter) · ไม่เลือก = ทุกงาน · จำค่าไว้ในเครื่องของแต่ละคน */
@@ -776,7 +777,7 @@ const rptTickets = u => { const v = visibleTickets(u); return jfCount() ? v.filt
 
 /* ---------- หน้าแรก: ทีมงาน (แท็บ = สิ่งที่ต้องทำ) ---------- */
 function workTabs(u) {
-  const vis = ofType(u, jobVis(u)).slice().sort(byPriority);
+  const vis = (wantsDash(u) ? jobVis(u) : ofType(u, jobVis(u))).slice().sort(byPriority);   // แดชบอร์ด: ไม่มีปุ่มประเภทงาน แสดงทุกประเภท
   const f = (k, l, pred) => { const arr = vis.filter(pred); return { k, l, arr }; };
   const dn = () => { const a = f('done', 'เสร็จแล้ว', x => x.status === 'closed'); a.arr = a.arr.slice().sort((x, y) => +new Date(y.report?.at || y.history?.at(-1)?.at || 0) - +new Date(x.report?.at || x.history?.at(-1)?.at || 0)); return a; };
   if (u.role === 'technician') return [
@@ -793,11 +794,11 @@ function setHomeTab(k) { homeTab = k; renderAll(); }
 function workSection(u) {
   const tabsData = workTabs(u);
   const cur = tabsData.find(t => t.k === homeTab) || tabsData.find(t => t.arr.length) || tabsData[0];
-  return `${isStaff(u) ? typeChips(u) : ''}<div class="tbar">${textTabs(tabsData.map(t => [t.k, t.l, t.arr.length]), cur.k, 'setHomeTab')}</div>
+  return `${isStaff(u) && !wantsDash(u) ? typeChips(u) : ''}<div class="tbar">${textTabs(tabsData.map(t => [t.k, t.l, t.arr.length]), cur.k, 'setHomeTab')}</div>
     ${cur.arr.length ? list(cur.k === 'done' ? cur.arr.slice(0, 40) : cur.arr, { quick: true }) : empty('ไม่มีงานในหมวดนี้ตอนนี้')}${cur.k === 'done' && cur.arr.length > 40 ? `<p class="hint" style="text-align:center">แสดง 40 งานล่าสุด จากทั้งหมด ${cur.arr.length} งาน — ดูทั้งหมดที่แท็บ งาน</p>` : ''}`;
 }
-/* งานที่ช่างคนนี้ออกใบรายงานแล้ว (ใหม่สุดก่อน) */
-const historyRows = u => visibleTickets(u).filter(x => x.report && x.report.by === u.id && !isExcl(x, u.id)).sort((x, y) => y.report.at - x.report.at);
+/* งานที่ช่างคนนี้ออกใบรายงานแล้ว (ใหม่สุดก่อน) — รวมงานที่เป็นช่างร่วม ให้ตรงกับยอดเงิน (techRange ใช้ workOf เหมือนกัน) */
+const historyRows = u => visibleTickets(u).filter(x => x.report && workOf(x, u.id)).sort((x, y) => y.report.at - x.report.at);
 const monthKey = d => d.getFullYear() * 12 + d.getMonth();
 /* งานที่ได้รับมอบหมาย: นัดใกล้สุดขึ้นก่อน (เลยกำหนดอยู่บนสุด) · งานที่ยังไม่นัดวันไว้ท้าย เรียงตามความสำคัญ */
 const planKey = x => x.plan?.date ? `${x.plan.date}T${x.plan.from || '00:00'}` : '';
@@ -822,8 +823,8 @@ function homeTech(u) {
   + `<div class="kpis tech-kpis"><div class="kpi"><b>${todo}</b><span>ต้องทำ</span></div><div class="kpi"><b>${todayN}</b><span>งานวันนี้</span></div><div class="kpi"><b>${doneMonth}</b><span>เสร็จเดือนนี้</span></div></div>`
   + `<button class="mcard" onclick="openDevices()"><i>${ic('devices', 22, 1.8)}</i><div><b>อุปกรณ์ลูกค้า</b><small>${devCompanies(u).length} บริษัท MA ที่คุณรับผิดชอบ</small></div>${ic('right', 18, 2)}</button>`
   + (m ? `<button class="mcard" onclick="goTab('mission')"><i>${ic('pin', 22, 1.8)}</i><div><b>ภารกิจที่กำลังทำ</b><small>${MISSION_LABEL[m.status]}</small></div>${ic('right', 18, 2)}</button>` : '')
-  + (() => { const a = mine.filter(isOpen).sort(byPlanSoon), pl = plannedTickets(u);
-    const panes = [{ k: 'jobs', l: 'งานที่ได้รับมอบหมาย', n: a.length, body: a.length ?`<div class="card">${a.slice(0, 3).map(x => `<button class="trow s-${x.status} ${isUnread(x) ? 'tkun' : ''}" onclick="openTicket('${x.id}')">${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small class="plan-d ${planLate(x) ? 'late' : ''}">${x.line && !x.plan ? 'ทิกเก็ต LINE · ทำวันนี้' : planLabel(x)}</small><small>${TYPE_LABEL[typeOf(x)]} · ${x.mode === 'remote' ? 'รีโมท' : esc(siteLabel(x))} · ${STATUS_LABEL[x.status]}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div><button class="btn sm" onclick="goTab('tickets')">ดูทั้งหมด ›</button>` : empty('ไม่มีงานที่ได้รับมอบหมาย') },
+  + (() => { const a = mine.filter(isOpen).sort(hotFirst(byPlanSoon)), pl = plannedTickets(u);
+    const panes = [{ k: 'jobs', l: 'งานที่ได้รับมอบหมาย', n: a.length, body: a.length ?`<div class="card">${a.slice(0, 3).map(x => `<button class="trow s-${x.status} ${isUnread(x) ? 'tkun' : ''}${maCls(x)}" onclick="openTicket('${x.id}')">${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small class="plan-d ${planLate(x) ? 'late' : ''}">${x.line && !x.plan ? 'ทิกเก็ต LINE · ทำวันนี้' : planLabel(x)}</small><small>${TYPE_LABEL[typeOf(x)]} · ${x.mode === 'remote' ? 'รีโมท' : esc(siteLabel(x))} · ${STATUS_LABEL[x.status]}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div><button class="btn sm" onclick="goTab('tickets')">ดูทั้งหมด ›</button>` : empty('ไม่มีงานที่ได้รับมอบหมาย') },
       { k: 'plan', l: 'ปฏิทินงาน', n: pl.length, body: calHtml(pl) },
       // งานที่เสร็จแล้ว (ทุกประเภท รวม LINE) ล่าสุดก่อน — ประวัติเต็มอยู่เมนู ประวัติการทำงาน
       { k: 'done', l: 'เสร็จแล้ว', n: doneAll.length, body: doneAll.length ? `<div class="card">${doneAll.slice(0, 10).map(x => `<button class="trow s-${x.status}" onclick="openTicket('${x.id}')">${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small>เสร็จ ${tkDoneT(x) ? fmtD(new Date(tkDoneT(x))) : '-'} · ${TYPE_LABEL[typeOf(x)]} · ${esc(custName(x.customer))}${x.report ? '' : x.line ? ' · ปิดในทิกเก็ต' : ' · ไม่มีใบรายงาน'}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div><button class="btn sm" onclick="goTab('history')">ประวัติทั้งหมด ›</button>` : empty('ยังไม่มีงานที่เสร็จ', 'doc') }];
@@ -873,72 +874,98 @@ function maMonthFold(key, always = false) {
     return { c, t, flags, visit: t && isOpen(t) ? t.plan?.date || new Date(t.history[0].at).toLocaleDateString('sv') : null, due: maDue.find(x => x.customerId === c.id)?.next, rank: flags.length ? 0 : ['resolved', 'closed'].includes(t.status) ? 2 : 1 };
   }); }).sort((a, b) => {   // เรียงตามวันที่ต้องไป/ครั้งถัดไป ใกล้สุดก่อน · งานเสร็จแล้วไว้ท้าย · ไม่มีวันที่ต่อท้ายงานที่มีวัน
     const da = a.visit || a.due || '', db = b.visit || b.due || '', fa = a.rank === 2, fb = b.rank === 2;
-    return Number(fa) - Number(fb) || (da && db ? (da < db ? -1 : da > db ? 1 : 0) : da ? -1 : db ? 1 : 0) || custName(a.c.id).localeCompare(custName(b.c.id), 'th');
+    return Number(!!b.t && maHot(b.t)) - Number(!!a.t && maHot(a.t)) || Number(fa) - Number(fb) || (da && db ? (da < db ? -1 : da > db ? 1 : 0) : da ? -1 : db ? 1 : 0) || custName(a.c.id).localeCompare(custName(b.c.id), 'th');
   });
   if (!rows.length) return always ? empty('ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ', 'building') : '';
   const open = rows.filter(r => r.rank < 2).length;
-  return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card">${rows.map(({ c, t, flags, visit, due, rank }) => `<button class="trow ma-r${t ? ' s-' + t.status : ''}${t && isUnread(t) ? ' tkun' : ''}" onclick="${t && !always ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><span class="tr-ic">${ic('ma', 20, 1.8)}</span><div class="tr-m"><b>${always && tickets.some(x => x.customer === c.id && isMAJob(x) && (isOpen(x) || x.status === 'resolved')) ? `<span class="mdot${t && t.status === 'in_progress' ? ' ip' : ''}" aria-label="มีงานค้างหรือยังไม่เซ็น"></span>` : ''}${esc(c.name)}</b><small>${t ? `<span class="st">${STATUS_LABEL[t.status]}</span>` + (siteLabel(t) !== '-' ? ' · ' + esc(siteLabel(t)) : '') : esc(c.sites[0]?.name || '')}${always && (visit || due) ? ` · ${visit || due.slice(0, 7) === new Date().toLocaleDateString('sv').slice(0, 7) ? 'ต้องไปวันที่' : 'ครั้งถัดไป'} ${fmtD(new Date((visit || due) + 'T00:00'))}` : ''}${flags.length ? `<span class="ma-flag">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${visit === isoDay() && t && isOpen(t) ? maMapBtn(c, t) : ''}${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: always || open > 0, start: ['r-ma', 'a-ma', 'l-ma'].includes(key) ? 'closed' : undefined });
+  return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card cols2">${rows.map(({ c, t, flags, visit, due, rank }) => `<button class="trow ma-r${t ? ' s-' + t.status : ''}${t && isUnread(t) ? ' tkun' : ''}${t ? maCls(t) : ''}" onclick="${t && !always ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><span class="tr-ic">${ic('ma', 20, 1.8)}</span><div class="tr-m"><b>${always && tickets.some(x => x.customer === c.id && isMAJob(x) && (isOpen(x) || x.status === 'resolved')) ? `<span class="mdot${t && t.status === 'in_progress' ? ' ip' : ''}" aria-label="มีงานค้างหรือยังไม่เซ็น"></span>` : ''}${esc(c.name)}</b><small>${t ? `<span class="st">${STATUS_LABEL[t.status]}</span>` + (siteLabel(t) !== '-' ? ' · ' + esc(siteLabel(t)) : '') : esc(c.sites[0]?.name || '')}${always && (visit || due) ? ` · ${visit || due.slice(0, 7) === new Date().toLocaleDateString('sv').slice(0, 7) ? 'ต้องไปวันที่' : 'ครั้งถัดไป'} ${fmtD(new Date((visit || due) + 'T00:00'))}` : ''}${flags.length ? `<span class="ma-flag">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${visit === isoDay() && t && isOpen(t) ? maMapBtn(c, t) : ''}${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: always || open > 0, start: ['r-ma', 'a-ma', 'l-ma'].includes(key) ? 'closed' : undefined });
 }
 /* ---------- หน้าหลักแบบแดชบอร์ด (ภาพรวมงาน) — เฉพาะบัญชีที่เจ้าของระบุ (สั่ง 1 ธ.ค. 2026) · บัญชีอื่นใช้หน้าหลักเดิม ----------
    การ์ดตัวเลข 4 ช่อง · กราฟงานเข้า/งานเสร็จ 7 วัน · งานเปิดตามประเภท (โดนัท) · งานล่าสุด · ช่างที่ปิดงานมากสุดเดือนนี้
    หน้าหลักเดิมของบัญชีนี้ยังอยู่ต่อด้านล่าง (ไม่ลบหน้าจอเดิม) */
 const DASH_EMAILS = ['teerapatchiaram5@gmail.com', 'teerapatchiamram5@gmail.com'];   // สะกดได้ทั้งสองแบบ (ชื่อบัญชี Chiamram)
-const wantsDash = u => isManager(u) && DASH_EMAILS.includes(String(u.email || users[u.id]?.email || '').trim().toLowerCase());
+const wantsDash = u => u.role === 'admin' || isManager(u) && DASH_EMAILS.includes(String(u.email || users[u.id]?.email || '').trim().toLowerCase());
+/* ช่วงเวลาของแดชบอร์ด: วันนี้ / สัปดาห์นี้ (จันทร์–วันนี้) / เดือนนี้ / เลือกวันที่เอง */
+let dashP = 'month', dashFrom = '', dashTo = '';
+function dashRange() {
+  const today = new Date().toLocaleDateString('sv'), len = (a: string, b: string) => Math.round((+new Date(b + 'T12:00') - +new Date(a + 'T12:00')) / 86400000) + 1;
+  const custom = dashP === 'custom' && !!dashFrom && !!dashTo && dashFrom <= dashTo;
+  let from = today.slice(0, 8) + '01', to = today, label = 'เดือนนี้', prevLabel = 'เดือนก่อน';
+  if (dashP === 'today') { from = today; label = 'วันนี้'; prevLabel = 'เมื่อวาน'; }
+  else if (dashP === 'week') { from = addDays(today, -((new Date().getDay() + 6) % 7)); label = 'สัปดาห์นี้'; prevLabel = 'สัปดาห์ก่อน'; }
+  else if (custom) { from = dashFrom; to = dashTo; label = `${isoToDmy(from)}–${isoToDmy(to)}`; prevLabel = 'ช่วงก่อนหน้า'; }
+  const pt = addDays(from, -1), monthMode = !(dashP === 'today' || dashP === 'week' || custom);
+  const pf = monthMode ? pt.slice(0, 8) + '01' : addDays(pt, -(len(from, to) - 1));   // เดือนนี้เทียบทั้งเดือนก่อน · ช่วงอื่นเทียบช่วงก่อนหน้าที่ยาวเท่ากัน
+  return { from, to, label, prevLabel, pf, pt, n: len(from, to) };
+}
+function setDashPeriod(k: string) { dashP = k; if (k === 'custom' && !dashFrom) { dashTo = new Date().toLocaleDateString('sv'); dashFrom = addDays(dashTo, -6); } renderAll(); }
+function setDashRange() { dashFrom = ($('dFrom') as HTMLInputElement).value; dashTo = ($('dTo') as HTMLInputElement).value; renderAll(); }
 function homeDash(u, base) {
   const day = (t: number) => new Date(t).toLocaleDateString('sv'), today = day(Date.now()), ym = today.slice(0, 7);
   const prevYm = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toLocaleDateString('sv').slice(0, 7); })();
   const all = visibleTickets(u), open = all.filter(isOpen), urgent = open.filter(t => t.priority === 'urgent').length;
   const waiting = open.filter(t => t.status === 'new' && !t.assignee).length, signWait = all.filter(t => t.status === 'resolved').length;
-  const doneIn = (m: string) => all.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && day(tkDoneT(t)).slice(0, 7) === m).length;
-  const doneM = doneIn(ym), doneP = doneIn(prevYm), delta = doneP ? Math.round((doneM - doneP) / doneP * 100) : null;
-  const ma = all.filter(t => isMAJob(t) && day(t.history[0].at.getTime()).slice(0, 7) === ym), maDone = ma.filter(t => !isOpen(t)).length;
+  const rg = dashRange();
+  const doneIn = (a: string, b: string) => all.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && day(tkDoneT(t)) >= a && day(tkDoneT(t)) <= b).length;
+  const doneM = doneIn(rg.from, rg.to), doneP = doneIn(rg.pf, rg.pt), delta = doneP ? Math.round((doneM - doneP) / doneP * 100) : null;
   const kpi = (icon: string, label: string, val: string, sub: string, fn: string, hot = false) =>
     `<button class="dsh-kpi" onclick="${fn}"><i class="dsh-ki">${ic(icon, 22, 1.8)}</i><span><small>${label}</small><b>${val}</b><em class="${hot ? 'hot' : ''}">${sub}</em></span></button>`;
-  const kpis = `<div class="dsh-kpis">
-    ${kpi('ticket', 'งานที่ยังไม่เสร็จ', num(open.length), urgent ? `ด่วนมาก ${urgent} งาน` : 'ไม่มีงานด่วน', "goTab('tickets')", urgent > 0)}
-    ${kpi('user', 'รอมอบหมายช่าง', num(waiting), signWait ? `รอลูกค้าเซ็น ${signWait} งาน` : 'ไม่มีงานรอเซ็น', "goTab('tickets');setFilter('new')", waiting > 0)}
-    ${kpi('check', 'เสร็จเดือนนี้', num(doneM), delta == null ? `เดือนก่อน ${doneP} งาน` : `${delta >= 0 ? '↑' : '↓'} ${Math.abs(delta)}% จากเดือนก่อน`, "goTab('reports')")}
-    ${kpi('ma', 'MA เดือนนี้', `${maDone}/${ma.length}`, ma.length ? `เสร็จแล้ว ${Math.round(maDone / ma.length * 100)}%` : 'ยังไม่มีงาน MA', "goTab('tickets');setJobType('ma')")}
-  </div>`;
+  // แถวบน = การ์ดประเภทงาน: ค้างอยู่ตอนนี้ + เข้า/เสร็จในช่วงที่เลือก (กดแล้วไปหน้างานของประเภทนั้น)
+  const kinds: [string, string, string, string][] = [['service', TYPE_LABEL.service, 'dsh-c1', 'tool'], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'dsh-c2', 'siren'], ['line', TYPE_LABEL.line, 'dsh-c3', 'ticket'], ['ma', 'MA', 'dsh-c4', 'ma']];
+  const inRg = (ms: number) => day(ms) >= rg.from && day(ms) <= rg.to;
+  const kc = kinds.map(([k, l, c, icon]) => { const of = all.filter(t => typeGroup(t) === k); return { k, l, c, icon, n: of.filter(isOpen).length, hot: of.filter(t => t.priority === 'urgent' && inRg(t.history[0].at.getTime())).length,
+    i: of.filter(t => inRg(t.history[0].at.getTime())).length, d: of.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && inRg(tkDoneT(t))).length }; });
+  const kpis = `<div class="dsh-kpis">${kc.map(x => `<button class="dsh-kpi" onclick="goTab('tickets');setJobType('${x.k}')"><i class="dsh-ki" style="color:var(--${x.c.slice(4)})">${ic(x.icon, 22, 1.8)}</i><span><small>${esc(x.l)}</small><b>${num(x.i)} <small>งาน</small></b><em class="${x.hot ? 'hot' : ''}">${x.hot ? `ด่วนมาก ${x.hot} · ` : ''}เสร็จ ${x.d} · ค้างอยู่ ${x.n}</em></span></button>`).join('')}</div>`;
   // กราฟแท่งคู่: งานเข้า (เปิดใหม่) กับ งานเสร็จ ต่อวัน 7 วันล่าสุด
-  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d.toLocaleDateString('sv'); });
-  const inN = days.map(d => all.filter(t => day(t.history[0].at.getTime()) === d).length);
-  const outN = days.map(d => all.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && day(tkDoneT(t)) === d).length);
-  const max = Math.max(4, ...inN, ...outN), W = 560, H = 200, L = 28, B = 26, T = 10, cw = (W - L) / 7, bw = Math.min(18, cw / 3.2);
+  // วันในกราฟ: ตามช่วงที่เลือก (ยาวเกิน 31 วันแสดง 31 วันสุดท้าย) · วันเดียวแสดง 7 วันจนถึงวันนั้นเพื่อให้เห็นแนวโน้ม
+  const hourly = rg.n === 1, nd = hourly ? 24 : Math.min(rg.n, 31);   // วันเดียว = รายชั่วโมง
+  const days = hourly ? Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0')) : Array.from({ length: nd }, (_, i) => addDays(rg.to, -(nd - 1) + i));
+  const keyOf = (ms: number) => hourly ? (day(ms) === rg.from ? String(new Date(ms).getHours()).padStart(2, '0') : '') : day(ms);
+  const perK = kc.map(x => days.map(d => all.filter(t => typeGroup(t) === x.k && keyOf(t.history[0].at.getTime()) === d).length));   // งานที่เปิดในแต่ละช่วง แยกตามประเภท
+  const tots = days.map((_, i) => perK.reduce((a, r) => a + r[i], 0));
+  const max = Math.max(4, ...tots), wide = window.innerWidth >= 960, W = wide ? 960 : 560, H = wide ? 170 : 200, L = 28, B = 26, T = 10, cw = (W - L) / nd, bw = Math.min(wide ? 34 : 22, cw / 1.8);   // คอม: กราฟแบนกว้าง (ไม่สูงเกินจอ)
   const y = (v: number) => T + (H - T - B) * (1 - v / max), step = Math.max(1, Math.ceil(max / 4));
   const grid = Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step).map(v => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="dsh-grid"/><text x="${L - 6}" y="${y(v) + 4}" class="dsh-ax" text-anchor="end">${v}</text>`).join('');
-  const bar = (x: number, v: number, cls: string, tip: string) => { const h = Math.max(0, H - B - y(v)); return `<g class="dsh-hit"><title>${tip}</title><rect x="${x - 4}" y="${T}" width="${bw + 8}" height="${H - B - T}" fill="transparent"/>${v ? `<path class="${cls}" d="M${x},${H - B} v${-(h - 4)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${h - 4} z"/>` : ''}</g>`; };
-  const dl = (d: string) => new Date(d + 'T12:00').toLocaleDateString(loc(), { weekday: 'short', day: 'numeric' });
-  const bars = days.map((d, i) => { const cx = L + cw * i + cw / 2; return bar(cx - bw - 1, inN[i], 'dsh-s1', `${dl(d)} · งานเข้า ${inN[i]}`) + bar(cx + 1, outN[i], 'dsh-s2', `${dl(d)} · งานเสร็จ ${outN[i]}`) + `<text x="${cx}" y="${H - 8}" class="dsh-ax" text-anchor="middle">${dl(d)}</text>`; }).join('');
-  const chart = `<section class="card dsh-card dsh-chart"><div class="dsh-h"><h3>งานเข้า / งานเสร็จ</h3><small>7 วันล่าสุด · รวมเข้า ${inN.reduce((a, b) => a + b, 0)} · เสร็จ ${outN.reduce((a, b) => a + b, 0)}</small></div>
-    <div class="dsh-leg"><span><i class="dsh-s1"></i>งานเข้า</span><span><i class="dsh-s2"></i>งานเสร็จ</span></div>
-    <svg viewBox="0 0 ${W} ${H}" class="dsh-svg" role="img" aria-label="กราฟงานเข้าและงานเสร็จ 7 วันล่าสุด">${grid}${bars}</svg></section>`;
+  const dl = (d: string) => hourly ? `${d}:00` : new Date(d + 'T12:00').toLocaleDateString(loc(), { weekday: 'short', day: 'numeric' });
+  const axl = (d: string, i: number) => hourly ? (i % 3 === 0 ? d : '') : nd <= 10 ? dl(d) : i % Math.ceil(nd / 8) === 0 || i === nd - 1 ? String(new Date(d + 'T12:00').getDate()) : '';
+  const bars = days.map((d, i) => { const cx = L + cw * i + cw / 2, x0 = cx - bw / 2; let acc = 0;
+    const segs = kc.map((x, k) => { const v = perK[k][i]; if (!v) return ''; const y1 = y(acc + v), h = y(acc) - y1; acc += v; return `<rect x="${x0}" y="${y1}" width="${bw}" height="${Math.max(0, h - 1)}" rx="2" class="${x.c}"/>`; }).join('');
+    const tip = `${dl(d)} · ${tots[i]} งาน` + kc.map((x, k) => perK[k][i] ? ` · ${x.l} ${perK[k][i]}` : '').join('');
+    return `<g class="dsh-hit"><title>${tip}</title><rect x="${cx - cw / 2}" y="${T}" width="${cw}" height="${H - B - T}" fill="transparent"/>${segs}</g><text x="${cx}" y="${H - 8}" class="dsh-ax" text-anchor="middle">${axl(d, i)}</text>`; }).join('');
+  const chart = `<section class="card dsh-card dsh-chart"><div class="dsh-h"><h3>งานตามประเภท</h3><small>${hourly ? 'รายชั่วโมง · ' : ''}${esc(rg.label)} · รวม ${tots.reduce((a, b) => a + b, 0)} งาน</small></div>
+    <div class="dsh-leg">${kc.map((x, k) => `<span><i class="${x.c}"></i>${esc(x.l)} ${perK[k].reduce((a, b) => a + b, 0)}</span>`).join('')}</div>
+    <svg viewBox="0 0 ${W} ${H}" class="dsh-svg" role="img" aria-label="กราฟงานแยกตามประเภท ${esc(rg.label)}">${grid}${bars}</svg></section>`;
   // โดนัท: งานที่ยังไม่เสร็จ แยกตามประเภท (สีตามประเภท ไม่ตามอันดับ)
-  const kinds: [string, string, string][] = [['service', TYPE_LABEL.service, 'dsh-c1'], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'dsh-c2'], ['line', TYPE_LABEL.line, 'dsh-c3'], ['ma', 'MA', 'dsh-c4']];
-  const kc = kinds.map(([k, l, c]) => ({ k, l, c, n: open.filter(t => typeGroup(t) === k).length })), tot = kc.reduce((a, x) => a + x.n, 0);
+  const tot = kc.reduce((a, x) => a + x.i, 0);
   const R = 52, C = 2 * Math.PI * R; let acc = 0;
-  const arcs = tot ? kc.filter(x => x.n).map(x => { const len = x.n / tot * C, gap = kc.filter(z => z.n).length > 1 ? 3 : 0, s = `<circle r="${R}" cx="70" cy="70" class="${x.c}" fill="none" stroke-width="18" stroke-dasharray="${Math.max(0, len - gap)} ${C}" stroke-dashoffset="${-acc}" transform="rotate(-90 70 70)"><title>${x.l} ${x.n} งาน</title></circle>`; acc += len; return s; }).join('') : `<circle r="${R}" cx="70" cy="70" fill="none" stroke-width="18" class="dsh-empty"/>`;
-  const donut = `<section class="card dsh-card"><div class="dsh-h"><h3>งานค้างตามประเภท</h3><small>งานที่ยังไม่เสร็จ</small></div>
-    <div class="dsh-dn"><svg viewBox="0 0 140 140" class="dsh-donut" role="img" aria-label="งานค้าง ${tot} งาน">${arcs}<text x="70" y="66" text-anchor="middle" class="dsh-dn-l">ทั้งหมด</text><text x="70" y="88" text-anchor="middle" class="dsh-dn-n">${tot}</text></svg>
-    <ul class="dsh-dl">${kc.map(x => `<li><button onclick="goTab('tickets');setJobType('${x.k}')"><i class="${x.c}"></i><span>${esc(x.l)}</span><b>${x.n}</b><small>${tot ? Math.round(x.n / tot * 100) : 0}%</small></button></li>`).join('')}</ul></div></section>`;
+  const arcs = tot ? kc.filter(x => x.i).map(x => { const len = x.i / tot * C, gap = kc.filter(z => z.i).length > 1 ? 3 : 0, s = `<circle r="${R}" cx="70" cy="70" class="${x.c}" fill="none" stroke-width="18" stroke-dasharray="${Math.max(0, len - gap)} ${C}" stroke-dashoffset="${-acc}" transform="rotate(-90 70 70)"><title>${x.l} ${x.i} งาน</title></circle>`; acc += len; return s; }).join('') : `<circle r="${R}" cx="70" cy="70" fill="none" stroke-width="18" class="dsh-empty"/>`;
+  const donut = `<section class="card dsh-card"><div class="dsh-h"><h3>ประเภทงานที่มีมากสุด</h3><small>${esc(rg.label)}</small></div>
+    <div class="dsh-dn"><svg viewBox="0 0 140 140" class="dsh-donut" role="img" aria-label="งาน ${tot} งาน ${esc(rg.label)}">${arcs}<text x="70" y="66" text-anchor="middle" class="dsh-dn-l">ทั้งหมด</text><text x="70" y="88" text-anchor="middle" class="dsh-dn-n">${tot}</text></svg>
+    <ul class="dsh-dl">${kc.slice().sort((a, b) => b.i - a.i).map(x => `<li><button onclick="goTab('tickets');setJobType('${x.k}')"><i class="${x.c}"></i><span>${esc(x.l)}</span><b>${x.i}</b><small>${tot ? Math.round(x.i / tot * 100) : 0}%</small></button></li>`).join('')}</ul></div></section>`;
   // งานล่าสุด (อัปเดตล่าสุดก่อน) · ช่างที่ปิดงานมากสุดเดือนนี้
   const lastT = (t) => Math.max(...t.history.map(h => new Date(h.at).getTime()));
-  const recent = all.slice().sort((a, b) => lastT(b) - lastT(a)).slice(0, 6);
+  const recent = all.slice().sort((a, b) => lastT(b) - lastT(a)).slice(0, 5);
   const where = t => t.customer ? custName(t.customer) : branches.find(b => b.id === t.branch)?.name || '-';
-  const recentCard = `<section class="card dsh-card dsh-recent"><div class="dsh-h"><h3>งานล่าสุด</h3><button class="lnk" onclick="goTab('tickets')">ดูทั้งหมด ›</button></div>
-    <div class="dsh-tbl" role="table">${recent.map(t => `<button class="dsh-tr" role="row" onclick="openTicket('${t.id}')"><span class="mono">${t.id}</span><span class="dsh-sub"><b>${esc(t.subject)}</b><small>${esc(where(t))}</small></span><span class="dsh-who">${esc(t.assignee ? shortOf(t.assignee) : '—')}</span><span class="pill p-${t.status}">${STATUS_LABEL[t.status]}</span><span class="dsh-time">${fmtW(new Date(lastT(t)))}</span></button>`).join('') || '<p class="hint">ยังไม่มีงาน</p>'}</div></section>`;
-  const rank = assignableTechs(u).map(x => ({ x, n: all.filter(t => !isOpen(t) && techsOf(t).includes(x.id) && !isNaN(tkDoneT(t)) && day(tkDoneT(t)).slice(0, 7) === ym).length, o: open.filter(t => techsOf(t).includes(x.id)).length }))
+  const byCo = new Map<string, { n: number; o: number; d: number }>();
+  for (const t of all) if (inRg(t.history[0].at.getTime())) { const k = where(t), c = byCo.get(k) ?? { n: 0, o: 0, d: 0 }; c.n++; if (isOpen(t)) c.o++; else c.d++; byCo.set(k, c); }
+  const coRank = [...byCo].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0], 'th')).slice(0, 6), coMax = coRank[0]?.[1].n || 1;
+  const recentCard = `<section class="card dsh-card dsh-recent"><div class="dsh-h"><h3>บริษัทที่มีงานมากที่สุด</h3><small>${esc(rg.label)}</small></div>
+    <ol class="dsh-top dsh-co">${coRank.map(([name, c], i) => `<li><span class="dsh-rk">${i + 1}</span><span class="dsh-sub"><b>${esc(name)}</b><small>ค้างอยู่ ${c.o} · เสร็จ ${c.d}</small></span><i class="dsh-bar"><u style="width:${Math.max(6, Math.round(c.n / coMax * 100))}%"></u></i><b class="dsh-n">${c.n}</b></li>`).join('') || '<p class="hint">ยังไม่มีงานในช่วงนี้</p>'}</ol></section>`;
+  const rank = assignableTechs(u).map(x => ({ x, n: all.filter(t => !isOpen(t) && techsOf(t).includes(x.id) && !isNaN(tkDoneT(t)) && day(tkDoneT(t)) >= rg.from && day(tkDoneT(t)) <= rg.to).length, o: open.filter(t => techsOf(t).includes(x.id)).length }))
     .sort((a, b) => b.n - a.n || a.o - b.o).slice(0, 5);
-  const topCard = `<section class="card dsh-card"><div class="dsh-h"><h3>ช่างปิดงานมากสุด</h3><small>เดือนนี้</small></div>
+  const topCard = `<section class="card dsh-card"><div class="dsh-h"><h3>ช่างปิดงานมากสุด</h3><small>${esc(rg.label)}</small></div>
     <ol class="dsh-top">${rank.map((r, i) => `<li><button onclick="openTech('${r.x.id}')"><span class="dsh-rk">${i + 1}</span>${avatarHtml(r.x, 30)}<span class="dsh-sub"><b>${esc(r.x.name)}</b><small>งานค้าง ${r.o}</small></span><b class="dsh-n">${r.n}</b></button></li>`).join('') || '<p class="hint">ยังไม่มีช่างในทีม</p>'}</ol></section>`;
   const rated = reportRows({ partner: 'all', period: '28' }), avg = avgRating(rated);
   const minis = `<div class="dsh-kpis dsh-mini">
-    ${kpi('building', 'ลูกค้าทั้งหมด', num(Object.values(customers).filter((c: any) => !c.lite).length), `สัญญา MA ${Object.values(customers).filter((c: any) => c.contract === 'ma').length} บริษัท`, "goTab('partners')")}
+    ${kpi('user', 'รอมอบหมายช่าง', num(waiting), signWait ? `รอลูกค้าเซ็น ${signWait} งาน` : 'ไม่มีงานรอเซ็น', "goTab('tickets');setFilter('new')", waiting > 0)}
+    ${kpi('check', `เสร็จ${rg.label}`, num(doneM), delta == null ? `${rg.prevLabel} ${doneP} งาน` : `${delta >= 0 ? '↑' : '↓'} ${Math.abs(delta)}% จาก${rg.prevLabel}`, "goTab('reports')")}
     ${kpi('team', 'ช่างในทีม', num(assignableTechs(u).length), `งานค้างเฉลี่ย ${assignableTechs(u).length ? (open.length / assignableTechs(u).length).toFixed(1) : 0} งาน/คน`, "goTab('users')")}
     ${kpi('star', 'ความพึงพอใจ', avg ? String(avg) : '–', `28 วันล่าสุด · ${rated.filter(x => x.rating).length} รีวิว`, "goTab('reports')")}
   </div>`;
+  const seg = [['today', 'วันนี้'], ['week', 'สัปดาห์นี้'], ['month', 'เดือนนี้'], ['custom', 'เลือกวันที่']];
+  const per = `<div class="dsh-per"><label class="perpick ${dashP !== 'month' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setDashPeriod(this.value)">${seg.map(([k, l]) => `<option value="${k}" ${dashP === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${dashP === 'custom' ? `<span class="dsh-rg"><input type="date" id="dFrom" value="${dashFrom}" max="${today}" onchange="setDashRange()" aria-label="ตั้งแต่วันที่"><span>–</span><input type="date" id="dTo" value="${dashTo}" max="${today}" onchange="setDashRange()" aria-label="ถึงวันที่"></span>` : ''}</div>`;
   const ph = pageHead('หน้าหลัก'), rest = base.startsWith(ph) ? base.slice(ph.length) : base;
-  return pageHead('ภาพรวมงาน', `อัปเดต ${new Date().toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}`) + `<div class="dsh">${kpis}<div class="dsh-row">${chart}${donut}</div><div class="dsh-row dsh-row2">${recentCard}${topCard}</div>${minis}</div>`
+  return pageHead('ภาพรวมงาน', `อัปเดต ${new Date().toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}`) + `<div class="dsh">${per}${kpis}<div class="dsh-row">${chart}${donut}</div><div class="dsh-row dsh-row2">${recentCard}${topCard}</div>${minis}</div>`
     + `<h4 class="sec-h dsh-more">รายละเอียดงานวันนี้</h4>` + rest;
 }
 function homeLead(u) {
@@ -972,12 +999,30 @@ function homeAdmin(u) {
    (เจ้าของสั่ง 1 ธ.ค. 2026 — เดิมเห็นแต่รายชื่อบริษัท ไม่เห็นงานที่กำลังทำหรือจ่ายงานไปแล้ว) · ตัวเลือกจำค่าไว้ เลือกแท็บแรกที่มีงานให้เองถ้าแท็บเดิมว่าง */
 let maStat = 'active', maStatPicked = false;   // กดแท็บเอง = อยู่แท็บนั้นแม้ว่าง (เดิมเด้งกลับแท็บที่มีงาน ดูเหมือนกดไม่ได้)
 const setMaStat = k => { maStat = k; maStatPicked = true; renderAll(); };
+/* ช่วงเวลาของรายการงาน (ทุกหมวด ทีมงานเท่านั้น): หน้าตาเดียวกับแดชบอร์ด · กรองตามวันนัด (ไม่มีวันนัด = วันที่แจ้ง) · งานที่ปิดแล้วใช้วันที่เสร็จ */
+let jobPer = 'all', jobFrom = '', jobTo = '';
+const PER_SEG = [['all', 'ทั้งหมด'], ['day', 'วันนี้'], ['week', 'สัปดาห์นี้'], ['month', 'เดือนนี้'], ['custom', 'เลือกวันที่']];
+function setJobPer(k: string) { jobPer = k; if (k === 'custom' && !jobFrom) { jobTo = new Date().toLocaleDateString('sv'); jobFrom = addDays(jobTo, -6); } renderAll(); }
+function setJobRange() { jobFrom = ($('jFrom') as HTMLInputElement).value; jobTo = ($('jTo') as HTMLInputElement).value; renderAll(); }
+function jobPerOk(t) {
+  if (jobPer === 'all') return true;
+  const today = new Date().toLocaleDateString('sv'), dt = tkDoneT(t), done = isNaN(dt) ? '' : new Date(dt).toLocaleDateString('sv');
+  const d = t.status === 'closed' ? done || t.plan?.date || '' : t.plan?.date || new Date(t.history[0].at).toLocaleDateString('sv');
+  if (!d) return false;
+  if (jobPer === 'day') return d === today;
+  if (jobPer === 'week') { const from = addDays(today, -((new Date().getDay() + 6) % 7)); return d >= from && d <= addDays(from, 6); }
+  if (jobPer === 'custom') return (!jobFrom || d >= jobFrom) && (!jobTo || d <= jobTo);
+  return d.slice(0, 7) === today.slice(0, 7);
+}
+// ปุ่มเดียว (ดรอปดาวน์) ชิดขวาสุดของแถวแท็บสถานะ · เลือก "เลือกวันที่" แล้วมีช่องวันที่ขึ้นใต้แถว
+const jobPerBar = () => `<label class="perpick ${jobPer !== 'all' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setJobPer(this.value)">${PER_SEG.map(([k, l]) => `<option value="${k}" ${jobPer === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+const jobPerRange = () => jobPer !== 'custom' ? '' : `<div class="dsh-rg" style="margin:-4px 0 10px"><input type="date" id="jFrom" value="${jobFrom}" max="${new Date().toLocaleDateString('sv')}" onchange="setJobRange()" aria-label="ตั้งแต่วันที่"><span>–</span><input type="date" id="jTo" value="${jobTo}" onchange="setJobRange()" aria-label="ถึงวันที่"></div>`;
 function maOpenJobs(u, vis) {
-  const fs = filtersFor(u).filter(([k]) => k !== 'all' && k !== 'closed'), counts = fs.map(([k, l, fn]) => [k, l, vis.filter(fn).length]);
-  if (!counts.some(c => c[2])) return '';
-  if (!maStatPicked && !counts.some(c => c[0] === maStat && c[2])) maStat = counts.find(c => c[2])[0];
-  const fn = fs.find(x => x[0] === maStat)[2];
-  return `<h4 class="sec-h">งาน MA ที่ยังไม่เสร็จ <small class="muted">${vis.filter(isOpen).length}</small></h4><div class="tbar">${textTabs(counts, maStat, 'setMaStat')}</div>${vis.some(fn) ? list(vis.filter(fn), { quick: true }) : `<p class="hint" style="margin:6px 0 0">ไม่มีงาน MA ในสถานะนี้</p>`}<div style="height:14px"></div>`;
+  if (!vis.length) return '';
+  const fs = filtersFor(u).filter(([k]) => k !== 'all'), pv = vis.filter(jobPerOk), counts = fs.map(([k, l, fn]) => [k, k === 'closed' ? 'เสร็จแล้ว' : l, pv.filter(fn).length]);
+  if (!maStatPicked && !counts.some(c => c[0] === maStat && c[2])) { const f = counts.find(c => c[2] && c[0] !== 'closed'); if (f) maStat = f[0]; }
+  const fn = fs.find(x => x[0] === maStat)?.[2] ?? (() => false), rows = pv.filter(fn).sort(maStat === 'closed' ? (a, b) => (tkDoneT(b) || 0) - (tkDoneT(a) || 0) : hotFirst(byNextVisit(byPriority)));
+  return `<h4 class="sec-h">งาน MA <small class="muted">${vis.filter(isOpen).length}</small></h4><div class="tbar">${textTabs(counts, maStat, 'setMaStat')}${jobPerBar()}</div>${jobPerRange()}${rows.length ? list(rows, { quick: true }) : `<p class="hint" style="margin:6px 0 0">ไม่มีงาน MA ในสถานะนี้${jobPer !== 'all' ? 'ของช่วงนี้' : ''}</p>`}<div style="height:14px"></div>`;
 }
 function filtersFor(u) {
   const waiting = ['resolved', 'รอเซ็นรับ', x => x.status === 'resolved'];
@@ -991,8 +1036,8 @@ function filtersFor(u) {
 function filteredTickets() {
   const f = filtersFor(currentUser).find(x => x[0] === filter) || filtersFor(currentUser)[0];
   const q = query.trim().toLowerCase();
-  return ofType(currentUser, jobVis(currentUser)).filter(x => doneTab === null || filter !== 'all' && currentUser.role !== 'customer' ? true : doneTab ? !isOpen(x) : isOpen(x)).filter(f[2]).filter(x => !q ||
-    [x.id, x.subject, siteLabel(x), siteOf(x)?.address, custName(x.customer), nameOf(x.assignee), x.report?.no].some(s => String(s ?? '').toLowerCase().includes(q))).sort(sortBy === 'date' ? byDate : byPriority);
+  return ofType(currentUser, jobVis(currentUser)).filter(x => doneTab === null || filter !== 'all' && currentUser.role !== 'customer' ? true : doneTab ? !isOpen(x) : isOpen(x)).filter(f[2]).filter(x => !isStaff(currentUser) || jobPerOk(x)).filter(x => !q ||
+    [x.id, x.subject, siteLabel(x), siteOf(x)?.address, custName(x.customer), nameOf(x.assignee), x.report?.no].some(s => String(s ?? '').toLowerCase().includes(q))).sort(hotFirst(byNextVisit(sortBy === 'date' ? byDate : byPriority)));
 }
 function toggleSearch() { showSearch = !showSearch; if (!showSearch) query = ''; renderAll(); if (showSearch) setTimeout(() => $('q')?.focus(), 30); }
 function renderTickets() {
@@ -1008,7 +1053,7 @@ function renderTickets() {
   + (isStaff(u) ? typeChips(u) : '')
   + (isStaff(u) && jobType === 'ma' ? `<div class="row" style="margin:2px 0 8px;justify-content:flex-start"><button class="btn sm" onclick="maView='co';filter='all';doneTab=false;renderAll()">${ic('back', 15, 2)}รายชื่อบริษัท MA</button></div>` : '')
   // แถบเครื่องมือแถวเดียว: เลือกสถานะ (ดรอปดาวน์พร้อมจำนวน) ซ้าย · เรียงงาน (ปุ่มเดียวสลับ) ขวา — บนคอมสถานะอยู่ที่เมนูซ้ายแทน
-  + (() => { const vis = ofType(u, jobVis(u)), n = vis.filter(isOpen).length; return `<div class="tbar">${textTabs([['open', 'ยังไม่เสร็จ', n], ['done', 'เสร็จแล้ว', vis.length - n]], doneTab === null ? '' : doneTab ? 'done' : 'open', 'setDoneTab')}</div>`; })()
+  + (() => { const vis = ofType(u, jobVis(u)), n = vis.filter(isOpen).length; return `<div class="tbar">${textTabs([['open', 'ยังไม่เสร็จ', n], ['done', 'เสร็จแล้ว', vis.length - n]], doneTab === null ? '' : doneTab ? 'done' : 'open', 'setDoneTab')}${isStaff(u) ? jobPerBar() : ''}</div>${isStaff(u) ? jobPerRange() : ''}`; })()
   + `<div class="tlbar${doneTab || u.role === 'customer' ? ' no-state' : ''}"><label class="statesel ${filter !== 'all' ? 'on' : ''}"><select aria-label="สถานะงาน" onchange="setFilter(this.value)">${filtersFor(u).map(([k, l, fn]) => `<option value="${k}" ${filter === k ? 'selected' : ''}>${l} (${vis.filter(fn).length})</option>`).join('')}</select></label>
     <button type="button" class="sortbtn" onclick="setSort('${sortBy === 'date' ? 'priority' : 'date'}')" aria-label="เรียงงานตาม ${sortBy === 'date' ? 'วันที่แจ้ง' : 'ความสำคัญ'} แตะเพื่อสลับ">${ic('swap', 16, 2)}${sortBy === 'date' ? 'วันที่แจ้ง · เก่าสุดก่อน' : 'ความสำคัญ'}</button>${densityBtn()}</div>`
   + `<div id="tlist">${ticketListHtml()}</div>`;
@@ -1456,7 +1501,7 @@ function setNotifTab(k) { notifTab = k; openNotifs(); }
 function openNotif(id) {
   const n = notifs.find(x => x.id === id && x.to === currentUser?.id); if (!n) return;
   n.read = true; api('/notifications/read', { id }).catch(() => {}); closeModal();
-  if (n.go === 'linecases') { closeModal(); lineView = 'new'; goTab('line'); return; } if (n.go?.startsWith('pay:')) { closeModal(); openPayReport(n.go.slice(4)); return; } if (n.go?.startsWith('pj:')) { closeModal(); openProject(n.go.slice(3)); return; } if (n.go?.startsWith('dm:')) { closeModal(); openDm(n.go.slice(3)); } else if (n.go) goTab(n.go); else renderAll();
+  if (n.go === 'linecases') { closeModal(); lineView = 'new'; goTab('line'); return; } if (n.go?.startsWith('pay:')) { closeModal(); openPayReport(n.go.slice(4)); return; } if (n.go?.startsWith('pj:')) { closeModal(); openProject(n.go.slice(3)); return; } if (n.go?.startsWith('dev:')) { closeModal(); openDevicesOf(n.go.slice(4)); return; } if (n.go?.startsWith('dm:')) { closeModal(); openDm(n.go.slice(3)); } else if (n.go) goTab(n.go); else renderAll();
   if (n.ticketId) openTicket(n.ticketId);
 }
 // อ่านเฉพาะแท็บที่เปิดอยู่ (แชทหรืองาน) — ทีละรายการ เพราะ server อ่านได้ทีละ id หรือทั้งหมด
@@ -1574,7 +1619,7 @@ const techs = () => Object.values(users).filter(u => u.role === 'technician' && 
 /* งานหนึ่งงานมีช่างได้หลายคน (งาน MA ไปด้วยกัน) — งานเข้าประวัติ ยอดเงิน และระยะทางของช่างทุกคนในงาน */
 /* เบี้ยเลี้ยง On-site ของงาน (บาท ต่อช่างหนึ่งคน): ค่าของบริษัทลูกค้า เฉพาะงานที่ไปหน้างาน · null = ไม่มีค่า (รีโมท/ยังไม่ตั้งค่า) · เห็นเฉพาะทีมงาน (server ไม่ส่งค่านี้ให้ลูกค้า) */
 /* งาน MA = ค่า On-site ของบริษัท · งานอื่น (แจ้งเหตุ/ทิกเก็ต) = ที่แอดมินระบุเองรายงาน (ไม่ระบุ = ไม่มีเบี้ยเลี้ยง) */
-const jobFee = tk => isMAJob(tk) ? (tk.mode === 'remote' ? null : customers[tk.customer]?.onsiteFee > 0 ? customers[tk.customer].onsiteFee : null) : (tk.fee > 0 ? tk.fee : null);   // งานบริการ: ยอดที่แอดมินระบุ นับเสมอ (ไม่ผูกกับรูปแบบงาน)
+const jobFee = tk => isMAJob(tk) ? (tk.mode === 'remote' ? null : siteOf(tk)?.onsiteFee > 0 ? siteOf(tk).onsiteFee : customers[tk.customer]?.onsiteFee > 0 ? customers[tk.customer].onsiteFee : null) : (tk.fee > 0 ? tk.fee : null);   // งานบริการ: ยอดที่แอดมินระบุ นับเสมอ (ไม่ผูกกับรูปแบบงาน)
 const techsOf = tk => tk.techs?.length ? tk.techs : tk.assignee ? [tk.assignee] : [];
 const techLoad = id => tickets.filter(t => techsOf(t).includes(id) && isOpen(t)).length;
 /* งานเสร็จ = ทุกงานที่ปิดแล้ว (รวม LINE) ตรงกับแท็บ เสร็จแล้ว */
@@ -1665,8 +1710,9 @@ function projWork(id: string, f: string, e: string) {
   }).filter(x => x.days.length).sort((a, b) => b.days.length - a.days.length || b.steps.length - a.steps.length);
 }
 /* ค่าเดินทางโปรเจกต์: วันละ dayFee × จำนวนวันที่ช่างไปทำงานโปรเจกต์นั้นในช่วง */
+const pjFee = (p, uid: string): number => p.techFees?.[uid] ?? p.dayFee ?? 0;   // เบี้ยเลี้ยง/วันของช่างคนนี้ในโปรเจกต์: ค่าเฉพาะคน ถ้าไม่ตั้งใช้ค่ากลาง
 function projFee(id: string, f: string, e: string) {
-  const rows = projWork(id, f, e).filter(x => x.p.dayFee > 0).map(x => ({ p: x.p, days: x.days.length, fee: x.days.length * x.p.dayFee }));
+  const rows = projWork(id, f, e).filter(x => pjFee(x.p, id) > 0).map(x => ({ p: x.p, days: x.days.length, fee: x.days.length * pjFee(x.p, id) }));
   return { rows, total: rows.reduce((a, r) => a + r.fee, 0) };
 }
 /* ยอดเงินของช่างในช่วงวันที่ แยก MA / โปรเจกต์ / งานบริการ / OT — หน้า "ฉัน" หน้าข้อมูลช่างของแอดมิน สรุปเบี้ยเลี้ยง และรายงาน PDF ใช้ตัวเดียวกัน ยอดจึงตรงกันทุกที่
@@ -1694,7 +1740,7 @@ function payGroups(id: string, m: ReturnType<typeof techPay>) {
   const g = (title: string, sub: string, amt: number, body: string) => body ? `<section class="pl-g"><header><b>${title}</b><span>${sub} · ฿${num(amt)}</span></header>${body}</section>` : '';
   const desc = (l: any[]) => l.slice().sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)).slice(0, 60);
   return [payTypes.ma ? g('งาน MA', `${m.ma.jobs.length} งาน`, m.ma.fee, desc(m.ma.jobs).map(t => payJobRow(t, id)).join('')) : '',
-    payTypes.pj ? g('โปรเจกต์', `${m.pjDays} วัน`, m.pj.total, m.pw.map(x => `<button class="paylist" onclick="openProject('${x.p.id}')"><span><b>${esc(x.p.name)}</b><small>${x.days.length} วัน${x.p.dayFee > 0 ? ` × ${num(x.p.dayFee)} บาท` : ' · ไม่มีค่าเดินทาง'}</small></span><span class="paynum">${x.p.dayFee > 0 ? num(x.days.length * x.p.dayFee) + ' ฿' : '–'}</span></button>`).join('')) : '',
+    payTypes.pj ? g('โปรเจกต์', `${m.pjDays} วัน`, m.pj.total, m.pw.map(x => `<button class="paylist" onclick="openProject('${x.p.id}')"><span><b>${esc(x.p.name)}</b><small>${x.days.length} วัน${pjFee(x.p, id) > 0 ? ` × ${num(pjFee(x.p, id))} บาท` : ' · ไม่มีค่าเดินทาง'}</small></span><span class="paynum">${pjFee(x.p, id) > 0 ? num(x.days.length * pjFee(x.p, id)) + ' ฿' : '–'}</span></button>`).join('')) : '',
     payTypes.sv ? g('งานช่าง/บริการ', `${m.sv.jobs.length} งาน`, m.sv.fee, desc(m.sv.jobs).map(t => payJobRow(t, id)).join('')) : '',
     m.ot?.n ? g('OT', `${m.ot.n} ครั้ง`, m.ot.amt, (m.ot.list || []).map(o => `<div class="paylist"><span><b>${otDay(o.date)}${o.subject ? ' · ' + esc(o.subject) : ''}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><span class="paynum">${num(o.amount)} ฿</span></div>`).join('')) : ''].join('');
 }
@@ -1739,7 +1785,7 @@ function projHistoryCard(id: string) {
   return `<h4 class="sec-h">ประวัติการทำงานโปรเจกต์ และงานช่าง</h4><div class="card paycard prc">
     <div class="paysum" style="grid-template-columns:repeat(3,1fr)"><div><b>${w.length}</b><span>โปรเจกต์</span></div><div><b>${nD}</b><span>วันที่ไปทำงาน</span></div><div><b>${nS}</b><span>ขั้นตอนที่ทำเสร็จ</span></div></div>
     ${techJobsHtml(id, f, e)}
-    ${w.length ? w.map(x => `<section class="ph-p"><button class="ph-h" onclick="openProject('${x.p.id}')"><b>${esc(x.p.name)}</b><small>${x.p.customer ? esc(custName(x.p.customer)) + ' · ' : ''}ความคืบหน้า ${pct(x.p)}% · ${x.days.length} วัน${x.p.dayFee > 0 ? ` × ${num(x.p.dayFee)} = ${num(x.days.length * x.p.dayFee)} ฿` : ''}</small>${ic('right', 15, 2)}</button>
+    ${w.length ? w.map(x => `<section class="ph-p"><button class="ph-h" onclick="openProject('${x.p.id}')"><b>${esc(x.p.name)}</b><small>${x.p.customer ? esc(custName(x.p.customer)) + ' · ' : ''}ความคืบหน้า ${pct(x.p)}% · ${x.days.length} วัน${pjFee(x.p, id) > 0 ? ` × ${num(pjFee(x.p, id))} = ${num(x.days.length * pjFee(x.p, id))} ฿` : ''}</small>${ic('right', 15, 2)}</button>
       <ul class="ph-l">${x.steps.map(s => `<li><span class="ph-d">${hm(s.at)}</span><span>${ic('check', 13, 2)}${esc(s.text)}</span></li>`).join('')}${x.reps.map(r => `<li><span class="ph-d">${pjDayShort(r.day)}</span><span>${ic('doc', 13, 2)}รายงานประจำวัน · ${esc(drLines(r.done).slice(0, 2).join('; '))}</span></li>`).join('')}${x.vis.filter(v => !x.steps.some(s => dayOf(s.at) === v.day) && !x.reps.some(r => r.day === v.day)).map(v => `<li><span class="ph-d">${pjDayShort(v.day)}</span><span>${ic('pin', 13, 2)}มาทำงาน${v.note ? ' · ' + esc(v.note) : ''}</span></li>`).join('')}</ul></section>`).join('')
       : `<p class="hint" style="margin:8px 0 0;text-align:center">${payTypes.pj ? `ไม่มีงานโปรเจกต์ในช่วง ${esc(rngLabel(f, e))}` : 'ปิดการนับโปรเจกต์อยู่ (ติ๊ก "โปรเจกต์" ด้านบนเพื่อรวม)'}</p>`}
     <p class="hint" style="margin:8px 0 0">นับจากขั้นตอนที่ติ๊กเสร็จ รายงานประจำวัน และการลงชื่อมาทำงานในโปรเจกต์ · รวมอยู่ในรายงานที่พิมพ์ของช่วงเดียวกัน</p></div>`;
@@ -1768,7 +1814,7 @@ function workReportHtml(id: string, f: string, e: string, title: string, en: str
     <p class="p-note" style="margin-top:4px">งานทั้งหมด ${m.jobs.length} งาน (หน้างาน ${m.visits} · รีโมท ${nRemote}) · ชั่วโมงรวม ${num(sumH)} ชม.${pw.length ? ` · โปรเจกต์ที่ร่วมทำ ${pw.length} โปรเจกต์` : ''}</p>
     ${payTypes.ma ? h('งาน MA') + jobTable(m.ma.jobs, 'ไม่มีงาน MA ในช่วงนี้') : ''}
     ${payTypes.pj ? `${h('งานโปรเจกต์')}<table class="p-table mr-jobs"><colgroup><col style="width:30%"><col><col style="width:13%"></colgroup><thead><tr><th>โปรเจกต์</th><th>วันที่ไปทำงาน / สิ่งที่ปฏิบัติ</th><th class="c">บาท</th></tr></thead><tbody>
-      ${pw.map(x => `<tr><td>${esc(x.p.name)}${x.p.customer ? `<br><small>${esc(custName(x.p.customer))}</small>` : ''}</td><td>${x.days.map(d => esc(d2(d + 'T12:00'))).join(', ')}${x.steps.length ? `<br><small>ขั้นตอนที่เสร็จ: ${x.steps.map(s => esc(s.text)).join(' · ')}</small>` : ''}</td><td class="c">${x.p.dayFee > 0 ? `${x.days.length} × ${num(x.p.dayFee)}<br><b>${num(x.days.length * x.p.dayFee)}</b>` : '-'}</td></tr>`).join('') || '<tr><td colspan="3" class="c">ไม่มีงานโปรเจกต์ในช่วงนี้</td></tr>'}
+      ${pw.map(x => `<tr><td>${esc(x.p.name)}${x.p.customer ? `<br><small>${esc(custName(x.p.customer))}</small>` : ''}</td><td>${x.days.map(d => esc(d2(d + 'T12:00'))).join(', ')}${x.steps.length ? `<br><small>ขั้นตอนที่เสร็จ: ${x.steps.map(s => esc(s.text)).join(' · ')}</small>` : ''}</td><td class="c">${pjFee(x.p, id) > 0 ? `${x.days.length} × ${num(pjFee(x.p, id))}<br><b>${num(x.days.length * pjFee(x.p, id))}</b>` : '-'}</td></tr>`).join('') || '<tr><td colspan="3" class="c">ไม่มีงานโปรเจกต์ในช่วงนี้</td></tr>'}
       ${pw.length ? `<tr class="sub"><td colspan="2" class="r">รวม</td><td class="c"><b>${num(m.pj.total)}</b></td></tr>` : ''}</tbody></table>` : ''}
     ${payTypes.sv ? h('งานช่าง/บริการ (แจ้งเหตุ / ทิกเก็ต)') + jobTable(m.sv.jobs, 'ไม่มีงานช่าง/บริการในช่วงนี้') : ''}
     ${ot?.n ? `${h('OT ที่อนุมัติ')}<table class="p-table mr-jobs"><colgroup><col style="width:16%"><col><col style="width:13%"></colgroup><thead><tr><th>วันที่</th><th>งาน / เหตุผล</th><th class="c">บาท</th></tr></thead><tbody>
@@ -2124,7 +2170,9 @@ const pct = p => p.tasks.length ? Math.round(p.tasks.filter(x => x.done).length 
 const pjTechs = p => (p.techs?.length ? p.techs : p.owner ? [p.owner] : []);
 const isUrl = v => /^https?:\/\/\S+$/i.test(v || '');
 const pjPlace = p => siteById(p.siteId)?.name || (p.location ? (isUrl(p.location) ? 'ลิงก์แผนที่' : p.location) : '');
-const projCard = p => `<div class="tcard" onclick="openProject('${p.id}')" role="group" tabindex="0">
+/* โปรเจกต์ถึงกำหนดวันนี้ (หรือเลยกำหนด) และยังไม่เสร็จ: จุดแดงที่การ์ดและเลขที่เมนูโปรเจกต์ (ทีมงานเท่านั้น) */
+const pjDueToday = p => isStaff(currentUser) && pct(p) < 100 && p.due.toLocaleDateString('sv') <= new Date().toLocaleDateString('sv');
+const projCard = p => `<div class="tcard${pjDueToday(p) ? ' tkun' : ''}" onclick="openProject('${p.id}')" role="group" tabindex="0">
   <div class="tc-h"><i class="tc-ic cat-${CATEGORIES[p.category] ? p.category : 'other'}">${ic(pjCatIcon(p.category), 22, 1.7)}</i><div class="tc-t"><b>${esc(p.name)}</b><small>${esc([brOf(p) ? brLabel(brOf(p)) : '', pjCatLabel(p.category), p.customer ? custName(p.customer) : '', pjPlace(p)].filter(Boolean).join(' · ') || 'ไม่ระบุสถานที่')}</small></div><b class="pct">${pct(p)}%</b></div>
   <div class="pbar" role="progressbar" aria-label="ความคืบหน้า ${pct(p)}%" aria-valuenow="${pct(p)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct(p)}%"></i></div>
   <div class="tc-f"><span class="tag pj-who">${ic('user', 13, 2)}${esc(pjTechs(p).map(shortOf).join(', ') || '-')}</span><span class="tag ${p.due < new Date() && pct(p) < 100 ? 'warn' : ''}">${ic('clock', 13, 2)}กำหนด ${fmtD(p.due)}</span></div></div>`;
@@ -2661,6 +2709,8 @@ function delProject(id) {
     renderAll();
   });
 }
+/* แท็บชนิดงานในฟอร์มโปรเจกต์: สลับไปฟอร์มงานช่าง/บริการ หรือ MA (หน้าต่างขนาดเดียวกัน) */
+function goCreateKind(k: string) { openCreate(); (document.querySelector(`input[name=kind][value=${k}]`) as HTMLInputElement).checked = true; setCreateKind(k); }
 function openProjectForm(id = '', name = '', branchId = '') {
   if (!isManager(currentUser)) return;
   const p = id ? projects.find(x => x.id === id) : null;
@@ -2671,16 +2721,16 @@ function openProjectForm(id = '', name = '', branchId = '') {
   const custOpts = (label, f) => { const l = Object.values(customers).filter(f).sort((a, b) => a.name.localeCompare(b.name, 'th')); return l.length ? `<optgroup label="${label}">${l.map(c => `<option value="${c.id}" ${p?.customer === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</optgroup>` : ''; };
   const due = p ? p.due.toLocaleDateString('sv') : new Date(Date.now() + 7 * DAY * 1000).toLocaleDateString('sv');
   openModal(`<div class="mh"><h3>${p ? 'แก้ไขโปรเจกต์' : 'สร้างโปรเจกต์'}</h3>${xbtn()}</div>
+    <div class="fl">ชนิดงาน <em>*</em><div class="catpick kindpick"><label><input type="radio" name="kind" value="service" onchange="goCreateKind('service')"><span>${ic('tool', 18)}งานช่าง/บริการ</span></label>
+      <label><input type="radio" name="kind" value="ma" onchange="goCreateKind('ma')"><span>${ic('clock', 18)}${MA_NAME()}</span></label>
+      <label><input type="radio" name="kind" value="project" checked><span>${ic('folder', 18)}โปรเจกต์</span></label></div></div>
+    <div class="create-grid"><div class="cg-col">
     <label class="fl">ชื่อโปรเจกต์ <em>*</em><input id="pjName" maxlength="120" list="pjNameIdeas" autocomplete="off" placeholder="พิมพ์ เช่น ทำแอป · ทำห้องคอม · ติดตั้งเซิร์ฟเวอร์" value="${esc(p ? p.name : name)}"></label>
     <datalist id="pjNameIdeas">${[...new Set([...PROJECT_NAME_IDEAS, ...projects.map(x => x.name)])].map(v => `<option value="${esc(v)}"></option>`).join('')}</datalist>
     <div class="two"><label class="fl">ประเภทงาน (ไม่บังคับ)<select id="pjCat" onchange="pjCatChange()"><option value="">ไม่ระบุ</option>${Object.entries(PROJECT_CATS).map(([k, c]) => `<option value="${k}" ${catKey === k ? 'selected' : ''}>${c.label}</option>`).join('')}<option value="__other" ${catOther ? 'selected' : ''}>อื่นๆ (พิมพ์เอง)</option></select></label>
     <label class="fl">กำหนดเสร็จ <em>*</em><input id="pjDue" type="date" value="${due}"></label></div>
-    <label class="fl">ค่าเดินทาง/เบี้ยเลี้ยง วันละ (บาท ต่อช่าง 1 คน) <small>ไม่บังคับ — คิดตามจำนวนวันที่ช่างไปทำงานโปรเจกต์ (ติ๊กขั้นตอน/เขียนรายงานประจำวัน)</small><input id="pjDayFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${p?.dayFee ?? ''}" placeholder="เช่น 500"></label>
     <label class="fl" id="pjCatOtherBox" ${catOther ? '' : 'hidden'}>ประเภทงานอื่นๆ<input id="pjCatOther" maxlength="60" list="pjCatIdeas" autocomplete="off" placeholder="เช่น ระบบเสียง · เครื่องพิมพ์ · ระบบไฟฟ้า" value="${esc(catOther)}"></label>
     <datalist id="pjCatIdeas">${[...new Set([...PROJECT_CAT_IDEAS, ...projects.map(x => x.category).filter(c => c && !PROJECT_CATS[c] && !CATEGORIES[c])])].map(v => `<option value="${esc(v)}"></option>`).join('')}</datalist>
-    <div class="fl">ช่าง <em>*</em> <small class="hint">(เลือกได้หลายคน · คนแรกที่เลือกเป็นผู้รับผิดชอบหลัก)</small>
-      <details class="techsel" id="pjTechSel" ${p ? '' : 'open'}><summary><span id="pjTechSum">ยังไม่เลือก</span></summary>
-      <div class="tech-opts">${techs().map(x => `<label class="tchk"><input type="checkbox" name="pjtech" value="${x.id}" data-name="${esc(x.name)}" ${sel.has(x.id) ? 'checked' : ''} onchange="pjTechSum()">${avatarHtml(x, 26)}<b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิด` : 'ว่าง'}</small></label>`).join('') || '<small class="hint">ยังไม่มีช่างในทีม</small>'}</div></details></div>
     <label class="fl">สาขา (ไม่บังคับ)<select id="pjBranch" onchange="$('pjBrNewBox').hidden = this.value !== '__new'; if (this.value === '__new') $('pjBrNew').focus()"><option value="">ไม่ระบุสาขา</option>${branches.map(b => `<option value="${b.id}" ${p?.branch === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}<option value="__new">+ เพิ่มสาขาใหม่</option></select></label>
     <label class="fl" id="pjBrNewBox" hidden>ชื่อสาขาใหม่ <em>*</em><input id="pjBrNew" maxlength="100" placeholder="เช่น สาขาบางนา"></label>
     <label class="fl">ลูกค้า (ไม่บังคับ)<select id="pjCust" onchange="pjCustChange()"><option value="">ไม่ระบุบริษัท</option><option value="__new">+ เพิ่มลูกค้าใหม่ (ลูกค้าโปรเจกต์)</option>${custOpts('ลูกค้าโปรเจกต์', c => c.contract === 'project')}${custOpts('ลูกค้า MA / งานช่าง/บริการ', c => c.contract !== 'project')}</select></label>
@@ -2693,7 +2743,13 @@ function openProjectForm(id = '', name = '', branchId = '') {
       <div class="pj-newbr" id="pjBrBox" hidden><div class="two"><label class="fl">ชื่อสถานที่ใหม่ <em>*</em><input id="pjBrName" maxlength="100" placeholder="เช่น โกดังบางนา"></label>
         <label class="fl">ที่อยู่<input id="pjBrAddr" maxlength="300" placeholder="ใส่ทีหลังได้"></label></div></div></div>
     <label class="fl">สถานที่อื่น / ที่อยู่ / ลิงก์แผนที่ (ไม่บังคับ)<input id="pjAddr" maxlength="300" placeholder="เช่น โกดังบางนา · 99 ถ.สุขุมวิท · หรือวางลิงก์ Google Maps" autocomplete="off" value="${esc(p?.location || '')}"></label>
+    </div><div class="cg-col">
+    <label class="fl">ค่าเดินทาง/เบี้ยเลี้ยง วันละ (บาท ต่อช่าง 1 คน) <small>ไม่บังคับ — ค่ากลางของทุกคน คิดตามจำนวนวันที่ช่างไปทำงานโปรเจกต์ (ติ๊กขั้นตอน/เขียนรายงานประจำวัน) · กำหนดแยกรายคนได้ที่ช่องข้างชื่อช่างด้านล่าง</small><input id="pjDayFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${p?.dayFee ?? ''}" placeholder="เช่น 500"></label>
+    <div class="fl">ช่าง <em>*</em> <small class="hint">(เลือกได้หลายคน · คนแรกที่เลือกเป็นผู้รับผิดชอบหลัก)</small>
+      <details class="techsel" id="pjTechSel" open><summary><span id="pjTechSum">ยังไม่เลือก</span></summary>
+      <div class="tech-opts">${techs().map(x => `<label class="tchk"><input type="checkbox" name="pjtech" value="${x.id}" data-name="${esc(x.name)}" ${sel.has(x.id) ? 'checked' : ''} onchange="pjTechSum()">${avatarHtml(x, 26)}<b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิด` : 'ว่าง'}</small><input class="pj-tfee" type="number" inputmode="numeric" min="0" max="1000000" step="1" data-tech="${x.id}" value="${p?.techFees?.[x.id] ?? ''}" placeholder="บาท/วัน" title="เบี้ยเลี้ยงต่อวันของ ${esc(x.name)} (เว้นว่าง = ใช้ค่ากลาง)" aria-label="เบี้ยเลี้ยงต่อวันของ ${esc(x.name)}"></label>`).join('') || '<small class="hint">ยังไม่มีช่างในทีม</small>'}</div></details></div>
     ${p ? '' : `<label class="fl">ขั้นตอนงาน (บรรทัดละ 1 ขั้น · เพิ่มทีหลังได้)<textarea id="pjTasks" rows="4" placeholder="สำรวจหน้างาน&#10;เดินสาย&#10;ติดตั้ง&#10;ส่งมอบ"></textarea></label>`}
+    </div></div>
     <div class="err" id="pjErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="pjGo" onclick="saveProject('${p ? p.id : ''}')">${p ? 'บันทึก' : 'สร้างโปรเจกต์'}</button></div>`);
   pjCustChange();
@@ -2739,7 +2795,8 @@ async function saveProject(id = '') {
     if (have) branchId = have.id;
     else { const r = await call('/branches', { name: nm }, 'pjErr'); if (!r) { $('pjGo')?.removeAttribute('disabled'); return; } branchId = r.id; }
   }
-  const body: any = { branchId, name, category: cat, customerId: customer, siteId, techIds, due, location: $('pjAddr').value.trim(), dayFee: $('pjDayFee').value.trim() === '' ? null : Number($('pjDayFee').value) };
+  const body: any = { branchId, name, category: cat, customerId: customer, siteId, techIds, due, location: $('pjAddr').value.trim(), dayFee: $('pjDayFee').value.trim() === '' ? null : Number($('pjDayFee').value),
+    techFees: Object.fromEntries([...document.querySelectorAll<HTMLInputElement>('.pj-tfee')].filter(i => i.value.trim() !== '' && techIds.includes(i.dataset.tech)).map(i => [i.dataset.tech, Number(i.value)])) };
   if (!id) body.tasks = $('pjTasks').value.split('\n').map(s => s.trim()).filter(Boolean);
   const d = await call(id ? `/projects/${id}` : '/projects', body, 'pjErr');
   if (!d) { $('pjGo')?.removeAttribute('disabled'); return; }
@@ -2781,9 +2838,10 @@ const pjRow = p => `<button class="trow k-${pjKind(p)}" onclick="closeModal();op
 const calRowX = x => (x.ev ? evRow(x.ev) : x.pj ? pjRow(x.pj) : calRow(x));
 const evRow = e => `<button class="trow" onclick="openEvForm('${e.date}', '${e.id}')"><div class="tr-m"><b>${e.from}${e.to ? '–' + e.to : ''} · ${esc(e.title)}</b><small>${e.src === 'outlook' ? 'นำเข้าจาก Outlook' : 'นัดของฉัน'}${e.remind >= 0 ? ' · เตือน' + String(REMIND.find(r => r[0] === e.remind)[1]).replace('ก่อน', 'ก่อน ') : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div>${ic('pen', 16, 2)}</button>`;
 /* มุมมองรายการเลื่อนลง (เหมือน MS Teams): ทุกวันที่มีนัดเรียงต่อกัน หัววันติดบนขณะเลื่อน ชื่อเดือนด้านบนเปลี่ยนตามที่เลื่อนอยู่ · เปิดมาเลื่อนไปที่วันนี้ให้ */
-let calView = store.get('gitsd-calview', matchMedia('(max-width:959px)').matches ? 'agenda' : 'month');
-const calViewBtn = () => `<button class="btn sm ag-sw" onclick="calSetView('${calView === 'agenda' ? 'month' : 'agenda'}')" aria-label="สลับมุมมองปฏิทิน">${calView === 'agenda' ? 'เดือน' : 'รายการ'}</button>`;
-function calSetView(v) { calView = v; store.set('gitsd-calview', v); calRefresh(); }
+let calViewPick = store.get('gitsd-calview', '');   // ที่ผู้ใช้เลือกเอง · ไม่เคยเลือก: ผู้ดูแล/หัวหน้าทีมเริ่มที่แบบเดือน (จ่ายงานง่ายกว่า) คนอื่นแบบรายการ
+const calViewNow = () => calViewPick || (currentUser && isManager(currentUser) ? 'month' : 'agenda');
+const calViewBtn = () => `<button class="btn sm ag-sw" onclick="calSetView('${calViewNow() === 'agenda' ? 'month' : 'agenda'}')" aria-label="สลับมุมมองปฏิทิน">${calViewNow() === 'agenda' ? 'เดือน' : 'รายการ'}</button>`;
+function calSetView(v) { calViewPick = v; store.set('gitsd-calview', v); calRefresh(); }
 function calToday() { const el = document.querySelector('.ag-scroll'); if (!el) { calMonth = null; calSel = null; calRefresh(); return; } agScrollTo(el, true); }
 function agScrollTo(el, smooth) {
   const t = el.querySelector('.ag-d.today') || [...el.querySelectorAll('.ag-d')].find(d => d.dataset.d >= ymd(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()));
@@ -2797,7 +2855,7 @@ function agLabel(el) {
 document.addEventListener('scroll', e => { const t = e.target as HTMLElement; if (t && t.classList && t.classList.contains('ag-scroll')) agLabel(t); }, true);
 new MutationObserver(() => document.querySelectorAll('.ag-scroll:not([data-i])').forEach(el => { el.setAttribute('data-i', '1'); agScrollTo(el, false); })).observe(document.body, { childList: true, subtree: true });
 function agendaInner(pl) {
-  const now = new Date(), today = ymd(now.getFullYear(), now.getMonth(), now.getDate()), canAdd = isStaff(currentUser);
+  const now = new Date(), today = ymd(now.getFullYear(), now.getMonth(), now.getDate()), canAdd = isStaff(currentUser), addFn = isManager(currentUser) ? 'openJobForm' : 'openEvForm';   // ปฏิทินแบบย่อ: หัวหน้าทีม/แอดมินเพิ่มงานด้วยฟอร์มสร้างงานเหมือนปฏิทินเต็ม
   const by = {}; pl.forEach(t => (by[t.plan.date] ||= []).push(t)); myEvents().forEach(e => (by[e.date] ||= []).push({ ev: e })); calProjects().forEach(p => (by[pjDay(p)] ||= []).push({ pj: p })); by[today] ||= [];
   /* ทุกวันต่อเนื่อง ตั้งแต่ต้นเดือนก่อน ถึงสิ้นเดือนถัดไปอีก 2 เดือน (วันว่างเป็นแถวบาง) + วันที่มีนัดนอกช่วงนี้ */
   const all = new Set(Object.keys(by));
@@ -2805,15 +2863,15 @@ function agendaInner(pl) {
   const days = [...all].sort();
   const body = days.map(d => {
     const dt = new Date(d + 'T00:00'), rows = (by[d] || []).sort((p, q) => (calKey(p) < calKey(q) ? -1 : 1)).map(calRowX).join(''), wk = dt.getDay() === 0 || dt.getDay() === 6;
-    const none = canAdd ? `<button class="ag-none" onclick="openEvForm('${d}')">ว่าง · เพิ่มนัด</button>` : '<span class="ag-none">ว่าง</span>';
+    const none = canAdd ? `<button class="ag-none" onclick="${addFn}('${d}')">ว่าง · เพิ่มนัด</button>` : '<span class="ag-none">ว่าง</span>';
     return `<section class="ag-d${d === today ? ' today' : ''}${d < today ? ' past' : ''}${rows ? '' : ' free'}${wk ? ' wkend' : ''}" data-d="${d}" data-l="${dt.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}"><div class="ag-h"><span class="ag-n">${dt.getDate()}</span><span class="ag-w">${dt.toLocaleDateString(loc(), { weekday: 'long' })}${d === today ? ' · วันนี้' : ''}</span>${rows ? '' : none}</div>${rows ? `<div class="ag-r">${rows}</div>` : ''}</section>`;
   }).join('');
-  return `<div class="cal-h"><b class="ag-month">${now.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><span class="cal-r"><button class="btn sm ag-today" onclick="calToday()">วันนี้</button>${calViewBtn()}${canAdd ? `<button class="ibtn" onclick="openEvForm('${today}')" aria-label="เพิ่มนัดของฉัน">${ic('plus', 18, 2)}</button><button class="ibtn cal-imp" onclick="openCalImport()" title="นำเข้านัดจาก Outlook" aria-label="นำเข้านัดจาก Outlook">${ic('download', 18, 2)}</button>` : ''}</span></div>
+  return `<div class="cal-h"><b class="ag-month">${now.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><span class="cal-r"><button class="btn sm ag-today" onclick="calToday()">วันนี้</button>${calViewBtn()}${canAdd ? `<button class="ibtn" onclick="${addFn}('${today}')" aria-label="${isManager(currentUser) ? 'สร้างงาน' : 'เพิ่มนัดของฉัน'}">${ic('plus', 18, 2)}</button><button class="ibtn cal-imp" onclick="openCalImport()" title="นำเข้านัดจาก Outlook" aria-label="นำเข้านัดจาก Outlook">${ic('download', 18, 2)}</button>` : ''}</span></div>
     <div class="cal-leg">${Object.entries(CAL_KIND_LABEL).map(([k, l]) => `<span class="ck ck-${k}">${l}</span>`).join('')}</div>
     <div class="ag-scroll">${body}</div>`;
 }
 function calInner(pl) {
-  if (calView === 'agenda') return agendaInner(pl);
+  if (calViewNow() === 'agenda') return agendaInner(pl);
   const now = new Date(), today = ymd(now.getFullYear(), now.getMonth(), now.getDate()), evs = myEvents(), canAdd = isStaff(currentUser);
   const base = calMonth || new Date(today.slice(0, 7) + '-01T00:00');
   const y = base.getFullYear(), m = base.getMonth(), first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate(), ym = ymd(y, m, 1).slice(0, 7);
@@ -3045,7 +3103,7 @@ const lineStatsHtml = () => {
   return `<div class="lt-strip">${tile(mo.length, 'เดือนนี้ทั้งหมด', 'b', 'chat')}${tile(bot, 'บอทแก้ให้', 'g', 'check')}${tile(mo.length - bot, 'ทีมดูแล', 'o', 'user')}${tile(lineCases.length, 'รอยืนยันบริษัท', lineCases.length ? 'r' : 'n', 'clock')}</div>`;
 };
 const lineRow = t => { const l = t.line, who = l.name || 'ลูกค้า LINE', un = t.status === 'new' && !t.assignee;
-  return `<button class="lr" onclick="openTicket('${t.id}')"><span class="lr-bar s-${t.status}"></span>
+  return `<button class="lr${t.status === 'new' ? ' lr-new' : t.status === 'assigned' || t.status === 'in_progress' ? ' lr-doing' : ''}" onclick="openTicket('${t.id}')"><span class="lr-bar s-${t.status}"></span>
     <span class="lr-m"><b data-notr>${esc(t.subject)}</b><small>${t.customer === 'C-LINE-UNKNOWN' ? '<em class="lr-un">ยังไม่ระบุบริษัท</em>' : esc(custName(t.customer))}${l.name ? ` · <span data-notr>${esc(l.name)}</span>` : ''}${l.byBot ? ' · <em class="lr-bot">บอทแก้ให้</em>' : ''}</small></span>
     <span class="lr-r"><span class="lt-st-b s-${t.status}">${STATUS_LABEL[t.status]}</span><small>${[un ? '<em class="lr-un">ยังไม่มีคนรับ</em>' : t.assignee ? esc(nameOf(t.assignee)) : '', esc(ago(new Date(t.history[0].at)))].filter(Boolean).join(' · ')}</small></span></button>`; };
 const ltCard = t => { const l = t.line, who = l.name || 'ลูกค้า LINE', snip = l.solution ? String(l.solution).split('\n').filter(Boolean).slice(0, 2).join(' · ') : '';
@@ -3390,6 +3448,13 @@ function pushSheet(v) {
 /* จุดแดงมุมขวาบน: งานใหม่ที่ยังไม่เปิดดู · งานที่ถึงวันนัดแล้ว (วันนี้หรือเลยมา) แต่ยังไม่กดเริ่มงาน (รวมงาน MA) — ทีมงานเท่านั้น */
 const dueNotStarted = tk => { if (!currentUser || !isStaff(currentUser) || !['new', 'assigned'].includes(tk.status)) return false; const d = tk.plan?.date || (isMAJob(tk) ? openedAt(tk).toLocaleDateString('sv') : ''); return !!d && d <= new Date().toLocaleDateString('sv'); };   // งาน MA ที่ยังไม่มีวันนัด นับวันที่เปิดงานเป็นวันทำ (เหมือนข้อความ "ต้องไปวันที่")
 /* งานของฉันที่ถึงวันทำ (วันนี้หรือเลยมา) แต่ยังไม่กดเริ่ม — ใช้แสดงจุดแดงที่ปุ่มปฏิทินด้านบน (ทีมงานเห็นเฉพาะงานที่ตัวเองมองเห็น) */
+/* งาน MA ที่ต้องทำวันนี้ (หรือเลยกำหนด) / กำลังทำ: ขึ้นบนสุด · ขอบส้ม (ma-hot) · กดเริ่มแล้วส้มอ่อนทั้งการ์ด (ma-go) */
+const maGo = tk => isMAJob(tk) && tk.status === 'in_progress';
+const maHot = tk => isMAJob(tk) && (tk.status === 'in_progress' || dueNotStarted(tk));
+const maCls = tk => maGo(tk) ? ' ma-hot ma-go' : maHot(tk) ? ' ma-hot' : '';
+/* งานที่ยังไม่เสร็จและมีวันนัด: วันที่ไปทำใกล้สุด (รวมเลยกำหนด) ขึ้นก่อน · ไม่มีวันนัดไว้ท้าย เรียงตามเดิม */
+const byNextVisit = cmp => (a, b) => { const ka = isOpen(a) ? planKey(a) : '', kb = isOpen(b) ? planKey(b) : ''; return ka && kb ? (ka < kb ? -1 : ka > kb ? 1 : 0) || cmp(a, b) : ka ? -1 : kb ? 1 : cmp(a, b); };
+const hotFirst = cmp => (a, b) => Number(maHot(b)) - Number(maHot(a)) || cmp(a, b);
 const dueToday = tk => dueNotStarted(tk) && (isManager(currentUser) || techsOf(tk).includes(currentUser.id));
 const isUnread = tk => !!currentUser && (myNotifs().some(n => !n.read && n.ticketId === tk.id) || (isManager(currentUser) && tk.status === 'new' && !tk.assignee) || dueNotStarted(tk));
 function markTicketRead(id) {
@@ -4386,6 +4451,9 @@ function openCreate(mode = '', cat = '', date = '') {
     ${!selfTech ? `<div class="fl" id="fSubKindBox">งานช่าง หรือ งานบริการ <em>*</em><div class="catpick subkind"><label><input type="radio" name="subkind" value="service" checked onchange="setCreateKind('service')"><span>${ic('tool', 16)}งานบริการ</span></label><label><input type="radio" name="subkind" value="tech" onchange="setCreateKind('service')"><span>${ic('gear', 16)}งานช่าง <small class="muted">ไม่ต้องเซ็น · รูป ≥ 2</small></span></label></div></div>` : ''}
     ${true ? `<label class="fl" id="fBranchBox" hidden>สาขา <em>*</em><select id="fBranch"><option value="">เลือกสาขา</option>${branches.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label>` : ''}
     <div class="fl"><span id="fCustL">บริษัทลูกค้า</span> <em id="fCustReq">*</em><div class="combo"><input id="fCustQ" autocomplete="off" role="combobox" aria-controls="fCustList" aria-expanded="false" placeholder="พิมพ์ชื่อบริษัท (ไม่ต้องพิมพ์คำว่า บริษัท)" oninput="custSuggest(this)" onfocus="custSuggest(this)" onkeydown="custKey(event)" onblur="custBlur()"><input type="hidden" id="fCust" value=""><ul class="combo-list" id="fCustList" role="listbox" hidden></ul></div></div>
+    <div class="fl" ${selfTech ? 'hidden' : ''}><span id="fTechL">ช่างผู้รับผิดชอบ (เลือกได้หลายคน · ไม่เลือก = มอบหมายทีหลัง)</span>
+      <details class="techsel" id="fTechSel"><summary><span id="fTechSum">ยังไม่เลือก</span></summary>
+      <div class="tech-opts" id="fTechs">${[{ ...u, name: `ตัวเอง (${u.name})`, self: true }, ...assignableTechs(u)].map(x => `<label class="tchk" ${x.self ? 'data-self="1"' : ''}><input type="checkbox" name="ftech" value="${x.id}" data-name="${esc(x.name)}" ${date && x.id === u.id ? 'checked' : ''} onchange="pickCreateTech(this)">${avatarHtml(x, 26)}<b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิด` : 'ว่าง'}</small></label>`).join('') || '<small class="hint">ยังไม่มีช่างในทีม</small>'}</div></details></div>
     <div class="two fl-sm"><label class="fl"><span id="fSiteL">สถานที่ <em>*</em></span><select id="fSite"><option value="">เลือกบริษัทก่อน</option></select></label>
     <label class="fl" id="fLocBox">ชั้น / ห้อง / จุด<input id="fLoc" placeholder="เช่น ชั้น 2 ห้องบัญชี"></label></div>
     ${selfTech ? `<p class="hint fee-line" id="fFeeBox"><span id="fSelfFeeL">เบี้ยเลี้ยงงานบริการ</span> <b id="fSelfFee">${TECH_SELF_FEE} บาท</b> · ผู้รับผิดชอบ <b>${esc(u.name)}</b> <small>(คงที่ เปลี่ยนไม่ได้)</small></p>`
@@ -4394,9 +4462,6 @@ function openCreate(mode = '', cat = '', date = '') {
     <div class="fl fl-sm" id="fPrioBox">ความสำคัญ<div class="prio-sm">${['low', 'medium', 'high', 'urgent'].map(p =>
       `<label title="${URGENCY_HELP[p]}"><input type="radio" name="prio" value="${p}" ${p === 'medium' ? 'checked' : ''}>${PRIORITY_LABEL[p]}</label>`).join('')}</div></div>
     </div><div class="cg-col">
-    <div class="fl" ${selfTech ? 'hidden' : ''}><span id="fTechL">ช่างผู้รับผิดชอบ (เลือกได้หลายคน · ไม่เลือก = มอบหมายทีหลัง)</span>
-      <details class="techsel" id="fTechSel"><summary><span id="fTechSum">ยังไม่เลือก</span></summary>
-      <div class="tech-opts" id="fTechs">${[{ ...u, name: `ตัวเอง (${u.name})`, self: true }, ...assignableTechs(u)].map(x => `<label class="tchk" ${x.self ? 'data-self="1"' : ''}><input type="checkbox" name="ftech" value="${x.id}" data-name="${esc(x.name)}" ${date && x.id === u.id ? 'checked' : ''} onchange="pickCreateTech(this)">${avatarHtml(x, 26)}<b>${esc(x.name)}</b><small>${techLoad(x.id) ? `${techLoad(x.id)} งานเปิด` : 'ว่าง'}</small></label>`).join('') || '<small class="hint">ยังไม่มีช่างในทีม</small>'}</div></details></div>
     <label class="fl"><span id="fDateL">วันนัด${date ? ' <em>*</em>' : ' (ไม่ใส่ก็ได้ — วางแผนทีหลังได้)'}</span><span class="dpick"><input id="fDate" type="text" inputmode="numeric" placeholder="วว/ดด/ปปปป" maxlength="10" autocomplete="off" oninput="maskDate(this)" value="${isoToDmy(date)}"><button type="button" class="btn sm" onclick="pickDateNative()">เลือกวัน</button><input id="fDateN" type="date" tabindex="-1" aria-hidden="true" onchange="dateFromNative(this)"></span></label>
     <div class="two" id="fTimeRow"><label class="fl">เริ่ม (24 ชม.)<input id="fFrom" type="text" inputmode="numeric" placeholder="ชช:นน" maxlength="5" autocomplete="off" oninput="maskTime(this)" value="09:00"></label><label class="fl">ถึง (24 ชม.)<input id="fTo" type="text" inputmode="numeric" placeholder="ชช:นน" maxlength="5" autocomplete="off" oninput="maskTime(this)" value="17:00"></label></div>
     <label class="fl" id="fTasksBox" hidden>ขั้นตอนงาน (บรรทัดละ 1 ขั้น)<textarea id="fTasks" rows="4" placeholder="สำรวจหน้างาน&#10;เดินสาย&#10;ติดตั้ง&#10;ส่งมอบ"></textarea></label>
@@ -5742,7 +5807,7 @@ function downloadPayCsv(detail) {
     : ['ช่าง', 'งาน MA', 'MA(บาท)', 'โปรเจกต์(วัน)', 'โปรเจกต์(บาท)', 'งานช่าง/บริการ', 'งานช่าง/บริการ(บาท)', 'OT(ครั้ง)', 'OT(บาท)', 'รวม(บาท)', 'ระยะทาง(กม.)', 'ใบเบิกที่อนุมัติ/จ่ายแล้ว(บาท)'];
   const rows = detail
     ? [...rows0.flatMap(x => x.jobs.map(t => [new Date(t.report.at).toLocaleDateString('sv'), t.id, isMAJob(t) ? 'MA' : t.jobKind === 'tech' ? 'งานช่าง' : 'งานบริการ', custName(t.customer), x.name, t.mode === 'remote' ? 'ไม่ใช่ (รีโมท)' : 'ใช่', jobFee(t) || 0, t.report.km || 0])),
-      ...rows0.flatMap(x => x.pw.map(w => [w.days.join(' '), '', 'โปรเจกต์', w.p.name, x.name, `${w.days.length} วัน`, w.p.dayFee > 0 ? w.days.length * w.p.dayFee : 0, ''])),
+      ...rows0.flatMap(x => x.pw.map(w => [w.days.join(' '), '', 'โปรเจกต์', w.p.name, x.name, `${w.days.length} วัน`, pjFee(w.p, x.id) > 0 ? w.days.length * pjFee(w.p, x.id) : 0, ''])),
       ...(otsYm === ym ? ots.filter(o => o.status === 'approved').map(o => [o.date, o.ticketId || '', 'OT', o.ticketId ? custName(tickets.find(t => t.id === o.ticketId)?.customer) : '', nameOf(o.user), '', o.amount, '']) : [])]
     : rows0.map(x => [x.name, x.ma.jobs.length, x.ma.fee, x.pjDays, x.pj.total, x.sv.jobs.length, x.sv.fee, x.ot?.n || 0, x.ot?.amt || 0, x.total, Math.round(x.km * 10) / 10, claimSum(x.id, ['approved', 'paid'])]);
   const csv = '﻿' + [head, ...rows].map(rw => rw.map(csvCell).join(',')).join('\r\n');
@@ -5880,7 +5945,7 @@ function rptNav(v) {
   const ot = otPendingTotal() || 0, cur = RPT_MORE.find(x => x[0] === v);
   /* พิมพ์ / CSV ย้ายมาอยู่ในเมนูเพิ่มเติม (หัวหน้าไม่ต้องเห็นปุ่มตลอด) */
   const ea = (fn, i, l) => `<button type="button" class="rm-x" onclick="this.closest('details').removeAttribute('open');${fn}">${ic(i, 18, 1.9)}<span>${l}</span></button>`;
-  const exp = ['pay', 'ot', 'audit'].includes(v) ? '' : '<hr class="rm-sep">' + (v === 'staff' ? ea('openStaffDoc()', 'print', 'พิมพ์สรุปงานช่าง') + ea('downloadStaffCsv()', 'download', 'CSV สรุปช่าง') : ea('openSummaryDoc()', 'print', 'พิมพ์รายงานสรุป') + ea('downloadCsv()', 'download', 'ดาวน์โหลด CSV'));
+  const exp = ['pay', 'ot', 'audit'].includes(v) ? '' : '<hr class="rm-sep">' + ea('openCoMonthly()', 'print', 'พิมพ์รายงานรายเดือนรายบริษัท') + (v === 'staff' ? ea('openStaffDoc()', 'print', 'พิมพ์สรุปงานช่าง') + ea('downloadStaffCsv()', 'download', 'CSV สรุปช่าง') : ea('openSummaryDoc()', 'print', 'พิมพ์รายงานสรุป') + ea('downloadCsv()', 'download', 'ดาวน์โหลด CSV'));
   const b = ([k, l, i]: string[], n = 0) => `<button aria-current="${v === k ? 'page' : 'false'}" class="${v === k ? 'on' : ''}" onclick="setRptView('${k}')">${ic(i, 18, 1.9)}<span>${l}</span>${n ? `<span class="tn">${n}</span>` : ''}</button>`;
   return `<nav class="rpt-nav" aria-label="หมวดรายงาน">${RPT_MAIN.filter(x => lineOk || x[0] !== 'tickets').map(x => b(x)).join('')}
     <details class="rpt-more${cur ? ' on' : ''}"><summary>${ic('menu', 18, 1.9)}<span>${cur ? cur[1] : 'เพิ่มเติม'}</span>${ot ? `<span class="tn">${ot}</span>` : ''}</summary>
@@ -6222,6 +6287,59 @@ function openSummaryDoc() {
   <footer class="p-foot">เอกสารฉบับนี้จัดทำโดยระบบ Guru IT Service Desk · ใบรายงานแต่ละฉบับพร้อมลายมือชื่อผู้รับบริการสามารถเรียกดูได้ในระบบ · วันที่จัดพิมพ์ ${fmtS(new Date())}</footer>`;
   openDoc('รายงานสรุปผลการให้บริการ', html, `<button class="btn sm" onclick="downloadCsv()">${ic('download', 15, 2)}CSV</button>`);
 }
+/* ---------- รายงานรายเดือนรายบริษัท (พิมพ์ / บันทึกเป็น PDF): เลือกบริษัทและเดือน — งานของบริษัทนั้นที่แจ้ง นัดไปทำ หรือเสร็จในเดือนนั้น ---------- */
+let coMoCid = '', coMoYm = '';
+function openCoMonthly() {
+  if (!canSeeSummaryReport(currentUser)) return;
+  const ids = Object.keys(customers).sort((a, b) => custName(a).localeCompare(custName(b), 'th'));
+  if (!coMoCid || !customers[coMoCid]) coMoCid = rpt.partner !== 'all' && customers[rpt.partner] ? rpt.partner : ids[0] || '';
+  openModal(`<div class="mh"><h3>รายงานรายเดือนรายบริษัท</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 10px">เลือกบริษัทและเดือน แล้วพิมพ์ หรือบันทึกเป็น PDF · แสดงงานที่แจ้ง นัดไปทำ หรือเสร็จในเดือนนั้น พร้อมสรุปตามประเภทและช่างผู้ปฏิบัติงาน</p>
+    <label class="fl">บริษัทลูกค้า<select id="cmCo">${ids.map(id => `<option value="${id}" ${id === coMoCid ? 'selected' : ''}>${esc(custName(id))}</option>`).join('')}</select></label>
+    <label class="fl">เดือน<input type="month" id="cmYm" value="${coMoYm || curYm()}" max="${curYm()}"></label>
+    <div class="row" style="margin-top:12px"><button class="btn primary block" onclick="printCoMonthly()">${ic('print', 16, 2)}แสดงรายงานเพื่อพิมพ์</button></div>`);
+}
+function printCoMonthly() {
+  const cid = ($('cmCo') as HTMLSelectElement)?.value, ym = ($('cmYm') as HTMLInputElement)?.value;
+  if (!cid || !/^\d{4}-\d{2}$/.test(ym || '')) return toast('เลือกบริษัทและเดือนให้ครบ');
+  coMoCid = cid; coMoYm = ym; closeModal();
+  openDoc(`รายงานรายเดือน ${lineMonth(ym)} · ${custName(cid)}`, coMonthlyHtml(cid, ym));
+}
+function coMonthlyHtml(cid, ym) {
+  const c = customers[cid], inM = d => !!d && ymOf(d) === ym, dayOf = t => t.plan?.date || new Date(t.history[0].at).toLocaleDateString('sv');
+  const rel = visibleTickets(currentUser).filter(t => t.customer === cid && (inM(t.history[0].at) || (t.plan?.date || '').slice(0, 7) === ym || (!isNaN(tkDoneT(t)) && inM(tkDoneT(t)))))
+    .sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || String(a.id).localeCompare(String(b.id)));
+  const fin = rel.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && inM(tkDoneT(t))), opened = rel.filter(t => inM(t.history[0].at)), still = rel.filter(isOpen);
+  const reps = rel.filter(t => t.report && inM(t.report.at)), hours = reps.reduce((s, t) => s + (+t.report.hours || 0), 0), signed = reps.filter(t => t.report.signoff).length, avg = avgRating(rel);
+  const kinds = [['service', 'งานช่าง/บริการ'], ['incident', 'แจ้งเหตุ / ร้องเรียน'], ['line', TYPE_LABEL.line], ['ma', MA_NAME()]] as [string, string][];
+  const byKind = kinds.map(([k, l]) => { const of = rel.filter(t => typeGroup(t) === k), h = of.filter(t => t.report && inM(t.report.at)).reduce((s, t) => s + (+t.report.hours || 0), 0);
+    return { l, n: of.length, d: of.filter(t => !isOpen(t)).length, o: of.filter(isOpen).length, h }; }).filter(x => x.n);
+  const techIds = [...new Set(rel.flatMap(t => techsOf(t)))];
+  const byTech = techIds.map(id => ({ id, n: rel.filter(t => techsOf(t).includes(id)).length, h: reps.filter(t => t.report.by === id).reduce((s, t) => s + (+t.report.hours || 0), 0) })).sort((a, b) => b.n - a.n);
+  const d2 = d => new Date(d + 'T12:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+  const sites = (c?.sites || []).map(s => s.name).join(', ') || '-';
+  const sigLine = (name, role) => `<div class="p-sign"><div style="width:80%;height:54px;border-bottom:1px solid #9CA3AF"></div><b>${esc(name) || '&nbsp;'}</b><small>${role}</small><small class="muted">วันที่ ........ / ........ / ........</small></div>`;
+  return `${paperHead('รายงานสรุปงานบริการประจำเดือน', 'Monthly Service Report', `<div class="p-no"><b>ประจำเดือน:</b> ${esc(lineMonth(ym))}</div><div class="p-no">วันที่ออกเอกสาร ${fmtD(new Date())}</div>`)}
+    <table class="p-grid"><tr><th>ชื่อบริษัท</th><td colspan="3"><b>${esc(custName(cid))}</b></td></tr>
+      <tr><th>ประเภทสัญญา</th><td>${esc(CONTRACT_LABEL[c?.contract] || '-')}</td><th>สถานที่ให้บริการ</th><td>${esc(sites)}</td></tr></table>
+    <h2>1. สรุปภาพรวมประจำเดือน</h2>
+    <table class="p-grid"><tr><th>งานทั้งหมดที่เกี่ยวข้องในเดือน</th><td>${rel.length} งาน</td><th>แจ้งใหม่ในเดือน</th><td>${opened.length} งาน</td></tr>
+      <tr><th>งานที่แล้วเสร็จในเดือน</th><td>${fin.length} งาน</td><th>งานที่ยังดำเนินการอยู่</th><td>${still.length} งาน</td></tr>
+      <tr><th>ชั่วโมงปฏิบัติงานรวม</th><td>${hrs(hours)}</td><th>ผู้รับบริการลงนามรับแล้ว</th><td>${signed} / ${reps.length} งาน</td></tr>
+      <tr><th>ความพึงพอใจเฉลี่ย</th><td colspan="3">${avg ? `${num(avg)} / 5` : '-'}</td></tr></table>
+    ${byKind.length ? `<h2>2. สรุปตามประเภทงาน</h2><table class="p-table"><thead><tr><th>ประเภทงาน</th><th class="c">จำนวนงาน</th><th class="c">เสร็จแล้ว</th><th class="c">ยังไม่เสร็จ</th><th class="c">ชั่วโมงปฏิบัติงาน</th></tr></thead>
+      <tbody>${byKind.map(x => `<tr><td>${esc(x.l)}</td><td class="c">${x.n}</td><td class="c">${x.d}</td><td class="c">${x.o}</td><td class="c">${num(x.h)}</td></tr>`).join('')}</tbody></table>` : ''}
+    <h2>${byKind.length ? '3' : '2'}. รายละเอียดงานที่ให้บริการ</h2>
+    <table class="p-table co-mo"><thead><tr><th>#</th><th>วันที่</th><th>เลขที่งาน</th><th>ประเภท</th><th>สถานที่</th><th>งาน / ผลการดำเนินงาน</th><th>ผู้ปฏิบัติงาน</th><th>สถานะ</th><th class="c">ชม.</th><th>ลงนามรับ</th></tr></thead>
+      <tbody>${rel.map((t, i) => `<tr><td class="c">${i + 1}</td><td class="nw">${esc(d2(dayOf(t)))}</td><td class="mono">${esc(t.id)}${t.report ? `<br><small>${esc(t.report.no)}</small>` : ''}</td><td>${esc(TYPE_LABEL[typeOf(t)])}</td>
+        <td>${esc(siteLabel(t).replace(/^ที่ตั้งหลัก$/, '-'))}</td><td><b>${esc(t.subject)}</b>${t.report?.summary ? `<br><small>${esc(t.report.summary)}</small>` : ''}</td>
+        <td>${esc(techsOf(t).map(nameOf).join(', ') || '-')}</td><td>${esc(STATUS_LABEL[t.status] || t.status)}</td><td class="c">${t.report ? num(+t.report.hours || 0) : '-'}</td>
+        <td>${t.report?.signoff ? `✓ ${esc(t.report.signoff.name)}` : t.report ? esc(DOC_SIGN[signState(t)] || '-') : '-'}</td></tr>`).join('') || '<tr><td colspan="10" class="c">ไม่มีงานในเดือนนี้</td></tr>'}</tbody></table>
+    ${byTech.length ? `<h2>${byKind.length ? '4' : '3'}. สรุปตามผู้ปฏิบัติงาน</h2><table class="p-table"><thead><tr><th>ช่างผู้ปฏิบัติงาน</th><th class="c">จำนวนงานที่เกี่ยวข้อง</th><th class="c">ชั่วโมงปฏิบัติงาน</th></tr></thead>
+      <tbody>${byTech.map(x => `<tr><td>${esc(nameOf(x.id))}</td><td class="c">${x.n}</td><td class="c">${num(x.h)}</td></tr>`).join('')}</tbody></table>` : ''}
+    <div class="p-signs">${sigLine(currentUser.name, 'ผู้จัดทำรายงาน')}${sigLine('', 'ผู้รับบริการ (ตัวแทนบริษัท)')}</div>
+    <footer class="p-foot">เอกสารฉบับนี้จัดทำโดยระบบ Guru IT Service Desk · ${esc(fmtS(new Date()))}</footer>`;
+}
 function downloadCsv() {
   if (!canSeeSummaryReport(currentUser)) return;
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -6401,7 +6519,7 @@ function openDevices() {
   const list = devCompanies(u), focus = devFocus(u);
   openModal(`<div class="mh"><h3>อุปกรณ์ลูกค้า</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 8px">${isManager(u) ? 'ทุกบริษัท' : 'เฉพาะบริษัทที่คุณรับผิดชอบงาน MA'} · เลือกบริษัทเพื่อดูอุปกรณ์ที่สแกนเข้าระบบ</p>
-    ${list.length ? `<div class="card">${list.map(c => { const n = assets.filter(a => a.customer === c.id).length; return `<button class="trow" onclick="openDevicesOf('${c.id}')">${devChip('building')}<div class="tr-m"><b>${esc(c.name)}</b><small>${focus[c.id] ? `<span class="dv-now">${focus[c.id]}</span> · ` : ''}${n ? n + ' เครื่อง' : 'ยังไม่มีอุปกรณ์'}${c.contract === 'ma' ? ' · MA' : ''}</small></div>${ic('right', 16, 2)}</button>`; }).join('')}</div>` : empty('ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ', 'building')}`);
+    ${list.length ? `<div class="card cols2">${list.map(c => { const n = assets.filter(a => a.customer === c.id).length; return `<button class="trow" onclick="openDevicesOf('${c.id}')">${devChip('building')}<div class="tr-m"><b>${esc(c.name)}</b><small>${focus[c.id] ? `<span class="dv-now">${focus[c.id]}</span> · ` : ''}${n ? n + ' เครื่อง' : 'ยังไม่มีอุปกรณ์'}${c.contract === 'ma' ? ' · MA' : ''}</small></div>${ic('right', 16, 2)}</button>`; }).join('')}</div>` : empty('ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ', 'building')}`);
 }
 function openDevicesOf(cid) {
   const c = customers[cid]; if (!c || !canSeeCompany(currentUser, cid)) return;
@@ -6426,7 +6544,7 @@ function specsCard(x) {
   const s = x?.specs; if (!s) return '';
   const row = (l, v) => v ? `<dt>${l}</dt><dd>${v}</dd>` : '';
   const disks = (s.disks || []).map(d => esc(`${d.name} · ${d.type || '-'} · ${d.sizeGB} GB`)).join('<br>');
-  return `<div class="card"><b>สเปคเครื่อง</b><dl class="facts" style="margin-top:8px">${row('รุ่น', esc(s.model))}${row('ชื่อเครื่อง', esc(s.hostname))}${row('Serial', esc(s.serial))}${row('คะแนนสุขภาพ', s.score != null ? `${s.score}/100${s.verdict ? ' · ' + esc(s.verdict) : ''}` : '')}${row('CPU', esc(s.cpu))}${row('GPU', esc(s.gpu))}${row('RAM', esc(s.ram || (s.ramGB ? s.ramGB + ' GB' : '')))}${row('ดิสก์', disks)}${row('พื้นที่ไดรฟ์', driveFree(s))}${row('ระบบปฏิบัติการ', esc(s.os ? `${s.os} ${s.osBuild || ''}` : ''))}${row('BIOS', esc(s.bios))}${row('MAC', esc(s.mac))}${row('IP', esc(s.ip))}${row('เปิดเครื่องล่าสุด', esc(s.lastBoot))}${row('ปีที่ผลิต', esc(s.year))}</dl>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูล ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>`;
+  return `<div class="card"><b>สเปคเครื่อง</b><dl class="facts" style="margin-top:8px">${row('รุ่น', esc(s.model))}${row('ชื่อเครื่อง', esc(s.hostname))}${row('Serial', esc(s.serial))}${row('คะแนนสุขภาพ', s.score != null ? `${s.score}/100${s.verdict ? ' · ' + esc(s.verdict) : ''}` : '')}${row('CPU', esc(s.cpu))}${row('GPU', esc(s.gpu))}${row('RAM', esc(s.ram || (s.ramGB ? s.ramGB + ' GB' : '')))}${row('ดิสก์', disks)}${row('พื้นที่ไดรฟ์', driveFree(s))}${row('ระบบปฏิบัติการ', esc(s.os ? `${s.os} ${s.osBuild || ''}` : ''))}${row('ผู้ใช้ Windows', esc(s.user))}${row('ไลเซนส์ Windows', esc(s.license))}${row('ไลเซนส์หมดอายุ', esc(s.licenseEnd))}${row('Office', esc(s.office))}${row('BIOS', esc(s.bios))}${row('MAC', esc(s.mac))}${row('IP', esc(s.ip))}${row('เปิดเครื่องล่าสุด', esc(s.lastBoot))}${row('ปีที่ผลิต', esc(s.year))}</dl>${x.specsAt ? `<p class="hint" style="margin:6px 0 0">ข้อมูล ${fmtS(new Date(x.specsAt))}</p>` : ''}</div>`;
 }
 /* ความรุนแรงของปัญหา (มาก = แย่กว่า) เพื่อเลือก 3 เครื่องที่ต้องดูแลก่อน: ซ่อม > ควรเปลี่ยน (อายุมาก) > คะแนนสุขภาพต่ำ > ควรอัปเกรด · 0 = ไม่มีปัญหา/ไม่มีสเปค */
 function devSeverity(x) {
@@ -6652,7 +6770,7 @@ function openAssetForm(cid, id, pre = null) {
     ${x || scanPre ? '' : `<button type="button" class="btn block" style="margin-top:8px" onclick="openScan('${cid}')">${ic('camera', 16, 2)}สแกนคิวอาร์เครื่องลูกค้า (เติมสเปคให้อัตโนมัติ)</button><p class="hint" style="margin:6px 0 0;text-align:center">หรือกรอกเองด้านล่าง</p>`}
     <label class="fl">ประเภท<select id="asType">${ASSET_TYPES.map(([k, l]) => `<option value="${k}" ${(x?.type || (ASSET_TYPES.some(t => t[0] === scanKind(scanPre)) ? scanKind(scanPre) : invType !== 'all' ? invType : 'computer')) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="fl">ยี่ห้อ / รุ่น <em>*</em><input id="asName" maxlength="100" value="${esc(x?.name || scanPre?.specs.model || '')}" placeholder="เช่น Dell OptiPlex 3080"></label>
-    <div class="two"><label class="fl">ผู้ใช้งาน<input id="asUser" maxlength="100" list="asPeople" value="${esc(x?.usedBy || '')}" placeholder="ใครใช้เครื่องนี้"><datalist id="asPeople">${people.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
+    <div class="two"><label class="fl">ผู้ใช้งาน<input id="asUser" maxlength="100" list="asPeople" value="${esc(x?.usedBy || scanPre?.specs.user || '')}" placeholder="ใครใช้เครื่องนี้"><datalist id="asPeople">${people.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
       <label class="fl">Serial / Asset tag<input id="asSerial" maxlength="60" value="${esc(x?.serial || scanPre?.specs.serial || '')}"></label></div>
     ${c.sites.length > 1 ? `<label class="fl">สถานที่<select id="asSite"><option value="">ไม่ระบุ</option>${c.sites.map(s => `<option value="${s.id}" ${x?.site === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : `<input type="hidden" id="asSite" value="${c.sites[0]?.id || ''}">`}
     <label class="fl">สถานะ<select id="asStatus">${Object.entries(ASSET_STATUS).map(([k, l]) => `<option value="${k}" ${(x?.status || 'active') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -6755,8 +6873,6 @@ function openPartnerForm(id, defContract = '') {
     <label class="fl">ชื่อภาษาอังกฤษ <small class="muted">ไม่บังคับ</small><input id="pEng" maxlength="150" value="${esc(c?.engName || '')}" placeholder="เช่น Example Co., Ltd."></label>
     <div class="two"><label class="fl">เว็บไซต์<input id="pWeb" maxlength="200" inputmode="url" autocomplete="off" value="${esc(c?.website || '')}" placeholder="www.example.com"></label>
     <label class="fl">เบี้ยเลี้ยง On-site (บาท/ครั้ง)<input id="pFee" type="number" inputmode="numeric" min="0" step="1" value="${c?.onsiteFee ?? ''}"></label></div>
-    ${c && approverOf(id) ? '' : `<label class="fl">อีเมล Contact Person <small class="muted">ไม่บังคับ</small><input id="pRepEmail" type="email" inputmode="email" maxlength="100" placeholder="ผู้ติดต่อหลักใช้อีเมลนี้เข้าระบบ และอนุมัติพนักงาน"></label>
-    <label class="fl">รหัสผ่านเริ่มต้นของตัวแทน <small class="muted">ไม่บังคับ — เว้นว่างได้ ตัวแทนตั้งเองด้วย "ลืมรหัสผ่าน"</small><input id="pRepPw" type="password" autocomplete="new-password" maxlength="200" placeholder="อย่างน้อย 8 ตัว"></label>`}
     ${c ? '' : `<div class="divider">สถานที่แรก</div>
     <label class="fl">ชื่อสถานที่ <em>*</em><input id="sName" placeholder="เช่น สำนักงานใหญ่"></label>
     <label class="fl">ที่อยู่ <em>*</em><textarea id="sAddr" rows="2" placeholder="เลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์"></textarea></label>
@@ -6799,13 +6915,14 @@ function openSiteForm(cid, sid) {
     ${MAP_FIELD('sMap', s?.mapUrl || '')}
     <div class="two"><label class="fl">ผู้ติดต่อที่สถานที่<input id="sContact" value="${esc(s?.contact || '')}"></label>
     <label class="fl">โทร<input id="sPhone" type="tel" value="${esc(s?.phone || '')}"></label></div>
+    <label class="fl">เบี้ยเลี้ยง On-site MA ของสถานที่นี้ (บาท/ครั้ง) <small>ไม่บังคับ — เว้นว่าง = ใช้ค่าของบริษัท${customers[cid].onsiteFee > 0 ? ` (${num(customers[cid].onsiteFee)} บาท)` : ''} · ตั้งไว้เมื่อสาขานี้อยู่ไกล</small><input id="sFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${s?.onsiteFee ?? ''}" placeholder="เช่น 500"></label>
     <div class="err" id="sErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveSite('${cid}'${sid ? `,'${sid}'` : ''})">บันทึก</button></div>`);
   focusLater('sName');
 }
 async function saveSite(cid, sid) {
   const u = currentUser; if (!canManagePartners(u)) return;
-  const data = { name: $('sName').value.trim(), address: $('sAddr').value.trim(), mapUrl: $('sMap').value.trim(), contact: $('sContact').value.trim(), phone: $('sPhone').value.trim() };
+  const data = { name: $('sName').value.trim(), address: $('sAddr').value.trim(), mapUrl: $('sMap').value.trim(), contact: $('sContact').value.trim(), phone: $('sPhone').value.trim(), onsiteFee: $('sFee').value.trim() };
   if (!data.name || !data.address) { $('sErr').textContent = 'กรุณากรอกชื่อและที่อยู่'; return; }
   if (mapUrlErr(data.mapUrl)) { $('sErr').textContent = mapUrlErr(data.mapUrl); return; }
   if (!await call(`/customers/${cid}/sites${sid ? `/${sid}` : ''}`, data, 'sErr')) return;
@@ -7033,7 +7150,7 @@ function renderAll() {
   $('shell').className = `shell role-${u.role}`;
   renderTabbar();
   const home0 = { customer: homeCustomer, technician: homeTech, team_leader: homeLead, admin: homeAdmin }[u.role];
-  const home = wantsDash(u) ? (x => homeDash(x, home0(x))) : home0;   // แดชบอร์ดภาพรวม: เฉพาะบัญชีใน DASH_EMAILS
+  const home = wantsDash(u) ? (x => homeDash(x, home0(x))) : home0;   // แดชบอร์ดภาพรวม: ผู้ดูแลทุกคน + บัญชีหัวหน้าทีมใน DASH_EMAILS
   const screens = { home: () => home(u), tickets: renderTickets, mission: renderMission, partners: renderPartners, reports: renderReports, users: renderUsers, me: renderMe, settings: renderSettings, projects: renderProjects, line: renderLine, team: renderTeam, history: renderHistory };
   const enter = tab !== lastShownTab; lastShownTab = tab;   // แอนิเมชันเข้าหน้าเฉพาะตอนเปลี่ยนหน้า ไม่ใช่ทุกครั้งที่ระบบรีเฟรช
   $('screen').innerHTML = `<div class="page pg-${tab}${enter ? ' pg-enter' : swapAnim ? ' pg-swap' : ''}">${screens[tab]()}</div>`;

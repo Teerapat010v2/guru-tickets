@@ -410,3 +410,13 @@ ALTER TABLE tickets ALTER COLUMN customer_id DROP NOT NULL;
 -- 048: ลูกค้าอยู่ในสาขา (เจ้าของสั่ง 1 ธ.ค. 2026) — ลูกค้า 1 บริษัทอยู่ได้ 1 สาขา · หัวหน้าทีม/ผู้ดูแลเพิ่มลูกค้าใหม่หรือลูกค้าที่มีอยู่เข้าสาขาได้ที่หน้าสาขา
 -- ลบสาขา = ลูกค้าของสาขานั้นกลายเป็นไม่ระบุสาขา — รันด้วยบัญชี postgres รันซ้ำได้
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS branch_id text REFERENCES branches(id) ON DELETE SET NULL;
+
+-- 049: เบี้ยเลี้ยงโปรเจกต์แยกรายช่าง (ช่างที่ไม่มีในรายการใช้ day_fee) — รันด้วยบัญชี postgres รันซ้ำได้
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS tech_fees jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+-- 050: เบี้ยเลี้ยง On-site MA ของสถานที่/สาขาลูกค้า (เจ้าของสั่ง) — สาขาที่ไกลตั้งค่าเองได้ · ว่าง = ใช้ค่าของบริษัท (customers.onsite_fee) · รันด้วยบัญชี postgres รันซ้ำได้
+ALTER TABLE sites ADD COLUMN IF NOT EXISTS onsite_fee integer CHECK (onsite_fee IS NULL OR (onsite_fee >= 0 AND onsite_fee <= 1000000));
+
+-- 051: กันสแกนซ้ำจาก Guru Monitor (POST /api/assets/scan) — scan_id ที่ทำแล้วส่งซ้ำได้ assetId เดิม · รันด้วยบัญชี postgres รันซ้ำได้
+CREATE TABLE IF NOT EXISTS asset_scans (scan_id text PRIMARY KEY, asset_id text NOT NULL, created boolean NOT NULL, at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT, INSERT, UPDATE, DELETE ON asset_scans TO guru_app;

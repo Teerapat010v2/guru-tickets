@@ -21,7 +21,7 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
     const [path, cid, sid] = custUrl;
     const b = await readJson(req);
     const txt = (v, n = 100) => String(v ?? '').trim().slice(0, n);
-    const siteOf = x => ({ name: txt(x?.name), address: txt(x?.address, 300), contact: txt(x?.contact), phone: txt(x?.phone, 20), mapUrl: cleanMapUrl(x?.mapUrl) });
+    const siteOf = x => ({ name: txt(x?.name), address: txt(x?.address, 300), contact: txt(x?.contact), phone: txt(x?.phone, 20), mapUrl: cleanMapUrl(x?.mapUrl), fee: x?.onsiteFee === '' || x?.onsiteFee == null ? null : Number(x.onsiteFee) });
     // ลิงก์แผนที่เก็บคอลัมน์ map_url (migration 015): ยังไม่รัน migration = บันทึกส่วนอื่นได้ตามเดิม แต่ถ้าใส่ลิงก์จะแจ้งให้รัน migration
     const hasMap = await schemaHas('sites', 'map_url');
     const hasExtra = await schemaHas('customers', 'onsite_fee');
@@ -32,17 +32,22 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
           if (!s.name || !s.address) return 'invalid_site';
           if (s.mapUrl === null) return 'invalid_map_url';
           if (s.mapUrl && !hasMap) return 'migration_needed';
+          if (s.fee !== null && !(Number.isInteger(s.fee) && s.fee >= 0 && s.fee <= 1_000_000)) return 'invalid_fee';
+          const hasSiteFee = await schemaHas('sites', 'onsite_fee');
+          if (s.fee !== null && !hasSiteFee) return 'migration_needed';
           if (sid) {
             const r = hasMap
               ? await c.query('update sites set name = $3, address = $4, contact = $5, phone = $6, map_url = $7 where id = $1 and customer_id = $2', [sid, cid, s.name, s.address, s.contact || null, s.phone || null, s.mapUrl || null])
               : await c.query('update sites set name = $3, address = $4, contact = $5, phone = $6 where id = $1 and customer_id = $2', [sid, cid, s.name, s.address, s.contact || null, s.phone || null]);
             if (!r.rowCount) return 'not_found';
+            if (hasSiteFee) await c.query('update sites set onsite_fee = $3 where id = $1 and customer_id = $2', [sid, cid, s.fee]);   // ว่าง = ใช้ค่าของบริษัท
           } else {
             const nid = `S${randomBytes(4).toString('hex')}`;
             if (hasMap) await c.query('insert into sites (id, customer_id, name, address, contact, phone, map_url) values ($1, $2, $3, $4, $5, $6, $7)',
               [nid, cid, s.name, s.address, s.contact || null, s.phone || null, s.mapUrl || null]);
             else await c.query('insert into sites (id, customer_id, name, address, contact, phone) values ($1, $2, $3, $4, $5, $6)',
               [nid, cid, s.name, s.address, s.contact || null, s.phone || null]);
+            if (hasSiteFee && s.fee !== null) await c.query('update sites set onsite_fee = $2 where id = $1', [nid, s.fee]);
             await audit(c, me, 'เพิ่มสถานที่', s.name);
             return { ok: true, id: nid };   // หน้าเว็บใช้รหัสนี้เลือกสาขาใหม่ต่อได้ทันที (เช่น ฟอร์มโปรเจกต์)
           }

@@ -41,13 +41,13 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       order by t.created_at desc`, [scopeOf(me), me.id, me.customer_id, lineViewer(me)])));
     const usP = early(pool.query('select id, name, role, team, phone, email, customer_id, site_id, approver, skills, removed, to_jsonb(users)->>\'nickname\' as nickname, to_jsonb(users)->>\'eng_name\' as eng_name, (to_jsonb(users)->>\'line_user_id\') is not null as line_linked from users order by name'));
     const csP = early(pool.query("select id, name, contract, contact, phone, email, to_jsonb(customers)->>'eng_name' as eng_name, to_jsonb(customers)->>'short_name' as short_name, to_jsonb(customers)->>'website' as website, to_jsonb(customers)->>'onsite_fee' as onsite_fee, to_jsonb(customers)->>'branch_id' as branch_id from customers where to_jsonb(customers)->>'deleted_at' is null order by name"));
-    const ssP = early(pool.query("select id, customer_id, name, address, contact, phone, lat, lng, to_jsonb(s)->>'map_url' as map_url from sites s where not exists (select 1 from customers c where c.id = s.customer_id and to_jsonb(c)->>'deleted_at' is not null) order by id"));
+    const ssP = early(pool.query("select id, customer_id, name, address, contact, phone, lat, lng, to_jsonb(s)->>'map_url' as map_url, to_jsonb(s)->>'onsite_fee' as onsite_fee from sites s where not exists (select 1 from customers c where c.id = s.customer_id and to_jsonb(c)->>'deleted_at' is not null) order by id"));
     const notesP = early(pool.query('select id, title, body, ticket_id, go, read, at from notifications where to_user = $1 order by at desc limit 100', [me.id]));
     // บันทึกตรวจสอบ: หัวหน้าทีม/ผู้ดูแลเท่านั้น (ล่าสุด 300 รายการ)
     const auditP = early(isManager(me) ? pool.query('select at, actor_name as actor, role, action, detail from audit_log order by at desc, id desc limit 300') : Promise.resolve(none));
     // โปรเจกต์: หัวหน้าทีม/ผู้ดูแลเห็นทั้งหมด · ช่างเห็นที่ตัวเองรับผิดชอบ · ลูกค้าเห็นของบริษัทตัวเอง (กฎเดียวกับ canSeeProject)
     // รูปหลักฐานขั้นตอน ใช้ได้เมื่อรัน migration 014 แล้วเท่านั้น (ยังไม่รัน = ไม่มีรูป ข้อมูลอื่นยังขึ้น)
-    const pjsP = early(Promise.all([proofColP, pjLocP]).then(([proofCol, pjLoc]) => pool.query(`select p.id, p.name, p.category, to_jsonb(p)->>'day_fee' as day_fee, to_jsonb(p)->>'branch_id' as branch_id, p.customer_id, p.site_id, p.owner_id, to_char(p.due, 'YYYY-MM-DD') as due, p.created_at, ${pjLoc ? 'p.location' : 'null::text'} as location,
+    const pjsP = early(Promise.all([proofColP, pjLocP]).then(([proofCol, pjLoc]) => pool.query(`select p.id, p.name, p.category, to_jsonb(p)->>'day_fee' as day_fee, coalesce(to_jsonb(p)->'tech_fees', '{}'::jsonb) as tech_fees, to_jsonb(p)->>'branch_id' as branch_id, p.customer_id, p.site_id, p.owner_id, to_char(p.due, 'YYYY-MM-DD') as due, p.created_at, ${pjLoc ? 'p.location' : 'null::text'} as location,
                          coalesce(to_jsonb(p)->'tech_ids', '[]'::jsonb) as tech_ids,
                          coalesce(json_agg(json_build_object('id', t.id, 'text', t.text, 'done', t.done, 'proof', ${proofCol ? 't.proof' : 'null'}, 'doneAt', to_jsonb(t)->'done_at', 'doneBy', to_jsonb(t)->'done_by') order by t.position, t.id) filter (where t.id is not null), '[]') as tasks
                   from projects p left join project_tasks t on t.project_id = p.id
@@ -139,7 +139,7 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
     const sites = by(ss.rows.filter(s => seeCust.has(s.customer_id)), 'customer_id');
     const customers = Object.fromEntries(cs.rows.filter(c => seeCust.has(c.id)).map(c => [c.id, {
       id: c.id, name: c.name, contract: c.contract, contact: c.contact ?? '', phone: c.phone ?? '', email: c.email ?? '', engName: c.eng_name ?? '', shortName: c.short_name ?? '', website: c.website ?? '', branch: c.branch_id ?? null, onsiteFee: staff && c.onsite_fee != null ? Number(c.onsite_fee) : null,   // ข้อมูลภายใน: ทีมงานเท่านั้น
-      sites: (sites[c.id] ?? []).map(s => ({ id: s.id, name: s.name, address: s.address, contact: s.contact ?? '', phone: s.phone ?? '', lat: s.lat, lng: s.lng, mapUrl: s.map_url ?? '' })),
+      sites: (sites[c.id] ?? []).map(s => ({ id: s.id, name: s.name, address: s.address, contact: s.contact ?? '', phone: s.phone ?? '', lat: s.lat, lng: s.lng, mapUrl: s.map_url ?? '', onsiteFee: me.role !== 'customer' && s.onsite_fee != null ? Number(s.onsite_fee) : null })),
     }]));
     /* ช่างบันทึกงานบริการของตัวเองได้ (ไปบริษัทไหนมา) → ต้องเลือกได้ทุกบริษัท: ส่งเฉพาะชื่อ + สถานที่ (ไม่มีผู้ติดต่อ/เบอร์/อีเมล/ค่า On-site)
        lite = ใช้เลือกในฟอร์มเท่านั้น หน้า "บริษัทลูกค้า" ของช่างยังแสดงเฉพาะบริษัทที่เห็นอยู่เดิม */
@@ -170,7 +170,8 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       for (const v of (await pool.query("select project_id, user_id, to_char(day, 'YYYY-MM-DD') as day, note, by_user, at from project_visits where project_id = any($1) and day > current_date - 400 order by day desc, at", [pjs.rows.map(p => p.id)])).rows)
         (VS[v.project_id] ??= []).push({ user: v.user_id, day: v.day, note: v.note, by: v.by_user, at: v.at });
     const projects = pjs.rows.map(p => ({ id: p.id, name: p.name, category: p.category, customer: p.customer_id, siteId: p.site_id,
-      owner: p.owner_id, techs: p.tech_ids?.length ? p.tech_ids : p.owner_id ? [p.owner_id] : [], due: p.due, createdAt: p.created_at, location: p.location ?? '', dayFee: p.day_fee != null ? Number(p.day_fee) : null, branch: p.branch_id ?? null, tasks: p.tasks, reports: RP[p.id] ?? [], visits: VS[p.id] ?? [] }));
+      owner: p.owner_id, techs: p.tech_ids?.length ? p.tech_ids : p.owner_id ? [p.owner_id] : [], due: p.due, createdAt: p.created_at, location: p.location ?? '', dayFee: p.day_fee != null ? Number(p.day_fee) : null, techFees: isManager(me) ? p.tech_fees ?? {} : me.role === 'technician' && p.tech_fees?.[me.id] != null ? { [me.id]: p.tech_fees[me.id] } : {},   // เบี้ยเลี้ยงรายคน: ช่างเห็นเฉพาะของตัวเอง ลูกค้าไม่เห็น
+         branch: p.branch_id ?? null, tasks: p.tasks, reports: RP[p.id] ?? [], visits: VS[p.id] ?? [] }));
     // สาขา (migration 045): ทีมงานเห็นทุกสาขา · ลูกค้าเห็นเฉพาะสาขาของโปรเจกต์ที่เห็นได้
     const brIds = new Set(projects.map(p => p.branch).filter(Boolean));
     const branches = (await tolerant(pool.query('select id, name, address, note from branches order by name'), none)).rows.filter(b => staff || brIds.has(b.id));

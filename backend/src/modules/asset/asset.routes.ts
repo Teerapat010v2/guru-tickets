@@ -6,6 +6,7 @@ import { send, readJson } from '../../common/http.ts';
 import { currentUser } from '../../common/session.ts';
 import { cleanSpecs } from './asset.specs.ts';
 import { techMaCustomers } from './asset.scope.ts';
+import { handleScan, scanCustomers, scanPreflight } from './asset.scan.ts';
 
 export async function assetRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   // เครื่องตรวจสเปคส่งข้อมูลด้วยคีย์ของอุปกรณ์ (ไม่ต้องเข้าสู่ระบบ) — คีย์ 16 ไบต์เดาไม่ได้ และรับเฉพาะฟิลด์ที่กำหนด
@@ -19,6 +20,9 @@ export async function assetRoutes(req: http.IncomingMessage, res: http.ServerRes
     await audit(pool, who ?? { name: 'เครื่องตรวจสเปค', role: 'system' }, 'อัปเดตสเปคอุปกรณ์', `${r.rows[0].name} · ${r.rows[0].id}`);
     return send(res, 200, { ok: true });
   }
+  if (req.method === 'OPTIONS' && (req.url === '/api/assets/scan' || req.url === '/api/assets/scan-customers')) return scanPreflight(res);
+  if (req.method === 'GET' && req.url === '/api/assets/scan-customers') return scanCustomers(req, res);
+  if (req.method === 'POST' && req.url === '/api/assets/scan') return handleScan(req, res);   // Guru Monitor ส่งผลสแกนมาเอง (ต้องเข้าสู่ระบบ)
   // อินเวนเทอรี่อุปกรณ์ของบริษัทลูกค้า: POST /api/assets = เพิ่ม · /api/assets/:id = แก้ไข/ลบ (ทีมงานทุกบทบาทจัดการได้)
   const assetUrl = req.method === 'POST' && (req.url === '/api/assets' ? [] : req.url.match(/^\/api\/assets\/(A[0-9a-f]{8})$/));
   if (assetUrl) {
