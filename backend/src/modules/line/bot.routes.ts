@@ -11,7 +11,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive } from './line.flow.ts';
+import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -176,14 +176,27 @@ async function transcriptOf(c) {
   }
   return String(c.detail ?? '').split('\n').filter(Boolean).map(x => `ลูกค้า: ${x}`).join('\n');
 }
+/* ตัวอย่างจากงานจริงสำหรับร่างคำตอบ: งานที่ปิดแล้วและช่างบันทึก "การแก้ไขปัญหา" ไว้ + ข้อความที่ทีมงานตอบลูกค้าล่าสุด */
+async function learnedFor(tid: string, transcript: string): Promise<string> {
+  const none = { rows: [] as any[] };
+  const { rows: past } = await pool.query(`select t.subject, to_jsonb(t)->>'resolution' as resolution from tickets t
+    where t.id <> $1 and t.status in ('resolved', 'closed') and coalesce(to_jsonb(t)->>'resolution', '') <> '' and to_jsonb(t)->>'deleted_at' is null order by t.id desc limit 300`, [tid]).catch(() => none);
+  const { rows: said } = await pool.query(`select c.text from comments c join users u on u.id = c.by_user
+    where c.vis = 'public' and c.by_user <> $1 and u.role <> 'customer' and length(c.text) between 8 and 200 and c.text !~ '^แก้ไขโดยบอท'
+      and exists (select 1 from line_cases lc where lc.ticket_id = c.ticket_id) order by c.at desc limit 12`, [BOT.id]).catch(() => none);
+  const cases = similarCases(transcript, past).map(c => `- ปัญหา: ${redact(c.subject).slice(0, 100)} | ช่างแก้โดย: ${redact(c.resolution).slice(0, 300)}`);
+  const style = [...new Set(said.map(x => redact(x.text)))].map(x => `- ${x}`);
+  return [cases.length && `งานเก่าที่คล้ายกันและวิธีที่ช่างแก้จริง (ใช้เป็นแนวทาง ถ้าไม่ตรงกับปัญหานี้ให้ข้าม):\n${cases.join('\n')}`,
+    style.length && `ตัวอย่างสำนวนที่ช่างของเราตอบลูกค้า (เลียนแบบน้ำเสียงและความสั้น ห้ามคัดลอกชื่อหรือรายละเอียดของลูกค้ารายอื่น):\n${style.join('\n')}`].filter(Boolean).join('\n\n');
+}
 /* เอไอร่างคำตอบให้ทีมงานตรวจ/แก้/ลบก่อนส่ง (เจ้าของสั่ง 5 ธ.ค. 2026) — คืนข้อความอย่างเดียว ไม่ส่งหาลูกค้าและไม่บันทึกลงงาน
    OLLAMA_REPLY_MODEL เปลี่ยนโมเดลได้ · ค่าเริ่ม gemma4 (ตอบราว 1-2 วินาที · itsupport-th โหลดครั้งแรกเกินเวลารอของตัวส่งต่อ /api) */
-async function aiDraft(transcript: string): Promise<string | null> {
+async function aiDraft(transcript: string, learned = ''): Promise<string | null> {
   const base = process.env.OLLAMA_URL; if (!base || !transcript) return null;
   const prompt = `คุณเป็นทีมช่าง IT ของบริษัท Guru IT กำลังร่างคำตอบถัดไปให้ลูกค้าใน LINE
 กฎ: ภาษาไทยสุภาพ 1-3 ประโยค ถามทีละเรื่อง · ห้ามขอรหัสผ่านหรือ OTP · ห้ามแนะนำให้ปิดแอนติไวรัสหรือไฟร์วอลล์ · ห้ามแต่งราคา นโยบาย หรือเวลานัด · สงสัยโดนแฮก/ไวรัส ให้บอกว่าจะให้ทีมติดต่อกลับทันที
 ตอบเฉพาะข้อความที่จะส่งให้ลูกค้า ไม่ต้องมีคำนำ
-บทสนทนา:
+${learned ? `\n${learned}\n\n` : ''}บทสนทนา:
 ${transcript.slice(-3500)}
 ช่าง:`;
   try {
@@ -981,7 +994,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (!(await visibleTicket(me, df[1]))) return send(res, 404, { error: 'not_found' });
     const { rows: [lc] } = await pool.query('select ticket_id, detail from line_cases where ticket_id = $1 order by created_at desc limit 1', [df[1]]);
     if (!lc) return send(res, 404, { error: 'not_found' });
-    const text = await aiDraft(await transcriptOf(lc));
+    const talk = await transcriptOf(lc), text = await aiDraft(talk, await learnedFor(df[1], talk));
     return text ? send(res, 200, { text }) : send(res, 503, { error: 'ai_unavailable' });
   }
 

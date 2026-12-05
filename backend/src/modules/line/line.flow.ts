@@ -105,3 +105,19 @@ export function reminderDue(d = new Date(), hol = holidays(), hour = Number(proc
   const b = bkk(d);
   return isLive(d) && workday(b, hol) && b.getUTCHours() === hour;
 }
+
+/* ให้เอไอ "เรียนรู้" จากงานจริง (ไม่ได้เทรนโมเดล): หยิบงานเก่าที่ปิดแล้วและคล้ายกัน + สำนวนที่ช่างตอบลูกค้า ใส่ในคำสั่งร่างคำตอบ
+   ตัดอีเมล เบอร์/เลขยาว ไอพี และรหัสผ่าน ออกก่อน กันข้อมูลลูกค้ารายอื่นหลุดไปในร่าง */
+export const redact = (s: unknown) => String(s ?? '')
+  .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[อีเมล]')
+  .replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, '[ไอพี]')
+  .replace(/\d[\d -]{6,}\d/g, '[เลข]')
+  .replace(/(รหัสผ่าน|รหัส|password|pass|pw)(\s*(?:[:=]|คือ)\s*|\s+)[A-Za-z0-9!@#$%^&*._-]{4,}/gi, '$1 [ปิดไว้]')
+  .replace(/\s+/g, ' ').trim();
+const grams = (s: string) => { const t = s.toLowerCase().replace(/(ลูกค้า|ช่าง):|ครับ|ค่ะ|คะ|\s+/g, ''), g = new Set<string>(); for (let i = 0; i + 3 <= t.length; i++) g.add(t.slice(i, i + 3)); return g; };
+/* shortcut: เทียบความคล้ายด้วยชุดตัวอักษร 3 ตัว — พอสำหรับงานหลักร้อย; ถ้างานเยอะหรือจับคู่พลาดบ่อย ค่อยเปลี่ยนเป็น embedding (bge-m3) */
+export function similarCases<T extends { subject?: string; resolution?: string }>(query: string, cases: T[], n = 3): T[] {
+  const q = grams(query);
+  return cases.map(c => { const g = grams(`${c.subject ?? ''} ${c.resolution ?? ''}`); let hit = 0; for (const x of g) if (q.has(x)) hit++; return { c, hit, score: hit / Math.sqrt(g.size || 1) }; })
+    .filter(x => x.hit >= 3).sort((a, b) => b.score - a.score).slice(0, n).map(x => x.c);
+}
