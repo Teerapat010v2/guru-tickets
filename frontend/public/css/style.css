@@ -5401,3 +5401,5 @@ html:root body .shell .dsh .dsh-ax{fill:var(--text-2)}
 
 .lkq-ai{display:inline-flex;align-items:center;gap:5px;border-color:var(--primary);color:var(--primary);font-weight:600}
 .lkq:disabled{opacity:.55;cursor:wait}
+.ai-note.ai-hold{border:1px solid #D97706;color:var(--text)}
+.ai-note.ai-hold svg{color:#D97706}

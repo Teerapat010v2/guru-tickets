@@ -895,7 +895,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET') {
       const { rows: [last] } = await pool.query('select max(created_at) as at, count(*) filter (where created_at > now() - interval \'1 day\')::int as day from line_cases');
-      return send(res, 200, { ...(await botSettings()), lastAt: last?.at ?? null, today: last?.day ?? 0 });
+      return send(res, 200, { ...(await botSettings()), hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
     }
     if (req.method === 'PUT' || req.method === 'POST') {
       if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });   // เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ
@@ -906,7 +906,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
         await c.query("insert into bot_settings (id, enabled, mode, greet_text, updated_by, updated_at) values (1,$1,$2,$3,$4,now()) on conflict (id) do update set enabled = excluded.enabled, mode = excluded.mode, greet_text = excluded.greet_text, updated_by = excluded.updated_by, updated_at = now()", [enabled, b.mode, greet, me.id]);
         await audit(c, me, 'ตั้งค่าเอไอ LINE', `${enabled ? 'เปิด' : 'ปิด'} · โหมด ${b.mode}`);
       });
-      return send(res, 200, await botSettings());
+      return send(res, 200, { ...(await botSettings()), hold: aiHold() });
     }
     return send(res, 405, { error: 'method' });
   }
