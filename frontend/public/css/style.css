@@ -5315,3 +5315,18 @@ html:root body .jc-f>.sp{flex:1}
 html:root body .jc-f em{font-style:normal;color:var(--danger)}
 html:root body .jc-f .jk{margin:0}
 html:root body .jc.tkun::after{content:'';position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:var(--danger,#D93025)}
+/* แบ่งส่วนชัดแบบโปรแกรมอีเมลบนคอม (เจ้าของสั่ง 5 ธ.ค. 2026): พื้นเทา · เมนูซ้าย/แถบหัว/กล่องเนื้อหาเป็นแผ่นมีเส้นขอบ · หัวข้อมีเส้นคั่น — แค่สีและเส้น ไม่ย้ายตำแหน่ง */
+@media (min-width:960px){
+  html:root{--pn:#FFFFFF;--pl:#DDE1E7;--pbg:#F1F3F5}
+  html:root[data-theme=dark]{--pn:var(--card);--pl:var(--line);--pbg:var(--bg)}
+  html:root body .shell,html:root body .shell>.scroll,html:root body .shell .page{background:var(--pbg)!important}
+  html:root body .shell>.tabbar{background:var(--pn)!important;border-right:1px solid var(--pl)!important}
+  html:root body .shell .page>.phead{background:var(--pn)!important;border:1px solid var(--pl)!important;box-shadow:none!important;clip-path:none!important;border-radius:12px;padding:10px 14px;margin-bottom:14px}
+  html:root body .shell .page :is(.hm-main,.hm-side){background:var(--pn);border:1px solid var(--pl);border-radius:12px;padding:6px 14px 14px;align-self:start}
+  html:root body .shell .page>:is(.card:not(:has(>.trow)),.tbar+.card:not(:has(>.trow))),html:root body .shell .page .dsh :is(.dsh-card,.dsh-kpi){background:var(--pn);border:1px solid var(--pl)}
+  html:root body .shell .page :is(.sec-h,.ltl-d){border-bottom:1px solid var(--pl)!important;padding-bottom:8px!important}
+  html:root body .shell .page :is(.jc,.list.dense>.trow,.card>.trow){background-color:var(--pn);border-color:var(--pl)}
+  html:root body .shell .page :is(.hm-main,.hm-side) :is(.jc,.card>.trow){box-shadow:0 1px 3px rgba(15,23,42,.06)}
+  html:root body .shell .jc-h{border-bottom-color:var(--pl)}
+  html:root body .shell .jc-f{border-top-color:var(--pl)}
+}
