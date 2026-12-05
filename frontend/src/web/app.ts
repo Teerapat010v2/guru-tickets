@@ -930,18 +930,23 @@ function homeDash(u, base) {
   const keyOf = (ms: number) => hourly ? (day(ms) === rg.from ? String(new Date(ms).getHours()).padStart(2, '0') : '') : day(ms);
   const perK = kc.map(x => days.map(d => all.filter(t => typeGroup(t) === x.k && keyOf(t.history[0].at.getTime()) === d).length));   // งานที่เปิดในแต่ละช่วง แยกตามประเภท
   const tots = days.map((_, i) => perK.reduce((a, r) => a + r[i], 0));
-  const max = Math.max(4, ...tots), wide = window.innerWidth >= 960, W = wide ? 960 : 560, H = wide ? 170 : 200, L = 28, B = 26, T = 22, cw = (W - L) / nd, bw = Math.min(wide ? 34 : 22, cw / 1.8);   // คอม: กราฟแบนกว้าง (ไม่สูงเกินจอ)
+  const max = Math.max(4, ...tots), wide = window.innerWidth >= 960, W = wide ? 960 : 560, H = wide ? 220 : 240, L = 28, B = 26, T = 22, cw = (W - L) / nd, bw = Math.min(wide ? 46 : 30, cw / 1.6);   // คอม: กราฟแบนกว้าง (ไม่สูงเกินจอ)
   const y = (v: number) => T + (H - T - B) * (1 - v / max), step = Math.max(1, Math.ceil(max / 4));
   const grid = Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step).map(v => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="dsh-grid"/><text x="${L - 6}" y="${y(v) + 4}" class="dsh-ax" text-anchor="end">${v}</text>`).join('');
   const dl = (d: string) => hourly ? `${d}:00` : new Date(d + 'T12:00').toLocaleDateString(loc(), { weekday: 'short', day: 'numeric' });
   const axl = (d: string, i: number) => hourly ? (i % 3 === 0 ? d : '') : nd <= 10 ? dl(d) : i % Math.ceil(nd / 8) === 0 || i === nd - 1 ? String(new Date(d + 'T12:00').getDate()) : '';
-  const peak = tots.indexOf(Math.max(...tots)), sum = tots.reduce((a, b) => a + b, 0);
-  const bars = days.map((d, i) => { const cx = L + cw * i + cw / 2, h = H - B - y(tots[i]), top = i === peak && tots[i] > 0;
+  const sum = tots.reduce((a, b) => a + b, 0);
+  // 1 วัน 1 แท่ง ซ้อนกันตามสีประเภทงาน: เลขในช่องสี = จำนวนงานประเภทนั้น, เลขบนแท่ง = รวมของวัน (ช่องเตี้ยเกินไม่ใส่เลข ดูได้จาก tooltip)
+  const bars = days.map((d, i) => { const cx = L + cw * i + cw / 2;
     const tip = `${dl(d)} · ${tots[i]} งาน` + kc.map((x, k) => perK[k][i] ? ` · ${x.l} ${perK[k][i]}` : '').join('');
-    const col = tots[i] ? `<rect x="${cx - bw / 2}" y="${y(tots[i])}" width="${bw}" height="${h}" rx="6" class="dsh-col${top ? ' top' : ''}"/>${top ? `<rect x="${cx - bw / 2}" y="${y(tots[i])}" width="${bw}" height="${h}" rx="6" fill="url(#dshHatch)"/><text x="${Math.min(W - 30, Math.max(L + 30, cx))}" y="${y(tots[i]) - 6}" class="dsh-peak" text-anchor="middle">${tots[i]} งาน</text>` : ''}` : '';
+    let base = 0;
+    const col = kc.map((x, k) => { const n = perK[k][i]; if (!n) return ''; const top = y(base + n), h = y(base) - top; base += n;
+      return `<rect x="${cx - bw / 2}" y="${top}" width="${bw}" height="${Math.max(1, h - 1.5)}" rx="3" class="dsh-seg ${x.c}"/>${h >= 15 ? `<text x="${cx}" y="${top + h / 2 + 5}" class="dsh-sn" text-anchor="middle">${n}</text>` : ''}`; }).join('')
+      + (tots[i] ? `<text x="${cx}" y="${y(tots[i]) - 5}" class="dsh-peak" text-anchor="middle">${nd <= 10 && !hourly ? `${tots[i]} งาน` : tots[i]}</text>` : '');
     return `<g class="dsh-hit"><title>${tip}</title><rect x="${cx - cw / 2}" y="${T}" width="${cw}" height="${H - B - T}" fill="transparent"/>${col}</g><text x="${cx}" y="${H - 8}" class="dsh-ax" text-anchor="middle">${axl(d, i)}</text>`; }).join('');
-  const chart = `<section class="card dsh-card dsh-chart"><div class="dsh-h"><h3>งานเข้าใหม่</h3><small>${hourly ? 'รายชั่วโมง · ' : ''}${esc(rg.label)} · รวม ${sum} งาน</small></div>
-    <svg viewBox="0 0 ${W} ${H}" class="dsh-svg" role="img" aria-label="กราฟงานเข้าใหม่ ${esc(rg.label)} รวม ${sum} งาน"><defs><pattern id="dshHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#fff" stroke-opacity=".25" stroke-width="3"/></pattern></defs>${grid}${bars}</svg></section>`;
+  const legend = `<div class="dsh-leg dsh-kl">${kc.map((x, k) => `<span><i class="${x.c}"></i>${esc(x.l)} <b>${perK[k].reduce((a, n) => a + n, 0)}</b></span>`).join('')}</div>`;
+  const chart = `<section class="card dsh-card dsh-chart"><div class="dsh-h"><h3>งานเข้าใหม่</h3><small>${hourly ? 'รายชั่วโมง · ' : ''}${esc(rg.label)} · รวม ${sum} งาน</small></div>${legend}
+    <svg viewBox="0 0 ${W} ${H}" class="dsh-svg" role="img" aria-label="กราฟงานเข้าใหม่ ${esc(rg.label)} รวม ${sum} งาน">${grid}${bars}</svg></section>`;
   // โดนัท: งานที่ยังไม่เสร็จ แยกตามประเภท (สีตามประเภท ไม่ตามอันดับ)
   const tot = kc.reduce((a, x) => a + x.i, 0);
   const R = 52, C = 2 * Math.PI * R; let acc = 0;

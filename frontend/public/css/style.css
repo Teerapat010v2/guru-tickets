@@ -5276,9 +5276,10 @@ html:root body .dsh-kpi .dsh-kt{flex-direction:row;align-items:center;gap:12px}
 html:root body .dsh-kt small{font-size:.9375rem;font-weight:600;color:var(--text)}
 html:root body .dsh-kc .dsh-ki{color:var(--k);background:color-mix(in srgb,var(--k) 14%,transparent);border-radius:50%}
 html:root body .dsh-kpi .dsh-kv{flex-direction:row;align-items:baseline;gap:8px;flex-wrap:wrap}
-html:root body .dsh .dsh-col{fill:color-mix(in srgb,var(--c1) 22%,transparent)}
-html:root body .dsh .dsh-col.top{fill:var(--c1)}
-html:root body .dsh-peak{fill:var(--text);font-size:12px;font-weight:700}
+html:root body .dsh .dsh-seg.dsh-c1{fill:var(--c1)} html:root body .dsh .dsh-seg.dsh-c2{fill:var(--c2)} html:root body .dsh .dsh-seg.dsh-c3{fill:var(--c3)} html:root body .dsh .dsh-seg.dsh-c4{fill:var(--c4)}
+html:root body .dsh-sn{fill:#fff;stroke:rgba(0,0,0,.5);stroke-width:2.5px;paint-order:stroke;font-size:14px;font-weight:700}
+html:root body .dsh-kl{flex-wrap:wrap;gap:4px 14px;margin-bottom:6px} html:root body .dsh-kl b{color:var(--text)} html:root body .dsh-kl i.dsh-c1{background:var(--c1)} html:root body .dsh-kl i.dsh-c2{background:var(--c2)} html:root body .dsh-kl i.dsh-c3{background:var(--c3)} html:root body .dsh-kl i.dsh-c4{background:var(--c4)}
+html:root body .dsh-peak{fill:var(--text);font-size:14px;font-weight:700}
 @media (min-width:960px){
   html:root body .dsh{gap:18px}
   html:root body .dsh .dsh-kpi,html:root body .dsh .dsh-card{border:0;border-radius:22px;background:var(--card);box-shadow:0 8px 28px rgba(15,23,42,.07)}
