@@ -5384,3 +5384,16 @@ html:root body .shell .page>.phead :is(.ibtn,.btn,.tchips button,.me-av){border:
 html:root body .shell .page>.phead .tchips button.on{border:2px solid #FFFFFF!important}
 html:root[data-theme=dark] body .shell .page>.phead :is(.ibtn,.btn,.tchips button,.me-av){border:2px solid #CFE0FA!important}
 html:root[data-theme=dark] body .shell .page>.phead .tchips button.on{border:2px solid #FFFFFF!important}
+/* ตัวหนังสือบนการ์ดเข้มและหนาขึ้น อ่านง่าย (เจ้าของสั่ง 5 ธ.ค. 2026) */
+html:root body .shell .page :is(.jc,.trow.ma-r,.dsh-card,.dsh-kpi){--text:#0B1220;--text-2:#2F3A4A;color:var(--text)}
+html:root[data-theme=dark] body .shell .page :is(.jc,.trow.ma-r,.dsh-card,.dsh-kpi){--text:#FFFFFF;--text-2:#D9DEE7}
+html:root body .shell .jc-h>b{font-weight:700;font-size:1rem;color:var(--text)}
+html:root body .shell .jc :is(.jc-b,.jc-f){font-weight:500;color:var(--text-2)}
+html:root body .shell .jc .jc-b{font-size:.875rem}
+html:root body .shell .jc .jc-f{font-size:.8125rem}
+html:root body .shell .jc :is(.pill,.jk,.mono){font-weight:600;color:var(--text)!important;opacity:1}
+html:root body .shell .jc :is(.jc-b,.jc-h) svg{color:var(--text-2);stroke-width:2.1}
+html:root body .shell .trow.ma-r .tr-m b{font-weight:700;color:var(--text)}
+html:root body .shell .trow.ma-r .tr-m :is(small,span:not(.mdot)){font-weight:500;color:var(--text-2)}
+html:root body .shell .dsh :is(small,em:not(.hot),.dsh-ax,.dsh-dn-l){font-weight:500;color:var(--text-2)}
+html:root body .shell .dsh .dsh-ax{fill:var(--text-2)}
