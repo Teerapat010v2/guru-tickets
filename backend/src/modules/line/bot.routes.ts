@@ -193,15 +193,30 @@ async function learnedFor(tid: string, transcript: string): Promise<string> {
    OLLAMA_REPLY_MODEL เปลี่ยนโมเดลได้ · ค่าเริ่ม gemma4 (ตอบราว 1-2 วินาที · itsupport-th โหลดครั้งแรกเกินเวลารอของตัวส่งต่อ /api) */
 async function aiDraft(transcript: string, learned = ''): Promise<string | null> {
   const base = process.env.OLLAMA_URL; if (!base || !transcript) return null;
-  const prompt = `คุณเป็นทีมช่าง IT ของบริษัท Guru IT กำลังร่างคำตอบถัดไปให้ลูกค้าใน LINE
-กฎ: ภาษาไทยสุภาพ 1-3 ประโยค ถามทีละเรื่อง · ห้ามขอรหัสผ่านหรือ OTP · ห้ามแนะนำให้ปิดแอนติไวรัสหรือไฟร์วอลล์ · ห้ามแต่งราคา นโยบาย หรือเวลานัด · สงสัยโดนแฮก/ไวรัส ให้บอกว่าจะให้ทีมติดต่อกลับทันที
-ตอบเฉพาะข้อความที่จะส่งให้ลูกค้า ไม่ต้องมีคำนำ
-${learned ? `\n${learned}\n\n` : ''}บทสนทนา:
+  const prompt = `คุณคือช่าง IT คนหนึ่งของ Guru IT กำลังพิมพ์ตอบลูกค้าใน LINE ด้วยมือถือ เขียนให้เหมือนคนพิมพ์จริง ไม่ใช่ประกาศหรือบอท
+วิธีพิมพ์:
+- สั้น 1-2 ประโยค ภาษาพูดสุภาพ ลงท้าย "ครับ" ไม่ต้องใส่ทุกวรรค
+- เข้าเรื่องเลย ห้ามขึ้นต้นด้วย "ขออภัยในความไม่สะดวก" "เรียนลูกค้า" "ขอบคุณที่ติดต่อ" "ทางเรายินดี" และไม่ต้องทวนปัญหาของลูกค้า
+- ถามหรือให้ลองทีละอย่างเดียว ไม่ทำรายการข้อ ไม่ใช้เครื่องหมาย ** อีโมจิ หรือวงเล็บคำอังกฤษกำกับ
+- ใช้คำที่ช่างใช้กับลูกค้า เช่น "รบกวน" "ลอง...ดูก่อนนะครับ" "เดี๋ยวผมรีโมทเข้าไปดูให้ครับ" ไม่ใช้คำทางการอย่าง "ดำเนินการ" "ท่าน" "กรุณาแจ้ง"
+กฎ: ห้ามขอรหัสผ่านหรือ OTP · ห้ามแนะนำให้ปิดแอนติไวรัสหรือไฟร์วอลล์ · ห้ามแต่งราคา นโยบาย หรือเวลานัด · สงสัยโดนแฮก/ไวรัส ให้บอกว่าจะให้ทีมติดต่อกลับทันที
+ตัวอย่างน้ำเสียง:
+ลูกค้า: เน็ตใช้ไม่ได้ครับ
+ช่าง: เป็นทั้งออฟฟิศหรือเครื่องเดียวครับ
+ลูกค้า: ปริ้นไม่ออกค่ะ
+ช่าง: ที่หน้าเครื่องปริ้นมีไฟกระพริบหรือขึ้นข้อความอะไรไหมครับ
+ลูกค้า: ได้แล้วค่ะ
+ช่าง: โอเคครับ ถ้าติดอีกทักมาได้เลยนะครับ
+ตอบเฉพาะข้อความที่จะส่ง ไม่ต้องมีคำนำ
+${learned ? `
+${learned}
+` : ''}
+บทสนทนาจริง:
 ${transcript.slice(-3500)}
 ช่าง:`;
   try {
     const r = await fetch(`${base.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: process.env.OLLAMA_REPLY_MODEL || process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', prompt, stream: false, think: false, options: { temperature: 0.4, num_predict: 250 } }), signal: AbortSignal.timeout(25000) });
+      body: JSON.stringify({ model: process.env.OLLAMA_REPLY_MODEL || process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', prompt, stream: false, think: false, options: { temperature: 0.6, num_predict: 200 } }), signal: AbortSignal.timeout(25000) });
     if (!r.ok) return null;
     return clip(String(((await r.json()) as any).response ?? '').trim().replace(/^ช่าง\s*:\s*/, '').replace(/^["“]+|["”]+$/g, ''), 1000) || null;
   } catch { return null; }
