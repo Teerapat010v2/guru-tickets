@@ -20,7 +20,7 @@ if [ "${FORCE:-0}" != 1 ]; then
   if [ -n "$changed" ]; then echo "หยุด: ไฟล์บนเซิร์ฟเวอร์ต่างจากที่ deploy ครั้งล่าสุด ($LAST) — ดึงมารวมก่อน:"; echo "$changed"; exit 2; fi
 fi
 
-tar=$(mktemp); git archive --format=tar HEAD -o "$tar"
+tar=$(mktemp); git -c core.autocrlf=false archive --format=tar HEAD -o "$tar"   # autocrlf ของ Windows จะส่งไฟล์เป็น CRLF แล้วตัวตรวจข้างบนเห็นว่าต่างทุกไฟล์
 scp -q -i "$KEY" -o BatchMode=yes -o IdentitiesOnly=yes "$tar" "$SERVER:/tmp/guru-src.tar"; rm -f "$tar"
 "${SSH[@]}" "sudo -n /usr/local/bin/guru-deploy-apply" 2>&1 | grep -vE "^npm (warn|notice)" | tail -15
 git rev-parse HEAD > "$LASTF"
