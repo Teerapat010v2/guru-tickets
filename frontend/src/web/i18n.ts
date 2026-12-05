@@ -958,7 +958,7 @@ RULES.unshift(
   [/^เลือก (\d+) เครื่อง$/g, '$1 selected'],
 );
 
-/* ข้อความอังกฤษชุดเติมให้ครบทั้งเว็บ — สร้างจากการสแกนข้อความไทยใน src/web (tools/i18n-check.cjs) */
+/* ข้อความอังกฤษชุดเติมให้ครบทั้งเว็บ — สร้างจากการสแกนข้อความไทยใน src/web */
 const EN_ALL: Record<string, string> = {
   "ไม่บังคับ": "Optional",
   "กำลังอ่านรูปก่อนหน้าอยู่ รอสักครู่": "Still reading the previous photo, please wait",
@@ -2011,7 +2011,7 @@ const byPattern = (s: string): string | null => {
 RULES.unshift([/ · แจ้ง /g, ' · reported ']);
 
 RULES.unshift(
-  [/งานช่าง\/บริการ/g, 'Tech / Service'], [/ช่างเทคนิค/g, 'Technician'], [/^นัด วันนี้ · /g, 'Appt today · '], [/^นัด (?=\d)/g, 'Appt '],
+  [/งานช่าง\/บริการ/g, 'Tech / Service'], [/ช่างเทคนิค/g, 'Technician'], [/^ฉัน · /g, 'Me · '], [/^นัด วันนี้ · /g, 'Appt today · '], [/^นัด (?=\d)/g, 'Appt '],
   [/เดือนก่อน (?=\d)/g, 'Last month '], [/ค้างอยู่ (?=\d)/g, 'open '], [/กำลังทำ (?=\d)/g, 'in progress '], [/ · วันนี้$/g, ' · today'], [/กำหนดเสร็จ/g, 'due'],
   [/^ทำเสร็จ —/g, 'Finish —'], [/^ช่าง (.+) จะได้รับแจ้งว่างานถูกลบ/g, 'Technician $1 is told the job was deleted'],
   [/ติดตามได้ที่ "งานของฉัน" — เราจะแจ้งเมื่อช่างออกเดินทาง/g, 'Track it in "My jobs" — we tell you when the technician sets off'],
