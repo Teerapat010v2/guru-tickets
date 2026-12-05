@@ -683,18 +683,24 @@ const openedAt = tk => new Date(tk.line?.at || tk.history[0].at);
 const sourceTag = tk => { const k = sourceOf(tk); return k ? `<span class="tag src src-${k}">${ic(TK_SOURCES[k].icon, 13, 2)}${TK_SOURCES[k].label}</span>` : ''; };
 /* หน้า งานช่าง/บริการ: ทีมงานเห็นทันทีว่าแต่ละงานเป็น "งานช่าง" (ช่างบันทึกเอง · ไม่ต้องเซ็น) หรือ "งานบริการ" (เจ้าของสั่ง 1 ธ.ค. 2026) */
 const jobKindTag = (tk, u) => !isStaff(u) || typeGroup(tk) !== 'service' ? '' : tk.jobKind === 'tech' ? '<span class="jk jk-tech">งานช่าง</span>' : '<span class="jk jk-svc">งานบริการ</span>';
+/* การ์ดงานแบบเดียวใช้ทุกรายการ: หัว (ชื่อ + สถานะ) · กลาง (บริษัท + วันเวลา) · ท้าย (ประเภท + ช่าง + เลขงาน) · เรียงแถวละ 2 (CSS .jc) */
+function jobCard(tk, sign = false) {
+  const u = currentUser, cust = u.role === 'customer', st = cust ? custStatus(tk).t : STATUS_LABEL[tk.status];
+  const co = tk.customer === 'C-LINE-UNKNOWN' ? 'ยังไม่ระบุบริษัท' : tk.customer ? custName(tk.customer) : branches.find(b => b.id === tk.branch)?.name || '-';
+  const open = isOpen(tk), when = open && tk.plan?.date ? 'นัด ' + planLabel(tk) : open || isNaN(tkDoneT(tk)) ? 'แจ้ง ' + fmtW(openedAt(tk)) : 'เสร็จ ' + fmtW(new Date(tkDoneT(tk)));
+  const who = tk.assignee ? shortOf(tk.assignee) : 'ยังไม่มอบหมาย', from = tk.line?.name;
+  return `<div class="jc s-${tk.status}${isUnread(tk) ? ' tkun' : ''}${maCls(tk)}" onclick="openTicket('${tk.id}')" role="button" tabindex="0">
+    <div class="jc-h">${rowIc(tk)}<b data-notr>${esc(tk.subject)}</b><span class="pill p-${tk.status}">${esc(st)}</span></div>
+    <div class="jc-b"><span>${ic('building', 14, 2)}<span data-notr>${esc(co)}${from ? ' · ผู้แจ้ง ' + esc(from) : ''}</span></span><span class="${open && planLate(tk) ? 'late' : ''}">${ic('clock', 14, 2)}${when}</span></div>
+    <div class="jc-f">${jobKindTag(tk, u)}<span>${jobKindTag(tk, u) ? '' : TYPE_LABEL[typeOf(tk)]}${tk.mode === 'remote' ? ' · รีโมท' : ''}${!cust && tk.priority === 'urgent' ? ' · <em>ด่วนมาก</em>' : ''}</span><span class="sp"></span>${sign ? `<span class="tr-flag">${ic('pen', 14, 2)}เซ็นรับ</span>` : cust ? '' : `<span>${ic('user', 13, 2)}${esc(who)}</span>`}<span class="mono">${tk.id}</span></div></div>`;
+}
 function ticketCard(tk, opts: any = {}) {
   const u = currentUser, cust = u.role === 'customer';
   /* หน้าทิกเก็ต LINE: งานที่ยังไม่มีคนรับ = ปุ่ม "รับงาน" (ทีมงานทุกคนกดได้) · ช่างที่ยังไม่อยู่ในงาน = "ร่วมทำงาน" */
   const lc = opts.lineClaim && isOpen(tk) && lineCanJoin(u, tk)
     ? { label: lineUnclaimed(tk) ? 'รับงาน' : 'ร่วมทำงาน', fn: `claimLine('${tk.id}')`, icon: 'check' } : null;
   const quick = lc ?? (opts.quick ? quickFor(u, tk) : null);
-  if (dense) {
-    const st = cust ? custStatus(tk).t : STATUS_LABEL[tk.status];
-    return `<div class="trow s-${tk.status} ${isUnread(tk) ? 'tkun' : ''}${maCls(tk)}" onclick="openTicket('${tk.id}')" role="button" tabindex="0">${rowIc(tk)}
-      <div class="tr-m"><b>${esc(tk.subject)}</b><small>${jobKindTag(tk, u)}<span class="st">${esc(st)}</span>${!cust && tk.priority === 'urgent' ? ' · <em>ด่วนมาก</em>' : ''} · ${isOpen(tk) && tk.plan?.date ? 'นัด ' + planLabel(tk) : isOpen(tk) || isNaN(tkDoneT(tk)) ? fmtW(openedAt(tk)) : 'เสร็จ ' + fmtW(new Date(tkDoneT(tk)))}</small></div>
-      ${quick && cust ? `<span class="tr-flag">${ic('pen', 14, 2)}เซ็นรับ</span>` : ''}${ic('right', 16, 2)}</div>`;
-  }
+  if (dense) return jobCard(tk, !!quick && cust);
   const qbtn = quick ? `<button class="btn ${cust ? 'primary block-sm' : 'soft'} sm" onclick="event.stopPropagation();${quick.fn}">${ic(quick.icon, 16, 2)}${quick.label}</button>` : '';
   if (cust) {
     const cs = custStatus(tk);
@@ -824,10 +830,10 @@ function homeTech(u) {
   + `<button class="mcard" onclick="openDevices()"><i>${ic('devices', 22, 1.8)}</i><div><b>อุปกรณ์ลูกค้า</b><small>${devCompanies(u).length} บริษัท MA ที่คุณรับผิดชอบ</small></div>${ic('right', 18, 2)}</button>`
   + (m ? `<button class="mcard" onclick="goTab('mission')"><i>${ic('pin', 22, 1.8)}</i><div><b>ภารกิจที่กำลังทำ</b><small>${MISSION_LABEL[m.status]}</small></div>${ic('right', 18, 2)}</button>` : '')
   + (() => { const a = mine.filter(isOpen).sort(hotFirst(byPlanSoon)), pl = plannedTickets(u);
-    const panes = [{ k: 'jobs', l: 'งานที่ได้รับมอบหมาย', n: a.length, body: a.length ?`<div class="card">${a.slice(0, 3).map(x => `<button class="trow s-${x.status} ${isUnread(x) ? 'tkun' : ''}${maCls(x)}" onclick="openTicket('${x.id}')">${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small class="plan-d ${planLate(x) ? 'late' : ''}">${x.line && !x.plan ? 'ทิกเก็ต LINE · ทำวันนี้' : planLabel(x)}</small><small>${TYPE_LABEL[typeOf(x)]} · ${x.mode === 'remote' ? 'รีโมท' : esc(siteLabel(x))} · ${STATUS_LABEL[x.status]}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div><button class="btn sm" onclick="goTab('tickets')">ดูทั้งหมด ›</button>` : empty('ไม่มีงานที่ได้รับมอบหมาย') },
+    const panes = [{ k: 'jobs', l: 'งานที่ได้รับมอบหมาย', n: a.length, body: a.length ?`<div class="jc-grid">${a.slice(0, 3).map(x => jobCard(x)).join('')}</div><button class="btn sm" onclick="goTab('tickets')">ดูทั้งหมด ›</button>` : empty('ไม่มีงานที่ได้รับมอบหมาย') },
       { k: 'plan', l: 'ปฏิทินงาน', n: pl.length, body: calHtml(pl) },
       // งานที่เสร็จแล้ว (ทุกประเภท รวม LINE) ล่าสุดก่อน — ประวัติเต็มอยู่เมนู ประวัติการทำงาน
-      { k: 'done', l: 'เสร็จแล้ว', n: doneAll.length, body: doneAll.length ? `<div class="card">${doneAll.slice(0, 10).map(x => `<button class="trow s-${x.status}" onclick="openTicket('${x.id}')">${ticketIcon(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small>เสร็จ ${tkDoneT(x) ? fmtD(new Date(tkDoneT(x))) : '-'} · ${TYPE_LABEL[typeOf(x)]} · ${esc(custName(x.customer))}${x.report ? '' : x.line ? ' · ปิดในทิกเก็ต' : ' · ไม่มีใบรายงาน'}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div><button class="btn sm" onclick="goTab('history')">ประวัติทั้งหมด ›</button>` : empty('ยังไม่มีงานที่เสร็จ', 'doc') }];
+      { k: 'done', l: 'เสร็จแล้ว', n: doneAll.length, body: doneAll.length ? `<div class="jc-grid">${doneAll.slice(0, 10).map(x => jobCard(x)).join('')}</div><button class="btn sm" onclick="goTab('history')">ประวัติทั้งหมด ›</button>` : empty('ยังไม่มีงานที่เสร็จ', 'doc') }];
     const cur = panes.find(p => p.k === techTab) || panes[0];
     return `<div class="tbar">${textTabs(panes.map(p => [p.k, p.l, p.n]), cur.k, 'setTechTab')}</div>${cur.body}`; })()
 }
@@ -975,11 +981,11 @@ function homeLead(u) {
   return pageHead('หน้าหลัก') + '<div class="hm-main">'
   + (() => { const q = tickets.filter(t => t.status === 'new' && !t.assignee).sort(byPriority);   // งานรอมอบหมาย: แค่บอกว่าทำอะไรที่ไหน
     return `<div class="sec-h"><h2>ยังไม่มอบหมาย${q.length ? ` <span class="cnt hot">${q.length}</span>` : ''}</h2>${q.length ? `<button onclick="goTab('tickets');setFilter('new')">ดูทั้งหมด ›</button>` : ''}</div>`
-      + (q.length ? `<div class="card">${q.slice(0, 5).map(x => `<button class="trow s-${x.status} ${isUnread(x) ? 'tkun' : ''}" onclick="openTicket('${x.id}')">${rowIc(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small>${TYPE_LABEL[typeOf(x)]} · ${esc(custName(x.customer))} · ${esc(siteLabel(x))}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>` : '<p class="hint" style="margin:0">ไม่มีงานรอมอบหมาย</p>'); })()
+      + (q.length ? `<div class="jc-grid">${q.slice(0, 5).map(x => jobCard(x)).join('')}</div>` : '<p class="hint" style="margin:0">ไม่มีงานรอมอบหมาย</p>'); })()
   + '</div><div class="hm-side">'
   + (() => { const pl = plannedTickets(u), np = visibleTickets(u).filter(t => !t.plan && isOpen(t)).sort(byPriority);   // งานเปิดที่ยังไม่มีวันนัด: ไม่อยู่ในปฏิทิน
     return fold('l-plan', 'ปฏิทินงาน', calHtml(pl), { count: pl.length, open: true })
-      + fold('l-noplan', 'ยังไม่มีวันนัด', np.length ? `<div class="card">${np.slice(0, 10).map(x => `<button class="trow s-${x.status} ${isUnread(x) ? 'tkun' : ''}" onclick="openTicket('${x.id}')">${rowIc(x)}<div class="tr-m"><b>${esc(x.subject)}</b><small>${TYPE_LABEL[typeOf(x)]} · ${esc(custName(x.customer))} · ${x.assignee ? esc(shortOf(x.assignee)) : 'ยังไม่มอบหมาย'}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>` : '<p class="hint" style="margin:0">ทุกงานที่เปิดอยู่มีวันนัดแล้ว</p>', { count: np.length, open: np.length > 0 }); })()
+      + fold('l-noplan', 'ยังไม่มีวันนัด', np.length ? `<div class="jc-grid">${np.slice(0, 10).map(x => jobCard(x)).join('')}</div>` : '<p class="hint" style="margin:0">ทุกงานที่เปิดอยู่มีวันนัดแล้ว</p>', { count: np.length, open: np.length > 0 }); })()
   + lcCard() + maMonthFold('l-ma')
   + fold('l-load', 'ภาระงานของช่าง', `<div class="card">${techs.map(x => {
       const mine = tickets.filter(t => techsOf(t).includes(x.id) && isOpen(t)), n = mine.length;
@@ -3095,9 +3101,7 @@ function ltList(rows) {
   for (const t of rows) { const k = openedAt(t).toLocaleDateString('sv'); if (!g.has(k)) g.set(k, []); g.get(k).push(t); }
   return `<div class="ltl">${[...g].map(([k, ts]) => `<div class="ltl-d"><b>${ltDayLabel(k)}</b><span>${ts.length} เรื่อง</span></div>${ts.map(ltRow).join('')}`).join('')}</div>`;
 }
-const ltRow = t => { const l = t.line ?? {}, who = t.line ? l.name || 'ลูกค้า LINE' : nameOf(t.history?.[0]?.by) || '-', co = t.customer === 'C-LINE-UNKNOWN' ? 'ยังไม่ระบุบริษัท' : custName(t.customer);
-  return `<button class="ltr s-${t.status}${isUnread(t) ? ' tkun' : ''}" onclick="openTicket('${t.id}')">${rowIc(t)}<span class="ltr-m"><b data-notr>${esc(t.subject)}</b><small>${STATUS_LABEL[t.status]}${t.mode === 'onsite' ? ' · ลงพื้นที่' : ''} · <span data-notr>${esc(who)}</span> · ${esc(co)}</small></span>
-    <small class="ltr-t">${hm2(openedAt(t))}</small></button>`; };
+const ltRow = t => jobCard(t);
 const lineStatsHtml = () => {
   const ym = curYm(), lt = lineTickets(), mo = lt.filter(t => ymOf(t.history[0].at) === ym), bot = mo.filter(t => t.line.byBot).length;
   const tile = (n, l, c, i) => `<div class="lt-s2 ${c}"><span>${ic(i, 15, 2.2)}${l}</span><b>${n}</b></div>`;

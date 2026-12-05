@@ -5294,3 +5294,24 @@ html:root body .dsh-peak{fill:var(--text);font-size:12px;font-weight:700}
   html:root body .pg-home > .phead.notitle:has(~ .dsh) h1{display:block;font-size:1.875rem;margin:0}
   html:root body .pg-home > .phead.notitle:has(~ .dsh) .ph-t p{display:block}
 }
+/* การ์ดงาน header / body / footer · แถวละ 2 ใบบนคอม (ที่แคบ = 1 ใบ) — เจ้าของสั่ง 5 ธ.ค. 2026 */
+html:root body :is(.jc-grid,.list.dense:has(>.jc),.ltl:has(>.jc)){display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(340px,calc(50% - 6px))),1fr));gap:12px!important;align-items:stretch}
+html:root body .ltl>.ltl-d{grid-column:1/-1}
+html:root body .jc{--bc:var(--line);display:flex;flex-direction:column;min-width:0;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--bc);border-radius:14px;cursor:pointer;position:relative;text-align:left}
+html:root body .jc:hover{box-shadow:0 8px 22px rgba(15,35,65,.10)}
+html:root body .jc.s-new{--bc:var(--s-new)} html:root body .jc.s-assigned{--bc:var(--s-open)} html:root body .jc.s-in_progress{--bc:var(--s-prog)} html:root body .jc.s-pending{--bc:var(--s-hold)} html:root body .jc.s-resolved{--bc:var(--s-sign)} html:root body .jc.s-closed{--bc:var(--s-done)}
+html:root body .jc.ma-go{background:color-mix(in srgb,var(--s-prog) 12%,var(--card))}
+html:root body .jc-h{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line)}
+html:root body .jc-h>.tr-ic{flex:none;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:var(--card-2);color:var(--text-2)}
+html:root body .jc-h>b{flex:1;min-width:0;font-size:.9375rem;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+html:root body .jc-h>.pill{flex:none}
+html:root body .jc-b{flex:1;display:flex;flex-direction:column;gap:5px;padding:10px 14px;font-size:.8125rem}
+html:root body .jc-b>span{display:flex;align-items:flex-start;gap:8px;min-width:0}
+html:root body .jc-b svg{flex:none;margin-top:2px;color:var(--text-2)}
+html:root body .jc-b .late{color:var(--s-late);font-weight:600}
+html:root body .jc-f{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 14px;border-top:1px solid var(--line);background:var(--card-2);border-radius:0 0 13px 10px;font-size:.75rem;color:var(--text-2)}
+html:root body .jc-f>span{display:inline-flex;align-items:center;gap:4px}
+html:root body .jc-f>.sp{flex:1}
+html:root body .jc-f em{font-style:normal;color:var(--danger)}
+html:root body .jc-f .jk{margin:0}
+html:root body .jc.tkun::after{content:'';position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:var(--danger,#D93025)}
