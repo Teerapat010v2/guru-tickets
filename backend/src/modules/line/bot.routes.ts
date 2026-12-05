@@ -559,13 +559,16 @@ async function captureEvent(e, canReply = false) {
   const cmd = m.type === 'text' ? parseCommand(text) : null;
   if (cmd) return void await runCommand(cmd, uid, gid, src.type, canReply && e.replyToken ? replyTo(e.replyToken) : pushTo(uid, gid));
   const rc = await recentCase(uid, gid);
+  // เจ้าของสั่ง 5 ธ.ค. 2026: ข้อความ LINE เปิด Ticket อัตโนมัติ (ไม่รอลูกค้ากดปุ่ม) · บทสนทนาที่ค้างเป็น 'chat' เปิดเมื่อมีข้อความต่อมา
+  const openChat = async () => { if (rc && !rc.ticket_id && rc.status === 'chat') await openCase(rc.id); };
   if (!rc && m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text))) return;   // ทักทาย/ขอบคุณล้วน ๆ ไม่เริ่มบทสนทนาใหม่ (แต่ถ้ามีงานค้างอยู่ เก็บเข้างานเป็นหลักฐาน)
   // รูปจากลูกค้า: .20 ดึงไฟล์จาก LINE เอง (ไม่ต้องรอบอท) → ขึ้นในแชททิกเก็ตพร้อมรูป
   const photo = m.type === 'image' ? await lineImage(String(m.id ?? '')).catch(() => null) : null;
-  if (rc && photo) { await addCasePhoto(rc, photo); if (!rc.ticket_id) await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e); return; }
+  if (rc && photo) { await addCasePhoto(rc, photo); await openChat(); if (!rc.ticket_id) await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e); return; }
   if (rc) {   // บทสนทนาเดียวกัน (หัวข้อสรุปใหม่จากข้อความทั้งหมดในเบื้องหลัง): ต่อท้ายงานเดิม (ถ้าบอทส่งข้อความนี้มาแล้วจะไม่ซ้ำ) · ข้อความอาจเป็นคำตอบว่าเป็นบริษัทไหน
     if (await appendToCase(rc, text)) retitle(rc.id);
     if (m.type === 'text') await fillCompany(rc.id, text, true);
+    await openChat();
     if (!rc.ticket_id) await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e);   // ยังไม่ได้เปิด Ticket = ชวนกดปุ่ม
     return;
   }
@@ -574,7 +577,7 @@ async function captureEvent(e, canReply = false) {
   const gname = gid && e.source.type === 'group' ? ((await pool.query('select group_name from line_groups where group_id = $1', [gid])).rows[0]?.group_name ?? await lineName(`group/${gid}/summary`)) : null;
   const first = text.split('\n')[0];
   const out = await intake({ id: caseId(), src: 'webhook', line_user_id: uid, display_name: name, company_text: null, subject: clip(first.length >= 3 ? first : `ข้อความจาก LINE: ${first}`, 140), detail: clip(text, 4000),
-    group_id: gid, group_name: gname, category: 'other', priority: 'medium', ai_note: null, by_bot: false, solution: null, photos: photo ? [photo] : [] });
+    group_id: gid, group_name: gname, category: 'other', priority: 'medium', ai_note: null, by_bot: false, solution: null, photos: photo ? [photo] : [] }, null, true);
   if (out?.caseId && photo) lineImgAt.set(out.caseId, Date.now());
   if (out?.caseId) { retitle(out.caseId); await maybePrompt(out.caseId, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e); }
 }
