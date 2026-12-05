@@ -121,3 +121,28 @@ export function similarCases<T extends { subject?: string; resolution?: string }
   return cases.map(c => { const g = grams(`${c.subject ?? ''} ${c.resolution ?? ''}`); let hit = 0; for (const x of g) if (q.has(x)) hit++; return { c, hit, score: hit / Math.sqrt(g.size || 1) }; })
     .filter(x => x.hit >= 3).sort((a, b) => b.score - a.score).slice(0, n).map(x => x.c);
 }
+
+/* ---------- เอไอตอบลูกค้าเองจากเว็บเซิร์ฟเวอร์ ตามโหมดในแผงตั้งค่าเอไอ (เจ้าของสั่ง 5 ธ.ค. 2026 · แทนบอทเครื่อง .60) ---------- */
+export const AI_MAX_REPLIES = 6;   // ต่อ 1 งาน · เกินนี้ให้คนรับช่วง
+export const AI_GREET = 'รับเรื่องแล้วครับ ทีมงานจะติดต่อกลับโดยเร็ว';
+export const AI_MODE_RULE: Record<string, string> = {
+  normal: 'โหมดตอบปกติ: ตอบคำถามทั่วไปหรือถามรายละเอียดเพิ่มได้ ห้ามบอกวิธีแก้และห้ามให้ลูกค้าลองทำอะไร ถ้าเป็นปัญหาให้บอกว่าส่งเรื่องให้ทีมช่างแล้ว',
+  full: 'โหมดช่วยแก้: แนะนำให้ลองแก้เบื้องต้นที่ปลอดภัยได้ทีละขั้น ถ้าลองแล้วไม่หายหรือไม่แน่ใจให้บอกว่าส่งเรื่องให้ทีมช่างแล้ว',
+};
+/* เรื่องความปลอดภัย ไม่ให้เอไอแต่งคำตอบเอง ใช้ข้อความตายตัวแล้วให้คนรับช่วง (ทดลองแล้วโมเดลแนะนำให้ถอดปลั๊กเครื่อง) */
+export const SECURITY_RE = /แฮก|แฮค|ไวรัส|เรียกค่าไถ่|มัลแวร์|ransom|hack|virus|malware/i;
+export const AI_SECURITY = 'เรื่องนี้ส่งให้ทีมช่างด่วนแล้วครับ ระหว่างนี้รบกวนถอดสายแลนและปิด Wi-Fi ของเครื่องนั้นไว้ก่อนครับ';
+/** รอบนี้เอไอควรทำอะไร: ช่างรับงานหรือตอบแล้ว = เงียบ · ทักทาย = ครั้งเดียวต่องาน */
+export function replyPlan(x: { allowGreet: boolean; allowReply: boolean; open: boolean; staffIn: boolean; sent: number; isText: boolean }): 'none' | 'greet' | 'ai' {
+  if (!x.allowGreet || !x.open || x.staffIn || x.sent >= AI_MAX_REPLIES) return 'none';
+  if (!x.allowReply) return x.sent ? 'none' : 'greet';
+  return x.isText ? 'ai' : x.sent ? 'none' : 'greet';
+}
+/** ด่านสุดท้ายก่อนส่งโดยไม่มีคนตรวจ: ตัวอักษรต่างภาษา · ขอรหัสผ่าน/OTP · ให้ปิดระบบป้องกัน · สัญญารีโมท/โทร/เข้าไปหา */
+export function safeReply(t: string | null): t is string {
+  if (!t || t.length > 600) return false;
+  if (/[^\u0000-\u024F\u0E00-\u0E7F\u2000-\u206F\s]/.test(t)) return false;
+  if (/(ขอ|บอก|ส่ง|แจ้ง|พิมพ์)[^\n]{0,20}(รหัสผ่าน|พาสเวิร์ด|password|otp)/i.test(t)) return false;
+  if (/ปิด[^\n]{0,20}(แอนตี้?ไวรัส|แอนติไวรัส|ไฟร์วอลล์|antivirus|firewall|defender)/i.test(t)) return false;
+  return !/(เดี๋ยว|จะ)(ผม|ทีมงาน)?(จะ)?(รีโมท|โทร|เข้าไป)/.test(t);
+}

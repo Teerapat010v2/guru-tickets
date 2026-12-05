@@ -3136,7 +3136,7 @@ const AI_MODES = [
   ['collect', 'เก็บข้อมูลอย่างเดียว', 'ดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ต ไม่ตอบลูกค้าเลย', 'inbox'],
   ['greet', 'ตอบแค่ทักทาย / รับเรื่อง', 'ตอบสั้น ๆ ว่า "รับเรื่องแล้ว ทีมงานจะติดต่อกลับ" ไม่ให้คำแนะนำ', 'chat'],
   ['normal', 'ตอบปกติ', 'ตอบคำถามทั่วไปได้ แต่ไม่แก้ปัญหาเอง ทุกเรื่องส่งให้ทีม', 'user'],
-  ['full', 'จัดการได้ทุกอย่าง', 'แก้ปัญหาเบื้องต้นตามคู่มือ และปิดเรื่องเองได้ (บันทึกวิธีแก้ในทิกเก็ต)', 'check']];
+  ['full', 'จัดการได้ทุกอย่าง', 'แนะนำวิธีแก้เบื้องต้นได้ ทีมช่างเป็นคนปิดงาน', 'check']];
 async function aiLoad(force = false) {
   if (aiBusy || (aiSet && !force)) return; aiBusy = true;
   try { aiSet = await api('/line-bot/settings'); aiErr = ''; } catch (e) { aiErr = e.message; } finally { aiBusy = false; renderAll(); }
@@ -3157,7 +3157,7 @@ function aiPanelHtml() {
     <h4 class="sec-h">โหมดการตอบลูกค้า</h4>
     <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}${k === 'collect' ? ' <span class="ai-rec">แนะนำตอนนี้</span>' : ''}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ ทีมงานจะติดต่อกลับโดยเร็ว">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
-    <div class="ai-note">${ic('info', 16, 2)}<div>ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · โหมดที่ไม่ใช่ "จัดการได้ทุกอย่าง" ระบบจะไม่ยอมให้บอทปิดงานเอง แม้บอทจะส่งมา</div></div>
+    <div class="ai-note">${ic('info', 16, 2)}<div>ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</div></div>
     <div class="row end"><span class="hint">${aiSet.updatedAt ? `แก้ล่าสุด ${esc(fmt(new Date(aiSet.updatedAt)))}${aiSet.updatedBy ? ' โดย ' + esc(nameOf(aiSet.updatedBy)) : ''}` : ''}</span><button class="btn primary" onclick="aiSave()" ${dirty || mode === 'greet' ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึก</button></div>
   </div>`;
 }
@@ -3759,9 +3759,9 @@ function ticketSheet(id) {
   }).join('') || '<div class="hint">ยังไม่มีข้อความ</div>';
   function bubbleOf(c) {
     if (lineT && c.by === 'ubot-line' && c.vis === 'internal') return `<div class="sysnote">${ic('info', 12, 2)}<span data-notr>${esc(c.text)}</span><small>${hm(c.at)}</small></div>`;
-    const fromCust = lineT && c.by === 'ubot-line', team = c.by === 'uline-team';
+    const fromCust = lineT && c.by === 'ubot-line', team = c.by === 'uline-team', ai = c.by === 'ubot-ai';
     const right = lineT ? !fromCust : c.by === u.id;
-    const who = fromCust ? `${tk.line.name || 'ลูกค้า'} · LINE` : team ? (c.author ? `${c.author} · LINE` : 'ทีมงาน · ตอบใน LINE') : nameOf(c.by);   // ทีมตอบใน LINE OA: ชื่อตามที่เห็นใน LINE
+    const who = ai ? 'เอไอ · LINE' : fromCust ? `${tk.line.name || 'ลูกค้า'} · LINE` : team ? (c.author ? `${c.author} · LINE` : 'ทีมงาน · ตอบใน LINE') : nameOf(c.by);   // ทีมตอบใน LINE OA: ชื่อตามที่เห็นใน LINE
     return `<div class="bubble ${right ? 'me' : ''} ${fromCust ? 'cust' : ''} ${c.vis === 'internal' ? 'internal' : ''}">
       <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}<span data-notr>${esc(who)}</span> · ${hm(c.at)}</div>${gallery(c.photos)}${c.text && !(c.photos?.length && /^\[ส่งรูปภาพ\]$/.test(c.text)) ? `<div class="btxt" data-notr>${esc(c.text)}</div>` : ''}</div>`;   // รูปจาก LINE ขึ้นแล้ว ไม่ต้องมีคำว่า [ส่งรูปภาพ]
   }

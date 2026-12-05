@@ -11,12 +11,13 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases } from './line.flow.ts';
+import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
    ชื่อบริษัทที่ลูกค้าพิมพ์เป็นแค่คำบอกเล่า ไม่ถือว่ายืนยันตัวตน */
 const BOT = { id: 'ubot-line', name: 'LINE Bot', role: 'admin' };
+const AI_USER = 'ubot-ai';   // ข้อความที่เอไอส่งหาลูกค้า (แยกจากข้อความลูกค้าซึ่งเก็บในชื่อ BOT) · migration 052
 const sha = s => createHash('sha256').update(String(s)).digest();
 const botAuthed = req => {
   const want = process.env.BOT_API_TOKEN ?? '', got = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''))?.[1] ?? '';
@@ -182,7 +183,7 @@ async function learnedFor(tid: string, transcript: string): Promise<string> {
   const { rows: past } = await pool.query(`select t.subject, to_jsonb(t)->>'resolution' as resolution from tickets t
     where t.id <> $1 and t.status in ('resolved', 'closed') and coalesce(to_jsonb(t)->>'resolution', '') <> '' and to_jsonb(t)->>'deleted_at' is null order by t.id desc limit 300`, [tid]).catch(() => none);
   const { rows: said } = await pool.query(`select c.text from comments c join users u on u.id = c.by_user
-    where c.vis = 'public' and c.by_user <> $1 and u.role <> 'customer' and length(c.text) between 8 and 200 and c.text !~ '^แก้ไขโดยบอท'
+    where c.vis = 'public' and c.by_user not in ($1, 'ubot-ai') and u.role <> 'customer' and length(c.text) between 8 and 200 and c.text !~ '^แก้ไขโดยบอท'
       and exists (select 1 from line_cases lc where lc.ticket_id = c.ticket_id) order by c.at desc limit 12`, [BOT.id]).catch(() => none);
   const cases = similarCases(transcript, past).map(c => `- ปัญหา: ${redact(c.subject).slice(0, 100)} | ช่างแก้โดย: ${redact(c.resolution).slice(0, 300)}`);
   const style = [...new Set(said.map(x => redact(x.text)))].map(x => `- ${x}`);
@@ -192,7 +193,7 @@ async function learnedFor(tid: string, transcript: string): Promise<string> {
 /* กฎเลี่ยงสำนวนบอทในคำสั่งร่าง ย่อจากสกิล humanizer (MIT) ที่เจ้าของให้ไว้ D:\skillAI\humanizer-main */
 /* เอไอร่างคำตอบให้ทีมงานตรวจ/แก้/ลบก่อนส่ง (เจ้าของสั่ง 5 ธ.ค. 2026) — คืนข้อความอย่างเดียว ไม่ส่งหาลูกค้าและไม่บันทึกลงงาน
    OLLAMA_REPLY_MODEL เปลี่ยนโมเดลได้ · ค่าเริ่ม gemma4 (ตอบราว 1-2 วินาที · itsupport-th โหลดครั้งแรกเกินเวลารอของตัวส่งต่อ /api) */
-async function aiDraft(transcript: string, learned = ''): Promise<string | null> {
+async function aiDraft(transcript: string, learned = '', auto = ''): Promise<string | null> {
   const base = process.env.OLLAMA_URL; if (!base || !transcript) return null;
   const prompt = `คุณคือช่าง IT คนหนึ่งของ Guru IT กำลังพิมพ์ตอบลูกค้าใน LINE ด้วยมือถือ เขียนให้เหมือนคนพิมพ์จริง ไม่ใช่ประกาศหรือบอท
 วิธีพิมพ์:
@@ -211,7 +212,7 @@ async function aiDraft(transcript: string, learned = ''): Promise<string | null>
 ช่าง: ที่หน้าเครื่องปริ้นมีไฟกระพริบหรือขึ้นข้อความอะไรไหมครับ
 ลูกค้า: ได้แล้วค่ะ
 ช่าง: โอเคครับ ถ้าติดอีกทักมาได้เลยนะครับ
-ตอบเฉพาะข้อความที่จะส่ง ไม่ต้องมีคำนำ
+ตอบเฉพาะข้อความที่จะส่ง ไม่ต้องมีคำนำ${auto ? `\n\nข้อความนี้ส่งถึงลูกค้าทันทีโดยไม่มีคนตรวจ ห้ามสัญญาว่าจะรีโมท โทร หรือเข้าไปหา และห้ามบอกเวลา (ใช้แทนตัวอย่างข้างบนที่ขัดกัน)\n${auto}` : ''}
 ${learned ? `
 ${learned}
 ` : ''}
@@ -600,7 +601,7 @@ async function captureEvent(e, canReply = false) {
   if (e.type === 'join' && gid) { console.log(`line: OA ถูกเชิญเข้ากลุ่ม ${gid} (กลุ่มทีม → ใส่ใน TEAM_LINE_GROUP_ID)`); await audit(pool, BOT, 'LINE OA เข้ากลุ่ม', gid); return; }
   if (!src.userId) return;
   const uid = clip(src.userId, 64);
-  if (e.type === 'postback') return onPostback(e, uid, gid);
+  if (e.type === 'postback') return void await onPostback(e, uid, gid);
   if (e.type !== 'message') return;
   const m = e.message ?? {}, text = m.type === 'text' ? String(m.text ?? '').trim() : MEDIA_TH[m.type] ? `[${MEDIA_TH[m.type]}]` : '';
   if (!text) return;
@@ -613,13 +614,13 @@ async function captureEvent(e, canReply = false) {
   if (!rc && m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text))) return;   // ทักทาย/ขอบคุณล้วน ๆ ไม่เริ่มบทสนทนาใหม่ (แต่ถ้ามีงานค้างอยู่ เก็บเข้างานเป็นหลักฐาน)
   // รูปจากลูกค้า: .20 ดึงไฟล์จาก LINE เอง (ไม่ต้องรอบอท) → ขึ้นในแชททิกเก็ตพร้อมรูป
   const photo = m.type === 'image' ? await lineImage(String(m.id ?? '')).catch(() => null) : null;
-  if (rc && photo) { await addCasePhoto(rc, photo); await openChat(); if (!rc.ticket_id) await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e); return; }
+  if (rc && photo) { await addCasePhoto(rc, photo); await openChat(); if (!rc.ticket_id && await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e)) return; return rc.id as string; }
   if (rc) {   // บทสนทนาเดียวกัน (หัวข้อสรุปใหม่จากข้อความทั้งหมดในเบื้องหลัง): ต่อท้ายงานเดิม (ถ้าบอทส่งข้อความนี้มาแล้วจะไม่ซ้ำ) · ข้อความอาจเป็นคำตอบว่าเป็นบริษัทไหน
     if (await appendToCase(rc, text)) retitle(rc.id);
     if (m.type === 'text') await fillCompany(rc.id, text, true);
     await openChat();
-    if (!rc.ticket_id) await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e);   // ยังไม่ได้เปิด Ticket = ชวนกดปุ่ม
-    return;
+    if (!rc.ticket_id && await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e)) return;   // ยังไม่ได้เปิด Ticket = ชวนกดปุ่ม
+    return rc.id as string;
   }
   const known = (await pool.query('select display_name from line_contacts where line_user_id = $1', [uid])).rows[0]?.display_name ?? null;
   const name = known ?? await lineName(gid && e.source.type === 'group' ? `group/${gid}/member/${uid}` : `profile/${uid}`);
@@ -628,15 +629,52 @@ async function captureEvent(e, canReply = false) {
   const out = await intake({ id: caseId(), src: 'webhook', line_user_id: uid, display_name: name, company_text: null, subject: clip(first.length >= 3 ? first : `ข้อความจาก LINE: ${first}`, 140), detail: clip(text, 4000),
     group_id: gid, group_name: gname, category: 'other', priority: 'medium', ai_note: null, by_bot: false, solution: null, photos: photo ? [photo] : [] }, null, true);
   if (out?.caseId && photo) lineImgAt.set(out.caseId, Date.now());
-  if (out?.caseId) { retitle(out.caseId); await maybePrompt(out.caseId, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e); }
+  if (out?.caseId) { retitle(out.caseId); if (await maybePrompt(out.caseId, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e)) return; return out.caseId as string; }
 }
+/* ---------- ตอบลูกค้าอัตโนมัติตามโหมด ---------- */
+async function replyState(caseId: string) {
+  return (await pool.query(`select lc.ticket_id, lc.customer_id, t.subject,
+      t.status = 'new' and t.assignee_id is null and to_jsonb(t)->>'deleted_at' is null as open,
+      exists (select 1 from comments m where m.ticket_id = t.id and m.vis = 'public' and m.by_user not in ($2, $3)) as staff_in,
+      (select count(*)::int from comments m where m.ticket_id = t.id and m.by_user = $3) as sent
+    from line_cases lc join tickets t on t.id = lc.ticket_id where lc.id = $1`, [caseId, BOT.id, AI_USER])).rows[0];
+}
+async function autoReply(caseId: string, e: any) {
+  const set = await botSettings(), st = forBot(set); if (!st.allowGreet) return;
+  const text = e.message?.type === 'text' ? String(e.message.text ?? '').trim() : '';
+  const inGroup = e.source?.type === 'group' || e.source?.type === 'room';
+  if (SKIP_TEXT.test(text) || (inGroup && !wantsHelp(e, text))) return;
+  const plan = async () => { const s = await replyState(caseId); return { s, do: s ? replyPlan({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: s.open, staffIn: s.staff_in, sent: s.sent, isText: !!text }) : 'none' }; };
+  const first = await plan(); if (first.do === 'none') return;
+  let out: string | null = null;
+  if (first.do === 'ai' && SECURITY_RE.test(text)) out = AI_SECURITY;
+  else if (first.do === 'ai') {
+    const talk = await transcriptOf({ ticket_id: first.s.ticket_id });
+    out = await aiDraft(talk, st.allowSolve ? await learnedFor(first.s.ticket_id, talk) : '', AI_MODE_RULE[st.mode]);
+    if (!safeReply(out)) { console.log(`line ai: ${first.s.ticket_id} คำตอบไม่ผ่านด่านตรวจหรือเอไอไม่ตอบ`); out = null; }
+  }
+  const { s, do: now } = await plan(); if (now === 'none') return;   // ระหว่างรอเอไอ ช่างอาจรับงาน/ตอบไปแล้ว
+  if (!out) { if (s.sent) return; out = (st.mode === 'greet' && set.greetText) || AI_GREET; }
+  if (!s.sent && s.customer_id === 'C-LINE-UNKNOWN') out += '\nรบกวนแจ้งชื่อบริษัทด้วยครับ';
+  if (!await replyMessages(e.replyToken, [{ type: 'text', text: out }])) { console.log(`line ai: ${s.ticket_id} ส่งเข้า LINE ไม่สำเร็จ`); return; }
+  await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, out]);
+  console.log(`line ai: ${s.ticket_id} ตอบลูกค้าแล้ว (โหมด ${st.mode})`);
+  bumpRev();
+}
+/* ลูกค้ามักพิมพ์หลายข้อความติดกัน: รอเงียบ 6 วินาทีแล้วตอบครั้งเดียวด้วย replyToken ล่าสุด */
+const replyTimers = new Map<string, ReturnType<typeof setTimeout>>();
+function queueReply(caseId: string, e: any) {
+  clearTimeout(replyTimers.get(caseId));
+  replyTimers.set(caseId, setTimeout(() => { replyTimers.delete(caseId); autoReply(caseId, e).catch(err => console.error('line ai reply:', (err as Error).message)); }, 6000));
+}
+
 const captureLater = (raw: Buffer, canReply = false) => {
   if (process.env.LINE_CAPTURE === '0') return;
   let evs: any[] = []; try { evs = JSON.parse(raw.toString()).events ?? []; } catch { return; }
   // เก็บทันที (เรียลไทม์) · เรียงคิวต่อบทสนทนา · เสร็จแล้วเพิ่มเลขแก้ไขให้หน้าเว็บที่เปิดอยู่โหลดแชทใหม่ภายในไม่กี่วินาที
   for (const e of evs) {
     const src = e.source ?? {}, key = convKey(src.userId, src.groupId ?? src.roomId ?? null);
-    withLock(key, () => captureEvent(e, canReply)).then(() => bumpRev(), err => console.error('line capture:', (err as Error).message));
+    withLock(key, () => captureEvent(e, canReply)).then(caseId => { bumpRev(); if (caseId && canReply && e.replyToken) queueReply(caseId, e); }, err => console.error('line capture:', (err as Error).message));
   }
 };
 
@@ -667,18 +705,13 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       const raw = Buffer.concat(chunks);
       // log เฉพาะชนิดเหตุการณ์ (ไม่เก็บตัวข้อความลูกค้า) เพื่อดูว่าข้อความจาก LINE มาถึงและบอทรับหรือไม่
       let kinds = '?'; try { kinds = (JSON.parse(raw.toString()).events ?? []).map(e => `${e.type}/${e.message?.type ?? '-'}/${e.source?.type ?? '-'}`).join(',') || 'none'; } catch { /* ไม่ใช่ JSON */ }
-      /* มี Channel secret ใน .env: .20 ตรวจลายเซ็นของ LINE เอง และเก็บข้อความเองเสมอ
-         · โหมด "เก็บข้อมูลอย่างเดียว" (หรือปิดเอไอ) = ไม่ส่งต่อให้บอทเลย บอทจึงตอบลูกค้าไม่ได้แน่นอน แม้บอทยังไม่ได้แก้ให้อ่านโหมด */
+      /* มี Channel secret ใน .env: .20 ตรวจลายเซ็นของ LINE เอง เก็บข้อความเอง และเป็นผู้ตอบลูกค้าตามโหมด (ไม่ส่งต่อบอท .60 แล้ว · เจ้าของสั่ง 5 ธ.ค. 2026) */
       if (secret) {
         const want = createHmac('sha256', secret).update(raw).digest(), got = Buffer.from(String(sig), 'base64');
         if (got.length !== want.length || !timingSafeEqual(got, want)) { console.log(`line-bot webhook: [${kinds}] → bad signature`); return send(res, 401, { error: 'bad_signature' }); }
         const st = forBot(await botSettings());
-        /* .20 ตอบปุ่ม "เปิด Ticket" เองเมื่อไม่มีบอทใช้ replyToken นี้: ไม่ส่งต่อบอท (โหมด collect/ปิด) หรือนอกเวลาทำการ (AI บน VPS ไม่ตอบนอกเวลา)
-           ปุ่มที่ลูกค้ากด (postback) .20 ตอบเองเสมอ */
-        captureLater(raw, !target || !st.allowGreet || !officeHours().open);
-        if (!target || !st.allowGreet) { console.log(`line-bot webhook: [${kinds}] → เก็บเอง (ไม่ส่งให้บอท: โหมด ${st.enabled ? st.mode : 'ปิด'})`); return send(res, 200, { ok: true }); }
-        const rb = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': sig }, body: raw, signal: AbortSignal.timeout(8000) }).catch(() => null);
-        console.log(`line-bot webhook: [${kinds}] → เก็บเอง + บอท ${rb?.status ?? 'ติดต่อไม่ได้'}`);
+        captureLater(raw, true);   // .20 ใช้ replyToken เอง: ปุ่มของลูกค้า และคำตอบของเอไอตามโหมด
+        console.log(`line-bot webhook: [${kinds}] → เก็บเอง (โหมด ${st.enabled ? st.mode : st.hold ? 'ปิด: ล็อกพักเอไอ' : 'ปิด'})`);
         return send(res, 200, { ok: true });   // ตอบ LINE 200 เสมอเมื่อลายเซ็นถูก (เก็บข้อความแล้ว) ไม่ให้ LINE ส่งซ้ำ
       }
       const r = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': sig }, body: raw, signal: AbortSignal.timeout(8000) });
