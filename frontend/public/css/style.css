@@ -5330,22 +5330,18 @@ html:root body .jc.tkun::after{content:'';position:absolute;top:-4px;right:-4px;
   html:root body .shell .jc-h{border-bottom-color:var(--pl)}
   html:root body .shell .jc-f{border-top-color:var(--pl)}
 }
-/* การ์ดงานเต็มสีตามสถานะ (เจ้าของสั่ง 5 ธ.ค. 2026): ใหม่=น้ำเงิน · ต้องทำ(มอบหมายแล้ว)=ส้มเข้ม · กำลังทำ=ส้มอ่อน · พักงาน=เหลืองอ่อน · รอเซ็น=ม่วงอ่อน · เสร็จ=เทา */
-html:root body :is(.jc,.trow.ma-r).s-new{--fill:#1D4ED8;--ink:#FFFFFF}
-html:root body :is(.jc,.trow.ma-r).s-assigned{--fill:#C2410C;--ink:#FFFFFF}
-html:root body :is(.jc,.trow.ma-r).s-in_progress{--fill:#FFD6AD;--ink:#3B1D06}
-html:root body :is(.jc,.trow.ma-r).s-pending{--fill:#FDF0B4;--ink:#3A2E03}
-html:root body :is(.jc,.trow.ma-r).s-resolved{--fill:#E6DAFB;--ink:#2B1757}
-html:root body :is(.jc,.trow.ma-r).s-closed{--fill:#D7DBE0;--ink:#1F2937}
-html:root body .shell :is(.jc,.trow.ma-r):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){background:var(--fill)!important;color:var(--ink)!important;border:0!important;box-shadow:0 1px 3px rgba(15,23,42,.14)!important}
-html:root body .shell :is(.jc,.trow.ma-r):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed) :is(b,small,.st,span:not(.pill):not(.jk):not(.tr-ic):not(.mdot),em,svg,.ma-flag,.late,.mono){color:var(--ink)!important}
-html:root body .shell .jc:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed) :is(.jc-h,.jc-f){border-color:color-mix(in srgb,var(--ink) 22%,transparent)!important}
-html:root body .shell .jc:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed) .jc-f{background:color-mix(in srgb,var(--ink) 9%,transparent)!important}
-html:root body .shell :is(.jc,.trow.ma-r) .tr-ic{background:#FFFFFF!important;color:#1F2937!important}
-html:root body .shell :is(.jc,.trow.ma-r) .tr-ic svg{color:#1F2937!important}
-html:root body .shell .jc .pill{background:#FFFFFF!important;color:#1F2937!important}
-html:root body .shell .jc .jk{background:#FFFFFF!important}
+/* การ์ดงานแบบเดียวกับในปฏิทิน (เจ้าของสั่ง 5 ธ.ค. 2026): พื้นสีอ่อน + ขอบสี + แถบสีเข้มด้านหน้า ตามสถานะ · ใหม่=น้ำเงิน · ต้องทำ=ส้มเข้ม · กำลังทำ=ส้ม · พักงาน=เหลือง · รอเซ็น=ม่วง · เสร็จ=เทา */
+html:root body :is(.jc,.trow.ma-r).s-new{--bar:#1570EF}
+html:root body :is(.jc,.trow.ma-r).s-assigned{--bar:#B93A0A}
+html:root body :is(.jc,.trow.ma-r).s-in_progress{--bar:#F7822F}
+html:root body :is(.jc,.trow.ma-r).s-pending{--bar:#E3B505}
+html:root body :is(.jc,.trow.ma-r).s-resolved{--bar:#7A3FD1}
+html:root body :is(.jc,.trow.ma-r).s-closed{--bar:#7B8594}
+html:root body .shell :is(.jc,.trow.ma-r):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){background:color-mix(in srgb,var(--bar) 14%,var(--card))!important;border:0!important;box-shadow:inset 6px 0 0 var(--bar),inset 0 0 0 1.5px color-mix(in srgb,var(--bar) 65%,transparent)!important}
+html:root body .shell .jc:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed) :is(.jc-h,.jc-f){padding-left:18px;border-color:color-mix(in srgb,var(--bar) 30%,transparent)!important;background:none!important}
+html:root body .shell .jc:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed) .jc-b{padding-left:18px}
+html:root body .shell :is(.jc,.trow.ma-r) .tr-ic{background:var(--card)!important}
+html:root body .shell .jc .pill{background:var(--card)!important}
 /* MA เดือนนี้: แถวละ 2 ใบ ไม่ยาวเต็มจอ */
 html:root body .shell .card:has(>.trow.ma-r){display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(340px,calc(50% - 6px))),1fr));gap:10px!important;background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
 html:root body .shell .card>.trow.ma-r{margin:0!important;width:100%!important}
-html:root body .shell :is(.jc,.trow.ma-r):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed) .tr-ic :is(svg,svg *){color:#1F2937!important}
