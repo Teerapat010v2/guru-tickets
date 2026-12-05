@@ -3641,8 +3641,22 @@ const LINE_QUICK = [
   ['แก้ไขแล้ว', 'แก้ไขเรียบร้อยแล้วครับ รบกวนลองใช้งานอีกครั้งนะครับ'],
 ];
 const lineQuickBar = (tk, u) => canComment(u, 'public') && tk.status !== 'closed'
-  ? `<div class="lk-quick" role="group" aria-label="ตอบด่วน">${LINE_QUICK.map(([l, t], i) => `<button type="button" class="lkq" onclick="lineQuick('${tk.id}', ${i})" title="${esc(t)}">${esc(l)}</button>`).join('')}</div>` : '';
+  ? `<div class="lk-quick" role="group" aria-label="ตอบด่วน">${isStaff(u) ? `<button type="button" class="lkq lkq-ai" onclick="lineDraft('${tk.id}', this)">${ic('info', 14, 2)}เอไอร่างคำตอบ</button><button type="button" class="lkq" onclick="lineDraftClear()">ล้างข้อความ</button>` : ''}${LINE_QUICK.map(([l, t], i) => `<button type="button" class="lkq" onclick="lineQuick('${tk.id}', ${i})" title="${esc(t)}">${esc(l)}</button>`).join('')}</div>` : '';
 let quickBusy = false;
+/* เอไอร่างคำตอบลงช่องพิมพ์ — ยังไม่ส่ง: ทีมงานแก้/ลบ แล้วกด "ส่ง" เอง */
+async function lineDraft(id, btn: HTMLButtonElement) {
+  if (btn.disabled) return;
+  btn.disabled = true; toast('เอไอกำลังร่างคำตอบ…');
+  try {
+    const d = await api(`/line-tickets/${id}/draft`, {});
+    if (sheetStack.at(-1)?.id !== id) return;   // เปลี่ยนไปงานอื่นระหว่างรอ: ไม่ใส่ข้อความผิดงาน
+    if (cmtVis !== 'public') setCmtVis('public');
+    const box = $('newCmt') as HTMLTextAreaElement; if (!box) return;
+    box.value = cmtDraft = box.value.trim() ? `${box.value.trim()}\n${d.text}` : d.text;
+    box.focus(); toast('ร่างแล้ว — ตรวจ/แก้ก่อนกดส่ง');
+  } catch (e) { toast(e.message); } finally { btn.disabled = false; }
+}
+function lineDraftClear() { const box = $('newCmt') as HTMLTextAreaElement; cmtDraft = ''; if (box) { box.value = ''; box.focus(); } }
 async function lineQuick(id, i) {
   const q = LINE_QUICK[i]; if (!q || quickBusy) return;
   quickBusy = true;

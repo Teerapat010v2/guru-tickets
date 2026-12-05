@@ -960,6 +960,7 @@ RULES.unshift(
 
 /* ข้อความอังกฤษชุดเติมให้ครบทั้งเว็บ — สร้างจากการสแกนข้อความไทยใน src/web */
 const EN_ALL: Record<string, string> = {
+  "เอไอร่างคำตอบ": "AI draft reply", "ล้างข้อความ": "Clear text", "เอไอกำลังร่างคำตอบ…": "AI is drafting a reply…", "ร่างแล้ว — ตรวจ/แก้ก่อนกดส่ง": "Draft ready — check and edit before sending", "เอไอร่างคำตอบไม่ได้ตอนนี้ ลองใหม่อีกครั้ง": "The AI cannot draft right now, try again",
   "ไม่บังคับ": "Optional",
   "กำลังอ่านรูปก่อนหน้าอยู่ รอสักครู่": "Still reading the previous photo, please wait",
   "กำลังเตรียมตัวอ่านข้อความ (ครั้งแรกใช้เวลาสักครู่)…": "Preparing the text reader (the first time takes a moment)…",

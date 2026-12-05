@@ -5398,3 +5398,6 @@ html:root body .shell .trow.ma-r .tr-m b{font-weight:700;color:var(--text)}
 html:root body .shell .trow.ma-r .tr-m :is(small,span:not(.mdot)){font-weight:500;color:var(--text-2)}
 html:root body .shell .dsh :is(small,em:not(.hot),.dsh-ax,.dsh-dn-l){font-weight:500;color:var(--text-2)}
 html:root body .shell .dsh .dsh-ax{fill:var(--text-2)}
+
+.lkq-ai{display:inline-flex;align-items:center;gap:5px;border-color:var(--primary);color:var(--primary);font-weight:600}
+.lkq:disabled{opacity:.55;cursor:wait}

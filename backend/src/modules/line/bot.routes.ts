@@ -176,6 +176,23 @@ async function transcriptOf(c) {
   }
   return String(c.detail ?? '').split('\n').filter(Boolean).map(x => `ลูกค้า: ${x}`).join('\n');
 }
+/* เอไอร่างคำตอบให้ทีมงานตรวจ/แก้/ลบก่อนส่ง (เจ้าของสั่ง 5 ธ.ค. 2026) — คืนข้อความอย่างเดียว ไม่ส่งหาลูกค้าและไม่บันทึกลงงาน
+   OLLAMA_REPLY_MODEL เปลี่ยนโมเดลได้ · ค่าเริ่ม gemma4 (ตอบราว 1-2 วินาที · itsupport-th โหลดครั้งแรกเกินเวลารอของตัวส่งต่อ /api) */
+async function aiDraft(transcript: string): Promise<string | null> {
+  const base = process.env.OLLAMA_URL; if (!base || !transcript) return null;
+  const prompt = `คุณเป็นทีมช่าง IT ของบริษัท Guru IT กำลังร่างคำตอบถัดไปให้ลูกค้าใน LINE
+กฎ: ภาษาไทยสุภาพ 1-3 ประโยค ถามทีละเรื่อง · ห้ามขอรหัสผ่านหรือ OTP · ห้ามแนะนำให้ปิดแอนติไวรัสหรือไฟร์วอลล์ · ห้ามแต่งราคา นโยบาย หรือเวลานัด · สงสัยโดนแฮก/ไวรัส ให้บอกว่าจะให้ทีมติดต่อกลับทันที
+ตอบเฉพาะข้อความที่จะส่งให้ลูกค้า ไม่ต้องมีคำนำ
+บทสนทนา:
+${transcript.slice(-3500)}
+ช่าง:`;
+  try {
+    const r = await fetch(`${base.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: process.env.OLLAMA_REPLY_MODEL || process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', prompt, stream: false, think: false, options: { temperature: 0.4, num_predict: 250 } }), signal: AbortSignal.timeout(25000) });
+    if (!r.ok) return null;
+    return clip(String(((await r.json()) as any).response ?? '').trim().replace(/^ช่าง\s*:\s*/, '').replace(/^["“]+|["”]+$/g, ''), 1000) || null;
+  } catch { return null; }
+}
 async function autoClose(tid: string, reason: string) {
   const done = await inTx(async c => {
     const { rows: [t] } = await c.query("select status, subject, assignee_id from tickets where id = $1 and status not in ('resolved', 'closed') and to_jsonb(tickets)->>'deleted_at' is null for update", [tid]);
@@ -954,6 +971,18 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     });
     if (out.code === 200) bumpRev();
     return send(res, out.code, out.body);
+  }
+
+  const df = /^\/api\/line-tickets\/(T-\d+)\/draft$/.exec(url);
+  if (req.method === 'POST' && df) {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (me.role !== 'technician' && !isManager(me)) return send(res, 403, { error: 'forbidden' });
+    if (!(await visibleTicket(me, df[1]))) return send(res, 404, { error: 'not_found' });
+    const { rows: [lc] } = await pool.query('select ticket_id, detail from line_cases where ticket_id = $1 order by created_at desc limit 1', [df[1]]);
+    if (!lc) return send(res, 404, { error: 'not_found' });
+    const text = await aiDraft(await transcriptOf(lc));
+    return text ? send(res, 200, { text }) : send(res, 503, { error: 'ai_unavailable' });
   }
 
   /* กล่อง "การแก้ไขปัญหา" ของงาน LINE: ทีมงานที่เห็นงานนี้ (ช่างในงาน / หัวหน้าทีม / ผู้ดูแล) อัปเดตได้ตลอดจนปิดงาน · ลูกค้าไม่เห็น */
