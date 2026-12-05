@@ -5267,3 +5267,30 @@ html:root body .dsh-card{border-radius:16px}
   .card.cols2>.trow{background:var(--card);border-radius:var(--radius);border-top:0}
   .card.cols2>.trow+.trow{border-top:0}
 }
+/* แดชบอร์ดบนคอม: การ์ดขาวมุมมน เงานุ่ม ไม่มีเส้นขอบ (แบบรูปตัวอย่างที่เจ้าของส่ง 5 ธ.ค. 2026) */
+html:root body .dsh-pill{text-decoration:none;font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:7px;background:rgba(27,175,122,.14);color:#0f7a55}
+html:root body .dsh-pill.down{background:rgba(235,104,52,.14);color:#b4461a}
+html:root[data-theme=dark] body .dsh-pill{color:#5fd6a8} html:root[data-theme=dark] body .dsh-pill.down{color:#ff9a70}
+html:root body .dsh-kpi.dsh-kc{flex-direction:column;align-items:stretch;gap:10px}
+html:root body .dsh-kpi .dsh-kt{flex-direction:row;align-items:center;gap:12px}
+html:root body .dsh-kt small{font-size:.9375rem;font-weight:600;color:var(--text)}
+html:root body .dsh-kc .dsh-ki{color:var(--k);background:color-mix(in srgb,var(--k) 14%,transparent);border-radius:50%}
+html:root body .dsh-kpi .dsh-kv{flex-direction:row;align-items:baseline;gap:8px;flex-wrap:wrap}
+html:root body .dsh .dsh-col{fill:color-mix(in srgb,var(--c1) 22%,transparent)}
+html:root body .dsh .dsh-col.top{fill:var(--c1)}
+html:root body .dsh-peak{fill:var(--text);font-size:12px;font-weight:700}
+@media (min-width:960px){
+  html:root body .dsh{gap:18px}
+  html:root body .dsh .dsh-kpi,html:root body .dsh .dsh-card{border:0;border-radius:22px;background:var(--card);box-shadow:0 8px 28px rgba(15,23,42,.07)}
+  html:root body .dsh .dsh-kpi{padding:18px 20px}
+  html:root body .dsh .dsh-card{padding:20px}
+  html:root body .dsh .dsh-kpi:hover{box-shadow:0 10px 32px rgba(15,23,42,.13)}
+  html:root[data-theme=light] body .pg-home{background:#F1F2EF}
+  html:root[data-theme=light] body .dsh .dsh-kpi,html:root[data-theme=light] body .dsh .dsh-card{background:#fff}
+  html:root body .dsh-donut{width:180px;height:180px}
+}
+/* แดชบอร์ด: แสดงคำทักทาย (หน้าหลักปกติซ่อนหัวเรื่อง) */
+@media (min-width:960px){
+  html:root body .pg-home > .phead.notitle:has(~ .dsh) h1{display:block;font-size:1.875rem;margin:0}
+  html:root body .pg-home > .phead.notitle:has(~ .dsh) .ph-t p{display:block}
+}

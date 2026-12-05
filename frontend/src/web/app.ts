@@ -914,8 +914,9 @@ function homeDash(u, base) {
   const kinds: [string, string, string, string][] = [['service', TYPE_LABEL.service, 'dsh-c1', 'tool'], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'dsh-c2', 'siren'], ['line', TYPE_LABEL.line, 'dsh-c3', 'ticket'], ['ma', 'MA', 'dsh-c4', 'ma']];
   const inRg = (ms: number) => day(ms) >= rg.from && day(ms) <= rg.to;
   const kc = kinds.map(([k, l, c, icon]) => { const of = all.filter(t => typeGroup(t) === k); return { k, l, c, icon, n: of.filter(isOpen).length, hot: of.filter(t => t.priority === 'urgent' && inRg(t.history[0].at.getTime())).length,
-    i: of.filter(t => inRg(t.history[0].at.getTime())).length, d: of.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && inRg(tkDoneT(t))).length }; });
-  const kpis = `<div class="dsh-kpis">${kc.map(x => `<button class="dsh-kpi" onclick="goTab('tickets');setJobType('${x.k}')"><i class="dsh-ki" style="color:var(--${x.c.slice(4)})">${ic(x.icon, 22, 1.8)}</i><span><small>${esc(x.l)}</small><b>${num(x.i)} <small>งาน</small></b><em class="${x.hot ? 'hot' : ''}">${x.hot ? `ด่วนมาก ${x.hot} · ` : ''}เสร็จ ${x.d} · ค้างอยู่ ${x.n}</em></span></button>`).join('')}</div>`;
+    i: of.filter(t => inRg(t.history[0].at.getTime())).length, p: of.filter(t => { const x = day(t.history[0].at.getTime()); return x >= rg.pf && x <= rg.pt; }).length, d: of.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && inRg(tkDoneT(t))).length }; });
+  const pct = (x) => x.p ? `<u class="dsh-pill ${x.i < x.p ? 'down' : ''}">${x.i >= x.p ? '↗' : '↘'} ${Math.round(Math.abs(x.i - x.p) / x.p * 100)}%</u>` : '';
+  const kpis = `<div class="dsh-kpis">${kc.map(x => `<button class="dsh-kpi dsh-kc" onclick="goTab('tickets');setJobType('${x.k}')"><span class="dsh-kt"><i class="dsh-ki" style="--k:var(--${x.c.slice(4)})">${ic(x.icon, 22, 1.8)}</i><small>${esc(x.l)}</small></span><span class="dsh-kv"><b>${num(x.i)}</b>${pct(x)}<em>${rg.prevLabel} ${x.p}</em></span><em class="${x.hot ? 'hot' : ''}">${x.hot ? `ด่วนมาก ${x.hot} · ` : ''}เสร็จ ${x.d} · ค้างอยู่ ${x.n}</em></button>`).join('')}</div>`;
   // กราฟแท่งคู่: งานเข้า (เปิดใหม่) กับ งานเสร็จ ต่อวัน 7 วันล่าสุด
   // วันในกราฟ: ตามช่วงที่เลือก (ยาวเกิน 31 วันแสดง 31 วันสุดท้าย) · วันเดียวแสดง 7 วันจนถึงวันนั้นเพื่อให้เห็นแนวโน้ม
   const hourly = rg.n === 1, nd = hourly ? 24 : Math.min(rg.n, 31);   // วันเดียว = รายชั่วโมง
@@ -923,18 +924,18 @@ function homeDash(u, base) {
   const keyOf = (ms: number) => hourly ? (day(ms) === rg.from ? String(new Date(ms).getHours()).padStart(2, '0') : '') : day(ms);
   const perK = kc.map(x => days.map(d => all.filter(t => typeGroup(t) === x.k && keyOf(t.history[0].at.getTime()) === d).length));   // งานที่เปิดในแต่ละช่วง แยกตามประเภท
   const tots = days.map((_, i) => perK.reduce((a, r) => a + r[i], 0));
-  const max = Math.max(4, ...tots), wide = window.innerWidth >= 960, W = wide ? 960 : 560, H = wide ? 170 : 200, L = 28, B = 26, T = 10, cw = (W - L) / nd, bw = Math.min(wide ? 34 : 22, cw / 1.8);   // คอม: กราฟแบนกว้าง (ไม่สูงเกินจอ)
+  const max = Math.max(4, ...tots), wide = window.innerWidth >= 960, W = wide ? 960 : 560, H = wide ? 170 : 200, L = 28, B = 26, T = 22, cw = (W - L) / nd, bw = Math.min(wide ? 34 : 22, cw / 1.8);   // คอม: กราฟแบนกว้าง (ไม่สูงเกินจอ)
   const y = (v: number) => T + (H - T - B) * (1 - v / max), step = Math.max(1, Math.ceil(max / 4));
   const grid = Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step).map(v => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="dsh-grid"/><text x="${L - 6}" y="${y(v) + 4}" class="dsh-ax" text-anchor="end">${v}</text>`).join('');
   const dl = (d: string) => hourly ? `${d}:00` : new Date(d + 'T12:00').toLocaleDateString(loc(), { weekday: 'short', day: 'numeric' });
   const axl = (d: string, i: number) => hourly ? (i % 3 === 0 ? d : '') : nd <= 10 ? dl(d) : i % Math.ceil(nd / 8) === 0 || i === nd - 1 ? String(new Date(d + 'T12:00').getDate()) : '';
-  const bars = days.map((d, i) => { const cx = L + cw * i + cw / 2, x0 = cx - bw / 2; let acc = 0;
-    const segs = kc.map((x, k) => { const v = perK[k][i]; if (!v) return ''; const y1 = y(acc + v), h = y(acc) - y1; acc += v; return `<rect x="${x0}" y="${y1}" width="${bw}" height="${Math.max(0, h - 1)}" rx="2" class="${x.c}"/>`; }).join('');
+  const peak = tots.indexOf(Math.max(...tots)), sum = tots.reduce((a, b) => a + b, 0);
+  const bars = days.map((d, i) => { const cx = L + cw * i + cw / 2, h = H - B - y(tots[i]), top = i === peak && tots[i] > 0;
     const tip = `${dl(d)} · ${tots[i]} งาน` + kc.map((x, k) => perK[k][i] ? ` · ${x.l} ${perK[k][i]}` : '').join('');
-    return `<g class="dsh-hit"><title>${tip}</title><rect x="${cx - cw / 2}" y="${T}" width="${cw}" height="${H - B - T}" fill="transparent"/>${segs}</g><text x="${cx}" y="${H - 8}" class="dsh-ax" text-anchor="middle">${axl(d, i)}</text>`; }).join('');
-  const chart = `<section class="card dsh-card dsh-chart"><div class="dsh-h"><h3>งานตามประเภท</h3><small>${hourly ? 'รายชั่วโมง · ' : ''}${esc(rg.label)} · รวม ${tots.reduce((a, b) => a + b, 0)} งาน</small></div>
-    <div class="dsh-leg">${kc.map((x, k) => `<span><i class="${x.c}"></i>${esc(x.l)} ${perK[k].reduce((a, b) => a + b, 0)}</span>`).join('')}</div>
-    <svg viewBox="0 0 ${W} ${H}" class="dsh-svg" role="img" aria-label="กราฟงานแยกตามประเภท ${esc(rg.label)}">${grid}${bars}</svg></section>`;
+    const col = tots[i] ? `<rect x="${cx - bw / 2}" y="${y(tots[i])}" width="${bw}" height="${h}" rx="6" class="dsh-col${top ? ' top' : ''}"/>${top ? `<rect x="${cx - bw / 2}" y="${y(tots[i])}" width="${bw}" height="${h}" rx="6" fill="url(#dshHatch)"/><text x="${Math.min(W - 30, Math.max(L + 30, cx))}" y="${y(tots[i]) - 6}" class="dsh-peak" text-anchor="middle">${tots[i]} งาน</text>` : ''}` : '';
+    return `<g class="dsh-hit"><title>${tip}</title><rect x="${cx - cw / 2}" y="${T}" width="${cw}" height="${H - B - T}" fill="transparent"/>${col}</g><text x="${cx}" y="${H - 8}" class="dsh-ax" text-anchor="middle">${axl(d, i)}</text>`; }).join('');
+  const chart = `<section class="card dsh-card dsh-chart"><div class="dsh-h"><h3>งานเข้าใหม่</h3><small>${hourly ? 'รายชั่วโมง · ' : ''}${esc(rg.label)} · รวม ${sum} งาน</small></div>
+    <svg viewBox="0 0 ${W} ${H}" class="dsh-svg" role="img" aria-label="กราฟงานเข้าใหม่ ${esc(rg.label)} รวม ${sum} งาน"><defs><pattern id="dshHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#fff" stroke-opacity=".25" stroke-width="3"/></pattern></defs>${grid}${bars}</svg></section>`;
   // โดนัท: งานที่ยังไม่เสร็จ แยกตามประเภท (สีตามประเภท ไม่ตามอันดับ)
   const tot = kc.reduce((a, x) => a + x.i, 0);
   const R = 52, C = 2 * Math.PI * R; let acc = 0;
@@ -965,7 +966,7 @@ function homeDash(u, base) {
   const seg = [['today', 'วันนี้'], ['week', 'สัปดาห์นี้'], ['month', 'เดือนนี้'], ['custom', 'เลือกวันที่']];
   const per = `<div class="dsh-per"><label class="perpick ${dashP !== 'month' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setDashPeriod(this.value)">${seg.map(([k, l]) => `<option value="${k}" ${dashP === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${dashP === 'custom' ? `<span class="dsh-rg"><input type="date" id="dFrom" value="${dashFrom}" max="${today}" onchange="setDashRange()" aria-label="ตั้งแต่วันที่"><span>–</span><input type="date" id="dTo" value="${dashTo}" max="${today}" onchange="setDashRange()" aria-label="ถึงวันที่"></span>` : ''}</div>`;
   const ph = pageHead('หน้าหลัก'), rest = base.startsWith(ph) ? base.slice(ph.length) : base;
-  return pageHead('ภาพรวมงาน', `อัปเดต ${new Date().toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}`) + `<div class="dsh">${per}${kpis}<div class="dsh-row">${chart}${donut}</div><div class="dsh-row dsh-row2">${recentCard}${topCard}</div>${minis}</div>`
+  return pageHead(`สวัสดี, ${esc(u.nick || String(u.name).split(' ')[0])}`, `ภาพรวมงาน · อัปเดต ${new Date().toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}`) + `<div class="dsh">${per}${kpis}<div class="dsh-row">${chart}${donut}</div><div class="dsh-row dsh-row2">${recentCard}${topCard}</div>${minis}</div>`
     + `<h4 class="sec-h dsh-more">รายละเอียดงานวันนี้</h4>` + rest;
 }
 function homeLead(u) {
