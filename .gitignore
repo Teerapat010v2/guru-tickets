@@ -13,3 +13,6 @@ backups/
 
 # เก็บเลขโปรเซสและล็อกตอนรัน (start.cmd)
 .run/
+
+# backup copies of source files
+*.bak*
