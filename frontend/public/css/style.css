@@ -5330,14 +5330,11 @@ html:root body .jc.tkun::after{content:'';position:absolute;top:-4px;right:-4px;
   html:root body .shell .jc-h{border-bottom-color:var(--pl)}
   html:root body .shell .jc-f{border-top-color:var(--pl)}
 }
-/* การ์ดงานแบบเดียวกับในปฏิทิน (เจ้าของสั่ง 5 ธ.ค. 2026): พื้นสีอ่อน + ขอบสี + แถบสีเข้มด้านหน้า ตามสถานะ · ใหม่=น้ำเงิน · ต้องทำ=ส้มเข้ม · กำลังทำ=ส้ม · พักงาน=เหลือง · รอเซ็น=ม่วง · เสร็จ=เทา */
-html:root body :is(.jc,.trow.ma-r).s-new{--bar:#1570EF}
-html:root body :is(.jc,.trow.ma-r).s-assigned{--bar:#B93A0A}
-html:root body :is(.jc,.trow.ma-r).s-in_progress{--bar:#F7822F}
-html:root body :is(.jc,.trow.ma-r).s-pending{--bar:#E3B505}
-html:root body :is(.jc,.trow.ma-r).s-resolved{--bar:#7A3FD1}
-html:root body :is(.jc,.trow.ma-r).s-closed{--bar:#7B8594}
-html:root body .shell :is(.jc,.trow.ma-r):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){background:color-mix(in srgb,var(--bar) 14%,var(--card))!important;border:0!important;box-shadow:inset 6px 0 0 var(--bar),inset 0 0 0 1.5px color-mix(in srgb,var(--bar) 65%,transparent)!important}
+/* การ์ดงานแบบเดียวกับในปฏิทิน ใช้สีน้อย (เจ้าของสั่ง 5 ธ.ค. 2026 "สีมันเยอะเกินไป"): รอทำ (ใหม่/มอบหมาย)=น้ำเงิน · กำลังทำ/พักงาน=ส้ม · รอเซ็น/เสร็จ=เทา พื้นขาว */
+html:root body :is(.jc,.trow.ma-r):is(.s-new,.s-assigned){--bar:#1570EF;--tint:9%}
+html:root body :is(.jc,.trow.ma-r):is(.s-in_progress,.s-pending){--bar:#F26A21;--tint:9%}
+html:root body :is(.jc,.trow.ma-r):is(.s-resolved,.s-closed){--bar:#A5ADBA;--tint:0%}
+html:root body .shell :is(.jc,.trow.ma-r):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){background:color-mix(in srgb,var(--bar) var(--tint),var(--card))!important;border:0!important;box-shadow:inset 6px 0 0 var(--bar),inset 0 0 0 1px color-mix(in srgb,var(--bar) 45%,transparent)!important}
 html:root body .shell .jc:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed) :is(.jc-h,.jc-f){padding-left:18px;border-color:color-mix(in srgb,var(--bar) 30%,transparent)!important;background:none!important}
 html:root body .shell .jc:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed) .jc-b{padding-left:18px}
 html:root body .shell :is(.jc,.trow.ma-r) .tr-ic{background:var(--card)!important}
@@ -5345,3 +5342,8 @@ html:root body .shell .jc .pill{background:var(--card)!important}
 /* MA เดือนนี้: แถวละ 2 ใบ ไม่ยาวเต็มจอ */
 html:root body .shell .card:has(>.trow.ma-r){display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(340px,calc(50% - 6px))),1fr));gap:10px!important;background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
 html:root body .shell .card>.trow.ma-r{margin:0!important;width:100%!important}
+/* ป้ายสถานะและป้ายชนิดงานบนการ์ดงาน: สีกลาง ให้สีบอกสถานะอยู่ที่แถบหน้าอย่างเดียว */
+html:root body .shell .jc .pill{color:var(--text)!important}
+html:root body .shell .jc .pill::before{background:var(--bar,#A5ADBA)!important}
+html:root body .shell .jc .jk{background:var(--card)!important;color:var(--text-2)!important}
+html:root body .shell .trow.ma-r .st{color:var(--text)!important}
