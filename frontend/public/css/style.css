@@ -5379,3 +5379,8 @@ html:root body .shell .trow.ma-r .st{color:var(--text)!important}
   html:root body .shell .page>.phead .tchips button.on{background:#0B3A75!important;color:#fff!important;border:1px solid #fff!important}
   html:root body .shell .page>.phead .tchips button.on :is(span,svg){color:#fff!important}
 }
+/* ปุ่มบนแถบหัว: ขอบเข้มชัด ทั้งคอมและมือถือ (เจ้าของสั่ง 5 ธ.ค. 2026) */
+html:root body .shell .page>.phead :is(.ibtn,.btn,.tchips button,.me-av){border:2px solid #0A2A57!important;box-shadow:0 1px 3px rgba(5,30,66,.35)!important}
+html:root body .shell .page>.phead .tchips button.on{border:2px solid #FFFFFF!important}
+html:root[data-theme=dark] body .shell .page>.phead :is(.ibtn,.btn,.tchips button,.me-av){border:2px solid #CFE0FA!important}
+html:root[data-theme=dark] body .shell .page>.phead .tchips button.on{border:2px solid #FFFFFF!important}

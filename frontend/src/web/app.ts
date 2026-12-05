@@ -2845,10 +2845,10 @@ const pjRow = p => `<button class="trow k-${pjKind(p)}" onclick="closeModal();op
 const calRowX = x => (x.ev ? evRow(x.ev) : x.pj ? pjRow(x.pj) : calRow(x));
 const evRow = e => `<button class="trow" onclick="openEvForm('${e.date}', '${e.id}')"><div class="tr-m"><b>${e.from}${e.to ? '–' + e.to : ''} · ${esc(e.title)}</b><small>${e.src === 'outlook' ? 'นำเข้าจาก Outlook' : 'นัดของฉัน'}${e.remind >= 0 ? ' · เตือน' + String(REMIND.find(r => r[0] === e.remind)[1]).replace('ก่อน', 'ก่อน ') : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div>${ic('pen', 16, 2)}</button>`;
 /* มุมมองรายการเลื่อนลง (เหมือน MS Teams): ทุกวันที่มีนัดเรียงต่อกัน หัววันติดบนขณะเลื่อน ชื่อเดือนด้านบนเปลี่ยนตามที่เลื่อนอยู่ · เปิดมาเลื่อนไปที่วันนี้ให้ */
-let calViewPick = store.get('gitsd-calview', '');   // ที่ผู้ใช้เลือกเอง · ไม่เคยเลือก: ผู้ดูแล/หัวหน้าทีมเริ่มที่แบบเดือน (จ่ายงานง่ายกว่า) คนอื่นแบบรายการ
+let calViewPick = '';   // สลับเองได้ชั่วคราว ไม่จำ: เปิดปฏิทินใหม่เริ่มตามบทบาทเสมอ — ผู้ดูแล/หัวหน้าทีม = เดือน · ช่างและคนอื่น = รายการ (เจ้าของสั่ง 5 ธ.ค. 2026)
 const calViewNow = () => calViewPick || (currentUser && isManager(currentUser) ? 'month' : 'agenda');
 const calViewBtn = () => `<button class="btn sm ag-sw" onclick="calSetView('${calViewNow() === 'agenda' ? 'month' : 'agenda'}')" aria-label="สลับมุมมองปฏิทิน">${calViewNow() === 'agenda' ? 'เดือน' : 'รายการ'}</button>`;
-function calSetView(v) { calViewPick = v; store.set('gitsd-calview', v); calRefresh(); }
+function calSetView(v) { calViewPick = v; calRefresh(); }
 function calToday() { const el = document.querySelector('.ag-scroll'); if (!el) { calMonth = null; calSel = null; calRefresh(); return; } agScrollTo(el, true); }
 function agScrollTo(el, smooth) {
   const t = el.querySelector('.ag-d.today') || [...el.querySelectorAll('.ag-d')].find(d => d.dataset.d >= ymd(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()));
@@ -3291,7 +3291,7 @@ async function lcAct(id, act) {
   if (act === 'confirm' && lcLast) openTicket(lcLast);   // เปิดหน้างานให้แอดมินกดมอบหมายช่างต่อทันที
 }
 let lcLast = '';
-function openCalendar() { openModal(`<div class="mh"><h3>ปฏิทินงาน</h3>${xbtn()}</div>${calHtml(plannedTickets(currentUser))}`); }
+function openCalendar() { calViewPick = ''; openModal(`<div class="mh"><h3>ปฏิทินงาน</h3>${xbtn()}</div>${calHtml(plannedTickets(currentUser))}`); }
 /* หัวหน้าทีม/ผู้ดูแลสร้างงานจากปฏิทิน: ประเภท MA หรืออื่นๆ · ผู้รับผิดชอบเป็นตัวเองหรือช่าง · วันเวลาเป็นนัดทันที
    shortcut: ทำเป็นลำดับ (สร้างงาน → มอบหมาย → วางวัน) ถ้าขั้นหลังล้ม งานที่สร้างแล้วยังอยู่ ให้แก้ในหน้างาน */
 /* ปฏิทิน: ดับเบิลคลิกวัน = ฟอร์มสร้างงานเดียวกับปุ่มสร้างงาน (ใส่วันที่ให้แล้ว) */
