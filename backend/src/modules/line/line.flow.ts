@@ -167,3 +167,9 @@ export const AI_BASICS = `ความรู้พื้นฐานที่ช
 - เครื่องพิมพ์สแกนไม่เข้าเครื่อง/โฟลเดอร์: ถามว่าสแกนที่หน้าเครื่องแล้วขึ้นอะไร ต้องให้ช่างตรวจการตั้งค่า
 - ถ้าลองตามนี้แล้วยังไม่หาย หรือเป็นเรื่องนอกเหนือจากนี้ ให้บอกว่าจะให้ช่างดูต่อ ห้ามเดาขั้นตอนเอง
 ห้ามให้ลูกค้าแก้อะไรที่เสี่ยงข้อมูลหาย เช่น ฟอร์แมตเครื่อง ลบโปรแกรม แก้รีจิสทรี แก้ไฟล์ระบบ ติดตั้งโปรแกรมที่ไม่รู้จัก`;
+
+/* สิทธิ์ของแต่ละโหมดบนแผงควบคุมเอไอ: collect = เก็บอย่างเดียว · greet = ตอบรับสั้น ๆ · normal = ตอบคำถามทั่วไป · full = แนะนำวิธีแก้เบื้องต้น · ปิดสวิตช์ = ไม่ทำอะไรเลย */
+export const modePerms = (s: { enabled: boolean; mode: string; greetText?: string | null }) => ({
+  enabled: s.enabled, mode: s.mode, greetText: s.greetText ?? null, askCompany: s.enabled,
+  allowGreet: s.enabled && s.mode !== 'collect', allowReply: s.enabled && ['normal', 'full'].includes(s.mode), allowSolve: s.enabled && s.mode === 'full',
+});

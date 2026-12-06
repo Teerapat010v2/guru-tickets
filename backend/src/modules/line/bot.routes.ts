@@ -11,7 +11,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS } from './line.flow.ts';
+import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -94,7 +94,7 @@ async function botSettings() {
    เปิดกลับเมื่อเจ้าของแจ้งวัน: LINE_AI_HOLD=0 ใน backend/.env แล้ว restart guru-api (การเรียนรู้/เทรนนิ่งทำต่อตามปกติ) */
 export const aiHold = () => process.env.LINE_AI_HOLD !== '0';
 const forBot = s0 => { const s = aiHold() ? { ...s0, enabled: false } : s0; return forBotRaw(s); };
-const forBotRaw = s => ({ hold: aiHold(), enabled: s.enabled, mode: s.mode, greetText: s.greetText, askCompany: s.enabled, allowGreet: s.enabled && s.mode !== 'collect', allowReply: s.enabled && ['normal', 'full'].includes(s.mode), allowSolve: s.enabled && s.mode === 'full' });
+const forBotRaw = s => ({ hold: aiHold(), ...modePerms(s) });
 
 async function openFor(c, cs, customerId, by) {
   const tid = await openTicketTx(by, { type: 'service', customerId, siteId: null, location: null, subject: cs.subject, category: cs.category, priority: cs.priority },

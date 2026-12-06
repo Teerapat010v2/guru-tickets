@@ -3156,24 +3156,25 @@ async function aiLoad(force = false) {
   if (aiBusy || (aiSet && !force)) return; aiBusy = true;
   try { aiSet = await api('/line-bot/settings'); aiErr = ''; } catch (e) { aiErr = e.message; } finally { aiBusy = false; renderAll(); }
 }
-const aiPick = k => { if (aiSet) { aiSet._mode = k; renderAll(); } };
-const aiToggle = () => { if (aiSet) { aiSet._en = !(aiSet._en ?? aiSet.enabled); renderAll(); } };
+const aiKeepGreet = () => { const g = $('aiGreet') as any; if (aiSet && g) aiSet.greetText = g.value; };   // ไม่ให้ข้อความที่พิมพ์ค้างหายตอนสลับโหมด
+const aiPick = k => { if (aiSet) { aiKeepGreet(); aiSet._mode = k; renderAll(); } };
+const aiToggle = () => { if (aiSet) { aiKeepGreet(); aiSet._en = !(aiSet._en ?? aiSet.enabled); renderAll(); } };
 async function aiSave() {
   const mode = aiSet._mode ?? aiSet.mode, enabled = aiSet._en ?? aiSet.enabled, greetText = ($('aiGreet') as any)?.value?.trim() ?? aiSet.greetText;
   try { aiSet = await api('/line-bot/settings', { mode, enabled, greetText }); toast('บันทึกการตั้งค่าเอไอแล้ว'); aiLoad(true); } catch (e) { toast(e.message); }
 }
 function aiPanelHtml() {
   if (!aiSet) { aiLoad(); return aiErr ? `<p class="hint">${esc(aiErr)}</p>` : '<p class="hint">กำลังโหลด…</p>'; }
-  const mode = aiSet._mode ?? aiSet.mode, en = aiSet._en ?? aiSet.enabled, dirty = mode !== aiSet.mode || en !== aiSet.enabled;
-  return `<div class="ai-p">
+  const mode = aiSet._mode ?? aiSet.mode, en = aiSet._en ?? aiSet.enabled, dirty = mode !== aiSet.mode || en !== aiSet.enabled, canEdit = currentUser.role === 'admin';
+  return `<div class="ai-p">${canEdit ? '' : '<div class="ai-note" role="alert">ดูได้อย่างเดียว เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ</div>'}
     <div class="ai-head card"><div class="ai-dot ${en && !aiSet.hold ? 'on' : ''}"></div><div class="ai-ht"><b>เอไอ LINE ${aiSet.hold ? 'ถูกพักไว้' : en ? 'กำลังทำงาน' : 'ปิดอยู่'}</b><small>${aiSet.lastAt ? `เรื่องล่าสุด ${esc(fmt(new Date(aiSet.lastAt)))} · 24 ชม. ล่าสุด ${aiSet.today} เรื่อง` : 'ยังไม่มีเรื่องเข้ามา'}</small></div>
-      <button class="ai-sw ${en ? 'on' : ''}" onclick="aiToggle()" role="switch" aria-checked="${en}" aria-label="เปิด/ปิดเอไอ"><i></i></button></div>
+      <button class="ai-sw ${en ? 'on' : ''}" onclick="aiToggle()" ${canEdit ? '' : 'disabled'} role="switch" aria-checked="${en}" aria-label="เปิด/ปิดเอไอ"><i></i></button></div>
     ${aiSet.hold ? `<div class="ai-note ai-hold" role="alert">${ic('info', 16, 2)}<div><b>ล็อกพักเอไอเปิดอยู่ เอไอจะไม่ตอบลูกค้า</b><br>เลือกโหมดและบันทึกได้ แต่จะมีผลเมื่อเจ้าของสั่งปลดล็อกบนเซิร์ฟเวอร์</div></div>` : ''}
     <h4 class="sec-h">โหมดการตอบลูกค้า</h4>
-    <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}${k === 'collect' ? ' <span class="ai-rec">แนะนำตอนนี้</span>' : ''}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
+    <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en && canEdit ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ ทีมงานจะติดต่อกลับโดยเร็ว">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
     <div class="ai-note">${ic('info', 16, 2)}<div>ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</div></div>
-    <div class="row end"><span class="hint">${aiSet.updatedAt ? `แก้ล่าสุด ${esc(fmt(new Date(aiSet.updatedAt)))}${aiSet.updatedBy ? ' โดย ' + esc(nameOf(aiSet.updatedBy)) : ''}` : ''}</span><button class="btn primary" onclick="aiSave()" ${dirty || mode === 'greet' ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึก</button></div>
+    <div class="row end"><span class="hint">${aiSet.updatedAt ? `แก้ล่าสุด ${esc(fmt(new Date(aiSet.updatedAt)))}${aiSet.updatedBy ? ' โดย ' + esc(nameOf(aiSet.updatedBy)) : ''}` : ''}</span><button class="btn primary" onclick="aiSave()" ${canEdit && (dirty || mode === 'greet') ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึก</button></div>
   </div>`;
 }
 let lineSumYm = '';
