@@ -11,7 +11,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY } from './line.flow.ts';
+import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -212,6 +212,7 @@ async function aiDraft(transcript: string, learned = '', auto = ''): Promise<str
 ช่าง: ที่หน้าเครื่องปริ้นมีไฟกระพริบหรือขึ้นข้อความอะไรไหมครับ
 ลูกค้า: ได้แล้วค่ะ
 ช่าง: โอเคครับ ถ้าติดอีกทักมาได้เลยนะครับ
+${AI_BASICS}
 ตอบเฉพาะข้อความที่จะส่ง ไม่ต้องมีคำนำ${auto ? `\n\nข้อความนี้ส่งถึงลูกค้าทันทีโดยไม่มีคนตรวจ ห้ามสัญญาว่าจะรีโมท โทร หรือเข้าไปหา และห้ามบอกเวลา (ใช้แทนตัวอย่างข้างบนที่ขัดกัน)\n${auto}` : ''}
 ${learned ? `
 ${learned}
@@ -221,7 +222,7 @@ ${transcript.slice(-3500)}
 ช่าง:`;
   try {
     const r = await fetch(`${base.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: process.env.OLLAMA_REPLY_MODEL || process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', prompt, stream: false, think: false, options: { temperature: 0.6, num_predict: 200 } }), signal: AbortSignal.timeout(25000) });
+      body: JSON.stringify({ model: process.env.OLLAMA_REPLY_MODEL || process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', prompt, stream: false, think: false, options: { temperature: 0.5, num_predict: 200 } }), signal: AbortSignal.timeout(25000) });
     if (!r.ok) return null;
     return clip(String(((await r.json()) as any).response ?? '').trim().replace(/^ช่าง\s*:\s*/, '').replace(/^["“]+|["”]+$/g, ''), 1000) || null;
   } catch { return null; }
