@@ -918,8 +918,15 @@ function homeDash(u, base) {
     `<button class="dsh-kpi" onclick="${fn}"><i class="dsh-ki">${ic(icon, 22, 1.8)}</i><span><small>${label}</small><b>${val}</b><em class="${hot ? 'hot' : ''}">${sub}</em></span></button>`;
   // แถวบน = การ์ดประเภทงาน: ค้างอยู่ตอนนี้ + เข้า/เสร็จในช่วงที่เลือก (กดแล้วไปหน้างานของประเภทนั้น)
   const kinds: [string, string, string, string][] = [['service', TYPE_LABEL.service, 'dsh-c1', 'tool'], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'dsh-c2', 'siren'], ['line', TYPE_LABEL.line, 'dsh-c3', 'ticket'], ['ma', 'MA', 'dsh-c4', 'ma']];
-  // งานช่าง/MA นับวันที่ลงมือทำ (วันนัด) ไม่ใช่วันที่เปิดหรือมอบหมายงาน · ไม่มีวันนัดใช้วันที่เปิดงาน
-  const at = (t): number => ['service', 'ma'].includes(typeGroup(t)) && t.plan?.date ? new Date(`${t.plan.date}T${t.plan.from || '00:00'}`).getTime() : t.history[0].at.getTime();
+  // งานช่าง/MA นับวันที่ไปทำจริง: วันที่กดเริ่มงาน → วันที่เสร็จ → (ยังไม่ไป) วันนัด → วันเปิดงาน · ไม่นับวันที่จ่ายงาน
+  const at = (t): number => {
+    if (!['service', 'ma'].includes(typeGroup(t))) return t.history[0].at.getTime();
+    const go = t.history.find(h => h.to === 'in_progress');
+    if (go) return new Date(go.at).getTime();
+    const dn = tkDoneT(t); if (!isNaN(dn)) return dn;
+    if (typeGroup(t) === 'ma') return NaN;   // MA ที่ยังไม่ได้ไป ยังไม่ขึ้นกราฟ
+    return t.plan?.date ? new Date(`${t.plan.date}T${t.plan.from || '00:00'}`).getTime() : t.history[0].at.getTime();
+  };
   const inRg = (ms: number) => day(ms) >= rg.from && day(ms) <= rg.to;
   const kc = kinds.map(([k, l, c, icon]) => { const of = all.filter(t => typeGroup(t) === k); return { k, l, c, icon, n: of.filter(isOpen).length, hot: of.filter(t => t.priority === 'urgent' && inRg(at(t))).length,
     i: of.filter(t => inRg(at(t))).length, p: of.filter(t => { const x = day(at(t)); return x >= rg.pf && x <= rg.pt; }).length, d: of.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && inRg(tkDoneT(t))).length }; });
