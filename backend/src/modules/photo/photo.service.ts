@@ -14,7 +14,7 @@ export function validPng(sig) {
    t = รูปตอนเปิดงาน · c<id> = ความเห็น · w<id> = work log · r = ใบรายงาน (เจ้าของคือเลขงาน) · u = รูปโปรไฟล์ (รหัสผู้ใช้) · j = คำขอสมัคร (รหัสคำขอ) · p<id> = หลักฐานของขั้นตอนโปรเจกต์ (เจ้าของคือรหัสโปรเจกต์) */
 export const MAX_PHOTOS = 5;
 export const JPEG = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]{100,700000})$/;
-export const PHOTO_ID = /^([\w-]{1,40}):([tcwrujpxma])(\d{0,18}):[0-9a-f]{12}$/;   // m = รูปในแชทส่วนตัว · a = เสียงในแชทส่วนตัว (เจ้าของ = "dm" ตรวจสิทธิ์จากข้อความ)
+export const PHOTO_ID = /^([\w-]{1,40}):([tcwrujpxmaf])(\d{0,18}):[0-9a-f]{12}$/;   // f = ไฟล์ในแชทส่วนตัว · m = รูปในแชทส่วนตัว · a = เสียงในแชทส่วนตัว (เจ้าของ = "dm" ตรวจสิทธิ์จากข้อความ)
 // คืนรายการ dataURL ที่ถูกต้อง · ไม่ส่งมา = [] · ผิดรูปแบบหรือเกินจำนวน = null
 export function parsePhotos(v, max = MAX_PHOTOS) {
   if (v == null) return [];
@@ -35,3 +35,10 @@ export async function savePhotos(q, owner, kind, list) {
 export const AUDIO = /^data:audio\/(webm|ogg|mp4|mpeg|wav|x-m4a|aac)(?:;codecs=[\w.,-]{1,40})?;base64,([A-Za-z0-9+/=]{100,1400000})$/;
 export function validAudio(v: unknown): v is string { return typeof v === 'string' && AUDIO.test(v); }
 export const DM_MEDIA = /^\[\[(img|aud):(dm:[ma]:[0-9a-f]{12})\]\]$/;   // ข้อความแชทที่เป็นรูป/เสียง = อ้างรหัสไฟล์ ไม่ใช่ข้อความ
+
+/* ไฟล์แนบในแชทส่วนตัว (เอกสาร): จำกัดชนิดที่ปลอดภัย ไม่รับ html/js/exe · ส่งกลับเป็นไฟล์ดาวน์โหลดเท่านั้น (ไม่เปิดในหน้าเว็บ) */
+export const FILE_TYPES = /^(application\/pdf|text\/plain|text\/csv|application\/zip|application\/msword|application\/vnd\.ms-(?:excel|powerpoint)|application\/vnd\.openxmlformats-officedocument\.[a-z.]{1,60})$/;
+export const FILE = /^data:([\w/+.-]{3,100});base64,([A-Za-z0-9+/=]{4,3900000})$/;
+export const validFile = (v: unknown): v is string => { const m = typeof v === 'string' && FILE.exec(v); return !!m && FILE_TYPES.test(m[1]); };
+export const fileName = (v: unknown) => String(v ?? '').replace(/[\x00-\x1f[\]|:\/<>"?*]/g, '_').trim().slice(0, 80) || 'file';
+export const DM_FILE = /^\[\[file:(dm:f:[0-9a-f]{12}):([^[\]\n]{1,80})\]\]$/;

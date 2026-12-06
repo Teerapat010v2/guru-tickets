@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PHOTO_ID, AUDIO, validAudio, DM_MEDIA } from '../photo/photo.service.ts';
+import { PHOTO_ID, AUDIO, validAudio, DM_MEDIA, validFile, fileName, DM_FILE } from '../photo/photo.service.ts';
 
 const b64 = 'A'.repeat(200);
 test('รหัสไฟล์ในแชทส่วนตัวผ่านรูปแบบ', () => {
@@ -18,4 +18,13 @@ test('ตรวจไฟล์เสียง', () => {
   assert.ok(!validAudio(`data:audio/webm;base64,<script>`));
   assert.ok(!validAudio('x'));
   assert.ok(!AUDIO.test(`data:audio/webm;base64,${'A'.repeat(1400001)}`));
+});
+test('ตรวจไฟล์แนบในแชท', () => {
+  assert.ok(PHOTO_ID.test('dm:f:0123456789ab'));
+  assert.ok(validFile(`data:application/pdf;base64,${b64}`));
+  assert.ok(validFile('data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,QUJD'));
+  assert.ok(!validFile(`data:text/html;base64,${b64}`));
+  assert.ok(!validFile(`data:application/x-msdownload;base64,${b64}`));
+  assert.equal(fileName('a]b|c:d.pdf'), 'a_b_c_d.pdf');
+  assert.ok(DM_FILE.test('[[file:dm:f:0123456789ab:รายงาน.pdf]]'));
 });

@@ -918,9 +918,11 @@ function homeDash(u, base) {
     `<button class="dsh-kpi" onclick="${fn}"><i class="dsh-ki">${ic(icon, 22, 1.8)}</i><span><small>${label}</small><b>${val}</b><em class="${hot ? 'hot' : ''}">${sub}</em></span></button>`;
   // แถวบน = การ์ดประเภทงาน: ค้างอยู่ตอนนี้ + เข้า/เสร็จในช่วงที่เลือก (กดแล้วไปหน้างานของประเภทนั้น)
   const kinds: [string, string, string, string][] = [['service', TYPE_LABEL.service, 'dsh-c1', 'tool'], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'dsh-c2', 'siren'], ['line', TYPE_LABEL.line, 'dsh-c3', 'ticket'], ['ma', 'MA', 'dsh-c4', 'ma']];
+  // งานช่าง/MA นับวันที่ลงมือทำ (วันนัด) ไม่ใช่วันที่เปิดหรือมอบหมายงาน · ไม่มีวันนัดใช้วันที่เปิดงาน
+  const at = (t): number => ['service', 'ma'].includes(typeGroup(t)) && t.plan?.date ? new Date(`${t.plan.date}T${t.plan.from || '00:00'}`).getTime() : t.history[0].at.getTime();
   const inRg = (ms: number) => day(ms) >= rg.from && day(ms) <= rg.to;
-  const kc = kinds.map(([k, l, c, icon]) => { const of = all.filter(t => typeGroup(t) === k); return { k, l, c, icon, n: of.filter(isOpen).length, hot: of.filter(t => t.priority === 'urgent' && inRg(t.history[0].at.getTime())).length,
-    i: of.filter(t => inRg(t.history[0].at.getTime())).length, p: of.filter(t => { const x = day(t.history[0].at.getTime()); return x >= rg.pf && x <= rg.pt; }).length, d: of.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && inRg(tkDoneT(t))).length }; });
+  const kc = kinds.map(([k, l, c, icon]) => { const of = all.filter(t => typeGroup(t) === k); return { k, l, c, icon, n: of.filter(isOpen).length, hot: of.filter(t => t.priority === 'urgent' && inRg(at(t))).length,
+    i: of.filter(t => inRg(at(t))).length, p: of.filter(t => { const x = day(at(t)); return x >= rg.pf && x <= rg.pt; }).length, d: of.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && inRg(tkDoneT(t))).length }; });
   const pct = (x) => x.p ? `<u class="dsh-pill ${x.i < x.p ? 'down' : ''}">${x.i >= x.p ? '↗' : '↘'} ${Math.round(Math.abs(x.i - x.p) / x.p * 100)}%</u>` : '';
   const kpis = `<div class="dsh-kpis">${kc.map(x => `<button class="dsh-kpi dsh-kc" onclick="goTab('tickets');setJobType('${x.k}')"><span class="dsh-kt"><i class="dsh-ki" style="--k:var(--${x.c.slice(4)})">${ic(x.icon, 22, 1.8)}</i><small>${esc(x.l)}</small></span><span class="dsh-kv"><b>${num(x.i)}</b>${pct(x)}<em>${rg.prevLabel} ${x.p}</em></span><em class="${x.hot ? 'hot' : ''}">${x.hot ? `ด่วนมาก ${x.hot} · ` : ''}เสร็จ ${x.d} · ค้างอยู่ ${x.n}</em></button>`).join('')}</div>`;
   // กราฟแท่งคู่: งานเข้า (เปิดใหม่) กับ งานเสร็จ ต่อวัน 7 วันล่าสุด
@@ -928,7 +930,7 @@ function homeDash(u, base) {
   const hourly = rg.n === 1, nd = hourly ? 24 : Math.min(rg.n, 31);   // วันเดียว = รายชั่วโมง
   const days = hourly ? Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0')) : Array.from({ length: nd }, (_, i) => addDays(rg.to, -(nd - 1) + i));
   const keyOf = (ms: number) => hourly ? (day(ms) === rg.from ? String(new Date(ms).getHours()).padStart(2, '0') : '') : day(ms);
-  const perK = kc.map(x => days.map(d => all.filter(t => typeGroup(t) === x.k && keyOf(t.history[0].at.getTime()) === d).length));   // งานที่เปิดในแต่ละช่วง แยกตามประเภท
+  const perK = kc.map(x => days.map(d => all.filter(t => typeGroup(t) === x.k && keyOf(at(t)) === d).length));   // งานที่เปิดในแต่ละช่วง แยกตามประเภท
   const tots = days.map((_, i) => perK.reduce((a, r) => a + r[i], 0));
   const max = Math.max(4, ...tots), wide = window.innerWidth >= 960, W = wide ? 960 : 560, H = wide ? 220 : 240, L = 28, B = 26, T = 22, cw = (W - L) / nd, bw = Math.min(wide ? 46 : 30, cw / 1.6);   // คอม: กราฟแบนกว้าง (ไม่สูงเกินจอ)
   const y = (v: number) => T + (H - T - B) * (1 - v / max), step = Math.max(1, Math.ceil(max / 4));
@@ -1387,7 +1389,7 @@ async function renderDmThread(keepDraft = false) {
     <div class="dm-msgs" id="dmMsgs">${msgs}</div>
     <div class="dm-err" id="dmErr" role="alert"></div>
     <div class="dm-bar" id="dmBar"><input type="file" id="dmFile" accept="image/*" hidden onchange="dmPickImage(this)">
-    <button class="dm-tool" onclick="$('dmFile').click()" aria-label="ส่งรูปภาพ" title="ส่งรูปภาพ">${ic('camera', 24, 1.9)}</button>${ocrBtn('dmText', 'dm-tool')}
+    <button class="dm-tool" onclick="$('dmFile').click()" aria-label="ส่งรูปภาพ" title="ส่งรูปภาพ">${ic('camera', 24, 1.9)}</button><input type="file" id="dmDoc" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" hidden onchange="dmPickFile(this)"><button class="dm-tool" onclick="$('dmDoc').click()" aria-label="ส่งไฟล์" title="ส่งไฟล์ (PDF, Word, Excel, ZIP ไม่เกิน 2.5 MB)">${ic('link', 24, 1.9)}</button>${ocrBtn('dmText', 'dm-tool')}
     <textarea id="dmText" rows="1" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,110)+'px'" enterkeyhint="send" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendDm()}">${esc(dmDraft)}</textarea>
     <button class="dm-tool" onclick="dmRecStart()" aria-label="ส่งข้อความเสียง" title="ส่งข้อความเสียง">${ic('mic', 24, 1.9)}</button>
     <button class="dm-send" onclick="sendDm()" aria-label="ส่ง">${ic('send', 20, 2)}</button></div>
@@ -1397,8 +1399,11 @@ async function renderDmThread(keepDraft = false) {
 }
 /* ข้อความรูป/เสียงในแชทส่วนตัว: ข้อความเก็บเป็นตัวอ้างอิง [[img:รหัส]] / [[aud:รหัส]] */
 const DM_MEDIA = /^\[\[(img|aud):(dm:[ma]:[0-9a-f]{12})\]\]$/;
-const dmPrev = (t: string) => { const m = DM_MEDIA.exec(t); return m ? (m[1] === 'img' ? '📷 รูปภาพ' : '🎤 ข้อความเสียง') : t; };
+const DM_FILE = /^\[\[file:(dm:f:[0-9a-f]{12}):([^\[\]\n]{1,80})\]\]$/;
+const dmPrev = (t: string) => { const f = DM_FILE.exec(t); if (f) return '📎 ' + f[2]; const m = DM_MEDIA.exec(t); return m ? (m[1] === 'img' ? '📷 รูปภาพ' : '🎤 ข้อความเสียง') : t; };
 function dmBody(text: string) {
+  const f = DM_FILE.exec(text);
+  if (f) return `<a class="dm-file" href="/api/photos/${encodeURIComponent(f[1])}?name=${encodeURIComponent(f[2])}" download>${ic('doc', 22, 1.8)}<span>${esc(f[2])}</span></a>`;
   const m = DM_MEDIA.exec(text);
   if (!m) return esc(text).replace(/\n/g, '<br>');
   const url = `/api/photos/${encodeURIComponent(m[2])}`;
@@ -1407,7 +1412,7 @@ function dmBody(text: string) {
 function dmZoom(src: string) { $('lbImg').src = src; $('lightbox').classList.add('open'); syncHistory(); lbOcrBtn(); }
 async function dmSendMedia(body: Record<string, any>) {
   try { await api('/dm', { to: dmPeer, ...body }); $('dmErr').textContent = ''; }
-  catch (e) { $('dmErr').textContent = e.message === 'invalid_audio' ? 'ไฟล์เสียงนี้ส่งไม่ได้' : e.message === 'invalid_image' ? 'ไฟล์รูปนี้ส่งไม่ได้' : e.message; return; }
+  catch (e) { $('dmErr').textContent = e.message === 'invalid_audio' ? 'ไฟล์เสียงนี้ส่งไม่ได้' : e.message === 'invalid_image' ? 'ไฟล์รูปนี้ส่งไม่ได้' : e.message === 'invalid_file' ? 'ไฟล์นี้ส่งไม่ได้ (ชนิดไม่รองรับหรือใหญ่เกินไป)' : e.message; return; }
   await renderDmThread(true);
 }
 async function dmPickImage(input: HTMLInputElement) {
@@ -1418,6 +1423,16 @@ async function dmPickImage(input: HTMLInputElement) {
   const data = PHOTOS[id]; delete PHOTOS[id];
   $('dmErr').textContent = 'กำลังส่งรูป…';
   await dmSendMedia({ image: data });
+}
+async function dmPickFile(input: HTMLInputElement) {
+  const f = input.files?.[0]; input.value = '';
+  if (!f) return;
+  if (f.size > 2_500_000) { $('dmErr').textContent = 'ไฟล์ใหญ่เกิน 2.5 MB'; return; }
+  const data: string = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => ok(''); r.readAsDataURL(f); });
+  const type = f.type || ({ pdf: 'application/pdf', csv: 'text/csv', txt: 'text/plain', zip: 'application/zip', doc: 'application/msword', xls: 'application/vnd.ms-excel', ppt: 'application/vnd.ms-powerpoint', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' })[f.name.split('.').pop()?.toLowerCase() || ''] || '';
+  if (!data || !type) { $('dmErr').textContent = 'ส่งไฟล์ชนิดนี้ไม่ได้ (รับ PDF, Word, Excel, PowerPoint, TXT, CSV, ZIP)'; return; }
+  $('dmErr').textContent = 'กำลังส่งไฟล์…';
+  await dmSendMedia({ file: data.replace(/^data:[^;,]*/, 'data:' + type), name: f.name });
 }
 let dmRec: any = null;
 const dmClock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
@@ -3462,7 +3477,8 @@ const dueNotStarted = tk => { if (!currentUser || !isStaff(currentUser) || !['ne
 /* งาน MA ที่ต้องทำวันนี้ (หรือเลยกำหนด) / กำลังทำ: ขึ้นบนสุด · ขอบส้ม (ma-hot) · กดเริ่มแล้วส้มอ่อนทั้งการ์ด (ma-go) */
 const maGo = tk => isMAJob(tk) && tk.status === 'in_progress';
 const maHot = tk => isMAJob(tk) && (tk.status === 'in_progress' || dueNotStarted(tk));
-const maCls = tk => maGo(tk) ? ' ma-hot ma-go' : maHot(tk) ? ' ma-hot' : '';
+/* งานวันนี้ที่ยังไม่กดรับ/เริ่ม: การ์ดสีขาวขอบส้ม + จุดแดงขวาบน (.due-now) */
+const maCls = tk => (dueNotStarted(tk) ? ' due-now' : '') + (maGo(tk) ? ' ma-hot ma-go' : maHot(tk) ? ' ma-hot' : '');
 /* งานที่ยังไม่เสร็จและมีวันนัด: วันที่ไปทำใกล้สุด (รวมเลยกำหนด) ขึ้นก่อน · ไม่มีวันนัดไว้ท้าย เรียงตามเดิม */
 const byNextVisit = cmp => (a, b) => { const ka = isOpen(a) ? planKey(a) : '', kb = isOpen(b) ? planKey(b) : ''; return ka && kb ? (ka < kb ? -1 : ka > kb ? 1 : 0) || cmp(a, b) : ka ? -1 : kb ? 1 : cmp(a, b); };
 const hotFirst = cmp => (a, b) => Number(maHot(b)) - Number(maHot(a)) || cmp(a, b);
