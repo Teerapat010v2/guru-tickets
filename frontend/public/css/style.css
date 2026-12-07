@@ -5611,3 +5611,19 @@ html:root body .dsh-ct .dsh-c1{background:var(--c1)}html:root body .dsh-ct .dsh-
 html:root body .dsh-co2 .dsh-n{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
 html:root body .dsh-co2 .dsh-n small{font-size:.625rem;font-weight:400;color:#c2410c}
 @media(max-width:900px){html:root body .dsh-co2{grid-template-columns:minmax(0,1fr)}html:root body .dsh-co2 li:nth-child(2){border-top:1px solid var(--line,#eef0f3)}}
+/* ตารางบริษัทที่มีงาน (หน้าหลัก) */
+html:root body .dsh-tw{overflow:auto;max-height:480px;border:1px solid var(--bcl,#c3cad5);border-radius:8px}
+html:root body .dsh-tb{width:100%;border-collapse:collapse;font-size:.875rem}
+html:root body .dsh-tb th,html:root body .dsh-tb td{padding:6px 10px;border-bottom:1px solid var(--line,#e3e7ec);border-right:1px solid var(--line,#e3e7ec);text-align:center;white-space:nowrap}
+html:root body .dsh-tb th:last-child,html:root body .dsh-tb td:last-child{border-right:0}
+html:root body .dsh-tb thead th{position:sticky;top:0;z-index:1;background:var(--bg-2,#f3f5f8);font-weight:600;font-size:.8125rem;border-bottom:2px solid var(--bcl,#c3cad5)}
+html:root body .dsh-tb thead th small{font-weight:400;font-size:.6875rem;color:var(--text-2)}
+html:root body .dsh-tb .co{text-align:left;max-width:300px;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+html:root body .dsh-tb td.n{font-variant-numeric:tabular-nums}.dsh-tb td.z{color:var(--text-2);opacity:.5}
+html:root body .dsh-tb .ma{background:color-mix(in srgb,var(--c4) 7%,transparent)}
+html:root body .dsh-tb td.un:not(.z){background:rgba(242,106,33,.16);color:#b8420f;font-weight:700}
+html:root body .dsh-tb th.un{color:#b8420f}
+html:root body .dsh-tb td.t{font-weight:700}
+html:root body .dsh-tb tfoot td{position:sticky;bottom:0;background:var(--bg-2,#f3f5f8);font-weight:700;border-top:2px solid var(--bcl,#c3cad5)}
+html:root body .dsh-tb tbody tr:hover td{background:var(--primary-s)}
+@media(max-width:560px){html:root body .dsh-tb th,html:root body .dsh-tb td{padding:5px 7px;font-size:.8125rem}html:root body .dsh-tb .co{max-width:150px}}

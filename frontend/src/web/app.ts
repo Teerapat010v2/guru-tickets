@@ -974,13 +974,25 @@ function homeDash(u, base) {
   const lastT = (t) => Math.max(...t.history.map(h => new Date(h.at).getTime()));
   const recent = all.slice().sort((a, b) => lastT(b) - lastT(a)).slice(0, 5);
   const where = t => t.customer ? custName(t.customer) : branches.find(b => b.id === t.branch)?.name || '-';
-  const byCo = new Map<string, { n: number; o: number; d: number; t: Record<string, number> }>();
-  for (const t of all) if (inRg(t.history[0].at.getTime())) { const k = where(t), c = byCo.get(k) ?? { n: 0, o: 0, d: 0, t: {} }; c.n++; c.t[typeGroup(t)] = (c.t[typeGroup(t)] || 0) + 1; if (isOpen(t)) c.o++; else c.d++; byCo.set(k, c); }
-  /* บริษัทที่มีงาน: หลอดเดียวต่อบริษัท แบ่งสีตามประเภทงาน (สีเดียวกับโดนัท) · แสดงทุกบริษัทที่มีงานในช่วงนี้ */
-  const TYK = [['ma', 'MA', 'dsh-c4'], ['line', 'ทิกเก็ต', 'dsh-c3'], ['incident', 'แจ้งเหตุ', 'dsh-c2'], ['service', 'งานช่าง', 'dsh-c1']];
-  const coRank = [...byCo].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0], 'th'));
+  /* ตารางบริษัทที่มีงาน: ทิกเก็ต · แจ้งเหตุ · งานช่าง · MA (มอบหมายแล้ว / ยังไม่มอบหมาย / เสร็จแล้ว) · รวม
+     MA นับตามวันนัดไป (ไม่มีวันนัด = วันเปิดงาน) · ช่วงที่คลุมเดือนนี้: บริษัท MA ที่ยังไม่มีงานเลย นับเป็น "ยังไม่มอบหมาย" */
+  type CoRow = { line: number; incident: number; service: number; maA: number; maU: number; maD: number };
+  const byCo = new Map<string, CoRow>(), rowOf = k => byCo.get(k) ?? (byCo.set(k, { line: 0, incident: 0, service: 0, maA: 0, maU: 0, maD: 0 }), byCo.get(k)!);
+  const rgAt = t => (typeGroup(t) === 'ma' && t.plan?.date ? new Date(t.plan.date + 'T00:00').getTime() : t.history[0].at.getTime());
+  const maTo = rg.label === 'เดือนนี้' ? new Date(+rg.to.slice(0, 4), +rg.to.slice(5, 7), 0).toLocaleDateString('sv') : rg.to;   // งาน MA ที่นัดไว้ช่วงหลังวันนี้ของเดือนนี้ ก็นับเข้าเดือนนี้
+  for (const t of all) if (typeGroup(t) === 'ma' ? day(rgAt(t)) >= rg.from && day(rgAt(t)) <= maTo : inRg(rgAt(t))) {
+    const r = rowOf(where(t)), g = typeGroup(t);
+    if (g === 'ma') { if (!isOpen(t)) r.maD++; else if (techsOf(t).length) r.maA++; else r.maU++; } else r[g] = (r[g] || 0) + 1;
+  }
+  const today0 = new Date().toLocaleDateString('sv');
+  if (rg.from <= today0.slice(0, 7) + '-01' && rg.to >= today0) Object.values<any>(customers).filter(c => c.contract === 'ma' && canSeeCompany(u, c.id)).forEach(c => { const r = rowOf(c.name); if (!(r.maA + r.maU + r.maD)) r.maU++; });
+  const coTot = (r: CoRow) => r.line + r.incident + r.service + r.maA + r.maU + r.maD;
+  const coRank = [...byCo].filter(([, r]) => coTot(r)).sort((a, b) => coTot(b[1]) - coTot(a[1]) || a[0].localeCompare(b[0], 'th'));
+  const coSum = (k: keyof CoRow) => coRank.reduce((a, [, r]) => a + r[k], 0), coCell = (n, c = '') => `<td class="n${n ? '' : ' z'}${c}">${n || '–'}</td>`;
   const recentCard = `<section class="card dsh-card dsh-recent"><div class="dsh-h"><h3>บริษัทที่มีงาน <small class="muted">${coRank.length} บริษัท</small></h3><small>${esc(rg.label)}</small></div>
-    <ol class="dsh-co dsh-co2">${coRank.map(([name, c]) => `<li><span class="dsh-cn" title="${esc(name)}">${esc(name)}</span><span class="dsh-cc">${TYK.map(([k, l, cl]) => c.t[k] ? `<span class="dsh-ct"><i class="${cl}"></i>${l} <b>${c.t[k]}</b></span>` : '').join('')}</span><b class="dsh-n" title="ทั้งหมด ${c.n} งาน${c.o ? ` · ค้าง ${c.o}` : ''}">${c.n}${c.o ? `<small>ค้าง ${c.o}</small>` : ''}</b></li>`).join('') || '<p class="hint">ยังไม่มีงานในช่วงนี้</p>'}</ol></section>`;
+    <div class="dsh-tw"><table class="dsh-tb"><thead><tr><th class="co">บริษัท</th><th>ทิกเก็ต</th><th>แจ้งเหตุ</th><th>งานช่าง</th><th class="ma">MA<br><small>มอบหมายแล้ว</small></th><th class="ma un">MA<br><small>ยังไม่มอบหมาย</small></th><th class="ma">MA<br><small>เสร็จแล้ว</small></th><th>รวม</th></tr></thead>
+    <tbody>${coRank.map(([name, r]) => `<tr><td class="co" title="${esc(name)}">${esc(name)}</td>${coCell(r.line)}${coCell(r.incident)}${coCell(r.service)}${coCell(r.maA, ' ma')}${coCell(r.maU, ' ma un')}${coCell(r.maD, ' ma')}<td class="n t">${coTot(r)}</td></tr>`).join('') || '<tr><td colspan="8" class="hint">ยังไม่มีงานในช่วงนี้</td></tr>'}</tbody>
+    <tfoot><tr><td class="co">รวม</td>${(['line', 'incident', 'service', 'maA', 'maU', 'maD'] as (keyof CoRow)[]).map(k => `<td class="n">${coSum(k) || '–'}</td>`).join('')}<td class="n t">${coRank.reduce((a, [, r]) => a + coTot(r), 0)}</td></tr></tfoot></table></div></section>`;
   const rated = reportRows({ partner: 'all', period: '28' }), avg = avgRating(rated);
   const minis = `<div class="dsh-kpis dsh-mini">
     ${kpi('user', 'รอมอบหมายช่าง', num(waiting), signWait ? `รอลูกค้าเซ็น ${signWait} งาน` : 'ไม่มีงานรอเซ็น', "goTab('tickets');setFilter('new')", waiting > 0)}
