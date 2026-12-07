@@ -5413,10 +5413,18 @@ html:root body .shell :is(.jc,.tcard,.trow).due-now::after{content:'';position:a
 .js-cal{margin-top:16px;padding:10px 12px}
 .js-h{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:1rem}
 @media(min-width:1100px){
-  .jobs-split{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
+  .jobs-split{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
   .js-cal{margin-top:0;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
   html:root body .jobs-split .jc-grid,html:root body .jobs-split :is(.list.dense,.ltl):has(>.jc){grid-template-columns:minmax(0,1fr)!important}
 }
-#tlist{counter-reset:jobno}
-#tlist :is(.jc,.tcard):is(.s-new,.s-assigned,.s-in_progress,.s-pending){counter-increment:jobno}
-#tlist :is(.jc,.tcard):is(.s-new,.s-assigned,.s-in_progress,.s-pending)>:is(.jc-h,.tc-h)::before{content:counter(jobno);flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--text-2);color:var(--card);font-size:.6875rem;font-weight:600;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+/* เลขลำดับ: เฉพาะการ์ดงาน MA ที่ยังไม่เสร็จ (ลำดับตามที่เรียงอยู่) */
+.ma-num{counter-reset:jobno}
+.ma-num :is(.jc,.tcard):is(.s-new,.s-assigned,.s-in_progress,.s-pending){counter-increment:jobno}
+.ma-num :is(.jc,.tcard):is(.s-new,.s-assigned,.s-in_progress,.s-pending)>:is(.jc-h,.tc-h)::before{content:counter(jobno);flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--text-2);color:var(--card);font-size:.6875rem;font-weight:600;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+/* ปฏิทินในหน้างานให้เล็กลง */
+.js-cal{padding:8px 10px}
+html:root body .js-cal .cal-c{height:32px;max-width:34px;padding-top:4px;font-size:.8125rem}
+html:root body .js-cal .cal-c .cal-dots{bottom:2px}
+html:root body .js-cal .cal-g{gap:2px}
+html:root body .js-cal .cal-leg{display:none}
+html:root body .js-cal .cal-day .trow{padding:6px 8px}
