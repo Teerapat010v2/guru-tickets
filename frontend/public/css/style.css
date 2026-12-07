@@ -5418,5 +5418,5 @@ html:root body .shell :is(.jc,.tcard,.trow).due-now::after{content:'';position:a
   html:root body .jobs-split .jc-grid,html:root body .jobs-split :is(.list.dense,.ltl):has(>.jc){grid-template-columns:minmax(0,1fr)!important}
 }
 #tlist{counter-reset:jobno}
-#tlist :is(.jc,.tcard){counter-increment:jobno}
-#tlist .jc-h::before,#tlist .tc-h::before{content:counter(jobno);flex:none;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:var(--text);color:var(--card);font-size:.75rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+#tlist :is(.jc,.tcard):is(.s-new,.s-assigned,.s-in_progress,.s-pending){counter-increment:jobno}
+#tlist :is(.jc,.tcard):is(.s-new,.s-assigned,.s-in_progress,.s-pending)>:is(.jc-h,.tc-h)::before{content:counter(jobno);flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--text-2);color:var(--card);font-size:.6875rem;font-weight:600;line-height:1;display:inline-flex;align-items:center;justify-content:center}
