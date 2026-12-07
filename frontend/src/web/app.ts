@@ -899,7 +899,7 @@ function maMonthFold(key, always = false) {
 const DASH_EMAILS = ['teerapatchiaram5@gmail.com', 'teerapatchiamram5@gmail.com'];   // สะกดได้ทั้งสองแบบ (ชื่อบัญชี Chiamram)
 const wantsDash = u => u.role === 'admin' || isManager(u) && DASH_EMAILS.includes(String(u.email || users[u.id]?.email || '').trim().toLowerCase());
 /* ช่วงเวลาของแดชบอร์ด: วันนี้ / สัปดาห์นี้ (จันทร์–วันนี้) / เดือนนี้ / เลือกวันที่เอง */
-let dashP = 'month', dashFrom = '', dashTo = '';
+let dashP = 'month', dashFrom = '', dashTo = '', dashYm = '';   // dashYm = เดือนย้อนหลังที่เลือก (ว่าง = เดือนนี้)
 function dashRange() {
   const today = new Date().toLocaleDateString('sv'), len = (a: string, b: string) => Math.round((+new Date(b + 'T12:00') - +new Date(a + 'T12:00')) / 86400000) + 1;
   const custom = dashP === 'custom' && !!dashFrom && !!dashTo && dashFrom <= dashTo;
@@ -907,11 +907,13 @@ function dashRange() {
   if (dashP === 'today') { from = today; label = 'วันนี้'; prevLabel = 'เมื่อวาน'; }
   else if (dashP === 'week') { from = addDays(today, -((new Date().getDay() + 6) % 7)); label = 'สัปดาห์นี้'; prevLabel = 'สัปดาห์ก่อน'; }
   else if (custom) { from = dashFrom; to = dashTo; label = `${isoToDmy(from)}–${isoToDmy(to)}`; prevLabel = 'ช่วงก่อนหน้า'; }
+  if (dashP === 'month' && dashYm && dashYm < today.slice(0, 7)) { from = dashYm + '-01'; to = new Date(+dashYm.slice(0, 4), +dashYm.slice(5), 0).toLocaleDateString('sv'); label = new Date(from + 'T12:00').toLocaleDateString(loc(), { month: 'short', year: 'numeric' }); prevLabel = 'เดือนก่อนหน้า'; }
   const pt = addDays(from, -1), monthMode = !(dashP === 'today' || dashP === 'week' || custom);
   const pf = monthMode ? pt.slice(0, 8) + '01' : addDays(pt, -(len(from, to) - 1));   // เดือนนี้เทียบทั้งเดือนก่อน · ช่วงอื่นเทียบช่วงก่อนหน้าที่ยาวเท่ากัน
   return { from, to, label, prevLabel, pf, pt, n: len(from, to) };
 }
 function setDashPeriod(k: string) { dashP = k; if (k === 'custom' && !dashFrom) { dashTo = new Date().toLocaleDateString('sv'); dashFrom = addDays(dashTo, -6); } renderAll(); }
+function setDashYm(v: string) { dashYm = v; renderAll(); }
 function setDashRange() { dashFrom = ($('dFrom') as HTMLInputElement).value; dashTo = ($('dTo') as HTMLInputElement).value; renderAll(); }
 function homeDash(u, base) {
   const day = (t: number) => new Date(t).toLocaleDateString('sv'), today = day(Date.now()), ym = today.slice(0, 7);
@@ -1002,7 +1004,7 @@ function homeDash(u, base) {
     ${kpi('star', 'ความพึงพอใจ', avg ? String(avg) : '–', `28 วันล่าสุด · ${rated.filter(x => x.rating).length} รีวิว`, "goTab('reports')")}
   </div>`;
   const seg = [['today', 'วันนี้'], ['week', 'สัปดาห์นี้'], ['month', 'เดือนนี้'], ['custom', 'เลือกวันที่']];
-  const per = `<div class="dsh-per"><label class="perpick ${dashP !== 'month' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setDashPeriod(this.value)">${seg.map(([k, l]) => `<option value="${k}" ${dashP === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${dashP === 'custom' ? `<span class="dsh-rg"><input type="date" id="dFrom" value="${dashFrom}" max="${today}" onchange="setDashRange()" aria-label="ตั้งแต่วันที่"><span>–</span><input type="date" id="dTo" value="${dashTo}" max="${today}" onchange="setDashRange()" aria-label="ถึงวันที่"></span>` : ''}</div>`;
+  const per = `<div class="dsh-per"><label class="perpick ${dashP !== 'month' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setDashPeriod(this.value)">${seg.map(([k, l]) => `<option value="${k}" ${dashP === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${dashP === 'month' ? `<input type="month" class="dsh-ym" value="${dashYm || ym}" max="${ym}" onchange="setDashYm(this.value)" aria-label="เดือน/ปี">` : ''}${dashP === 'custom' ? `<span class="dsh-rg"><input type="date" id="dFrom" value="${dashFrom}" max="${today}" onchange="setDashRange()" aria-label="ตั้งแต่วันที่"><span>–</span><input type="date" id="dTo" value="${dashTo}" max="${today}" onchange="setDashRange()" aria-label="ถึงวันที่"></span>` : ''}</div>`;
   const ph = pageHead('หน้าหลัก'), rest = base.startsWith(ph) ? base.slice(ph.length) : base;
   return pageHead(`สวัสดี, ${esc(u.nick || String(u.name).split(' ')[0])}`, `ภาพรวมงาน · อัปเดต ${new Date().toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}`) + `<div class="dsh">${per}${kpis}<div class="dsh-row">${chart}${donut}</div><div class="dsh-row dsh-row2">${recentCard}</div>${minis}</div>`
     + `<h4 class="sec-h dsh-more">รายละเอียดงานวันนี้</h4>` + rest;
@@ -2994,7 +2996,7 @@ function bigRender() {
     return `<div class="bc-c${out ? ' out' : ''}${d === today ? ' today' : ''}${dt.getDay() % 6 === 0 ? ' wk' : ''}"${isStaff(currentUser) ? ` ondblclick="bigAdd('${d}')"` : ''}>${isStaff(currentUser) ? `<button class="bc-add" onclick="bigAdd('${d}')" aria-label="${isManager(currentUser) ? 'เพิ่มงาน' : 'เพิ่มนัด'} ${d}" title="${isManager(currentUser) ? 'เพิ่มงาน' : 'เพิ่มนัดของฉัน'}">+</button>` : ''}<span class="bc-n">${dn === 1 || (i === 0) ? dt.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) : dt.getDate()}${raw.length ? `<i>${raw.length} งาน</i>` : ''}</span>${show.map(x => (x.pj ? pjItem(x.pj) : x.grp ? grpItem(x.grp) : item(x))).join('')}${rows.length > BIG_MAX ? `<button class="bc-more" onclick="bigMore('${d}')">${all ? 'ย่อ' : `+${rows.length - BIG_MAX} งาน`}</button>` : ''}</div>`;
   });
   const cells = Array.from({ length: weeks }, (_, w) => `<div class="bc-wk">${cellsA.slice(w * 7, w * 7 + 7).join('')}</div>`).join('');   // 1 สัปดาห์ = 1 แถว ความสูงตามช่องที่สูงสุด (ไม่ทับกัน)
-  $('doc').innerHTML = `<div class="bc-bar"><button class="ibtn" onclick="closeBigCal()" aria-label="ปิดปฏิทิน">${ic('back', 22, 2)}</button><button class="btn sm" onclick="bigGo(0)">วันนี้</button><button class="ibtn" onclick="bigGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><button class="ibtn" onclick="bigGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button><b>${esc(b.toLocaleDateString(loc(), { month: 'long', year: 'numeric' }))}</b><span class="cal-leg">${Object.entries(CAL_KIND_LABEL).map(([k, l]) => `<span class="ck ck-${k}">${l}</span>`).join('')}</span></div>
+  $('doc').innerHTML = `<div class="bc-bar"><button class="ibtn" onclick="closeBigCal()" aria-label="ปิดปฏิทิน">${ic('back', 22, 2)}</button><b>${esc(b.toLocaleDateString(loc(), { month: 'long', year: 'numeric' }))}</b><span class="cal-leg">${Object.entries(CAL_KIND_LABEL).map(([k, l]) => `<span class="ck ck-${k}">${l}</span>`).join('')}</span><span class="bc-nav"><button class="btn sm" onclick="bigGo(0)">วันนี้</button><button class="ibtn" onclick="bigGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><button class="ibtn" onclick="bigGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button></span></div>
     <div class="bc-w">${(lang === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์']).map(w => `<span>${w}</span>`).join('')}</div>
     <div class="bc-g">${cells}</div>`;
 }

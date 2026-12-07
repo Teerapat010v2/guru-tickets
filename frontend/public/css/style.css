@@ -5650,3 +5650,5 @@ html:root body .dsh-tb tfoot td{position:static}
 html:root body .dsh-tb .co{max-width:260px;min-width:200px}
 html:root body .dsh-tb td.n,html:root body .dsh-tb thead th:not(.co):not(.ma){width:64px;min-width:56px}
 html:root body .dsh-tb td.ma>span{margin:0 8px 0 0;font-size:.75rem}
+.bc-bar>b{margin:0 10px 0 4px}.bc-bar .bc-nav{display:flex;align-items:center;gap:8px;margin-left:12px}.dsh-ym{font:inherit;padding:4px 8px;border:1px solid var(--line,#e3e7ec);border-radius:8px;background:transparent;color:inherit}
+.bc-bar .cal-leg{margin-left:12px}.bc-bar .bc-nav{margin-left:auto}
