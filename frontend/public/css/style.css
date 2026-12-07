@@ -5465,3 +5465,8 @@ html:root body .shell .page .jc.jc-line.lt-taken:is(.s-new,.s-assigned,.s-in_pro
 html:root body .shell .page :is(.jc,.trow.ma-r).ma-hot:not(.ma-go){background:color-mix(in srgb,#F26A21 16%,var(--card))!important;box-shadow:inset 6px 0 0 #F26A21!important}
 html:root body .shell .page :is(.jc,.trow.ma-r).ma-go{background:repeating-linear-gradient(-45deg,color-mix(in srgb,#F26A21 10%,var(--card)) 0 9px,color-mix(in srgb,#F26A21 22%,var(--card)) 9px 18px)!important;box-shadow:inset 6px 0 0 #F26A21!important}
 .bubble.sending{opacity:.6}
+.sum-kpi{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.sum-kpi .sk{background:var(--card,#fff);border:1px solid var(--line,#e3e7ec);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.sum-kpi .sk b{font-size:20px;font-weight:600}.sum-kpi .sk b small{font-size:12px;font-weight:400;color:var(--text-2)}
+.sum-kpi .sk span{font-size:12px;color:var(--text-2)}.sum-kpi .sk.warn b{color:#c2410c}
+@media(max-width:640px){.sum-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}

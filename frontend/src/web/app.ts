@@ -3092,7 +3092,7 @@ const TK_CAT_IC = { incident: 'siren', line: 'ticket', service: 'tool' };
 /* ชิปหมวดหน้าตาเดียวกับชิปประเภทงานหน้าหลัก/หน้างาน (typeChips) — ระบบย้ายชิปชุดแรกของหน้าขึ้นไปแถวหัวให้เอง */
 const tkCatTabs = () => { const cur = curTkCat(); const on = k => (['sum', 'ai'].includes(k) ? lineView === k : !['sum', 'ai'].includes(lineView) && cur === k);
   const btn = (k, l, icon, n, fn) => `<button role="tab" aria-selected="${on(k)}" class="${on(k) ? 'on' : ''}" onclick="animSwap();${fn}">${ic(icon, 18, 1.9)}<span class="tc-l">${l}${n ? ` <b>${n}</b>` : ''}</span></button>`;
-  return `<div class="tchips tk-cat" role="tablist" aria-label="ประเภทงาน">${TK_CATS().map(([k, l]) => btn(k, l, TK_CAT_IC[k], tickets.filter(t => tkCatOf(t) === k && isOpen(t)).length, `setTkCat('${k}')`)).join('')}${btn('sum', 'สรุป', 'chart', 0, "setLineView('sum')")}${currentUser.role === 'admin' ? `<button role="tab" aria-selected="${on('ai')}" class="tc-ic${on('ai') ? ' on' : ''}" onclick="animSwap();setLineView('ai')" title="ตั้งค่าเอไอ LINE" aria-label="ตั้งค่าเอไอ LINE">${ic('bot', 19, 1.9)}</button>` : ''}</div>`; };   // เอไอ = ปุ่มไอคอนหุ่นยนต์ข้าง สรุป (แอดมิน)
+  return `<div class="tchips tk-cat" role="tablist" aria-label="ประเภทงาน">${TK_CATS().map(([k, l]) => btn(k, l, TK_CAT_IC[k], tickets.filter(t => tkCatOf(t) === k && isOpen(t)).length, `setTkCat('${k}')`)).join('')}${btn('sum', 'ประวัติการทำงาน', 'chart', 0, "setLineView('sum')")}${currentUser.role === 'admin' ? `<button role="tab" aria-selected="${on('ai')}" class="tc-ic${on('ai') ? ' on' : ''}" onclick="animSwap();setLineView('ai')" title="ตั้งค่าเอไอ LINE" aria-label="ตั้งค่าเอไอ LINE">${ic('bot', 19, 1.9)}</button>` : ''}</div>`; };   // เอไอ = ปุ่มไอคอนหุ่นยนต์ข้าง สรุป (แอดมิน)
 const lineBadge = () => lineCases.length + lineTickets().filter(t => t.status === 'new').length;
 const setLineView = k => { lineView = k; lineSumCo = ''; renderAll(); };
 const setLineFilter = k => { lineFilter = k; renderAll(); };
@@ -3224,10 +3224,18 @@ const setLineSumMode = k => { lineSumMode = k; lineSumCo = ''; renderAll(); };
 /* กดบริษัท = ดูงานของบริษัทนั้นในหน้าเดิม (มีปุ่มกลับ) แทนหน้าต่างที่เด้งจากล่างจอ */
 function openLineSumCo(cid, ym = '') { lineSumCo = cid; lineSumCoYm = ym || lineSumYm || curYm(); lineView = 'sum'; if (tab !== 'line') goTab('line'); else renderAll(); scrollTo(0, 0); }
 const closeLineSumCo = () => { lineSumCo = ''; renderAll(); };
+/* ตัวเลขสรุปของเดือน: ทั้งหมด · เสร็จ · ค้าง · เวลาปิดเฉลี่ย · บอทแก้ให้ · ชั่วโมงงาน */
+const durTxt = ms => ms < 36e5 ? `${Math.max(1, Math.round(ms / 6e4))} นาที` : ms < 864e5 ? `${(ms / 36e5).toFixed(1)} ชม.` : `${(ms / 864e5).toFixed(1)} วัน`;
+function sumKpi(js) {
+  const done = js.filter(t => !isOpen(t)), ts = done.map(t => tkDoneT(t) - new Date(t.history[0].at).getTime()).filter(x => x >= 0), h = js.reduce((a, t) => a + (+t.report?.hours || 0), 0), bot = js.filter(t => t.line?.byBot).length;
+  const k = (l, v, c = '') => `<div class="sk ${c}"><b>${v}</b><span>${l}</span></div>`;
+  return `<div class="sum-kpi">${k('เรื่องทั้งหมด', js.length)}${k('เสร็จแล้ว', `${done.length}${js.length ? ` <small>${Math.round(done.length / js.length * 100)}%</small>` : ''}`)}${k('ยังค้าง', js.length - done.length, js.length - done.length ? 'warn' : '')}${k('ปิดงานเฉลี่ย', ts.length ? durTxt(ts.reduce((a, x) => a + x, 0) / ts.length) : '–')}${k(lineOk && tkCat === 'line' ? 'บอทแก้ให้' : 'ชั่วโมงงาน', lineOk && tkCat === 'line' ? bot : num(h))}</div>`;
+}
 function lineSumCoHtml() {
   const ym = lineSumCoYm || curYm(), js = tkTickets().filter(t => t.customer === lineSumCo && ymOf(t.history[0].at) === ym).sort((a, b) => +new Date(b.history[0].at) - +new Date(a.history[0].at));
   return `<div class="ls-coh"><button class="ibtn" onclick="closeLineSumCo()" aria-label="กลับไปสรุปรายเดือน" title="กลับ">${ic('back', 20, 2)}</button><div><b>${esc(custName(lineSumCo))}</b><small>${esc(lineMonth(ym))} · ${js.length} ครั้ง</small></div></div>`
-    + (js.length ? list(js) : empty('เดือนนี้บริษัทนี้ไม่มีเรื่องเข้ามา', 'inbox'));
+    + sumKpi(js) + (js.length ? list(js) : empty('เดือนนี้บริษัทนี้ไม่มีเรื่องเข้ามา', 'inbox'))
+    + (curTkCat() === 'line' ? `<div class="row end"><button class="btn" onclick="openLineCo('${lineSumCo}','${ym}')">${ic('print', 16, 2)}รายงาน / พิมพ์ / ส่งลูกค้า</button></div>` : '');
 }
 const lineYms = (end, n = 6) => { const [y, m] = end.split('-').map(Number); return Array.from({ length: n }, (_, i) => new Date(y, m - n + i, 1).toLocaleDateString('sv').slice(0, 7)); };
 const lineMoShort = ym => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString(loc(), { month: 'short', year: '2-digit' }); };
@@ -3286,11 +3294,12 @@ function lineSumHtml() {
   const nav = lineSumMode === 'table' ? '' : `<div class="ls-mnav"><button class="ibtn" onclick="lineSumGo(-1)" aria-label="เดือนก่อน">${ic('back', 16, 2)}</button><b>${esc(lineMonth(ym))}</b><button class="ibtn" onclick="lineSumGo(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 16, 2)}</button></div>`;
   const head = `<div class="tbar ls-head">${textTabs([['list', 'รายบริษัท', null], ['table', 'ตาราง', null]], lineSumMode, 'setLineSumMode')}${nav}</div>`;
   if (lineSumMode === 'table') return head + lineTableHtml();
-  tkTickets().filter(t => ymOf(t.history[0].at) === ym).forEach(t => { const g = rows[t.customer] ||= { id: t.customer, n: 0 }; g.n++; });
+  tkTickets().filter(t => ymOf(t.history[0].at) === ym).forEach(t => { const g = rows[t.customer] ||= { id: t.customer, n: 0, o: 0 }; g.n++; if (isOpen(t)) g.o++; });
   const list: any[] = Object.values(rows).sort((a: any, b: any) => b.n - a.n);
-  return head
+  const mo = tkTickets().filter(t => ymOf(t.history[0].at) === ym);
+  return head + sumKpi(mo)
     + (lineCases.length ? `<div class="ls-warn">${ic('alert', 16, 2)}ยังมี ${lineCases.length} เรื่องรอยืนยันบริษัท — ยังไม่นับในสรุปนี้</div>` : '')
-    + (list.length ? `<div class="card ls-co">${list.map(g => `<button class="trow" onclick="openLineSumCo('${g.id}','${ym}')"><i class="ls-ic" aria-hidden="true">${ic('building', 18, 1.8)}</i><div class="tr-m"><b>${esc(custName(g.id))}</b></div><span class="ls-cnt"><b>${g.n}</b> ครั้ง</span>${ic('right', 16, 2)}</button>`).join('')}</div>`
+    + (list.length ? `<div class="card ls-co">${list.map(g => `<button class="trow" onclick="openLineSumCo('${g.id}','${ym}')"><i class="ls-ic" aria-hidden="true">${ic('building', 18, 1.8)}</i><div class="tr-m"><b>${esc(custName(g.id))}</b></div><span class="ls-cnt"><b>${g.n}</b> ครั้ง${g.o ? ` · <em class="lr-un">ค้าง ${g.o}</em>` : ''}</span>${ic('right', 16, 2)}</button>`).join('')}</div>`
       : empty('เดือนนี้ยังไม่มีเรื่องเข้ามา', 'inbox'));
 }
 
