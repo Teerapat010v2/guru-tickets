@@ -765,7 +765,7 @@ function typeChips(u) {
   const open = k => jobVis(u).filter(tk => typeGroup(tk) === k && isOpen(tk)).length;
   if (jobType === 'line') jobType = 'service';   // ทิกเก็ต LINE อยู่ที่เมนู ทิกเก็ต ไม่ใช่หน้า งาน
   if (jobType === 'complaint') jobType = 'incident';
-  const items = [['service', TYPE_LABEL.service, 'tool', open('service')], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'siren', open('incident')], ['ma', TYPE_LABEL.ma, 'ma', open('ma')]];
+  const items = [['ma', TYPE_LABEL.ma, 'ma', open('ma')], ['service', TYPE_LABEL.service, 'tool', open('service')], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'siren', open('incident')]];
   return `<div class="tchips tc-type" role="tablist" aria-label="ประเภทงาน">${items.map(([k, l, icon, n]) =>
     `<button role="tab" aria-selected="${jobType === k}" class="${jobType === k ? 'on' : ''}" onclick="animSwap();setJobType('${k}')">${ic(icon, 18, 1.9)}<span class="tc-l">${k === 'ma' ? `<span class="tl-f">${l}</span><span class="tl-s">งาน MA</span>` : k === 'incident' ? `<span class="tl-f">${l}</span><span class="tl-s">แจ้งเหตุ/ร้องเรียน</span>` : l}${n ? ` <b>${n}</b>` : ''}</span></button>`).join('')}</div>`;
 }
@@ -972,11 +972,15 @@ function homeDash(u, base) {
   const lastT = (t) => Math.max(...t.history.map(h => new Date(h.at).getTime()));
   const recent = all.slice().sort((a, b) => lastT(b) - lastT(a)).slice(0, 5);
   const where = t => t.customer ? custName(t.customer) : branches.find(b => b.id === t.branch)?.name || '-';
-  const byCo = new Map<string, { n: number; o: number; d: number }>();
-  for (const t of all) if (inRg(t.history[0].at.getTime())) { const k = where(t), c = byCo.get(k) ?? { n: 0, o: 0, d: 0 }; c.n++; if (isOpen(t)) c.o++; else c.d++; byCo.set(k, c); }
+  const byCo = new Map<string, { n: number; o: number; d: number; t: Record<string, number> }>();
+  for (const t of all) if (inRg(t.history[0].at.getTime())) { const k = where(t), c = byCo.get(k) ?? { n: 0, o: 0, d: 0, t: {} }; c.n++; c.t[typeGroup(t)] = (c.t[typeGroup(t)] || 0) + 1; if (isOpen(t)) c.o++; else c.d++; byCo.set(k, c); }
+  /* ประเภทงานของบริษัท: ชื่อเต็มชัดเจน · โปรเจกต์นับที่ยังไม่เสร็จของบริษัทนั้น */
+  const coTypes = (name, t) => { const pj = projects.filter(p => p.customer && custName(p.customer) === name && (!p.tasks.length || p.tasks.some(x => !x.done))).length;
+    const a = [['ma', 'งานบำรุงรักษา (MA)'], ['line', 'ทิกเก็ต'], ['incident', 'แจ้งเหตุ'], ['service', 'เซอร์วิส']].map(([k, l]) => t[k] ? `<span class="dsh-ty ty-${k}">${l} <b>${t[k]}</b></span>` : '').concat(pj ? `<span class="dsh-ty ty-pj">โปรเจกต์ <b>${pj}</b></span>` : []).join('');
+    return a ? `<span class="dsh-tys">${a}</span>` : ''; };
   const coRank = [...byCo].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0], 'th')).slice(0, 6), coMax = coRank[0]?.[1].n || 1;
   const recentCard = `<section class="card dsh-card dsh-recent"><div class="dsh-h"><h3>บริษัทที่มีงานมากที่สุด</h3><small>${esc(rg.label)}</small></div>
-    <ol class="dsh-top dsh-co">${coRank.map(([name, c], i) => `<li><span class="dsh-rk">${i + 1}</span><span class="dsh-sub"><b>${esc(name)}</b><small>ค้างอยู่ ${c.o} · เสร็จ ${c.d}</small></span><i class="dsh-bar"><u style="width:${Math.max(6, Math.round(c.n / coMax * 100))}%"></u></i><b class="dsh-n">${c.n}</b></li>`).join('') || '<p class="hint">ยังไม่มีงานในช่วงนี้</p>'}</ol></section>`;
+    <ol class="dsh-top dsh-co">${coRank.map(([name, c], i) => `<li><span class="dsh-rk">${i + 1}</span><span class="dsh-sub"><b>${esc(name)}</b><small>ค้างอยู่ ${c.o} · เสร็จ ${c.d}</small>${coTypes(name, c.t)}</span><i class="dsh-bar"><u style="width:${Math.max(6, Math.round(c.n / coMax * 100))}%"></u></i><b class="dsh-n">${c.n}</b></li>`).join('') || '<p class="hint">ยังไม่มีงานในช่วงนี้</p>'}</ol></section>`;
   const rank = assignableTechs(u).map(x => ({ x, n: all.filter(t => !isOpen(t) && techsOf(t).includes(x.id) && !isNaN(tkDoneT(t)) && day(tkDoneT(t)) >= rg.from && day(tkDoneT(t)) <= rg.to).length, o: open.filter(t => techsOf(t).includes(x.id)).length }))
     .sort((a, b) => b.n - a.n || a.o - b.o).slice(0, 5);
   const topCard = `<section class="card dsh-card"><div class="dsh-h"><h3>ช่างปิดงานมากสุด</h3><small>${esc(rg.label)}</small></div>

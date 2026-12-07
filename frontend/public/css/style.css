@@ -5519,3 +5519,8 @@ html:root body .ox-bar .lnk{background:none;border:0;box-shadow:none;padding:0;m
 html:root body .ox-bar .btn.sm{min-height:30px;padding:0 10px;font-size:.75rem;width:auto;white-space:nowrap}
 html:root body .ox-gh .ibtn{width:30px;height:30px;min-height:0;background:none;border:0;box-shadow:none}
 @media(max-width:560px){.ox-bar>span:first-child{display:none}.ox-bar{flex-wrap:nowrap}}
+.dsh-tys{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.dsh-ty{font-size:.6875rem;padding:1px 8px;border-radius:999px;background:var(--bg-2,#eef2f7);color:var(--text-2);white-space:nowrap}
+.dsh-ty b{color:var(--text);margin-left:2px}
+.dsh-ty.ty-ma{background:#e3eefb;color:#1d4f91}.dsh-ty.ty-line{background:#e6f6ec;color:#17673a}.dsh-ty.ty-incident{background:#fdeceb;color:#a3281f}.dsh-ty.ty-pj{background:#f1eafb;color:#5b2ea6}
+html:root body .dsh-co .dsh-sub small:not(.x){white-space:normal}
