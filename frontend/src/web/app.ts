@@ -976,17 +976,12 @@ function homeDash(u, base) {
   const where = t => t.customer ? custName(t.customer) : branches.find(b => b.id === t.branch)?.name || '-';
   const byCo = new Map<string, { n: number; o: number; d: number; t: Record<string, number> }>();
   for (const t of all) if (inRg(t.history[0].at.getTime())) { const k = where(t), c = byCo.get(k) ?? { n: 0, o: 0, d: 0, t: {} }; c.n++; c.t[typeGroup(t)] = (c.t[typeGroup(t)] || 0) + 1; if (isOpen(t)) c.o++; else c.d++; byCo.set(k, c); }
-  /* ประเภทงานของบริษัท: ชื่อเต็มชัดเจน · โปรเจกต์นับที่ยังไม่เสร็จของบริษัทนั้น */
-  const coTypes = (name, t) => { const pj = projects.filter(p => p.customer && custName(p.customer) === name && (!p.tasks.length || p.tasks.some(x => !x.done))).length;
-    const a = [['ma', 'งานบำรุงรักษา (MA)'], ['line', 'ทิกเก็ต'], ['incident', 'แจ้งเหตุ'], ['service', 'เซอร์วิส']].map(([k, l]) => t[k] ? `<span class="dsh-ty ty-${k}">${l} <b>${t[k]}</b></span>` : '').concat(pj ? `<span class="dsh-ty ty-pj">โปรเจกต์ <b>${pj}</b></span>` : []).join('');
-    return a ? `<span class="dsh-tys">${a}</span>` : ''; };
-  const coRank = [...byCo].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0], 'th')).slice(0, 6), coMax = coRank[0]?.[1].n || 1;
-  const recentCard = `<section class="card dsh-card dsh-recent"><div class="dsh-h"><h3>บริษัทที่มีงานมากที่สุด</h3><small>${esc(rg.label)}</small></div>
-    <ol class="dsh-top dsh-co">${coRank.map(([name, c], i) => `<li><span class="dsh-rk">${i + 1}</span><span class="dsh-sub"><b>${esc(name)}</b><small>ค้างอยู่ ${c.o} · เสร็จ ${c.d}</small>${coTypes(name, c.t)}</span><i class="dsh-bar"><u style="width:${Math.max(6, Math.round(c.n / coMax * 100))}%"></u></i><b class="dsh-n">${c.n}</b></li>`).join('') || '<p class="hint">ยังไม่มีงานในช่วงนี้</p>'}</ol></section>`;
-  const rank = assignableTechs(u).map(x => ({ x, n: all.filter(t => !isOpen(t) && techsOf(t).includes(x.id) && !isNaN(tkDoneT(t)) && day(tkDoneT(t)) >= rg.from && day(tkDoneT(t)) <= rg.to).length, o: open.filter(t => techsOf(t).includes(x.id)).length }))
-    .sort((a, b) => b.n - a.n || a.o - b.o).slice(0, 5);
-  const topCard = `<section class="card dsh-card"><div class="dsh-h"><h3>ช่างปิดงานมากสุด</h3><small>${esc(rg.label)}</small></div>
-    <ol class="dsh-top">${rank.map((r, i) => `<li><button onclick="openTech('${r.x.id}')"><span class="dsh-rk">${i + 1}</span>${avatarHtml(r.x, 30)}<span class="dsh-sub"><b>${esc(r.x.name)}</b><small>งานค้าง ${r.o}</small></span><b class="dsh-n">${r.n}</b></button></li>`).join('') || '<p class="hint">ยังไม่มีช่างในทีม</p>'}</ol></section>`;
+  /* บริษัทที่มีงาน: หลอดเดียวต่อบริษัท แบ่งสีตามประเภทงาน (สีเดียวกับโดนัท) · แสดงทุกบริษัทที่มีงานในช่วงนี้ */
+  const TYK = [['ma', 'งานบำรุงรักษา (MA)', 'dsh-c4'], ['line', 'ทิกเก็ต', 'dsh-c3'], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'dsh-c2'], ['service', 'งานช่าง/บริการ', 'dsh-c1']];
+  const coRank = [...byCo].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0], 'th')), coMax = coRank[0]?.[1].n || 1;
+  const recentCard = `<section class="card dsh-card dsh-recent"><div class="dsh-h"><h3>บริษัทที่มีงาน <small class="muted">${coRank.length} บริษัท</small></h3><small>${esc(rg.label)}</small></div>
+    <div class="dsh-leg">${TYK.map(([, l, c]) => `<span><i class="${c}"></i>${l}</span>`).join('')}</div>
+    <ol class="dsh-co dsh-co2">${coRank.map(([name, c]) => `<li><span class="dsh-cn" title="${esc(name)}">${esc(name)}</span><i class="dsh-sbar" style="width:${Math.max(8, Math.round(c.n / coMax * 100))}%">${TYK.map(([k, l, cl]) => c.t[k] ? `<u class="${cl}" style="flex:${c.t[k]}" title="${l} ${c.t[k]}"></u>` : '').join('')}</i><small class="dsh-oc">${c.o ? `ค้าง ${c.o}` : ''}</small><b class="dsh-n">${c.n}</b></li>`).join('') || '<p class="hint">ยังไม่มีงานในช่วงนี้</p>'}</ol></section>`;
   const rated = reportRows({ partner: 'all', period: '28' }), avg = avgRating(rated);
   const minis = `<div class="dsh-kpis dsh-mini">
     ${kpi('user', 'รอมอบหมายช่าง', num(waiting), signWait ? `รอลูกค้าเซ็น ${signWait} งาน` : 'ไม่มีงานรอเซ็น', "goTab('tickets');setFilter('new')", waiting > 0)}
@@ -997,7 +992,7 @@ function homeDash(u, base) {
   const seg = [['today', 'วันนี้'], ['week', 'สัปดาห์นี้'], ['month', 'เดือนนี้'], ['custom', 'เลือกวันที่']];
   const per = `<div class="dsh-per"><label class="perpick ${dashP !== 'month' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setDashPeriod(this.value)">${seg.map(([k, l]) => `<option value="${k}" ${dashP === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${dashP === 'custom' ? `<span class="dsh-rg"><input type="date" id="dFrom" value="${dashFrom}" max="${today}" onchange="setDashRange()" aria-label="ตั้งแต่วันที่"><span>–</span><input type="date" id="dTo" value="${dashTo}" max="${today}" onchange="setDashRange()" aria-label="ถึงวันที่"></span>` : ''}</div>`;
   const ph = pageHead('หน้าหลัก'), rest = base.startsWith(ph) ? base.slice(ph.length) : base;
-  return pageHead(`สวัสดี, ${esc(u.nick || String(u.name).split(' ')[0])}`, `ภาพรวมงาน · อัปเดต ${new Date().toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}`) + `<div class="dsh">${per}${kpis}<div class="dsh-row">${chart}${donut}</div><div class="dsh-row dsh-row2">${recentCard}${topCard}</div>${minis}</div>`
+  return pageHead(`สวัสดี, ${esc(u.nick || String(u.name).split(' ')[0])}`, `ภาพรวมงาน · อัปเดต ${new Date().toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}`) + `<div class="dsh">${per}${kpis}<div class="dsh-row">${chart}${donut}</div><div class="dsh-row dsh-row2">${recentCard}</div>${minis}</div>`
     + `<h4 class="sec-h dsh-more">รายละเอียดงานวันนี้</h4>` + rest;
 }
 function homeLead(u) {

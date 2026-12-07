@@ -5571,3 +5571,17 @@ html:root body .shell .page .trow.ma-r.ma-wait:not(.ma-go):not(.ma-hot){backgrou
 .bc-e .bc-tc{display:flex;align-items:center;gap:4px;color:var(--text);opacity:.8}
 .bc-e.k-pj{border-left-color:#7c3aed;background:rgba(124,58,237,.09)}
 .bc-more{font-size:.8125rem;font-weight:600;padding:2px 8px}
+/* บริษัทที่มีงาน: แถวเล็ก หลอดแบ่งสีตามประเภทงาน */
+html:root body .dsh-row2{grid-template-columns:1fr}
+.dsh-leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px;font-size:.75rem;color:var(--text-2)}
+.dsh-leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+html:root body .dsh-leg .dsh-c1,html:root body .dsh-sbar .dsh-c1{background:var(--c1)}html:root body .dsh-leg .dsh-c2,html:root body .dsh-sbar .dsh-c2{background:var(--c2)}html:root body .dsh-leg .dsh-c3,html:root body .dsh-sbar .dsh-c3{background:var(--c3)}html:root body .dsh-leg .dsh-c4,html:root body .dsh-sbar .dsh-c4{background:var(--c4)}
+html:root body .dsh-co2{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+html:root body .dsh-co2 li{display:grid;grid-template-columns:minmax(120px,38%) minmax(0,1fr) 46px 26px;align-items:center;gap:10px;padding:4px 2px;border-top:1px solid var(--line,#eef0f3)}
+html:root body .dsh-co2 li:first-child{border-top:0}
+html:root body .dsh-cn{font-size:.8125rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root body .dsh-co2 .dsh-sbar{display:flex;height:10px;border-radius:99px;overflow:hidden;gap:1px;background:none;flex:none;min-width:12px}
+html:root body .dsh-co2 .dsh-sbar u{display:block;height:100%;text-decoration:none}
+html:root body .dsh-oc{font-size:.6875rem;color:#c2410c;text-align:right;white-space:nowrap}
+html:root body .dsh-co2 .dsh-n{font-size:.9375rem;text-align:right}
+@media(max-width:560px){html:root body .dsh-co2 li{grid-template-columns:minmax(90px,40%) minmax(0,1fr) 38px 22px;gap:6px}}
