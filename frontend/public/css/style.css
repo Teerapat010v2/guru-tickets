@@ -5684,3 +5684,5 @@ html:root body .cal-h .cal-exp svg{stroke:#fff}
 .phead .ph-mid{flex:1 1 auto;min-width:0;display:flex;align-items:center;overflow-x:auto;scrollbar-width:none}.phead .ph-mid::-webkit-scrollbar{display:none}
 html:root body .phead .ph-mid .tchips.tc-type{margin:0;padding:0;flex-wrap:nowrap;gap:6px}
 html:root body .phead.notitle:has(.ph-mid) .ph-t{display:none}
+.per-w{display:inline-flex;align-items:center;gap:10px;flex:none;margin-left:auto}.per-w .perpick{margin-left:0}
+.per-d{font-size:.875rem;font-weight:600;color:var(--text-2);white-space:nowrap}

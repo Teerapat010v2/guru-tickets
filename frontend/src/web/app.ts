@@ -1079,7 +1079,14 @@ function jobPerOk(t) {
   return d.slice(0, 7) === today.slice(0, 7);
 }
 // ปุ่มเดียว (ดรอปดาวน์) ชิดขวาสุดของแถวแท็บสถานะ · เลือก "เลือกวันที่" แล้วมีช่องวันที่ขึ้นใต้แถว
-const jobPerBar = () => `<label class="perpick ${jobPer !== 'all' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setJobPer(this.value)">${PER_SEG.map(([k, l]) => `<option value="${k}" ${jobPer === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+const jobPerText = () => {   // วันที่/เดือน/ปีของช่วงที่เลือก (ข้างปุ่มดรอปดาวน์)
+  const f = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d + 'T12:00').toLocaleDateString(loc(), o), today = new Date().toLocaleDateString('sv');
+  if (jobPer === 'day') return f(today, { day: 'numeric', month: 'short', year: 'numeric' });
+  if (jobPer === 'week') { const a = addDays(today, -((new Date().getDay() + 6) % 7)), b = addDays(a, 6); return `${f(a, { day: 'numeric', month: 'short' })} – ${f(b, { day: 'numeric', month: 'short', year: 'numeric' })}`; }
+  if (jobPer === 'month') return f(today, { month: 'long', year: 'numeric' });
+  return '';
+};
+const jobPerBar = () => `<span class="per-w">${jobPerText() ? `<span class="per-d">${esc(jobPerText())}</span>` : ''}<label class="perpick ${jobPer !== 'all' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setJobPer(this.value)">${PER_SEG.map(([k, l]) => `<option value="${k}" ${jobPer === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></span>`;
 const jobPerRange = () => jobPer !== 'custom' ? '' : `<div class="dsh-rg" style="margin:-4px 0 10px"><input type="date" id="jFrom" value="${jobFrom}" max="${new Date().toLocaleDateString('sv')}" onchange="setJobRange()" aria-label="ตั้งแต่วันที่"><span>–</span><input type="date" id="jTo" value="${jobTo}" onchange="setJobRange()" aria-label="ถึงวันที่"></div>`;
 /* บริษัท MA ที่เดือนนี้ยังไม่มีงานมอบหมาย (หัวหน้าทีม/แอดมินเห็น) — แสดงเป็นการ์ดส้ม ยังไม่มอบหมาย ในแท็บ ทั้งหมด */
 const maNone = u => (isManager(u) && ['all', 'month'].includes(jobPer)
