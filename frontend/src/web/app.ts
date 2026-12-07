@@ -996,10 +996,10 @@ function homeDash(u, base) {
   const where = t => t.customer ? custName(t.customer) : branches.find(b => b.id === t.branch)?.name || '-';
   /* ตารางบริษัทที่มีงาน: ทิกเก็ต · แจ้งเหตุ · งานช่าง · MA (มอบหมายแล้ว / ยังไม่มอบหมาย / เสร็จแล้ว) · รวม
      MA นับตามวันนัดไป (ไม่มีวันนัด = วันเปิดงาน) · ช่วงที่คลุมเดือนนี้: บริษัท MA ที่ยังไม่มีงานเลย นับเป็น "ยังไม่มอบหมาย" */
-  type CoRow = { project: number; line: number; incident: number; service: number; maA: number; maU: number; maD: number };
+  type CoRow = { syn: number; project: number; line: number; incident: number; service: number; maA: number; maU: number; maD: number };
   const coItems = new Map<string, any[]>(), pushIt = (n: string, k: string, x: any) => { const key = n + '|' + k; (coItems.get(key) ?? coItems.set(key, []).get(key)!).push(x); };
   dashList = [];
-  const byCo = new Map<string, CoRow>(), rowOf = k => byCo.get(k) ?? (byCo.set(k, { project: 0, line: 0, incident: 0, service: 0, maA: 0, maU: 0, maD: 0 }), byCo.get(k)!);
+  const byCo = new Map<string, CoRow>(), rowOf = k => byCo.get(k) ?? (byCo.set(k, { syn: 0, project: 0, line: 0, incident: 0, service: 0, maA: 0, maU: 0, maD: 0 }), byCo.get(k)!);
   const rgAt = t => (typeGroup(t) === 'ma' && t.plan?.date ? new Date(t.plan.date + 'T00:00').getTime() : t.history[0].at.getTime());
   const maTo = rg.label === 'เดือนนี้' ? new Date(+rg.to.slice(0, 4), +rg.to.slice(5, 7), 0).toLocaleDateString('sv') : rg.to;   // งาน MA ที่นัดไว้ช่วงหลังวันนี้ของเดือนนี้ ก็นับเข้าเดือนนี้
   for (const t of all) if (typeGroup(t) === 'ma' ? day(rgAt(t)) >= rg.from && day(rgAt(t)) <= maTo : inRg(rgAt(t))) {
@@ -1008,17 +1008,17 @@ function homeDash(u, base) {
   }
   const today0 = new Date().toLocaleDateString('sv');
   for (const p of projects) if (canSeeProject(u, p)) { const d = pjDay(p) || (rg.to >= today0 ? today0 : ''); if (d >= rg.from && d <= maTo) { const n = p.customer ? custName(p.customer) : 'ไม่ระบุบริษัท'; rowOf(n).project++; pushIt(n, 'project', { pj: p }); } }   // โปรเจกต์นับตามกำหนดส่ง · ไม่มีกำหนด = นับเข้าช่วงที่คลุมวันนี้
-  if (rg.from <= today0.slice(0, 7) + '-01' && rg.to >= today0) Object.values<any>(customers).filter(c => c.contract === 'ma' && canSeeCompany(u, c.id)).forEach(c => { const r = rowOf(c.name); if (!(r.maA + r.maU + r.maD)) { r.maU++; pushIt(c.name, 'maU', { c }); } });
+  if (rg.from <= today0.slice(0, 7) + '-01' && rg.to >= today0) Object.values<any>(customers).filter(c => c.contract === 'ma' && canSeeCompany(u, c.id)).forEach(c => { const r = rowOf(c.name); if (!(r.maA + r.maU + r.maD)) { r.syn++; pushIt(c.name, 'maU', { c }); } });
   const coTot = (r: CoRow) => r.project + r.line + r.incident + r.service + r.maA + r.maU + r.maD;
-  const coRank = [...byCo].filter(([, r]) => coTot(r)).sort((a, b) => coTot(b[1]) - coTot(a[1]) || a[0].localeCompare(b[0], 'th'));
+  const coRank = [...byCo].filter(([, r]) => coTot(r) + r.syn).sort((a, b) => coTot(b[1]) - coTot(a[1]) || a[0].localeCompare(b[0], 'th'));
   const coSum = (k: keyof CoRow) => coRank.reduce((a, [, r]) => a + r[k], 0), coCell = (n, c = '', nm = '', k = '') => `<td class="n${n ? '' : ' z'}${c}">${n ? (nm ? `<button class="dc" onclick="dashCell(${dashReg(nm, k)})">${n}</button>` : n) : '–'}</td>`;
   const dashReg = (nm: string, k: string) => dashList.push({ title: `${nm} · ${DASH_KL[k]}`, k, items: coItems.get(nm + '|' + k) || [] }) - 1;
   const lnk = (cls: string, txt: string, nm: string, k: string) => nm ? `<button class="${cls}" onclick="dashCell(${dashReg(nm, k)})">${txt}</button>` : `<span class="${cls}">${txt}</span>`;
   const maTxt = (a: number, d: number, u: number, nm = '') => [a ? lnk('mt-a', `มอบหมายแล้ว ${a}`, nm, 'maA') : '', d ? lnk('mt-d', `เสร็จแล้ว ${d}`, nm, 'maD') : '', u ? lnk('mt-u', `ยังไม่มอบหมาย ${u}`, nm, 'maU') : ''].filter(Boolean).join('') || '<span class="z">–</span>';
   const recentCard = `<section class="card dsh-card dsh-recent"><div class="dsh-h"><h3>บริษัทที่มีงาน <small class="muted">${coRank.length} บริษัท</small></h3><small>${esc(rg.label)}</small></div>
     <div class="dsh-tw"><table class="dsh-tb"><thead><tr><th class="co">บริษัท</th><th>ทิกเก็ต</th><th>แจ้งเหตุ</th><th>งานช่าง</th><th>โปรเจกต์</th><th class="ma">งาน MA</th><th>รวม</th></tr></thead>
-    <tbody>${coRank.map(([name, r]) => `<tr><td class="co" title="${esc(name)}">${esc(name)}</td>${coCell(r.line, '', name, 'line')}${coCell(r.incident, '', name, 'incident')}${coCell(r.service, '', name, 'service')}${coCell(r.project, '', name, 'project')}<td class="ma">${maTxt(r.maA, r.maD, r.maU, name)}</td><td class="n t">${coTot(r)}</td></tr>`).join('') || '<tr><td colspan="7" class="hint">ยังไม่มีงานในช่วงนี้</td></tr>'}</tbody>
-    <tfoot><tr><td class="co">รวม</td>${(['line', 'incident', 'service', 'project'] as (keyof CoRow)[]).map(k => `<td class="n">${coSum(k) || '–'}</td>`).join('')}<td class="ma">${maTxt(coSum('maA'), coSum('maD'), coSum('maU'))}</td><td class="n t">${coRank.reduce((a, [, r]) => a + coTot(r), 0)}</td></tr></tfoot></table></div></section>`;
+    <tbody>${coRank.map(([name, r]) => `<tr><td class="co" title="${esc(name)}">${esc(name)}</td>${coCell(r.line, '', name, 'line')}${coCell(r.incident, '', name, 'incident')}${coCell(r.service, '', name, 'service')}${coCell(r.project, '', name, 'project')}<td class="ma">${maTxt(r.maA, r.maD, r.maU + r.syn, name)}</td><td class="n t">${coTot(r) || '–'}</td></tr>`).join('') || '<tr><td colspan="7" class="hint">ยังไม่มีงานในช่วงนี้</td></tr>'}</tbody>
+    <tfoot><tr><td class="co">รวม</td>${(['line', 'incident', 'service', 'project'] as (keyof CoRow)[]).map(k => `<td class="n">${coSum(k) || '–'}</td>`).join('')}<td class="ma">${maTxt(coSum('maA'), coSum('maD'), coSum('maU') + coSum('syn'))}</td><td class="n t">${coRank.reduce((a, [, r]) => a + coTot(r), 0)}</td></tr></tfoot></table></div></section>`;
   const rated = reportRows({ partner: 'all', period: '28' }), avg = avgRating(rated);
   const minis = `<div class="dsh-kpis dsh-mini">
     ${kpi('user', 'รอมอบหมายช่าง', num(waiting), signWait ? `รอลูกค้าเซ็น ${signWait} งาน` : 'ไม่มีงานรอเซ็น', "goTab('tickets');setFilter('new')", waiting > 0)}
