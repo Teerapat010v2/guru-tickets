@@ -5544,12 +5544,7 @@ html:root body .dsh-co .dsh-sub small:not(.x){white-space:normal}
 .bc-more{border:0;background:none;color:var(--primary);font-size:.75rem;text-align:left;padding:0 6px;cursor:pointer}
 /* MA เดือนนี้: ยังไม่มอบหมายงาน = ส้ม · มอบหมายแล้ว = ฟ้า (สีสถานะเดิม) · ปิดงานแล้ว = ปกติ · เริ่มงานแล้ว = ลายริ้วส้ม (.ma-go) */
 html:root body .shell .page .trow.ma-r.ma-wait:not(.ma-go):not(.ma-hot){background:color-mix(in srgb,#F26A21 10%,var(--card))!important;box-shadow:inset 4px 0 0 #F26A21!important;border-color:color-mix(in srgb,#F26A21 45%,transparent)!important}
-/* งาน MA แท็บทั้งหมด: การ์ดย่อ หลายคอลัมน์ เห็นทั้งหมดในจอเดียว */
-html:root body .ma-cmp .list{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))!important;gap:6px!important}
-html:root body .ma-cmp .jc.jc-line{padding:7px 10px!important;min-height:0}
-html:root body .ma-cmp .jc-h b{font-size:.875rem}
-html:root body .ma-cmp .jc.jc-line{padding:0!important}
-html:root body .ma-cmp .jc.jc-line>.jc-h{padding:5px 10px 0 12px!important}
-html:root body .ma-cmp .jc.jc-line>.jc-b{padding:0 10px 5px 12px!important}
-html:root body .ma-cmp .jc-h{line-height:1.3!important}
-html:root body .ma-cmp .jc-h b{font-size:.875rem!important}
+
+/* เลขลำดับงานบนการ์ดบริษัท MA (แท็บทั้งหมด): เฉพาะงานที่ยังไม่เสร็จ */
+.ma-num .trow.ma-r:is(.s-new,.s-assigned,.s-in_progress,.s-pending){counter-increment:jobno}
+.ma-num .trow.ma-r:is(.s-new,.s-assigned,.s-in_progress,.s-pending) .tr-m>b::before{content:counter(jobno);display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-right:6px;border-radius:9px;background:color-mix(in srgb,var(--primary) 12%,var(--card));color:var(--primary);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary) 35%,transparent);font-size:.6875rem;font-weight:700;line-height:1;vertical-align:1px}
