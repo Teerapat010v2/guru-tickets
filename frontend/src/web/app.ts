@@ -3075,7 +3075,7 @@ const lineTickets = () => tickets.filter(t => t.line);
 let tkCat = store.get('gitsd-tkcat', 'line');
 // กติกาเดียวกับหน้าหลัก/หน้างาน (typeGroup) — เดิมเรียงต่างกัน: งาน LINE ที่เป็น MA / ร้องเรียนที่ทีมงานสร้าง ไปคนละหมวด ตัวเลขไม่ตรงกัน
 const tkCatOf = t => { const g = typeGroup(t); return g === 'ma' ? '' : g; };
-const TK_CATS = (): [string, string][] => [['incident', 'แจ้งเหตุ'], ...(lineOk ? [['line', 'งานจากไลน์'] as [string, string]] : []), ['service', 'งานช่าง/บริการ']];
+const TK_CATS = (): [string, string][] => [['incident', 'เหตุด่วน'], ...(lineOk ? [['line', 'งานจากไลน์'] as [string, string]] : [])];   // งานช่าง/บริการอยู่หน้า งาน ไม่แสดงในหน้า ทิกเก็ต
 const curTkCat = () => (TK_CATS().some(([k]) => k === tkCat) ? tkCat : TK_CATS()[0][0]);
 const tkTickets = () => { const k = curTkCat(); return tickets.filter(t => tkCatOf(t) === k); };
 function setTkCat(k) { tkCat = k; store.set('gitsd-tkcat', k); lineSumCo = ''; lineFilter = 'all'; if (['sum', 'ai'].includes(lineView) || (k !== 'line' && ['new', 'ai', 'active'].includes(lineView))) lineView = 'all'; renderAll(); }
