@@ -5683,3 +5683,4 @@ html:root body .cal-h .cal-exp:hover{filter:brightness(1.12)}
 html:root body .cal-h .cal-exp svg{stroke:#fff}
 .phead .ph-mid{flex:1 1 auto;min-width:0;display:flex;align-items:center;overflow-x:auto;scrollbar-width:none}.phead .ph-mid::-webkit-scrollbar{display:none}
 html:root body .phead .ph-mid .tchips.tc-type{margin:0;padding:0;flex-wrap:nowrap;gap:6px}
+html:root body .phead.notitle:has(.ph-mid) .ph-t{display:none}
