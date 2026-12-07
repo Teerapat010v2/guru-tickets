@@ -5647,7 +5647,7 @@ html:root body .dsh-tb{width:auto;font-size:.8125rem}
 html:root body .dsh-tb th,html:root body .dsh-tb td{padding:3px 10px}
 html:root body .dsh-tb thead th{position:static}
 html:root body .dsh-tb tfoot td{position:static}
-html:root body .dsh-tb .co{max-width:260px;min-width:200px}
+html:root body .dsh-tb .co{max-width:380px;min-width:220px}
 html:root body .dsh-tb td.n,html:root body .dsh-tb thead th:not(.co):not(.ma){width:64px;min-width:56px}
 html:root body .dsh-tb td.ma>span{margin:0 8px 0 0;font-size:.75rem}
 .bc-bar>b{margin:0 10px 0 4px}.bc-bar .bc-nav{display:flex;align-items:center;gap:8px;margin-left:12px}.dsh-ym{font:inherit;padding:4px 8px;border:1px solid var(--line,#e3e7ec);border-radius:8px;background:transparent;color:inherit}

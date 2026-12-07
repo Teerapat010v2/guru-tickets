@@ -944,7 +944,7 @@ function homeDash(u, base) {
   const kpi = (icon: string, label: string, val: string, sub: string, fn: string, hot = false) =>
     `<button class="dsh-kpi" onclick="${fn}"><i class="dsh-ki">${ic(icon, 22, 1.8)}</i><span><small>${label}</small><b>${val}</b><em class="${hot ? 'hot' : ''}">${sub}</em></span></button>`;
   // แถวบน = การ์ดประเภทงาน: ค้างอยู่ตอนนี้ + เข้า/เสร็จในช่วงที่เลือก (กดแล้วไปหน้างานของประเภทนั้น)
-  const kinds: [string, string, string, string][] = [['service', TYPE_LABEL.service, 'dsh-c1', 'tool'], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'dsh-c2', 'siren'], ['line', TYPE_LABEL.line, 'dsh-c3', 'ticket'], ['ma', 'MA', 'dsh-c4', 'ma']];
+  const kinds: [string, string, string, string][] = [['service', TYPE_LABEL.service, 'dsh-c1', 'tool'], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'dsh-c2', 'siren'], ['line', TYPE_LABEL.line, 'dsh-c3', 'ticket'], ['ma', 'IT Maintenance Service', 'dsh-c4', 'ma']];
   // งานช่าง/MA นับวันที่ไปทำจริง: วันที่กดเริ่มงาน → วันที่เสร็จ → (ยังไม่ไป) วันนัด → วันเปิดงาน · ไม่นับวันที่จ่ายงาน
   const at = (t): number => {
     if (!['service', 'ma'].includes(typeGroup(t))) return t.history[0].at.getTime();
@@ -993,7 +993,7 @@ function homeDash(u, base) {
   // งานล่าสุด (อัปเดตล่าสุดก่อน) · ช่างที่ปิดงานมากสุดเดือนนี้
   const lastT = (t) => Math.max(...t.history.map(h => new Date(h.at).getTime()));
   const recent = all.slice().sort((a, b) => lastT(b) - lastT(a)).slice(0, 5);
-  const where = t => t.customer ? custName(t.customer) : branches.find(b => b.id === t.branch)?.name || '-';
+  const where = t => t.customer ? enCust(t.customer) : branches.find(b => b.id === t.branch)?.name || '-';
   /* ตารางบริษัทที่มีงาน: ทิกเก็ต · แจ้งเหตุ · งานช่าง · MA (มอบหมายแล้ว / ยังไม่มอบหมาย / เสร็จแล้ว) · รวม
      MA นับตามวันนัดไป (ไม่มีวันนัด = วันเปิดงาน) · ช่วงที่คลุมเดือนนี้: บริษัท MA ที่ยังไม่มีงานเลย นับเป็น "ยังไม่มอบหมาย" */
   type CoRow = { syn: number; project: number; line: number; incident: number; service: number; maA: number; maU: number; maD: number };
@@ -1007,8 +1007,8 @@ function homeDash(u, base) {
     if (g === 'ma') { const k = !isOpen(t) ? 'maD' : techsOf(t).length ? 'maA' : 'maU'; r[k]++; pushIt(where(t), k, t); } else { r[g] = (r[g] || 0) + 1; pushIt(where(t), g, t); }
   }
   const today0 = new Date().toLocaleDateString('sv');
-  for (const p of projects) if (canSeeProject(u, p)) { const d = pjDay(p) || (rg.to >= today0 ? today0 : ''); if (d >= rg.from && d <= maTo) { const n = p.customer ? custName(p.customer) : 'ไม่ระบุบริษัท'; rowOf(n).project++; pushIt(n, 'project', { pj: p }); } }   // โปรเจกต์นับตามกำหนดส่ง · ไม่มีกำหนด = นับเข้าช่วงที่คลุมวันนี้
-  if (rg.from <= today0.slice(0, 7) + '-01' && rg.to >= today0) Object.values<any>(customers).filter(c => c.contract === 'ma' && canSeeCompany(u, c.id)).forEach(c => { const r = rowOf(c.name); if (!(r.maA + r.maU + r.maD)) { r.syn++; pushIt(c.name, 'maU', { c }); } });
+  for (const p of projects) if (canSeeProject(u, p)) { const d = pjDay(p) || (rg.to >= today0 ? today0 : ''); if (d >= rg.from && d <= maTo) { const n = p.customer ? enCust(p.customer) : 'ไม่ระบุบริษัท'; rowOf(n).project++; pushIt(n, 'project', { pj: p }); } }   // โปรเจกต์นับตามกำหนดส่ง · ไม่มีกำหนด = นับเข้าช่วงที่คลุมวันนี้
+  if (rg.from <= today0.slice(0, 7) + '-01' && rg.to >= today0) Object.values<any>(customers).filter(c => c.contract === 'ma' && canSeeCompany(u, c.id)).forEach(c => { const nm = c.engName || c.name, r = rowOf(nm); if (!(r.maA + r.maU + r.maD)) { r.syn++; pushIt(nm, 'maU', { c }); } });
   const coTot = (r: CoRow) => r.project + r.line + r.incident + r.service + r.maA + r.maU + r.maD;
   const coRank = [...byCo].filter(([, r]) => coTot(r) + r.syn).sort((a, b) => coTot(b[1]) - coTot(a[1]) || a[0].localeCompare(b[0], 'th'));
   const coSum = (k: keyof CoRow) => coRank.reduce((a, [, r]) => a + r[k], 0), coCell = (n, c = '', nm = '', k = '') => `<td class="n${n ? '' : ' z'}${c}">${n ? (nm ? `<button class="dc" onclick="dashCell(${dashReg(nm, k)})">${n}</button>` : n) : '–'}</td>`;
@@ -1016,7 +1016,7 @@ function homeDash(u, base) {
   const lnk = (cls: string, txt: string, nm: string, k: string) => nm ? `<button class="${cls}" onclick="dashCell(${dashReg(nm, k)})">${txt}</button>` : `<span class="${cls}">${txt}</span>`;
   const maTxt = (a: number, d: number, u: number, nm = '') => [a ? lnk('mt-a', `มอบหมายแล้ว ${a}`, nm, 'maA') : '', d ? lnk('mt-d', `เสร็จแล้ว ${d}`, nm, 'maD') : '', u ? lnk('mt-u', `ยังไม่มอบหมาย ${u}`, nm, 'maU') : ''].filter(Boolean).join('') || '<span class="z">–</span>';
   const recentCard = `<section class="card dsh-card dsh-recent"><div class="dsh-h"><h3>บริษัทที่มีงาน <small class="muted">${coRank.length} บริษัท</small></h3><small>${esc(rg.label)}</small></div>
-    <div class="dsh-tw"><table class="dsh-tb"><thead><tr><th class="co">บริษัท</th><th>ทิกเก็ต</th><th>แจ้งเหตุ</th><th>งานช่าง</th><th>โปรเจกต์</th><th class="ma">งาน MA</th><th>รวม</th></tr></thead>
+    <div class="dsh-tw"><table class="dsh-tb"><thead><tr><th class="co">บริษัท</th><th>ทิกเก็ต</th><th>แจ้งเหตุ</th><th>งานช่าง</th><th>โปรเจกต์</th><th class="ma">IT Maintenance Service</th><th>รวม</th></tr></thead>
     <tbody>${coRank.map(([name, r]) => `<tr><td class="co" title="${esc(name)}">${esc(name)}</td>${coCell(r.line, '', name, 'line')}${coCell(r.incident, '', name, 'incident')}${coCell(r.service, '', name, 'service')}${coCell(r.project, '', name, 'project')}<td class="ma">${maTxt(r.maA, r.maD, r.maU + r.syn, name)}</td><td class="n t">${coTot(r) || '–'}</td></tr>`).join('') || '<tr><td colspan="7" class="hint">ยังไม่มีงานในช่วงนี้</td></tr>'}</tbody>
     <tfoot><tr><td class="co">รวม</td>${(['line', 'incident', 'service', 'project'] as (keyof CoRow)[]).map(k => `<td class="n">${coSum(k) || '–'}</td>`).join('')}<td class="ma">${maTxt(coSum('maA'), coSum('maD'), coSum('maU') + coSum('syn'))}</td><td class="n t">${coRank.reduce((a, [, r]) => a + coTot(r), 0)}</td></tr></tfoot></table></div></section>`;
   const rated = reportRows({ partner: 'all', period: '28' }), avg = avgRating(rated);
@@ -3006,10 +3006,9 @@ const bigGo = n => { const b = bigMonth || new Date(new Date().getFullYear(), ne
 /* เพิ่มงานจากปฏิทินเต็มจอ: หัวหน้าทีม/แอดมิน = สร้างงาน · ช่าง = นัดของฉัน (เหมือนปฏิทินปกติ) */
 const bigAdd = d => { closeBigCal(); isManager(currentUser) ? openJobForm(d) : openEvForm(d, ''); };
 const bigMore = d => { bigOpenDay = bigOpenDay === d ? '' : d; bigRender(); };
-/* ปฏิทินเดือนบนแดชบอร์ด: ในช่องวันเห็นงานเป็นแถบสั้น "ตัวย่อประเภท + ชื่อย่อบริษัท" (เช่น MA เวอริทัส ลอว์) · กดแถบ = เปิดงาน · กดเลขวัน = เพิ่มงาน/นัด */
+/* ปฏิทินเดือนบนแดชบอร์ด: ในช่องวันเห็นงานเป็นแถบสั้น "ตัวย่อประเภท + ชื่อเต็มบริษัท (อังกฤษ ถ้ามี)" · ช่องแคบตัดด้วย … · กดแถบ = เปิดงาน · กดเลขวัน = เพิ่มงาน/นัด */
 let dcMonth: Date | null = null;
 const DC_AB = { ma: 'MA', service: 'ช่าง', incident: 'เหตุ', line: 'TK' };
-const coShort = (n: string) => { const s = String(n || '').replace(/^(บริษัท|บจก\.?|หจก\.?|ห้างหุ้นส่วนจำกัด)\s*/, '').replace(/\s*\(มหาชน\)\s*$/, '').replace(/\s*จำกัด\s*$/, '').trim(); return s.split(/\s+/).slice(0, 2).join(' ') || String(n || ''); };
 const dcGo = (n: number) => { const b = dcMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1); dcMonth = n === 0 ? null : new Date(b.getFullYear(), b.getMonth() + n, 1); renderAll(); };
 const dcAdd = (d: string) => { isManager(currentUser) ? openJobForm(d) : openEvForm(d, ''); };
 function dcMore(d: string) { openBigCal(); bigMonth = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, 1); bigOpenDay = d; bigRender(); }
@@ -3019,8 +3018,8 @@ function dashCalHtml(u) {
   const y = b.getFullYear(), m = b.getMonth(), first = new Date(y, m, 1).getDay(), nd = new Date(y, m + 1, 0).getDate(), weeks = Math.ceil((first + nd) / 7), staff = isStaff(u);
   const by: Record<string, any[]> = {}; calTickets(u).forEach(t => (by[t.plan.date] ||= []).push(t)); calProjects().forEach(p => (by[pjDay(p)] ||= []).push({ pj: p })); myEvents().forEach(e => (by[e.date] ||= []).push({ ev: e }));
   const chip = x => x.ev ? `<button class="dcal-e k-ev" onclick="openEvForm('${x.ev.date}','${x.ev.id}')" title="${esc(x.ev.title)}"><b>นัด</b> ${esc(x.ev.title)}</button>`
-    : x.pj ? `<button class="dcal-e k-${pjKind(x.pj)}" onclick="openProject('${x.pj.id}')" title="${esc(x.pj.name)}"><b>PJ</b> ${esc(x.pj.customer ? coShort(custName(x.pj.customer)) : x.pj.name)}</button>`
-    : `<button class="dcal-e k-${calKind(x)}" onclick="openTicket('${x.id}')" title="${esc(custName(x.customer) + ' · ' + x.subject)}"><b>${DC_AB[typeGroup(x)] || 'งาน'}</b> ${esc(x.customer && custName(x.customer) !== '-' ? coShort(custName(x.customer)) : calTitle(x))}</button>`;
+    : x.pj ? `<button class="dcal-e k-${pjKind(x.pj)}" onclick="openProject('${x.pj.id}')" title="${esc(x.pj.name)}"><b>PJ</b> ${esc(x.pj.customer ? enCust(x.pj.customer) : x.pj.name)}</button>`
+    : `<button class="dcal-e k-${calKind(x)}" onclick="openTicket('${x.id}')" title="${esc(custName(x.customer) + ' · ' + x.subject)}"><b>${DC_AB[typeGroup(x)] || 'งาน'}</b> ${esc(x.customer && custName(x.customer) !== '-' ? enCust(x.customer) : calTitle(x))}</button>`;
   const cells = Array.from({ length: weeks * 7 }, (_, i) => {
     const dn = i - first + 1, out = dn < 1 || dn > nd, dt = new Date(y, m, dn), d = ymd(dt.getFullYear(), dt.getMonth(), dt.getDate()), rows = (by[d] || []).sort((p, q) => ((p.ev || p.pj ? '' : p.plan.from) < (q.ev || q.pj ? '' : q.plan.from) ? -1 : 1)), more = rows.length - DC_MAX;
     return `<div class="dcal-c${out ? ' out' : ''}${d === today ? ' today' : ''}${dt.getDay() % 6 === 0 ? ' wk' : ''}"${staff ? ` ondblclick="dcAdd('${d}')"` : ''}><span class="dcal-n">${dt.getDate()}</span>${rows.slice(0, DC_MAX).map(chip).join('')}${more > 0 ? `<button class="dcal-more" onclick="dcMore('${d}')">+${more} งาน</button>` : ''}</div>`;
