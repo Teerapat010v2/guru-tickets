@@ -3154,7 +3154,7 @@ function ltList(rows) {
 const ltRow = t => {
   const u = currentUser, co = t.customer === 'C-LINE-UNKNOWN' ? 'ยังไม่ระบุบริษัท' : t.customer ? custName(t.customer) : '-', from = t.line?.name;
   const claim = isOpen(t) && lineCanJoin(u, t) ? `<button type="button" class="jc-claim" onclick="event.stopPropagation();claimLine('${t.id}')" title="${lineUnclaimed(t) ? 'รับงาน' : 'ร่วมทำงาน'}" aria-label="${lineUnclaimed(t) ? 'รับงาน' : 'ร่วมทำงาน'} ${t.id}">${ic('check', 18, 2.6)}</button>` : '';
-  return `<div class="jc jc-line s-${t.status}${isUnread(t) ? ' tkun' : ''}${maCls(t)}" onclick="openTicket('${t.id}')" role="button" tabindex="0">
+  return `<div class="jc jc-line s-${t.status}${isOpen(t) && !lineUnclaimed(t) ? ' lt-taken' : ''}${isUnread(t) ? ' tkun' : ''}${maCls(t)}" onclick="openTicket('${t.id}')" role="button" tabindex="0">
     <div class="jc-h">${rowIc(t)}<b data-notr>${esc(t.subject)}</b><span class="pill p-${t.status}">${esc(STATUS_LABEL[t.status])}</span>${claim}</div>
     <div class="jc-b jc-1"><span data-notr>${esc(co)}${from ? ' · ' + esc(from) : ''}</span><span>${fmtW(openedAt(t))}</span><span>${t.assignee ? esc(shortOf(t.assignee)) : '<em class="lr-un">ยังไม่มีคนรับ</em>'}</span><span class="mono">${t.id}</span></div></div>`;
 };

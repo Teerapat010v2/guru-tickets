@@ -5459,3 +5459,5 @@ html:root body .jc-line .jc-claim:hover{background:var(--ok);color:#fff}
 html:root body .shell .page .jc.jc-line:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){box-shadow:inset 4px 0 0 var(--bar)!important}
 html:root body .shell .page :is(.ltl-d){border-bottom:0!important;padding-bottom:2px!important}
 html:root body .shell .page .ltl .ltl-d{border-bottom:0!important}
+/* งานจากไลน์ที่มีคนรับแล้ว (ยังไม่เสร็จ): พื้นลายริ้วเฉียงตามสีสถานะ แยกจากงานที่ยังรอคนรับ */
+html:root body .shell .page .jc.jc-line.lt-taken:is(.s-new,.s-assigned,.s-in_progress,.s-pending){background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--bar) 9%,var(--card)) 0 9px,color-mix(in srgb,var(--bar) 20%,var(--card)) 9px 18px)!important}
