@@ -3717,10 +3717,7 @@ function lineDraftClear() { const box = $('newCmt') as HTMLTextAreaElement; cmtD
 async function lineQuick(id, i) {
   const q = LINE_QUICK[i]; if (!q || quickBusy) return;
   quickBusy = true;
-  try {
-    const d = await call(`/tickets/${id}/comments`, { text: q[1], vis: 'public', photos: [] }); if (!d) return;
-    toast(lineSentMsg(d) || 'ส่งข้อความแล้ว', d.line && d.line !== 'sent' ? 8000 : undefined); renderAll();
-  } finally { quickBusy = false; }
+  try { await sendChat(id, q[1], 'public', []); } finally { quickBusy = false; }
 }
 const lineSentMsg = d => ({ sent: 'ส่งเข้า LINE ของลูกค้าแล้ว', failed: 'บันทึกแล้ว แต่ส่งเข้า LINE ไม่สำเร็จ — ตอบในแชท LINE แทน', not_configured: 'บันทึกในทิกเก็ตแล้ว · ยังส่งเข้า LINE ไม่ได้ (ยังไม่ได้ตั้งค่า LINE_CHANNEL_TOKEN) — ตอบในแชท LINE แทน' }[d.line]);
 /* ผลวิเคราะห์ของเอไอ (ทีมงานเห็นเท่านั้น): สรุปปัญหา · อุปกรณ์ ความเร่งด่วน รีโมท/หน้างาน · สิ่งที่ช่างควรทำ */
@@ -3818,7 +3815,7 @@ function ticketSheet(id) {
     const fromCust = lineT && c.by === 'ubot-line', team = c.by === 'uline-team', ai = c.by === 'ubot-ai';
     const right = lineT ? !fromCust : c.by === u.id;
     const who = ai ? 'เอไอ · LINE' : fromCust ? `${tk.line.name || 'ลูกค้า'} · LINE` : team ? (c.author ? `${c.author} · LINE` : 'ทีมงาน · ตอบใน LINE') : nameOf(c.by);   // ทีมตอบใน LINE OA: ชื่อตามที่เห็นใน LINE
-    return `<div class="bubble ${right ? 'me' : ''} ${fromCust ? 'cust' : ''} ${c.vis === 'internal' ? 'internal' : ''}">
+    return `<div class="bubble ${right ? 'me' : ''}${c.sending ? ' sending' : ''} ${fromCust ? 'cust' : ''} ${c.vis === 'internal' ? 'internal' : ''}">
       <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}<span data-notr>${esc(who)}</span> · ${hm(c.at)}</div>${gallery(c.photos)}${c.text && !(c.photos?.length && /^\[ส่งรูปภาพ\]$/.test(c.text)) ? `<div class="btxt" data-notr>${esc(c.text)}</div>` : ''}</div>`;   // รูปจาก LINE ขึ้นแล้ว ไม่ต้องมีคำว่า [ส่งรูปภาพ]
   }
   const convo =`<div class="card"><div class="thread">${msgs}</div>${composerHtml(tk)}</div>`;
@@ -4618,15 +4615,30 @@ async function submitCreate() {
   renderAll(); if (pDate && techIds.length) offerInvite(d.id); else openTicket(d.id);
 }
 
+/* ส่งข้อความในแชทงาน: ขึ้นในแชทและล้างช่องพิมพ์ทันที (ไม่รอ LINE/เซิร์ฟเวอร์) แล้วส่งเบื้องหลัง · ส่งไม่สำเร็จ = เอาข้อความชั่วคราวออกและคืนข้อความให้ในช่องพิมพ์ */
+async function sendChat(id: string, text: string, vis: string, photoIds: string[]) {
+  const tk = tickets.find(x => x.id === id);
+  const tmp = { id: 'tmp-' + Date.now(), by: currentUser.id, vis, text, at: new Date(), photos: photoIds.slice(), sending: true };
+  tk?.comments.push(tmp);
+  clearPending('cmt'); cmtDraft = ''; renderAll();
+  const box = $('thread') || document.querySelector('.thread'); if (box) box.scrollTop = box.scrollHeight;
+  try {
+    const d = await api(`/tickets/${id}/comments`, { text, vis, photos: photoIds.map(p => PHOTOS[p]) });
+    const lineMsg = lineSentMsg(d);
+    toast(lineMsg || (vis === 'internal' ? 'บันทึกภายในแล้ว' : 'ส่งข้อความแล้ว'), d.line && d.line !== 'sent' ? 8000 : undefined);
+    await loadState(); renderAll();
+    return d;
+  } catch (e) {
+    if (tk) tk.comments = tk.comments.filter(c => c !== tmp);
+    cmtDraft = text; toast(e.message); renderAll(); return null;
+  }
+}
 async function addComment(id) {
   const text = $('newCmt').value.trim();
   const vis = currentUser.role === 'customer' ? 'public' : cmtVis;
   if ((!text && !pending.cmt.length) || !canComment(currentUser, vis)) return;
   stopVoice();
-  const d = await call(`/tickets/${id}/comments`, { text, vis, photos: pending.cmt.map(p => PHOTOS[p]) }); if (!d) return;
-  clearPending('cmt'); cmtDraft = '';
-  const lineMsg = lineSentMsg(d);
-  toast(lineMsg || (vis === 'internal' ? 'บันทึกภายในแล้ว' : 'ส่งข้อความแล้ว'), d.line && d.line !== 'sent' ? 8000 : undefined); renderAll();
+  await sendChat(id, text, vis, pending.cmt.slice());
 }
 async function addWorklog(id) {
   const tk = tickets.find(x => x.id === id), text = $('newWl').value.trim();

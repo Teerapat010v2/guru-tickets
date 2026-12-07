@@ -5464,3 +5464,4 @@ html:root body .shell .page .jc.jc-line.lt-taken:is(.s-new,.s-assigned,.s-in_pro
 /* งาน MA: วันนี้ (ยังไม่กดเริ่ม) = สีส้มเรียบ · กดเริ่มงานแล้ว = สีส้มลายริ้ว */
 html:root body .shell .page :is(.jc,.trow.ma-r).ma-hot:not(.ma-go){background:color-mix(in srgb,#F26A21 16%,var(--card))!important;box-shadow:inset 6px 0 0 #F26A21!important}
 html:root body .shell .page :is(.jc,.trow.ma-r).ma-go{background:repeating-linear-gradient(-45deg,color-mix(in srgb,#F26A21 10%,var(--card)) 0 9px,color-mix(in srgb,#F26A21 22%,var(--card)) 9px 18px)!important;box-shadow:inset 6px 0 0 #F26A21!important}
+.bubble.sending{opacity:.6}
