@@ -5585,3 +5585,19 @@ html:root body .dsh-co2 .dsh-sbar u{display:block;height:100%;text-decoration:no
 html:root body .dsh-oc{font-size:.6875rem;color:#c2410c;text-align:right;white-space:nowrap}
 html:root body .dsh-co2 .dsh-n{font-size:.9375rem;text-align:right}
 @media(max-width:560px){html:root body .dsh-co2 li{grid-template-columns:minmax(90px,40%) minmax(0,1fr) 38px 22px;gap:6px}}
+/* ปฏิทินเต็มจอ: เส้นตารางชัด ตัวหนังสืออ่านง่าย ไม่ถูกบีบ */
+.doc.bigcal{--bcl:#aab3c0}
+.bc-w{border-bottom:2px solid var(--bcl);background:var(--bg-2,#f3f5f8)}
+.bc-w span{padding:8px 10px;font-size:.875rem;font-weight:700;color:var(--text);border-right:1px solid var(--bcl)}
+.bc-g{align-content:start}
+.bc-c{border-right:1px solid var(--bcl);border-bottom:1px solid var(--bcl);overflow:visible;padding:6px}
+.bc-c.out{background:var(--bg-2,#f3f5f8)}
+.bc-n{font-size:.9375rem}.bc-n i{font-size:.75rem;color:var(--text)}
+.bc-e{flex:none;font-size:.875rem;line-height:1.4;padding:6px 9px;gap:2px;border-color:color-mix(in srgb,currentColor 0%,transparent);box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.bc-e .bc-t{font-size:.75rem;color:var(--text)}.bc-e .bc-t em{font-weight:600}
+.bc-e .bc-co{font-size:.9375rem;font-weight:700}
+.bc-e small{font-size:.8125rem;color:var(--text);opacity:.85}
+.bc-grp .bc-sub{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;border:0;background:rgba(255,255,255,.55);border-radius:4px;padding:3px 6px;margin-top:2px;font-size:.8125rem;color:var(--text);cursor:pointer}
+.bc-grp .bc-sub:hover{background:rgba(255,255,255,.9)}
+.bc-grp .bc-sub em{font-style:normal;font-weight:600;font-size:.75rem}.bc-grp .bc-sub .bc-st{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc-more{font-size:.875rem}
