@@ -5686,3 +5686,14 @@ html:root body .phead .ph-mid .tchips.tc-type{margin:0;padding:0;flex-wrap:nowra
 html:root body .phead.notitle:has(.ph-mid) .ph-t{display:none}
 .per-w{display:inline-flex;align-items:center;gap:10px;flex:none;margin-left:auto}.per-w .perpick{margin-left:0}
 .per-d{font-size:.875rem;font-weight:600;color:var(--text-2);white-space:nowrap}
+/* ธีมมืด: ตัวแปรที่ขาดอยู่ (เดิมตกไปใช้สีอ่อนตายตัว ทำให้ตาราง/ปฏิทินขยายเพี้ยน) */
+:root{--bg-2:#f3f5f8;--bcl:#c3cad5}
+:root[data-theme=dark]{--bg-2:#202B37;--bcl:#3A4858}
+html:root body .cal-h .cal-exp{background:var(--btn,#0b63ce)}
+html:root body .bc-c.today .bc-n .bc-dn{background:var(--btn,#0b63ce);color:#fff}
+html:root[data-theme=dark] body .dsh-tb .mt-a{color:#6AAEFF}html:root[data-theme=dark] body .dsh-tb .mt-d{color:#4CC98A}
+html:root[data-theme=dark] body .bc-c.today{background:rgba(90,162,255,.12)}
+html:root[data-theme=dark] body .bc-c.today .bc-n i{background:rgba(90,162,255,.22);color:#9CC8FF}
+html:root[data-theme=dark] body .bc-c:not(.today):hover{background:rgba(255,255,255,.04)}
+html:root body .cal-h .cal-exp{background:var(--btn,#0b63ce);color:var(--on-btn,#fff)}html:root body .cal-h .cal-exp svg{stroke:var(--on-btn,#fff)}
+html:root body .bc-c.today .bc-n .bc-dn{background:var(--btn,#0b63ce);color:var(--on-btn,#fff)}
