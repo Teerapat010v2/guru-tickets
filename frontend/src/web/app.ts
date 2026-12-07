@@ -3185,7 +3185,7 @@ async function claimLine(id) {
 let aiSet: any = null, aiErr = '', aiBusy = false;
 const AI_MODES = [
   ['collect', 'เก็บข้อมูลอย่างเดียว', 'ดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ต ไม่ตอบลูกค้าเลย', 'inbox'],
-  ['greet', 'ตอบแค่ทักทาย / รับเรื่อง', 'ตอบสั้น ๆ ว่า "รับเรื่องแล้ว ทีมงานจะติดต่อกลับ" ไม่ให้คำแนะนำ', 'chat'],
+  ['greet', 'ตอบแค่ทักทาย / รับเรื่อง', 'ตอบสั้น ๆ ว่า "รับเรื่องแล้ว กำลังดำเนินการให้" ไม่ให้คำแนะนำ', 'chat'],
   ['normal', 'ตอบปกติ', 'ตอบคำถามทั่วไปได้ แต่ไม่แก้ปัญหาเอง ทุกเรื่องส่งให้ทีม', 'user'],
   ['full', 'จัดการได้ทุกอย่าง', 'แนะนำวิธีแก้เบื้องต้นได้ ทีมช่างเป็นคนปิดงาน', 'check']];
 async function aiLoad(force = false) {
@@ -3208,7 +3208,7 @@ function aiPanelHtml() {
     ${aiSet.hold ? `<div class="ai-note ai-hold" role="alert">${ic('info', 16, 2)}<div><b>ล็อกพักเอไอเปิดอยู่ เอไอจะไม่ตอบลูกค้า</b><br>เลือกโหมดและบันทึกได้ แต่จะมีผลเมื่อเจ้าของสั่งปลดล็อกบนเซิร์ฟเวอร์</div></div>` : ''}
     <h4 class="sec-h">โหมดการตอบลูกค้า</h4>
     <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en && canEdit ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
-    ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ ทีมงานจะติดต่อกลับโดยเร็ว">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
+    ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
     <div class="ai-note">${ic('info', 16, 2)}<div>ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</div></div>
     <div class="row end"><span class="hint">${aiSet.updatedAt ? `แก้ล่าสุด ${esc(fmt(new Date(aiSet.updatedAt)))}${aiSet.updatedBy ? ' โดย ' + esc(nameOf(aiSet.updatedBy)) : ''}` : ''}</span><button class="btn primary" onclick="aiSave()" ${canEdit && (dirty || mode === 'greet') ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึก</button></div>
   </div>`;
