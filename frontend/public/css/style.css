@@ -5548,3 +5548,5 @@ html:root body .shell .page .trow.ma-r.ma-wait:not(.ma-go):not(.ma-hot){backgrou
 /* เลขลำดับงานบนการ์ดบริษัท MA (แท็บทั้งหมด): เฉพาะงานที่ยังไม่เสร็จ */
 .ma-num .trow.ma-r:is(.s-new,.s-assigned,.s-in_progress,.s-pending){counter-increment:jobno}
 .ma-num .trow.ma-r:is(.s-new,.s-assigned,.s-in_progress,.s-pending) .tr-m>b::before{content:counter(jobno);display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-right:6px;border-radius:9px;background:color-mix(in srgb,var(--primary) 12%,var(--card));color:var(--primary);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary) 35%,transparent);font-size:.6875rem;font-weight:700;line-height:1;vertical-align:1px}
+.cal-day .tr-m b,.ag-d .tr-m b{white-space:normal;overflow:visible}
+.cal-tm{font-size:.6875rem;color:var(--text-2);font-variant-numeric:tabular-nums}
