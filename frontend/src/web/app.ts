@@ -2962,7 +2962,7 @@ function calGo(n) { const now = new Date(), b = calMonth || new Date(now.getFull
 function calPick(d) { calSel = d; calRefresh(); }
 /* ปฏิทินเต็มจอ (หน้างาน กดปุ่มขยาย): ตารางเดือนแบบ Outlook · ในแต่ละวันเห็นเวลา ชื่องาน บริษัท ช่าง · กดงานเพื่อเปิด */
 let bigMonth: Date | null = null, bigOpenDay = '';
-const BIG_MAX = 3;
+const BIG_MAX = 4;
 function openBigCal() { bigMonth = null; bigOpenDay = ''; $('doc').classList.add('open', 'bigcal'); $('doc').setAttribute('aria-hidden', 'false'); bigRender(); syncHistory(); }
 function closeBigCal() { $('doc').classList.remove('bigcal'); closeDoc(); }
 const bigGo = n => { const b = bigMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1); bigMonth = n === 0 ? null : new Date(b.getFullYear(), b.getMonth() + n, 1); bigOpenDay = ''; bigRender(); };
@@ -2970,11 +2970,14 @@ const bigMore = d => { bigOpenDay = bigOpenDay === d ? '' : d; bigRender(); };
 function bigRender() {
   const now = new Date(), today = ymd(now.getFullYear(), now.getMonth(), now.getDate()), b = bigMonth || new Date(now.getFullYear(), now.getMonth(), 1);
   const y = b.getFullYear(), m = b.getMonth(), first = new Date(y, m, 1).getDay(), nd = new Date(y, m + 1, 0).getDate(), weeks = Math.ceil((first + nd) / 7);
-  const by: Record<string, any[]> = {}; calTickets(currentUser).forEach(t => (by[t.plan.date] ||= []).push(t));
-  const item = t => `<button class="bc-e k-${calKind(t)}" onclick="closeBigCal();openTicket('${t.id}')" title="${esc(t.subject)}"><b>${esc(t.customer && custName(t.customer) !== '-' ? custName(t.customer) : calTitle(t))}</b>${isMAJob(t) || !t.customer ? '' : `<small>${esc(calTitle(t))}</small>`}<small>${t.plan.from} · ${esc(techsOf(t).map(nickOf).join(', '))}</small></button>`;
+  const by: Record<string, any[]> = {}; calTickets(currentUser).forEach(t => (by[t.plan.date] ||= []).push(t)); calProjects().forEach(p => (by[pjDay(p)] ||= []).push({ pj: p }));
+  const item = t => { const co = t.customer && custName(t.customer) !== '-' ? custName(t.customer) : '', k = calKind(t), tm = t.plan.from === t.plan.to ? t.plan.from : `${t.plan.from}–${t.plan.to}`, tc = techsOf(t).map(nickOf).join(', ');
+    const sub = [isMAJob(t) ? '' : calTitle(t), siteLabel(t) !== '-' ? siteLabel(t) : ''].filter(Boolean).join(' · ');
+    return `<button class="bc-e k-${k}" onclick="closeBigCal();openTicket('${t.id}')" title="${esc(co + ' · ' + t.subject)}"><span class="bc-t"><b>${tm}</b><em>${CAL_KIND_LABEL[k]}</em></span><b class="bc-co">${esc(co || calTitle(t))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}<small class="bc-tc">${ic('user', 11, 2)}${esc(tc || 'ยังไม่มีช่าง')}</small></button>`; };
+  const pjItem = p => `<button class="bc-e k-pj" onclick="closeBigCal();openProject('${p.id}')"><span class="bc-t"><b>โปรเจกต์</b><em>กำหนดเสร็จ ${pct(p)}%</em></span><b class="bc-co">${esc(p.name)}</b>${p.customer ? `<small>${esc(custName(p.customer))}</small>` : ''}</button>`;
   const cells = Array.from({ length: weeks * 7 }, (_, i) => {
-    const dn = i - first + 1, out = dn < 1 || dn > nd, dt = new Date(y, m, dn), d = ymd(dt.getFullYear(), dt.getMonth(), dt.getDate()), rows = (by[d] || []).sort((p, q) => (p.plan.from < q.plan.from ? -1 : 1)), all = bigOpenDay === d, show = all ? rows : rows.slice(0, BIG_MAX);
-    return `<div class="bc-c${out ? ' out' : ''}${d === today ? ' today' : ''}${dt.getDay() % 6 === 0 ? ' wk' : ''}"><span class="bc-n">${dn === 1 || (i === 0) ? dt.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) : dt.getDate()}</span>${show.map(item).join('')}${rows.length > BIG_MAX ? `<button class="bc-more" onclick="bigMore('${d}')">${all ? 'ย่อ' : `+${rows.length - BIG_MAX} งาน`}</button>` : ''}</div>`;
+    const dn = i - first + 1, out = dn < 1 || dn > nd, dt = new Date(y, m, dn), d = ymd(dt.getFullYear(), dt.getMonth(), dt.getDate()), rows = (by[d] || []).sort((p, q) => ((p.pj ? '' : p.plan.from) < (q.pj ? '' : q.plan.from) ? -1 : 1)), all = bigOpenDay === d, show = all ? rows : rows.slice(0, BIG_MAX);
+    return `<div class="bc-c${out ? ' out' : ''}${d === today ? ' today' : ''}${dt.getDay() % 6 === 0 ? ' wk' : ''}"><span class="bc-n">${dn === 1 || (i === 0) ? dt.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) : dt.getDate()}${rows.length ? `<i>${rows.length} งาน</i>` : ''}</span>${show.map(x => (x.pj ? pjItem(x.pj) : item(x))).join('')}${rows.length > BIG_MAX ? `<button class="bc-more" onclick="bigMore('${d}')">${all ? 'ย่อ' : `+${rows.length - BIG_MAX} งาน`}</button>` : ''}</div>`;
   }).join('');
   $('doc').innerHTML = `<div class="bc-bar"><button class="ibtn" onclick="closeBigCal()" aria-label="ปิดปฏิทิน">${ic('back', 22, 2)}</button><button class="btn sm" onclick="bigGo(0)">วันนี้</button><button class="ibtn" onclick="bigGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><button class="ibtn" onclick="bigGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button><b>${esc(b.toLocaleDateString(loc(), { month: 'long', year: 'numeric' }))}</b><span class="cal-leg">${Object.entries(CAL_KIND_LABEL).map(([k, l]) => `<span class="ck ck-${k}">${l}</span>`).join('')}</span></div>
     <div class="bc-w">${(lang === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์']).map(w => `<span>${w}</span>`).join('')}</div>
