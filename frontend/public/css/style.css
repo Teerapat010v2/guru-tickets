@@ -5524,3 +5524,21 @@ html:root body .ox-gh .ibtn{width:30px;height:30px;min-height:0;background:none;
 .dsh-ty b{color:var(--text);margin-left:2px}
 .dsh-ty.ty-ma{background:#e3eefb;color:#1d4f91}.dsh-ty.ty-line{background:#e6f6ec;color:#17673a}.dsh-ty.ty-incident{background:#fdeceb;color:#a3281f}.dsh-ty.ty-pj{background:#f1eafb;color:#5b2ea6}
 html:root body .dsh-co .dsh-sub small:not(.x){white-space:normal}
+/* ปฏิทินเต็มจอ แบบ Outlook (หน้างาน · เฉพาะจอกว้าง) */
+.js-h .js-exp{margin-left:auto;width:30px;height:30px}
+@media(max-width:899px){.js-exp{display:none}}
+.doc.bigcal{flex-direction:column;background:var(--bg)}
+.bc-bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line,#e3e7ec)}
+.bc-bar>b{font-size:1.125rem;font-weight:600;margin:0 10px}.bc-bar .cal-leg{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.bc-w{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--line,#e3e7ec);font-size:.8125rem;color:var(--text-2)}
+.bc-w span{padding:6px 10px;border-right:1px solid var(--line,#e3e7ec)}
+.bc-g{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));overflow:auto}
+.bc-c{border-right:1px solid var(--line,#e3e7ec);border-bottom:1px solid var(--line,#e3e7ec);padding:4px;display:flex;flex-direction:column;gap:3px;min-width:0;min-height:96px;overflow:hidden}
+.bc-c.wk{background:var(--bg-2,#f6f7f9)}.bc-c.out .bc-n{opacity:.45}
+.bc-n{font-size:.8125rem;color:var(--text-2);padding:0 4px}
+.bc-c.today{background:rgba(11,99,206,.06)}.bc-c.today .bc-n{color:#fff;background:var(--primary);border-radius:10px;align-self:flex-start;padding:0 8px}
+.bc-e{display:block;text-align:left;width:100%;font-size:.75rem;line-height:1.3;padding:3px 6px;border-radius:4px;border:0;border-left:3px solid var(--k-open);background:rgba(11,99,206,.1);color:var(--text);cursor:pointer;overflow:hidden}
+.bc-e b{font-weight:600;margin-right:3px}.bc-e small{display:block;color:var(--text-2);font-size:.6875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-e.k-late{border-left-color:#d32f2f;background:rgba(211,47,47,.1)}.bc-e.k-today{border-left-color:var(--k-late);background:rgba(224,138,0,.12)}.bc-e.k-prog{border-left-color:var(--k-late);background:repeating-linear-gradient(135deg,rgba(224,138,0,.18) 0 6px,rgba(224,138,0,.06) 6px 12px)}
+.bc-e.k-done,.bc-e.k-sign{border-left-color:var(--k-done);background:rgba(30,158,90,.1)}.bc-e.k-hold{border-left-color:#8a94a3;background:rgba(138,148,163,.14)}
+.bc-more{border:0;background:none;color:var(--primary);font-size:.75rem;text-align:left;padding:0 6px;cursor:pointer}
