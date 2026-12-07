@@ -989,10 +989,11 @@ function homeDash(u, base) {
   const coTot = (r: CoRow) => r.line + r.incident + r.service + r.maA + r.maU + r.maD;
   const coRank = [...byCo].filter(([, r]) => coTot(r)).sort((a, b) => coTot(b[1]) - coTot(a[1]) || a[0].localeCompare(b[0], 'th'));
   const coSum = (k: keyof CoRow) => coRank.reduce((a, [, r]) => a + r[k], 0), coCell = (n, c = '') => `<td class="n${n ? '' : ' z'}${c}">${n || '–'}</td>`;
+  const maTxt = (a: number, d: number, u: number) => [a ? `<span class="mt-a">มอบหมายแล้ว ${a}</span>` : '', d ? `<span class="mt-d">เสร็จแล้ว ${d}</span>` : '', u ? `<span class="mt-u">ยังไม่มอบหมาย ${u}</span>` : ''].filter(Boolean).join('') || '<span class="z">–</span>';
   const recentCard = `<section class="card dsh-card dsh-recent"><div class="dsh-h"><h3>บริษัทที่มีงาน <small class="muted">${coRank.length} บริษัท</small></h3><small>${esc(rg.label)}</small></div>
-    <div class="dsh-tw"><table class="dsh-tb"><thead><tr><th class="co">บริษัท</th><th>ทิกเก็ต</th><th>แจ้งเหตุ</th><th>งานช่าง</th><th class="ma">MA<br><small>มอบหมายแล้ว</small></th><th class="ma un">MA<br><small>ยังไม่มอบหมาย</small></th><th class="ma">MA<br><small>เสร็จแล้ว</small></th><th>รวม</th></tr></thead>
-    <tbody>${coRank.map(([name, r]) => `<tr><td class="co" title="${esc(name)}">${esc(name)}</td>${coCell(r.line)}${coCell(r.incident)}${coCell(r.service)}${coCell(r.maA, ' ma')}${coCell(r.maU, ' ma un')}${coCell(r.maD, ' ma')}<td class="n t">${coTot(r)}</td></tr>`).join('') || '<tr><td colspan="8" class="hint">ยังไม่มีงานในช่วงนี้</td></tr>'}</tbody>
-    <tfoot><tr><td class="co">รวม</td>${(['line', 'incident', 'service', 'maA', 'maU', 'maD'] as (keyof CoRow)[]).map(k => `<td class="n">${coSum(k) || '–'}</td>`).join('')}<td class="n t">${coRank.reduce((a, [, r]) => a + coTot(r), 0)}</td></tr></tfoot></table></div></section>`;
+    <div class="dsh-tw"><table class="dsh-tb"><thead><tr><th class="co">บริษัท</th><th>ทิกเก็ต</th><th>แจ้งเหตุ</th><th>งานช่าง</th><th class="ma">งาน MA</th><th>รวม</th></tr></thead>
+    <tbody>${coRank.map(([name, r]) => `<tr><td class="co" title="${esc(name)}">${esc(name)}</td>${coCell(r.line)}${coCell(r.incident)}${coCell(r.service)}<td class="ma">${maTxt(r.maA, r.maD, r.maU)}</td><td class="n t">${coTot(r)}</td></tr>`).join('') || '<tr><td colspan="6" class="hint">ยังไม่มีงานในช่วงนี้</td></tr>'}</tbody>
+    <tfoot><tr><td class="co">รวม</td>${(['line', 'incident', 'service'] as (keyof CoRow)[]).map(k => `<td class="n">${coSum(k) || '–'}</td>`).join('')}<td class="ma">${maTxt(coSum('maA'), coSum('maD'), coSum('maU'))}</td><td class="n t">${coRank.reduce((a, [, r]) => a + coTot(r), 0)}</td></tr></tfoot></table></div></section>`;
   const rated = reportRows({ partner: 'all', period: '28' }), avg = avgRating(rated);
   const minis = `<div class="dsh-kpis dsh-mini">
     ${kpi('user', 'รอมอบหมายช่าง', num(waiting), signWait ? `รอลูกค้าเซ็น ${signWait} งาน` : 'ไม่มีงานรอเซ็น', "goTab('tickets');setFilter('new')", waiting > 0)}
@@ -2986,13 +2987,14 @@ function bigRender() {
     return `<div class="bc-e bc-grp k-${k}"><span class="bc-t"><b>${ts.length} งาน</b></span><b class="bc-co">${esc(co)}</b>${ts.slice().sort((a, b) => (a.plan.from < b.plan.from ? -1 : 1)).map(t => `<button class="bc-sub k-${calKind(t)}" onclick="closeBigCal();openTicket('${t.id}')"><span>${t.plan.from === t.plan.to ? t.plan.from : t.plan.from + '–' + t.plan.to}</span><em>${CAL_KIND_LABEL[calKind(t)]}</em><span class="bc-st">${esc(isMAJob(t) ? 'งาน MA' : calTitle(t))}</span></button>`).join('')}<small class="bc-tc">${ic('user', 11, 2)}${esc(tc || 'ยังไม่มีช่าง')}</small></div>`; };
   const dayCards = rows => { const g: Record<string, any> = {}, out: any[] = []; rows.forEach(x => { if (x.pj || !x.customer || custName(x.customer) === '-') { out.push(x); return; } if (!g[x.customer]) { g[x.customer] = { grp: [] }; out.push(g[x.customer]); } g[x.customer].grp.push(x); }); return out; };
   const pjItem = p => `<button class="bc-e k-pj" onclick="closeBigCal();openProject('${p.id}')"><span class="bc-t"><b>โปรเจกต์</b><em>กำหนดเสร็จ ${pct(p)}%</em></span><b class="bc-co">${esc(p.name)}</b>${p.customer ? `<small>${esc(custName(p.customer))}</small>` : ''}</button>`;
-  const cells = Array.from({ length: weeks * 7 }, (_, i) => {
+  const cellsA = Array.from({ length: weeks * 7 }, (_, i) => {
     const dn = i - first + 1, out = dn < 1 || dn > nd, dt = new Date(y, m, dn), d = ymd(dt.getFullYear(), dt.getMonth(), dt.getDate()), raw = (by[d] || []).sort((p, q) => ((p.pj ? '' : p.plan.from) < (q.pj ? '' : q.plan.from) ? -1 : 1)), rows = dayCards(raw), all = bigOpenDay === d, show = all ? rows : rows.slice(0, BIG_MAX);
     return `<div class="bc-c${out ? ' out' : ''}${d === today ? ' today' : ''}${dt.getDay() % 6 === 0 ? ' wk' : ''}"><span class="bc-n">${dn === 1 || (i === 0) ? dt.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) : dt.getDate()}${raw.length ? `<i>${raw.length} งาน</i>` : ''}</span>${show.map(x => (x.pj ? pjItem(x.pj) : x.grp ? grpItem(x.grp) : item(x))).join('')}${rows.length > BIG_MAX ? `<button class="bc-more" onclick="bigMore('${d}')">${all ? 'ย่อ' : `+${rows.length - BIG_MAX} งาน`}</button>` : ''}</div>`;
-  }).join('');
+  });
+  const cells = Array.from({ length: weeks }, (_, w) => `<div class="bc-wk">${cellsA.slice(w * 7, w * 7 + 7).join('')}</div>`).join('');   // 1 สัปดาห์ = 1 แถว ความสูงตามช่องที่สูงสุด (ไม่ทับกัน)
   $('doc').innerHTML = `<div class="bc-bar"><button class="ibtn" onclick="closeBigCal()" aria-label="ปิดปฏิทิน">${ic('back', 22, 2)}</button><button class="btn sm" onclick="bigGo(0)">วันนี้</button><button class="ibtn" onclick="bigGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><button class="ibtn" onclick="bigGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button><b>${esc(b.toLocaleDateString(loc(), { month: 'long', year: 'numeric' }))}</b><span class="cal-leg">${Object.entries(CAL_KIND_LABEL).map(([k, l]) => `<span class="ck ck-${k}">${l}</span>`).join('')}</span></div>
     <div class="bc-w">${(lang === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์']).map(w => `<span>${w}</span>`).join('')}</div>
-    <div class="bc-g" style="grid-template-rows:repeat(${weeks},minmax(150px,auto))">${cells}</div>`;
+    <div class="bc-g">${cells}</div>`;
 }
 function openEvForm(date, id) {
   const e = id ? myEvents().find(x => x.id === id) : null;
