@@ -3109,7 +3109,7 @@ const lineDayCtl = () => { const today = new Date().toLocaleDateString('sv');
     <label class="ldp-d" title="เลือกวัน">${ic('calendar', 15, 2)}<span>${esc(lbl)}</span><input type="date" value="${lineDay}" aria-label="เลือกวัน" onchange="setLineDay(this.value)" onclick="try{this.showPicker()}catch{}"></label>
     <button type="button" class="ldp-s" onclick="lineDayStep(1)" aria-label="วันถัดไป" title="วันถัดไป">${ic('right', 15, 2)}</button>
     ${lineDay ? `<button type="button" class="ldp-x" onclick="setLineDay('')">ทุกวัน</button>` : `<button type="button" class="ldp-x" onclick="setLineDay('${today}')">วันนี้</button>`}</span>`; };
-const lineJobs = (cid, ym) => tkTickets().filter(t => t.customer === cid && t.report && ymOf(t.report.at) === ym).sort((a, b) => +new Date(a.report.at) - +new Date(b.report.at));
+const lineJobs = (cid, ym) => tkTickets().filter(t => (!cid || t.customer === cid) && ymOf(t.history[0].at) === ym).sort((a, b) => +new Date(a.history[0].at) - +new Date(b.history[0].at));   // ทุกเรื่องที่แจ้งในเดือนนั้น (รวมที่ยังไม่เสร็จ) · cid ว่าง = ทุกบริษัท
 /* แถบมุมมอง: ชิปแบบเดียวกับประเภทงานหน้าหลัก (แจ้งเหตุ / MA / ร้องเรียน) */
 /* แผงข้าง "เดือนนี้": จำนวนเรื่อง เสร็จ/ค้าง และบริษัทที่แจ้งบ่อย — กดบริษัทดูงานของเดือน */
 function lineSide(lt) {
@@ -3224,18 +3224,39 @@ const setLineSumMode = k => { lineSumMode = k; lineSumCo = ''; renderAll(); };
 /* กดบริษัท = ดูงานของบริษัทนั้นในหน้าเดิม (มีปุ่มกลับ) แทนหน้าต่างที่เด้งจากล่างจอ */
 function openLineSumCo(cid, ym = '') { lineSumCo = cid; lineSumCoYm = ym || lineSumYm || curYm(); lineView = 'sum'; if (tab !== 'line') goTab('line'); else renderAll(); scrollTo(0, 0); }
 const closeLineSumCo = () => { lineSumCo = ''; renderAll(); };
-/* ตัวเลขสรุปของเดือน: ทั้งหมด · เสร็จ · ค้าง · เวลาปิดเฉลี่ย · บอทแก้ให้ · ชั่วโมงงาน */
+/* ตัวเลขสรุปของชุดงาน: ทั้งหมด · เสร็จ · ค้าง · เวลาปิดเฉลี่ย · บอทแก้ให้ · ชั่วโมงงาน */
 const durTxt = ms => ms < 36e5 ? `${Math.max(1, Math.round(ms / 6e4))} นาที` : ms < 864e5 ? `${(ms / 36e5).toFixed(1)} ชม.` : `${(ms / 864e5).toFixed(1)} วัน`;
+const closeMs = t => tkDoneT(t) - new Date(t.history[0].at).getTime();
+function kpiOf(js) {
+  const done = js.filter(t => !isOpen(t)), ts = done.map(closeMs).filter(x => x >= 0);
+  return { n: js.length, done: done.length, open: js.length - done.length, avg: ts.length ? ts.reduce((a, x) => a + x, 0) / ts.length : NaN,
+    hours: js.reduce((a, t) => a + (+t.report?.hours || 0), 0), bot: js.filter(t => t.line?.byBot).length, pct: js.length ? Math.round(done.length / js.length * 100) : 0 };
+}
 function sumKpi(js) {
-  const done = js.filter(t => !isOpen(t)), ts = done.map(t => tkDoneT(t) - new Date(t.history[0].at).getTime()).filter(x => x >= 0), h = js.reduce((a, t) => a + (+t.report?.hours || 0), 0), bot = js.filter(t => t.line?.byBot).length;
-  const k = (l, v, c = '') => `<div class="sk ${c}"><b>${v}</b><span>${l}</span></div>`;
-  return `<div class="sum-kpi">${k('เรื่องทั้งหมด', js.length)}${k('เสร็จแล้ว', `${done.length}${js.length ? ` <small>${Math.round(done.length / js.length * 100)}%</small>` : ''}`)}${k('ยังค้าง', js.length - done.length, js.length - done.length ? 'warn' : '')}${k('ปิดงานเฉลี่ย', ts.length ? durTxt(ts.reduce((a, x) => a + x, 0) / ts.length) : '–')}${k(lineOk && tkCat === 'line' ? 'บอทแก้ให้' : 'ชั่วโมงงาน', lineOk && tkCat === 'line' ? bot : num(h))}</div>`;
+  const K = kpiOf(js), isL = lineOk && curTkCat() === 'line', k = (l, v, c = '') => `<div class="sk ${c}"><b>${v}</b><span>${l}</span></div>`;
+  return `<div class="sum-kpi">${k('เรื่องทั้งหมด', K.n)}${k('เสร็จแล้ว', `${K.done}${K.n ? ` <small>${K.pct}%</small>` : ''}`)}${k('ยังค้าง', K.open, K.open ? 'warn' : '')}${k('ปิดงานเฉลี่ย', isNaN(K.avg) ? '–' : durTxt(K.avg))}${k(isL ? 'บอทแก้ให้' : 'ชั่วโมงงาน', isL ? K.bot : num(K.hours))}</div>`;
+}
+/* แถบสัดส่วนสถานะ (แถบเดียว + คำอธิบาย) */
+const ST_ORDER = ['new', 'assigned', 'in_progress', 'pending', 'resolved', 'closed'];
+function stBar(js) {
+  if (!js.length) return '';
+  const c = ST_ORDER.map(k => [k, js.filter(t => t.status === k).length]).filter(x => x[1]);
+  return `<div class="card sum-card"><h4>สถานะงาน</h4><div class="st-bar" role="img" aria-label="สัดส่วนสถานะ">${c.map(([k, n]) => `<i class="p-${k}" style="flex:${n}" title="${STATUS_LABEL[k]} ${n}"></i>`).join('')}</div>
+    <div class="st-leg">${c.map(([k, n]) => `<span class="pill p-${k}">${STATUS_LABEL[k]} <b>${n}</b></span>`).join('')}</div></div>`;
+}
+/* กราฟแท่งรายวันของเดือน: วันไหนมีเรื่องเข้ามากี่เรื่อง */
+function dayBars(js, ym) {
+  if (!js.length) return '';
+  const [y, m] = ym.split('-').map(Number), nd = new Date(y, m, 0).getDate(), c = Array(nd).fill(0);
+  js.forEach(t => { c[new Date(t.history[0].at).getDate() - 1]++; });
+  const mx = Math.max(...c);
+  return `<div class="card sum-card"><h4>เรื่องที่เข้ามารายวัน</h4><div class="day-bars" role="img" aria-label="จำนวนเรื่องรายวัน">${c.map((n, i) => `<div title="${i + 1} · ${n} เรื่อง"><i style="height:${n ? Math.max(8, n / mx * 100) : 2}%" class="${n ? '' : 'z'}"></i><span>${(i + 1) % 5 === 0 || i === 0 ? i + 1 : ''}</span></div>`).join('')}</div></div>`;
 }
 function lineSumCoHtml() {
-  const ym = lineSumCoYm || curYm(), js = tkTickets().filter(t => t.customer === lineSumCo && ymOf(t.history[0].at) === ym).sort((a, b) => +new Date(b.history[0].at) - +new Date(a.history[0].at));
-  return `<div class="ls-coh"><button class="ibtn" onclick="closeLineSumCo()" aria-label="กลับไปสรุปรายเดือน" title="กลับ">${ic('back', 20, 2)}</button><div><b>${esc(custName(lineSumCo))}</b><small>${esc(lineMonth(ym))} · ${js.length} ครั้ง</small></div></div>`
-    + sumKpi(js) + (js.length ? list(js) : empty('เดือนนี้บริษัทนี้ไม่มีเรื่องเข้ามา', 'inbox'))
-    + (curTkCat() === 'line' ? `<div class="row end"><button class="btn" onclick="openLineCo('${lineSumCo}','${ym}')">${ic('print', 16, 2)}รายงาน / พิมพ์ / ส่งลูกค้า</button></div>` : '');
+  const ym = lineSumCoYm || curYm(), js = lineJobs(lineSumCo, ym).reverse();
+  const act = js.length ? `<span class="ls-act"><button class="btn sm" onclick="openLineCo('${lineSumCo}','${ym}')">${ic('print', 15, 2)}รายงาน</button></span>` : '';
+  return `<div class="ls-coh"><button class="ibtn" onclick="closeLineSumCo()" aria-label="กลับไปสรุปรายเดือน" title="กลับ">${ic('back', 20, 2)}</button><div><b>${esc(custName(lineSumCo))}</b><small>${esc(lineMonth(ym))} · ${js.length} ครั้ง</small></div>${act}</div>`
+    + sumKpi(js) + stBar(js) + (js.length ? list(js) : empty('เดือนนี้บริษัทนี้ไม่มีเรื่องเข้ามา', 'inbox'));
 }
 const lineYms = (end, n = 6) => { const [y, m] = end.split('-').map(Number); return Array.from({ length: n }, (_, i) => new Date(y, m - n + i, 1).toLocaleDateString('sv').slice(0, 7)); };
 const lineMoShort = ym => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString(loc(), { month: 'short', year: '2-digit' }); };
@@ -3294,14 +3315,17 @@ function lineSumHtml() {
   const nav = lineSumMode === 'table' ? '' : `<div class="ls-mnav"><button class="ibtn" onclick="lineSumGo(-1)" aria-label="เดือนก่อน">${ic('back', 16, 2)}</button><b>${esc(lineMonth(ym))}</b><button class="ibtn" onclick="lineSumGo(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 16, 2)}</button></div>`;
   const head = `<div class="tbar ls-head">${textTabs([['list', 'รายบริษัท', null], ['table', 'ตาราง', null]], lineSumMode, 'setLineSumMode')}${nav}</div>`;
   if (lineSumMode === 'table') return head + lineTableHtml();
-  tkTickets().filter(t => ymOf(t.history[0].at) === ym).forEach(t => { const g = rows[t.customer] ||= { id: t.customer, n: 0, o: 0 }; g.n++; if (isOpen(t)) g.o++; });
-  const list: any[] = Object.values(rows).sort((a: any, b: any) => b.n - a.n);
-  const mo = tkTickets().filter(t => ymOf(t.history[0].at) === ym);
+  const mo = lineJobs('', ym);
+  mo.forEach(t => { (rows[t.customer] ||= { id: t.customer, js: [] }).js.push(t); });
+  const list: any[] = Object.values(rows).map((g: any) => ({ ...g, K: kpiOf(g.js) })).sort((a: any, b: any) => b.K.n - a.K.n);
+  const tool = `<div class="ls-tool"><button class="btn sm" onclick="printMonth('${ym}')" ${mo.length ? '' : 'disabled'}>${ic('print', 15, 2)}พิมพ์รายงานเดือนนี้</button><button class="btn sm" onclick="lineTableCsv()">${ic('download', 15, 2)}CSV</button></div>`;
   return head + sumKpi(mo)
     + (lineCases.length ? `<div class="ls-warn">${ic('alert', 16, 2)}ยังมี ${lineCases.length} เรื่องรอยืนยันบริษัท — ยังไม่นับในสรุปนี้</div>` : '')
-    + (list.length ? `<div class="card ls-co">${list.map(g => `<button class="trow" onclick="openLineSumCo('${g.id}','${ym}')"><i class="ls-ic" aria-hidden="true">${ic('building', 18, 1.8)}</i><div class="tr-m"><b>${esc(custName(g.id))}</b></div><span class="ls-cnt"><b>${g.n}</b> ครั้ง${g.o ? ` · <em class="lr-un">ค้าง ${g.o}</em>` : ''}</span>${ic('right', 16, 2)}</button>`).join('')}</div>`
+    + (mo.length ? `<div class="sum-2">${stBar(mo)}${dayBars(mo, ym)}</div>` : '')
+    + (list.length ? `<div class="card ls-co"><div class="ls-th"><span>บริษัท</span><span>เรื่อง</span><span>เสร็จ</span><span>ค้าง</span><span>ปิดเฉลี่ย</span></div>${list.map((g: any) => `<button class="trow" onclick="openLineSumCo('${g.id}','${ym}')"><div class="tr-m"><b>${esc(custName(g.id))}</b></div><span class="ls-n">${g.K.n}</span><span class="ls-n">${g.K.done}</span><span class="ls-n${g.K.open ? ' warn' : ''}">${g.K.open || '–'}</span><span class="ls-n">${isNaN(g.K.avg) ? '–' : durTxt(g.K.avg)}</span>${ic('right', 16, 2)}</button>`).join('')}</div>${tool}`
       : empty('เดือนนี้ยังไม่มีเรื่องเข้ามา', 'inbox'));
 }
+function printMonth(ym) { openDoc(`รายงานสรุป ${lineMonth(ym)}`, lineCoHtml('', ym)); }
 
 function renderLineTech() {
   const u = currentUser, lt0 = tkTickets(), lt = lineDay ? lt0.filter(lineOnDay) : lt0, mineF = t => techsOf(t).includes(u.id);
@@ -3317,33 +3341,39 @@ function renderLineTech() {
 const lineMonth = ym => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' }); };
 function openLineCo(cid, ym = '') {
   lineCo = cid; lineYm = ym || lineYm || curYm();
-  const js = lineJobs(cid, lineYm), h = js.reduce((a, t) => a + (+t.report.hours || 0), 0);
+  const js = lineJobs(cid, lineYm), K = kpiOf(js);
   openModal(`<div class="mh"><h3>${esc(custName(cid))}</h3>${xbtn()}</div>
     <div class="cal-h"><button class="ibtn" onclick="lineCoGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${esc(lineMonth(lineYm))}</b><span class="cal-r"><button class="ibtn" onclick="lineCoGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button></span></div>
-    <p class="hint">${js.length} งาน · ${num(h)} ชม.</p>
-    ${js.length ? `<div class="card">${js.map(t => `<button class="trow" onclick="closeModal();openTicket('${t.id}')"><div class="tr-m"><b>${esc(fmtD(t.report.at))} · ${esc(t.subject)}</b><small>${esc(t.report.summary || '-')} · ${esc(nameOf(t.report.by))}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>` : '<p class="hint">เดือนนี้ไม่มีงานที่เสร็จ</p>'}
+    <p class="hint">${K.n} เรื่อง · เสร็จ ${K.done} · ค้าง ${K.open}${K.hours ? ` · ${num(K.hours)} ชม.` : ''}</p>
+    ${js.length ? `<div class="card">${js.map(t => `<button class="trow" onclick="closeModal();openTicket('${t.id}')"><div class="tr-m"><b>${esc(fmtD(t.history[0].at))} · ${esc(t.subject)}</b><small>${esc(STATUS_LABEL[t.status])} · ${esc(t.report?.summary || '-')}</small></div>${ic('right', 16, 2)}</button>`).join('')}</div>` : '<p class="hint">เดือนนี้ไม่มีเรื่อง</p>'}
     <div class="row end"><button class="btn" onclick="printLineCo()" ${js.length ? '' : 'disabled'}>${ic('print', 16, 2)}พิมพ์ / PDF</button><button class="btn primary" onclick="mailLineCo()" ${js.length ? '' : 'disabled'}>${ic('send', 16, 2)}ส่งอีเมลลูกค้า</button></div>`);
 }
 function lineCoGo(d) { const [y, m] = lineYm.split('-').map(Number), n = new Date(y, m - 1 + d, 1).toLocaleDateString('sv').slice(0, 7); openLineCo(lineCo, n > curYm() ? curYm() : n); }
 function lineCoHtml(cid, ym) {
-  const js = lineJobs(cid, ym), h = js.reduce((a, t) => a + (+t.report.hours || 0), 0), d2 = d => new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+  const js = lineJobs(cid, ym), K = kpiOf(js), d2 = d => new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+  const by = ST_ORDER.map(k => [k, js.filter(t => t.status === k).length]).filter(x => x[1]);
+  const who = t => esc(techsOf(t).map(nickOf).join(', ') || '-');
+  const co = !cid ? Object.values(js.reduce((a, t) => { (a[t.customer] ||= { id: t.customer, n: 0, d: 0 }).n++; if (!isOpen(t)) a[t.customer].d++; return a; }, {})).sort((a: any, b: any) => b.n - a.n) : [];
   return `${paperHead('รายงานสรุปการให้บริการ', 'Service Summary Report', `<div class="p-no"><b>ประจำเดือน:</b> ${esc(lineMonth(ym))}</div>`)}
-    <table class="p-grid"><tr><th>บริษัท</th><td>${esc(custName(cid))}</td></tr></table>
+    <table class="p-grid"><tr><th>บริษัท</th><td>${cid ? esc(custName(cid)) : 'ทุกบริษัท'}</td></tr></table>
     <h2>1. สรุป</h2>
-    <div class="mr-kpi"><div><span>จำนวนงาน</span><b>${js.length} งาน</b></div><div><span>เวลาที่ให้บริการรวม</span><b>${num(h)} ชม.</b></div></div>
-    <h2>2. รายการงานที่ให้บริการ</h2>
-    <table class="p-table mr-jobs"><colgroup><col style="width:15%"><col style="width:30%"><col><col style="width:16%"></colgroup><thead><tr><th>วันที่</th><th>เรื่อง</th><th>สิ่งที่ปฏิบัติ</th><th>ผู้ดำเนินการ</th></tr></thead><tbody>
-      ${js.map(t => `<tr><td class="nw">${esc(d2(t.report.at))}</td><td>${esc(t.subject)}</td><td>${esc(t.report.summary || '-')}</td><td>${esc(nameOf(t.report.by))}</td></tr>`).join('')}</tbody></table>
+    <div class="mr-kpi"><div><span>เรื่องทั้งหมด</span><b>${K.n}</b></div><div><span>เสร็จแล้ว</span><b>${K.done} (${K.pct}%)</b></div><div><span>ยังค้าง</span><b>${K.open}</b></div>
+      <div><span>เวลาปิดงานเฉลี่ย</span><b>${isNaN(K.avg) ? '–' : durTxt(K.avg)}</b></div><div><span>เวลาที่ให้บริการรวม</span><b>${num(K.hours)} ชม.</b></div><div><span>แก้ผ่านบอท</span><b>${K.bot}</b></div></div>
+    <p class="hint" style="margin:6px 0 0">สถานะ: ${by.map(([k, n]) => `${esc(STATUS_LABEL[k])} ${n}`).join(' · ') || '-'}</p>
+    ${co.length ? `<h2>2. แยกตามบริษัท</h2><table class="p-table"><thead><tr><th>บริษัท</th><th>เรื่อง</th><th>เสร็จ</th><th>ค้าง</th></tr></thead><tbody>${co.map((c: any) => `<tr><td>${esc(custName(c.id))}</td><td>${c.n}</td><td>${c.d}</td><td>${c.n - c.d}</td></tr>`).join('')}</tbody></table>` : ''}
+    <h2>${co.length ? 3 : 2}. รายการงาน</h2>
+    <table class="p-table mr-jobs"><thead><tr><th>วันที่แจ้ง</th><th>เลขที่</th>${cid ? '' : '<th>บริษัท</th>'}<th>เรื่อง</th><th>สถานะ</th><th>ผู้ดำเนินการ</th><th>ใช้เวลา</th><th>สิ่งที่ปฏิบัติ</th></tr></thead><tbody>
+      ${js.map(t => `<tr><td class="nw">${esc(d2(t.history[0].at))}</td><td class="nw">${t.id}</td>${cid ? '' : `<td>${esc(custName(t.customer))}</td>`}<td>${esc(t.subject)}</td><td class="nw">${esc(STATUS_LABEL[t.status])}</td><td>${who(t)}</td><td class="nw">${isOpen(t) || isNaN(closeMs(t)) ? '–' : durTxt(closeMs(t))}</td><td>${esc(t.report?.summary || '-')}</td></tr>`).join('')}</tbody></table>
     <footer class="p-foot">เอกสารนี้สร้างโดยระบบ Guru IT Service Desk · ${esc(fmtS(new Date()))}</footer>`;
 }
 function printLineCo() { closeModal(); openDoc(`สรุปการให้บริการ ${lineMonth(lineYm)} · ${custName(lineCo)}`, lineCoHtml(lineCo, lineYm)); }
 function lineCoMail(cid, ym) {
-  const js = lineJobs(cid, ym), h = js.reduce((a, t) => a + (+t.report.hours || 0), 0), L = String.fromCharCode(10), [y, m] = ym.split('-').map(Number);
+  const js = lineJobs(cid, ym), K = kpiOf(js), h = K.hours, L = String.fromCharCode(10), [y, m] = ym.split('-').map(Number);
   const to = Object.values<any>(users).filter(u => u.customer === cid && u.approver && u.email && !u.removed).map(u => u.email), rec = to.length ? to : splitEmails(customers[cid]?.email);
   if (!rec.length) { toast('ไม่พบอีเมลผู้รับของบริษัทนี้'); return null; }
   const mon = `${EN_MONTHS[m - 1]} ${y}`, dd = d => { const x = new Date(d); return `${x.getDate()} ${EN_MONTHS[x.getMonth()]} ${x.getFullYear()}`; };
   const body = [`Dear ${custName(cid)} Team,`, '', `Thank you for choosing Guru IT Solution. Please find below the summary of the support services provided to your company in ${mon}.`, '',
-    'Summary', `Total requests: ${js.length}`, `Total support time: ${num(h)} hours`, '', 'Work log', ...js.map(t => `${dd(t.report.at)} - ${t.subject}${t.report.summary ? `: ${t.report.summary}` : ''}`), '',
+    'Summary', `Total requests: ${K.n}`, `Completed: ${K.done} (${K.pct}%)`, `Open: ${K.open}`, ...(isNaN(K.avg) ? [] : [`Average time to close: ${durTxt(K.avg)}`]), ...(h ? [`Total support time: ${num(h)} hours`] : []), '', 'Work log', ...js.map(t => `${dd(t.history[0].at)} - ${t.subject} [${t.status === 'closed' ? 'Closed' : t.status === 'resolved' ? 'Resolved' : 'Open'}]${t.report?.summary ? `: ${t.report.summary}` : ''}`), '',
     'Should you have any questions, please reply to this email and we will follow up.'].join(L);
   return { to: rec.join(','), cc: SUPPORT_CC, subject: `Service Summary - ${mon}`, body };
 }

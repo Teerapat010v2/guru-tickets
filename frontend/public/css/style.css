@@ -5470,3 +5470,23 @@ html:root body .shell .page :is(.jc,.trow.ma-r).ma-go{background:repeating-linea
 .sum-kpi .sk b{font-size:20px;font-weight:600}.sum-kpi .sk b small{font-size:12px;font-weight:400;color:var(--text-2)}
 .sum-kpi .sk span{font-size:12px;color:var(--text-2)}.sum-kpi .sk.warn b{color:#c2410c}
 @media(max-width:640px){.sum-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* ประวัติการทำงาน: การ์ดสรุป · แถบสถานะ · กราฟรายวัน · ตารางบริษัท */
+.sum-2{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin:0 0 12px;max-width:1100px}
+@media(max-width:760px){.sum-2{grid-template-columns:1fr}}
+.sum-card{padding:12px 14px;margin:0}.sum-card h4{margin:0 0 10px;font-size:.8125rem;font-weight:600;color:var(--text-2)}
+.st-bar{display:flex;height:10px;border-radius:6px;overflow:hidden;gap:2px;background:var(--line,#e3e7ec)}
+.st-bar i{display:block;background:var(--dot,var(--primary))}
+.st-leg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.st-leg .pill{font-size:.75rem}.st-leg b{margin-left:3px}
+.day-bars{display:flex;align-items:flex-end;gap:2px;height:84px}
+.day-bars>div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.day-bars i{display:block;width:100%;max-width:14px;background:var(--primary);border-radius:3px 3px 0 0;min-height:2px}.day-bars i.z{background:var(--line,#e3e7ec)}
+.day-bars span{font-size:.625rem;color:var(--text-2);height:12px;line-height:12px}
+.ls-co{max-width:1100px}
+.ls-th,.ls-co .trow{display:flex;align-items:center;gap:10px}
+.ls-th{padding:6px 0 8px;font-size:.75rem;color:var(--text-2);border-bottom:1px solid var(--line,#e3e7ec)}
+.ls-th span:first-child{flex:1}.ls-th span:not(:first-child),.ls-n{flex:none;width:58px;text-align:right}
+.ls-th span:nth-child(5),.ls-n:nth-of-type(4){width:74px}
+.ls-n{font-size:.9375rem;font-variant-numeric:tabular-nums}.ls-n.warn{color:#c2410c;font-weight:600}
+.ls-tool{display:flex;gap:8px;margin:12px 0}
+.ls-coh .ls-act{margin-left:auto}
+@media(max-width:560px){.ls-th span:nth-child(5),.ls-n:nth-of-type(4){display:none}.ls-th span:not(:first-child),.ls-n{width:44px}}
