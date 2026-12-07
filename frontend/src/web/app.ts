@@ -696,6 +696,7 @@ function jobCard(tk, sign = false) {
 }
 function ticketCard(tk, opts: any = {}) {
   const u = currentUser, cust = u.role === 'customer';
+  if (opts.lineClaim && isStaff(u)) return ltRow(tk);   // หน้าทิกเก็ตของช่าง: การ์ดกระชับแบบเดียวกับแอดมิน มีปุ่มรับงาน ✓
   /* หน้าทิกเก็ต LINE: งานที่ยังไม่มีคนรับ = ปุ่ม "รับงาน" (ทีมงานทุกคนกดได้) · ช่างที่ยังไม่อยู่ในงาน = "ร่วมทำงาน" */
   const lc = opts.lineClaim && isOpen(tk) && lineCanJoin(u, tk)
     ? { label: lineUnclaimed(tk) ? 'รับงาน' : 'ร่วมทำงาน', fn: `claimLine('${tk.id}')`, icon: 'check' } : null;
@@ -3149,7 +3150,14 @@ function ltList(rows) {
   for (const t of rows) { const k = openedAt(t).toLocaleDateString('sv'); if (!g.has(k)) g.set(k, []); g.get(k).push(t); }
   return `<div class="ltl">${[...g].map(([k, ts]) => `<div class="ltl-d"><b>${ltDayLabel(k)}</b><span>${ts.length} เรื่อง</span></div>${ts.map(ltRow).join('')}`).join('')}</div>`;
 }
-const ltRow = t => jobCard(t);
+/* การ์ดงานจากไลน์แบบกระชับ: หัว (ชื่อ + สถานะ + ปุ่มรับงาน ✓) + บรรทัดเดียว (บริษัท · ผู้แจ้ง · เวลา · ช่าง · เลขงาน) */
+const ltRow = t => {
+  const u = currentUser, co = t.customer === 'C-LINE-UNKNOWN' ? 'ยังไม่ระบุบริษัท' : t.customer ? custName(t.customer) : '-', from = t.line?.name;
+  const claim = isOpen(t) && lineCanJoin(u, t) ? `<button type="button" class="jc-claim" onclick="event.stopPropagation();claimLine('${t.id}')" title="${lineUnclaimed(t) ? 'รับงาน' : 'ร่วมทำงาน'}" aria-label="${lineUnclaimed(t) ? 'รับงาน' : 'ร่วมทำงาน'} ${t.id}">${ic('check', 18, 2.6)}</button>` : '';
+  return `<div class="jc jc-line s-${t.status}${isUnread(t) ? ' tkun' : ''}${maCls(t)}" onclick="openTicket('${t.id}')" role="button" tabindex="0">
+    <div class="jc-h">${rowIc(t)}<b data-notr>${esc(t.subject)}</b><span class="pill p-${t.status}">${esc(STATUS_LABEL[t.status])}</span>${claim}</div>
+    <div class="jc-b jc-1"><span data-notr>${esc(co)}${from ? ' · ' + esc(from) : ''}</span><span>${fmtW(openedAt(t))}</span><span>${t.assignee ? esc(shortOf(t.assignee)) : '<em class="lr-un">ยังไม่มีคนรับ</em>'}</span><span class="mono">${t.id}</span></div></div>`;
+};
 const lineStatsHtml = () => {
   const ym = curYm(), lt = lineTickets(), mo = lt.filter(t => ymOf(t.history[0].at) === ym), bot = mo.filter(t => t.line.byBot).length;
   const tile = (n, l, c, i) => `<div class="lt-s2 ${c}"><span>${ic(i, 15, 2.2)}${l}</span><b>${n}</b></div>`;

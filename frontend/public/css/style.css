@@ -5447,3 +5447,11 @@ html:root body .js-cal .cal-day .trow{font-size:.75rem}
 .hd-search input::placeholder{color:var(--text-2);opacity:.8}
 .hd-search:focus-within{box-shadow:0 0 0 2px var(--primary)}
 .hd-hit{margin:4px 2px 8px}
+/* การ์ดงานจากไลน์แบบกระชับ + ปุ่มรับงาน (เครื่องหมายถูก) */
+html:root body .jc-line .jc-h{padding:7px 10px;gap:8px;border-bottom:0}
+html:root body .jc-line .jc-h>.tr-ic{width:28px;height:28px;border-radius:8px}
+html:root body .jc-line .jc-h>b{font-size:.875rem;-webkit-line-clamp:1}
+html:root body .jc-line .jc-b.jc-1{flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:0 12px 8px 46px;font-size:.75rem;color:var(--text-2)}
+html:root body .jc-line .jc-b.jc-1>span:first-child{flex:1 1 160px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html:root body .jc-line .jc-claim{flex:none;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--ok);background:var(--card);color:var(--ok);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+html:root body .jc-line .jc-claim:hover{background:var(--ok);color:#fff}
