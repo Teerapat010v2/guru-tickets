@@ -19,6 +19,9 @@ function ago(d) {
 const enUser = id => users[id]?.engName || users[id]?.name || id;
 const enCust = id => customers[id]?.engName || custName(id);
 const nameOf = id => users[id]?.name || (id === 'system' ? 'ระบบ' : id);
+/* ชื่อเล่นสำหรับการ์ดงาน (ไม่มีชื่อเล่นใช้ชื่อแรก) · ในหน้ารายละเอียดงานยังแสดงชื่อจริง */
+const nickOf = id => users[id]?.nick || String(nameOf(id)).split(' ')[0];
+const nicksOf = tk => techsOf(tk).map(nickOf).join(', ');
 const shortOf = id => nameOf(id);   // แสดงชื่อจริงทุกที่ (ไม่ใช้ชื่อเล่น)
 const mapUrl = addr => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`;
 const isLink = v => /^https?:\/\/\S+$/i.test(String(v || '').trim());
@@ -688,7 +691,7 @@ function jobCard(tk, sign = false) {
   const u = currentUser, cust = u.role === 'customer', st = cust ? custStatus(tk).t : STATUS_LABEL[tk.status];
   const co = tk.customer === 'C-LINE-UNKNOWN' ? 'ยังไม่ระบุบริษัท' : tk.customer ? custName(tk.customer) : branches.find(b => b.id === tk.branch)?.name || '-';
   const open = isOpen(tk), when = open && tk.plan?.date ? 'นัด ' + planLabel(tk) : open || isNaN(tkDoneT(tk)) ? 'แจ้ง ' + fmtW(openedAt(tk)) : 'เสร็จ ' + fmtW(new Date(tkDoneT(tk)));
-  const who = tk.assignee ? shortOf(tk.assignee) : 'ยังไม่มอบหมาย', from = tk.line?.name;
+  const who = techsOf(tk).length ? nicksOf(tk) : 'ยังไม่มอบหมาย', from = tk.line?.name;
   return `<div class="jc s-${tk.status}${isUnread(tk) ? ' tkun' : ''}${maCls(tk)}" onclick="openTicket('${tk.id}')" role="button" tabindex="0">
     <div class="jc-h">${rowIc(tk)}<b data-notr>${esc(tk.subject)}</b><span class="pill p-${tk.status}">${esc(st)}</span></div>
     <div class="jc-b"><span>${ic('building', 14, 2)}<span data-notr>${esc(co)}${from ? ' · ผู้แจ้ง ' + esc(from) : ''}</span></span><span class="${open && planLate(tk) ? 'late' : ''}">${ic('clock', 14, 2)}${when}</span></div>
@@ -3156,7 +3159,7 @@ const ltRow = t => {
   const claim = isOpen(t) && lineCanJoin(u, t) ? `<button type="button" class="jc-claim" onclick="event.stopPropagation();claimLine('${t.id}')" title="${lineUnclaimed(t) ? 'รับงาน' : 'ร่วมทำงาน'}" aria-label="${lineUnclaimed(t) ? 'รับงาน' : 'ร่วมทำงาน'} ${t.id}">${ic('check', 18, 2.6)}</button>` : '';
   return `<div class="jc jc-line s-${t.status}${isOpen(t) && !lineUnclaimed(t) ? ' lt-taken' : ''}${isUnread(t) ? ' tkun' : ''}${maCls(t)}" onclick="openTicket('${t.id}')" role="button" tabindex="0">
     <div class="jc-h">${rowIc(t)}<b data-notr>${esc(t.subject)}</b><span class="pill p-${t.status}">${esc(STATUS_LABEL[t.status])}</span>${claim}</div>
-    <div class="jc-b jc-1"><span data-notr>${esc(co)}${from ? ' · ' + esc(from) : ''}</span><span>${fmtW(openedAt(t))}</span><span>${t.assignee ? esc(shortOf(t.assignee)) : '<em class="lr-un">ยังไม่มีคนรับ</em>'}</span><span class="mono">${t.id}</span></div></div>`;
+    <div class="jc-b jc-1"><span data-notr>${esc(co)}${from ? ' · ' + esc(from) : ''}</span><span>${fmtW(openedAt(t))}</span><span>${techsOf(t).length ? esc(nicksOf(t)) : '<em class="lr-un">ยังไม่มีคนรับ</em>'}</span><span class="mono">${t.id}</span></div></div>`;
 };
 const lineStatsHtml = () => {
   const ym = curYm(), lt = lineTickets(), mo = lt.filter(t => ymOf(t.history[0].at) === ym), bot = mo.filter(t => t.line.byBot).length;
