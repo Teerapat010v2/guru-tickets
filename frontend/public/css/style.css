@@ -5675,3 +5675,9 @@ html:root body .bc-w span{text-align:left;letter-spacing:.01em}
 html:root body .js-cal{position:relative}
 @media(min-width:1100px){html:root body .js-cal{position:sticky}}
 html:root body .js-cal .cal-h .ag-sw{position:absolute;top:10px;right:12px;z-index:1}
+html:root body .doc.bigcal{--bcl:#5f6b7d}
+html:root[data-theme=dark] body .doc.bigcal{--bcl:#8895a9}
+html:root body .bc-w{border-bottom-width:2px}
+html:root body .cal-h .cal-exp{background:var(--primary);color:#fff;border-radius:50%;box-shadow:0 2px 6px rgba(11,99,206,.35)}
+html:root body .cal-h .cal-exp:hover{filter:brightness(1.12)}
+html:root body .cal-h .cal-exp svg{stroke:#fff}
