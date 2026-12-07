@@ -5455,3 +5455,7 @@ html:root body .jc-line .jc-b.jc-1{flex-direction:row;flex-wrap:wrap;align-items
 html:root body .jc-line .jc-b.jc-1>span:first-child{flex:1 1 160px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html:root body .jc-line .jc-claim{flex:none;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--ok);background:var(--card);color:var(--ok);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 html:root body .jc-line .jc-claim:hover{background:var(--ok);color:#fff}
+/* หน้าทิกเก็ต: ลดเส้นให้โล่งขึ้น — การ์ดเหลือแถบสีซ้ายบาง ๆ ไม่มีกรอบรอบ · หัววันที่ไม่มีเส้นใต้ */
+html:root body .shell .page .jc.jc-line:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){box-shadow:inset 4px 0 0 var(--bar)!important}
+html:root body .shell .page :is(.ltl-d){border-bottom:0!important;padding-bottom:2px!important}
+html:root body .shell .page .ltl .ltl-d{border-bottom:0!important}
