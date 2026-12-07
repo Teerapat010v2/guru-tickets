@@ -700,6 +700,7 @@ function jobCard(tk, sign = false) {
 }
 function ticketCard(tk, opts: any = {}) {
   const u = currentUser, cust = u.role === 'customer';
+  if (opts.compact && isStaff(u)) return maRow(tk);   // งาน MA แท็บทั้งหมด: บรรทัดเล็ก ๆ ดูได้ทั้งหมดในจอเดียว
   if (opts.lineClaim && isStaff(u)) return ltRow(tk);   // หน้าทิกเก็ตของช่าง: การ์ดกระชับแบบเดียวกับแอดมิน มีปุ่มรับงาน ✓
   /* หน้าทิกเก็ต LINE: งานที่ยังไม่มีคนรับ = ปุ่ม "รับงาน" (ทีมงานทุกคนกดได้) · ช่างที่ยังไม่อยู่ในงาน = "ร่วมทำงาน" */
   const lc = opts.lineClaim && isOpen(tk) && lineCanJoin(u, tk)
@@ -1053,7 +1054,7 @@ function maOpenJobs(u, vis) {
   const fs = filtersFor(u).filter(([k]) => k !== 'new').map(x => (x[0] === 'all' ? [x[0], 'ทั้งหมด', x[2]] : x)), pv = vis.filter(jobPerOk), counts = fs.map(([k, l, fn]) => [k, k === 'closed' ? 'เสร็จแล้ว' : l, pv.filter(fn).length]);
   if (!maStatPicked && !counts.some(c => c[0] === maStat && c[2])) { const f = counts.find(c => c[2] && c[0] !== 'closed' && c[0] !== 'all'); if (f) maStat = f[0]; }
   const fn = fs.find(x => x[0] === maStat)?.[2] ?? (() => false), rows = pv.filter(fn).sort(maStat === 'closed' ? (a, b) => (tkDoneT(b) || 0) - (tkDoneT(a) || 0) : hotFirst(byNextVisit(byPriority)));
-  return `<div class="tbar">${textTabs(counts, maStat, 'setMaStat')}${jobPerBar()}</div>${jobPerRange()}${rows.length ? `<div class="ma-num">${list(rows, { quick: true })}</div>` : `<p class="hint" style="margin:6px 0 0">ไม่มีงาน MA ในสถานะนี้${jobPer !== 'all' ? 'ของช่วงนี้' : ''}</p>`}<div style="height:14px"></div>`;
+  return `<div class="tbar">${textTabs(counts, maStat, 'setMaStat')}${jobPerBar()}</div>${jobPerRange()}${rows.length ? `<div class="ma-num${maStat === 'all' ? ' ma-cmp' : ''}">${list(rows, { quick: true, compact: maStat === 'all' })}</div>` : `<p class="hint" style="margin:6px 0 0">ไม่มีงาน MA ในสถานะนี้${jobPer !== 'all' ? 'ของช่วงนี้' : ''}</p>`}<div style="height:14px"></div>`;
 }
 function filtersFor(u) {
   const waiting = ['resolved', 'รอเซ็นรับ', x => x.status === 'resolved'];
@@ -3186,6 +3187,9 @@ const ltRow = t => {
     <div class="jc-h">${rowIc(t)}<b data-notr>${esc(t.subject)}</b><span class="pill p-${t.status}">${esc(STATUS_LABEL[t.status])}</span>${claim}</div>
     <div class="jc-b jc-1"><span data-notr>${esc(co)}${from ? ' · ' + esc(from) : ''}</span><span>${fmtW(openedAt(t))}</span><span>${techsOf(t).length ? esc(nicksOf(t)) : '<em class="lr-un">ยังไม่มีคนรับ</em>'}</span><span class="mono">${t.id}</span></div></div>`;
 };
+const maRow = t => `<div class="jc jc-line s-${t.status}${isUnread(t) ? ' tkun' : ''}${maCls(t)}" onclick="openTicket('${t.id}')" role="button" tabindex="0">
+    <div class="jc-h">${rowIc(t)}<b data-notr>${esc(t.customer ? custName(t.customer) : t.subject)}</b><span class="pill p-${t.status}">${esc(STATUS_LABEL[t.status])}</span></div>
+    <div class="jc-b jc-1"><span>${t.plan?.date ? 'นัด ' + esc(fmtD(new Date(t.plan.date + 'T00:00'))) : 'ยังไม่มีวันนัด'}</span><span>${techsOf(t).length ? esc(nicksOf(t)) : '<em class="lr-un">ยังไม่มีช่าง</em>'}</span><span class="mono">${t.id}</span></div></div>`;
 const lineStatsHtml = () => {
   const ym = curYm(), lt = lineTickets(), mo = lt.filter(t => ymOf(t.history[0].at) === ym), bot = mo.filter(t => t.line.byBot).length;
   const tile = (n, l, c, i) => `<div class="lt-s2 ${c}"><span>${ic(i, 15, 2.2)}${l}</span><b>${n}</b></div>`;
