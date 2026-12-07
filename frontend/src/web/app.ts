@@ -536,7 +536,7 @@ let tabStack = [];
 function goTab(id, back?) {
   if (id === tab) return;
   if (back) tabStack.pop(); else { tabStack.push(tab); if (tabStack.length > 20) tabStack.shift(); }
-  tab = id; filter = 'all'; maView = 'co'; homeTab = null; query = ''; showSearch = false; closeSheet(); renderAll(); $('screen').scrollTo(0, 0);
+  tab = id; filter = 'all'; maStat = 'all'; maView = 'co'; homeTab = null; query = ''; showSearch = false; closeSheet(); renderAll(); $('screen').scrollTo(0, 0);
 }
 function goBack() { goTab(tabStack.at(-1) ?? 'home', true); }
 /* โลโก้: หน้าหลักของผู้ใช้ที่เข้าแล้ว หรือกลับหน้าเข้าสู่ระบบถ้ายังไม่เข้า */
@@ -761,7 +761,7 @@ const typeGroup = tk => { const k = typeOf(tk); return k === 'complaint' ? 'inci
 const jobVis = u => u.role === 'technician' ? [...new Set([...visibleTickets(u), ...tickets.filter(t => t.line)])] : visibleTickets(u);
 const ofType = (u, arr) => isStaff(u) ? arr.filter(tk => typeGroup(tk) === jobType) : arr;
 function jobGo(k) { if (k === 'line') { lineView = 'all'; goTab('line'); } else { goTab('tickets'); setJobType(k); } }
-function setJobType(k) { jobType = k; maView = 'co'; homeTab = null; filter = 'all'; renderAll(); }
+function setJobType(k) { jobType = k; maStat = 'all'; maView = 'co'; homeTab = null; filter = 'all'; renderAll(); }
 function typeChips(u) {
   const open = k => jobVis(u).filter(tk => typeGroup(tk) === k && isOpen(tk)).length;
   if (jobType === 'line') jobType = 'service';   // ทิกเก็ต LINE อยู่ที่เมนู ทิกเก็ต ไม่ใช่หน้า งาน
@@ -1029,7 +1029,7 @@ function homeDash(u, base) {
   const seg = [['today', 'วันนี้'], ['week', 'สัปดาห์นี้'], ['month', 'เดือนนี้'], ['custom', 'เลือกวันที่']];
   const per = `<div class="dsh-per"><label class="perpick ${dashP !== 'month' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setDashPeriod(this.value)">${seg.map(([k, l]) => `<option value="${k}" ${dashP === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${dashP === 'month' ? `<span class="dsh-ymp"><button onclick="dashYmGo(-1)" aria-label="เดือนก่อน">${ic('back', 16, 2)}</button><b>${new Date((dashYm || ym) + '-01T12:00').toLocaleDateString(loc(), { month: 'short', year: 'numeric' })}</b><button onclick="dashYmGo(1)" aria-label="เดือนถัดไป" ${dashYm && dashYm < ym ? '' : 'disabled'}>${ic('right', 16, 2)}</button></span>` : ''}${dashP === 'custom' ? `<span class="dsh-rg"><input type="date" id="dFrom" value="${dashFrom}" max="${today}" onchange="setDashRange()" aria-label="ตั้งแต่วันที่"><span>–</span><input type="date" id="dTo" value="${dashTo}" max="${today}" onchange="setDashRange()" aria-label="ถึงวันที่"></span>` : ''}</div>`;
   const ph = pageHead('หน้าหลัก'), rest = base.startsWith(ph) ? base.slice(ph.length) : base;
-  return pageHead(`สวัสดี, ${esc(u.nick || String(u.name).split(' ')[0])}`, `ภาพรวมงาน · อัปเดต ${new Date().toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}`) + `<div class="dsh">${per}${kpis}<div class="dsh-row">${chart}${donut}</div><div class="dsh-row dsh-row2">${recentCard}${isStaff(u) ? `<section class="card dsh-card dsh-cal"><div class="calwrap">${calInner(calTickets(u))}</div></section>` : ''}</div>${minis}</div>`
+  return pageHead(`สวัสดี, ${esc(u.nick || String(u.name).split(' ')[0])}`, `ภาพรวมงาน · อัปเดต ${new Date().toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}`) + `<div class="dsh">${per}${kpis}<div class="dsh-row">${chart}${donut}</div><div class="dsh-row dsh-row2">${recentCard}<section class="card dsh-card dsh-cal">${calHtml(plannedTickets(u))}</section></div>${minis}</div>`
     + `<h4 class="sec-h dsh-more">รายละเอียดงานวันนี้</h4>` + rest;
 }
 function homeLead(u) {
@@ -1041,7 +1041,7 @@ function homeLead(u) {
       + (q.length ? `<div class="jc-grid">${q.slice(0, 5).map(x => jobCard(x)).join('')}</div>` : '<p class="hint" style="margin:0">ไม่มีงานรอมอบหมาย</p>'); })()
   + '</div><div class="hm-side">'
   + (() => { const pl = plannedTickets(u), np = visibleTickets(u).filter(t => !t.plan && isOpen(t)).sort(byPriority);   // งานเปิดที่ยังไม่มีวันนัด: ไม่อยู่ในปฏิทิน
-    return fold('l-plan', 'ปฏิทินงาน', calHtml(pl), { count: pl.length, open: true })
+    return (wantsDash(u) ? '' : fold('l-plan', 'ปฏิทินงาน', calHtml(pl), { count: pl.length, open: true }))   // แดชบอร์ดแสดงปฏิทินข้างตารางแล้ว
       + fold('l-noplan', 'ยังไม่มีวันนัด', np.length ? `<div class="jc-grid">${np.slice(0, 10).map(x => jobCard(x)).join('')}</div>` : '<p class="hint" style="margin:0">ทุกงานที่เปิดอยู่มีวันนัดแล้ว</p>', { count: np.length, open: np.length > 0 }); })()
   + lcCard() + maMonthFold('l-ma')
   + fold('l-load', 'ภาระงานของช่าง', `<div class="card">${techs.map(x => {
@@ -1052,7 +1052,7 @@ function homeLead(u) {
 function homeAdmin(u) {
   ensureOts();   // โหลด OT เดือนนี้ไว้แสดงจำนวนที่รออนุมัติบนทางลัด
   return pageHead('หน้าหลัก') + '<div class="hm-main">' + workSection(u) + '</div><div class="hm-side">'
-  + fold('a-plan', 'ปฏิทินงาน', calHtml(plannedTickets(u)), { count: plannedTickets(u).length, open: true })
+  + (wantsDash(u) ? '' : fold('a-plan', 'ปฏิทินงาน', calHtml(plannedTickets(u)), { count: plannedTickets(u).length, open: true }))
   + lcCard()
   + maMonthFold('a-ma')
   + '</div>';
@@ -1061,7 +1061,7 @@ function homeAdmin(u) {
 /* ---------- รายการงาน ---------- */
 /* หน้างาน › MA: งาน MA ที่ยังไม่เสร็จ (มอบหมายแล้ว/กำลังทำ · รอมอบหมาย · พักงาน · รอเซ็นรับ) อยู่เหนือรายชื่อบริษัท MA เดือนนี้
    (เจ้าของสั่ง 1 ธ.ค. 2026 — เดิมเห็นแต่รายชื่อบริษัท ไม่เห็นงานที่กำลังทำหรือจ่ายงานไปแล้ว) · ตัวเลือกจำค่าไว้ เลือกแท็บแรกที่มีงานให้เองถ้าแท็บเดิมว่าง */
-let maStat = 'active', maStatPicked = false;   // กดแท็บเอง = อยู่แท็บนั้นแม้ว่าง (เดิมเด้งกลับแท็บที่มีงาน ดูเหมือนกดไม่ได้)
+let maStat = 'all', maStatPicked = false;   // กดแท็บเอง = อยู่แท็บนั้นแม้ว่าง (เดิมเด้งกลับแท็บที่มีงาน ดูเหมือนกดไม่ได้)
 const setMaStat = k => { maStat = k; maStatPicked = true; renderAll(); };
 /* ช่วงเวลาของรายการงาน (ทุกหมวด ทีมงานเท่านั้น): หน้าตาเดียวกับแดชบอร์ด · กรองตามวันนัด (ไม่มีวันนัด = วันที่แจ้ง) · งานที่ปิดแล้วใช้วันที่เสร็จ */
 let jobPer = 'month', jobFrom = '', jobTo = '';
@@ -1088,7 +1088,6 @@ const maNone = u => (isManager(u) && ['all', 'month'].includes(jobPer)
 function maOpenJobs(u, vis) {
   if (!vis.length) return '';
   const fs = filtersFor(u).filter(([k]) => k !== 'new').map(x => (x[0] === 'all' ? [x[0], 'ทั้งหมด', x[2]] : x)), pv = vis.filter(jobPerOk), counts = fs.map(([k, l, fn]) => [k, k === 'closed' ? 'เสร็จแล้ว' : l, pv.filter(fn).length + (k === 'all' ? maNone(u).length : 0)]);
-  if (!maStatPicked && !counts.some(c => c[0] === maStat && c[2])) { const f = counts.find(c => c[2] && c[0] !== 'closed' && c[0] !== 'all'); if (f) maStat = f[0]; }
   const fn = fs.find(x => x[0] === maStat)?.[2] ?? (() => false), rows = pv.filter(fn).sort(maStat === 'closed' ? (a, b) => (tkDoneT(b) || 0) - (tkDoneT(a) || 0) : hotFirst(byNextVisit(byPriority)));
   return `<div class="tbar">${textTabs(counts, maStat, 'setMaStat')}${jobPerBar()}</div>${jobPerRange()}${rows.length || (maStat === 'all' && maNone(u).length) ? (maStat === 'all' ? `<div class="card cols2 ma-num">${[...rows.filter(isOpen), ...maNone(u), ...rows.filter(t => !isOpen(t))].map(t => (t.maNone ? maCoRow({ c: t.maNone, t: undefined, flags: ['ยังไม่มอบหมาย'], visit: null, due: maDue.find(x => x.customerId === t.maNone.id)?.next, rank: 0 }, true, true) : maCoRow({ c: customers[t.customer] || { id: '', name: t.subject, sites: [] }, t, flags: [], visit: isOpen(t) ? t.plan?.date || null : null, due: null, rank: ['resolved', 'closed'].includes(t.status) ? 2 : 1 }, true, true))).join('')}</div>` : `<div class="ma-num">${list(rows, { quick: true })}</div>`) : `<p class="hint" style="margin:6px 0 0">ไม่มีงาน MA ในสถานะนี้${jobPer !== 'all' ? 'ของช่วงนี้' : ''}</p>`}<div style="height:14px"></div>`;
 }
@@ -3016,7 +3015,7 @@ function bigRender() {
   const pjItem = p => `<button class="bc-e k-pj" onclick="closeBigCal();openProject('${p.id}')"><span class="bc-t"><b>โปรเจกต์</b><em>กำหนดเสร็จ ${pct(p)}%</em></span><b class="bc-co">${esc(p.name)}</b>${p.customer ? `<small>${esc(custName(p.customer))}</small>` : ''}</button>`;
   const cellsA = Array.from({ length: weeks * 7 }, (_, i) => {
     const dn = i - first + 1, out = dn < 1 || dn > nd, dt = new Date(y, m, dn), d = ymd(dt.getFullYear(), dt.getMonth(), dt.getDate()), raw = (by[d] || []).sort((p, q) => ((p.pj ? '' : p.plan.from) < (q.pj ? '' : q.plan.from) ? -1 : 1)), rows = dayCards(raw), all = bigOpenDay === d, show = all ? rows : rows.slice(0, BIG_MAX);
-    return `<div class="bc-c${out ? ' out' : ''}${d === today ? ' today' : ''}${dt.getDay() % 6 === 0 ? ' wk' : ''}"${isStaff(currentUser) ? ` ondblclick="bigAdd('${d}')"` : ''}>${isStaff(currentUser) ? `<button class="bc-add" onclick="bigAdd('${d}')" aria-label="${isManager(currentUser) ? 'เพิ่มงาน' : 'เพิ่มนัด'} ${d}" title="${isManager(currentUser) ? 'เพิ่มงาน' : 'เพิ่มนัดของฉัน'}">+</button>` : ''}<span class="bc-n">${dn === 1 || (i === 0) ? dt.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) : dt.getDate()}${raw.length ? `<i>${raw.length} งาน</i>` : ''}</span>${show.map(x => (x.pj ? pjItem(x.pj) : x.grp ? grpItem(x.grp) : item(x))).join('')}${rows.length > BIG_MAX ? `<button class="bc-more" onclick="bigMore('${d}')">${all ? 'ย่อ' : `+${rows.length - BIG_MAX} งาน`}</button>` : ''}</div>`;
+    return `<div class="bc-c${out ? ' out' : ''}${d === today ? ' today' : ''}${dt.getDay() % 6 === 0 ? ' wk' : ''}"${isStaff(currentUser) ? ` ondblclick="bigAdd('${d}')"` : ''}>${isStaff(currentUser) ? `<button class="bc-add" onclick="bigAdd('${d}')" aria-label="${isManager(currentUser) ? 'เพิ่มงาน' : 'เพิ่มนัด'} ${d}" title="${isManager(currentUser) ? 'เพิ่มงาน' : 'เพิ่มนัดของฉัน'}">+</button>` : ''}<span class="bc-n"><b class="bc-dn">${dn === 1 || (i === 0) ? dt.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) : dt.getDate()}</b>${raw.length ? `<i>${raw.length} งาน</i>` : ''}</span>${show.map(x => (x.pj ? pjItem(x.pj) : x.grp ? grpItem(x.grp) : item(x))).join('')}${rows.length > BIG_MAX ? `<button class="bc-more" onclick="bigMore('${d}')">${all ? 'ย่อ' : `+${rows.length - BIG_MAX} งาน`}</button>` : ''}</div>`;
   });
   const cells = Array.from({ length: weeks }, (_, w) => `<div class="bc-wk">${cellsA.slice(w * 7, w * 7 + 7).join('')}</div>`).join('');   // 1 สัปดาห์ = 1 แถว ความสูงตามช่องที่สูงสุด (ไม่ทับกัน)
   $('doc').innerHTML = `<div class="bc-bar"><button class="ibtn" onclick="closeBigCal()" aria-label="ปิดปฏิทิน">${ic('back', 22, 2)}</button><b>${esc(b.toLocaleDateString(loc(), { month: 'long', year: 'numeric' }))}</b><span class="cal-leg">${Object.entries(CAL_KIND_LABEL).map(([k, l]) => `<span class="ck ck-${k}">${l}</span>`).join('')}</span><span class="bc-nav"><button class="btn sm" onclick="bigGo(0)">วันนี้</button><button class="ibtn" onclick="bigGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><button class="ibtn" onclick="bigGo(1)" aria-label="เดือนถัดไป">${ic('right', 18, 2)}</button></span></div>

@@ -5659,7 +5659,16 @@ html:root body .dsh-tb td.ma>span{margin:0 8px 0 0;font-size:.75rem}
 html:root body .dsh-row2{display:grid;grid-template-columns:auto minmax(320px,1fr);gap:14px;align-items:start}
 @media(max-width:900px){html:root body .dsh-row2{grid-template-columns:1fr}}
 html:root body .dsh-row2{grid-template-columns:auto minmax(280px,340px);justify-content:start}
-html:root body .dsh-cal{padding:10px 12px}html:root body .dsh-cal .cal-c{height:32px;max-width:32px;font-size:.8125rem}
-html:root body .dsh-cal .cal-day .btn{padding:6px 10px;font-size:.8125rem}
 .dsh-ymp{display:inline-flex;align-items:center;gap:2px;background:var(--card,#fff);border-radius:99px;padding:3px}.dsh-ymp b{min-width:84px;text-align:center;font-weight:600;font-size:.9375rem}
 .dsh-ymp button{width:30px;height:30px;border:0;border-radius:50%;background:none;color:inherit;display:grid;place-items:center;cursor:pointer}.dsh-ymp button:hover:not(:disabled){background:var(--card-2,#eef1f5)}.dsh-ymp button:disabled{opacity:.3;cursor:default}
+html:root body .dsh-row2{grid-template-columns:auto minmax(300px,380px)}
+html:root body .bc-n{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:26px;padding:0 2px;background:none;border-radius:0;align-self:stretch}
+html:root body .bc-n .bc-dn{font-size:1rem;font-weight:700;color:var(--text);padding:1px 8px;margin-left:-4px;border-radius:99px;line-height:1.4}
+html:root body .bc-n i{margin-left:auto;font-style:normal;font-weight:600;font-size:.75rem;color:var(--text-2);background:var(--bg-2,#eef1f5);border-radius:99px;padding:2px 9px;transition:margin .15s}
+html:root body .bc-c:hover .bc-n i{margin-right:30px}
+html:root body .bc-c.out .bc-n .bc-dn{color:var(--text-2);font-weight:500}
+html:root body .bc-c.today{background:rgba(11,99,206,.06)}
+html:root body .bc-c.today .bc-n{background:none;padding:0 2px}html:root body .bc-c.today .bc-n .bc-dn{background:var(--primary);color:#fff}
+html:root body .bc-c.today .bc-n i{background:rgba(11,99,206,.14);color:var(--primary)}
+html:root body .bc-c:not(.today):hover{background:rgba(11,99,206,.035)}
+html:root body .bc-w span{text-align:left;letter-spacing:.01em}

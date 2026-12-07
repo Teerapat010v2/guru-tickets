@@ -26,5 +26,5 @@ if [ -f "$CF" ] && ! grep -q 'lb_try_duration' "$CF"; then
 fi
 systemctl restart guru-api guru-web
 # รอจนเว็บตอบได้จริงก่อนจบ (ไม่เกิน 30 วินาที)
-for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:3000/ && break; sleep 0.5; done
+for i in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:3000/ && break; sleep 0.5; done
 echo "อัปเดตเสร็จ"
