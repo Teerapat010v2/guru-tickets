@@ -755,12 +755,13 @@ const typeGroup = tk => { const k = typeOf(tk); return k === 'complaint' ? 'inci
 /* หน้า งาน: ช่างเห็นทิกเก็ต LINE ทุกงาน (รวมที่ยังไม่มีคนรับ = กดรับได้) — ตรงกับหน้า ทิกเก็ต · หมวดอื่นยังเป็นงานของตัวเอง */
 const jobVis = u => u.role === 'technician' ? [...new Set([...visibleTickets(u), ...tickets.filter(t => t.line)])] : visibleTickets(u);
 const ofType = (u, arr) => isStaff(u) ? arr.filter(tk => typeGroup(tk) === jobType) : arr;
+function jobGo(k) { if (k === 'line') { lineView = 'all'; goTab('line'); } else { goTab('tickets'); setJobType(k); } }
 function setJobType(k) { jobType = k; maView = 'co'; homeTab = null; filter = 'all'; renderAll(); }
 function typeChips(u) {
   const open = k => jobVis(u).filter(tk => typeGroup(tk) === k && isOpen(tk)).length;
-  if (!lineOk && jobType === 'line') jobType = 'service';
+  if (jobType === 'line') jobType = 'service';   // ทิกเก็ต LINE อยู่ที่เมนู ทิกเก็ต ไม่ใช่หน้า งาน
   if (jobType === 'complaint') jobType = 'incident';
-  const items = [['service', TYPE_LABEL.service, 'tool', open('service')], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'siren', open('incident')], ...(lineOk ? [['line', TYPE_LABEL.line, 'ticket', open('line')]] : []), ['ma', TYPE_LABEL.ma, 'ma', open('ma')]];
+  const items = [['service', TYPE_LABEL.service, 'tool', open('service')], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'siren', open('incident')], ['ma', TYPE_LABEL.ma, 'ma', open('ma')]];
   return `<div class="tchips tc-type" role="tablist" aria-label="ประเภทงาน">${items.map(([k, l, icon, n]) =>
     `<button role="tab" aria-selected="${jobType === k}" class="${jobType === k ? 'on' : ''}" onclick="animSwap();setJobType('${k}')">${ic(icon, 18, 1.9)}<span class="tc-l">${k === 'ma' ? `<span class="tl-f">${l}</span><span class="tl-s">งาน MA</span>` : k === 'incident' ? `<span class="tl-f">${l}</span><span class="tl-s">แจ้งเหตุ/ร้องเรียน</span>` : l}${n ? ` <b>${n}</b>` : ''}</span></button>`).join('')}</div>`;
 }
@@ -931,7 +932,7 @@ function homeDash(u, base) {
   const kc = kinds.map(([k, l, c, icon]) => { const of = all.filter(t => typeGroup(t) === k); return { k, l, c, icon, n: of.filter(isOpen).length, hot: of.filter(t => t.priority === 'urgent' && inRg(at(t))).length,
     i: of.filter(t => inRg(at(t))).length, p: of.filter(t => { const x = day(at(t)); return x >= rg.pf && x <= rg.pt; }).length, d: of.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && inRg(tkDoneT(t))).length }; });
   const pct = (x) => x.p ? `<u class="dsh-pill ${x.i < x.p ? 'down' : ''}">${x.i >= x.p ? '↗' : '↘'} ${Math.round(Math.abs(x.i - x.p) / x.p * 100)}%</u>` : '';
-  const kpis = `<div class="dsh-kpis">${kc.map(x => `<button class="dsh-kpi dsh-kc" onclick="goTab('tickets');setJobType('${x.k}')"><span class="dsh-kt"><i class="dsh-ki" style="--k:var(--${x.c.slice(4)})">${ic(x.icon, 22, 1.8)}</i><small>${esc(x.l)}</small></span><span class="dsh-kv"><b>${num(x.i)}</b>${pct(x)}<em>${rg.prevLabel} ${x.p}</em></span><em class="${x.hot ? 'hot' : ''}">${x.hot ? `ด่วนมาก ${x.hot} · ` : ''}เสร็จ ${x.d} · ค้างอยู่ ${x.n}</em></button>`).join('')}</div>`;
+  const kpis = `<div class="dsh-kpis">${kc.map(x => `<button class="dsh-kpi dsh-kc" onclick="jobGo('${x.k}')"><span class="dsh-kt"><i class="dsh-ki" style="--k:var(--${x.c.slice(4)})">${ic(x.icon, 22, 1.8)}</i><small>${esc(x.l)}</small></span><span class="dsh-kv"><b>${num(x.i)}</b>${pct(x)}<em>${rg.prevLabel} ${x.p}</em></span><em class="${x.hot ? 'hot' : ''}">${x.hot ? `ด่วนมาก ${x.hot} · ` : ''}เสร็จ ${x.d} · ค้างอยู่ ${x.n}</em></button>`).join('')}</div>`;
   // กราฟแท่งคู่: งานเข้า (เปิดใหม่) กับ งานเสร็จ ต่อวัน 7 วันล่าสุด
   // วันในกราฟ: ตามช่วงที่เลือก (ยาวเกิน 31 วันแสดง 31 วันสุดท้าย) · วันเดียวแสดง 7 วันจนถึงวันนั้นเพื่อให้เห็นแนวโน้ม
   const hourly = rg.n === 1, nd = hourly ? 24 : Math.min(rg.n, 31);   // วันเดียว = รายชั่วโมง
@@ -962,7 +963,7 @@ function homeDash(u, base) {
   const arcs = tot ? kc.filter(x => x.i).map(x => { const len = x.i / tot * C, gap = kc.filter(z => z.i).length > 1 ? 3 : 0, s = `<circle r="${R}" cx="70" cy="70" class="${x.c}" fill="none" stroke-width="18" stroke-dasharray="${Math.max(0, len - gap)} ${C}" stroke-dashoffset="${-acc}" transform="rotate(-90 70 70)"><title>${x.l} ${x.i} งาน</title></circle>`; acc += len; return s; }).join('') : `<circle r="${R}" cx="70" cy="70" fill="none" stroke-width="18" class="dsh-empty"/>`;
   const donut = `<section class="card dsh-card"><div class="dsh-h"><h3>ประเภทงานที่มีมากสุด</h3><small>${esc(rg.label)}</small></div>
     <div class="dsh-dn"><svg viewBox="0 0 140 140" class="dsh-donut" role="img" aria-label="งาน ${tot} งาน ${esc(rg.label)}">${arcs}<text x="70" y="66" text-anchor="middle" class="dsh-dn-l">ทั้งหมด</text><text x="70" y="88" text-anchor="middle" class="dsh-dn-n">${tot}</text></svg>
-    <ul class="dsh-dl">${kc.slice().sort((a, b) => b.i - a.i).map(x => `<li><button onclick="goTab('tickets');setJobType('${x.k}')"><i class="${x.c}"></i><span>${esc(x.l)}</span><b>${x.i}</b><small>${tot ? Math.round(x.i / tot * 100) : 0}%</small></button></li>`).join('')}</ul></div></section>`;
+    <ul class="dsh-dl">${kc.slice().sort((a, b) => b.i - a.i).map(x => `<li><button onclick="jobGo('${x.k}')"><i class="${x.c}"></i><span>${esc(x.l)}</span><b>${x.i}</b><small>${tot ? Math.round(x.i / tot * 100) : 0}%</small></button></li>`).join('')}</ul></div></section>`;
   // งานล่าสุด (อัปเดตล่าสุดก่อน) · ช่างที่ปิดงานมากสุดเดือนนี้
   const lastT = (t) => Math.max(...t.history.map(h => new Date(h.at).getTime()));
   const recent = all.slice().sort((a, b) => lastT(b) - lastT(a)).slice(0, 5);
@@ -1054,14 +1055,27 @@ function filtersFor(u) {
     ['active', 'กำลังทำ', x => ['assigned', 'in_progress'].includes(x.status)], ['pending', 'พักงาน', x => x.status === 'pending'],
     waiting, ['closed', 'ปิดแล้ว', x => x.status === 'closed']];
 }
+/* ค้นงานได้จากทุกอย่างที่เกี่ยวกับงาน: เลขงาน หัวข้อ บริษัท สถานที่ ช่างทุกคน สถานะ ความสำคัญ ประเภท ผู้แจ้ง LINE เลขใบรายงาน และวันที่ (วันแจ้ง/วันนัด/วันเสร็จ ทั้ง 2026-12-05, 5/12/2026, 5 ธ.ค.) */
+const searchDates = (d: any) => { const t = d instanceof Date ? d : new Date(d); if (isNaN(+t)) return ''; const sv = t.toLocaleDateString('sv'), [y, m, dd] = sv.split('-'); return `${sv} ${+dd}/${+m}/${y} ${dd}/${m}/${y} ${+dd}/${+m}/${+y + 543} ${t.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })} ${t.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}`; };
+const searchText = (x): string => {
+  const done = tkDoneT(x);
+  return [x.id, x.subject, x.desc, siteLabel(x), siteOf(x)?.address, custName(x.customer), techsOf(x).map(nameOf).join(' '), x.report?.no, STATUS_LABEL[x.status], PRIORITY_LABEL[x.priority], TYPE_LABEL[typeOf(x)], CATEGORIES[catOf(x)]?.label, x.line?.name, x.line?.group, x.mode === 'remote' ? 'รีโมท' : '',
+    searchDates(x.history[0].at), x.plan?.date ? searchDates(x.plan.date + 'T00:00') : '', isNaN(done) ? '' : searchDates(done)].map(v => String(v ?? '')).join(' ').toLowerCase();
+};
 function filteredTickets() {
   const f = filtersFor(currentUser).find(x => x[0] === filter) || filtersFor(currentUser)[0];
   const q = query.trim().toLowerCase();
   return ofType(currentUser, jobVis(currentUser)).filter(x => doneTab === null || filter !== 'all' && currentUser.role !== 'customer' ? true : doneTab ? !isOpen(x) : isOpen(x)).filter(f[2]).filter(x => !isStaff(currentUser) || jobPerOk(x)).filter(x => !q ||
-    [x.id, x.subject, siteLabel(x), siteOf(x)?.address, custName(x.customer), nameOf(x.assignee), x.report?.no].some(s => String(s ?? '').toLowerCase().includes(q))).sort(hotFirst(byNextVisit(sortBy === 'date' ? byDate : byPriority)));
+    searchText(x).includes(q)).sort(hotFirst(byNextVisit(sortBy === 'date' ? byDate : byPriority)));
 }
 function toggleSearch() { showSearch = !showSearch; if (!showSearch) query = ''; renderAll(); if (showSearch) setTimeout(() => $('q')?.focus(), 30); }
+function jobSearch(v: string) { query = v; $('tlist').innerHTML = ticketListHtml(); }
+/* หน้า งาน (ทีมงาน): รายการงานซ้าย + ปฏิทินขวา (คอม) · มือถือเรียงปฏิทินไว้ล่างสุด */
 function renderTickets() {
+  const body = renderJobsList();
+  return isStaff(currentUser) ? `<div class="jobs-split"><div class="js-main">${body}</div><aside class="js-cal card" aria-label="ปฏิทินงาน"><h3 class="js-h">${ic('calendar', 18, 2)}ปฏิทินงาน</h3>${calHtml(null)}</aside></div>` : body;
+}
+function renderJobsList() {
   const u = currentUser;
   const title = { customer: 'งานของฉัน', technician: 'งานของฉัน', team_leader: 'งานทั้งหมด', admin: 'งานทั้งหมด' }[u.role];
   const sub = { customer: custName(u.customer), technician: jobType === 'line' ? 'ทิกเก็ต LINE ทุกงาน · กดรับงานที่ยังไม่มีคนรับได้' : 'เฉพาะงานที่มอบหมายให้คุณ', team_leader: 'ทุกงานในระบบ', admin: 'ทุกงานในระบบ' }[u.role];
@@ -1069,8 +1083,8 @@ function renderTickets() {
   const vis = ofType(u, jobVis(u));
   // ช่างในหมวด MA: เห็นเฉพาะบริษัทที่รับผิดชอบ เรียงแบบหน้าหัวหน้าทีม ไม่มีแท็บยังไม่เสร็จ/เสร็จแล้ว
   if ((u.role === 'technician' || isManager(u)) && jobType === 'ma' && maView === 'co') return pageHead(title, isManager(u) ? 'บริษัท MA ทั้งหมด' : 'บริษัท MA ที่คุณรับผิดชอบ') + typeChips(u) + maOpenJobs(u, vis) + maMonthFold('t-ma', true);
-  return pageHead(title, sub, ibtn('search', 'ค้นหา', 'toggleSearch()', showSearch))
-  + (showSearch ? `<div class="searchbox">${ic('search', 18)}<input id="q" type="search" placeholder="ค้นหาเลขงาน หัวข้อ สถานที่…" value="${esc(query)}" oninput="query=this.value;$('tlist').innerHTML=ticketListHtml()" aria-label="ค้นหางาน"></div>` : '')
+  return pageHead(title, sub)
+  + `<div class="searchbox">${ic('search', 18)}<input id="q" type="search" placeholder="ค้นหา บริษัท ช่าง วันที่ เลขงาน" value="${esc(query)}" oninput="jobSearch(this.value)" aria-label="ค้นหางาน"></div>`
   + (isStaff(u) ? typeChips(u) : '')
   + (isStaff(u) && jobType === 'ma' ? `<div class="row" style="margin:2px 0 8px;justify-content:flex-start"><button class="btn sm" onclick="maView='co';filter='all';doneTab=false;renderAll()">${ic('back', 15, 2)}รายชื่อบริษัท MA</button></div>` : '')
   // แถบเครื่องมือแถวเดียว: เลือกสถานะ (ดรอปดาวน์พร้อมจำนวน) ซ้าย · เรียงงาน (ปุ่มเดียวสลับ) ขวา — บนคอมสถานะอยู่ที่เมนูซ้ายแทน
