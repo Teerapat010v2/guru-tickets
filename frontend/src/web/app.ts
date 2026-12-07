@@ -1072,26 +1072,26 @@ function toggleSearch() { showSearch = !showSearch; if (!showSearch) query = '';
 function jobSearch(v: string) { query = v; $('tlist').innerHTML = ticketListHtml(); }
 /* หน้า งาน (ทีมงาน): รายการงานซ้าย + ปฏิทินขวา (คอม) · มือถือเรียงปฏิทินไว้ล่างสุด */
 function renderTickets() {
-  const body = renderJobsList();
-  return isStaff(currentUser) ? `<div class="jobs-split"><div class="js-main">${body}</div><aside class="js-cal card" aria-label="ปฏิทินงาน"><h3 class="js-h">${ic('calendar', 18, 2)}ปฏิทินงาน</h3>${calHtml(null)}</aside></div>` : body;
+  const [head, rest] = renderJobsList();   // หัวหน้าต้องเป็นลูกตรงของ .page เหมือนหน้าอื่น (สี/สไตล์ผูกกับ .page>.phead)
+  const body = head + rest;
+  return isStaff(currentUser) ? `${head}<div class="jobs-split"><div class="js-main">${rest}</div><aside class="js-cal card" aria-label="ปฏิทินงาน"><h3 class="js-h">${ic('calendar', 18, 2)}ปฏิทินงาน</h3>${calHtml(null)}</aside></div>` : body;
 }
-function renderJobsList() {
+function renderJobsList(): [string, string] {
   const u = currentUser;
   const title = { customer: 'งานของฉัน', technician: 'งานของฉัน', team_leader: 'งานทั้งหมด', admin: 'งานทั้งหมด' }[u.role];
   const sub = { customer: custName(u.customer), technician: jobType === 'line' ? 'ทิกเก็ต LINE ทุกงาน · กดรับงานที่ยังไม่มีคนรับได้' : 'เฉพาะงานที่มอบหมายให้คุณ', team_leader: 'ทุกงานในระบบ', admin: 'ทุกงานในระบบ' }[u.role];
   if (u.role === 'customer' && filter !== 'all') filter = 'all';   // แท็บ ยังไม่เสร็จ/เสร็จแล้ว ทำหน้าที่เดียวกับตัวเลือกสถานะ จึงไม่แสดงตัวเลือกซ้ำ
   const vis = ofType(u, jobVis(u));
   // ช่างในหมวด MA: เห็นเฉพาะบริษัทที่รับผิดชอบ เรียงแบบหน้าหัวหน้าทีม ไม่มีแท็บยังไม่เสร็จ/เสร็จแล้ว
-  if ((u.role === 'technician' || isManager(u)) && jobType === 'ma' && maView === 'co') return pageHead(title, isManager(u) ? 'บริษัท MA ทั้งหมด' : 'บริษัท MA ที่คุณรับผิดชอบ') + typeChips(u) + maOpenJobs(u, vis) + maMonthFold('t-ma', true);
-  return pageHead(title, sub)
-  + `<div class="searchbox">${ic('search', 18)}<input id="q" type="search" placeholder="ค้นหา บริษัท ช่าง วันที่ เลขงาน" value="${esc(query)}" oninput="jobSearch(this.value)" aria-label="ค้นหางาน"></div>`
+  if ((u.role === 'technician' || isManager(u)) && jobType === 'ma' && maView === 'co') return [pageHead(title, isManager(u) ? 'บริษัท MA ทั้งหมด' : 'บริษัท MA ที่คุณรับผิดชอบ'), typeChips(u) + maOpenJobs(u, vis) + maMonthFold('t-ma', true)];
+  return [pageHead(title, sub), `<div class="searchbox">${ic('search', 18)}<input id="q" type="search" placeholder="ค้นหา บริษัท ช่าง วันที่ เลขงาน" value="${esc(query)}" oninput="jobSearch(this.value)" aria-label="ค้นหางาน"></div>`
   + (isStaff(u) ? typeChips(u) : '')
   + (isStaff(u) && jobType === 'ma' ? `<div class="row" style="margin:2px 0 8px;justify-content:flex-start"><button class="btn sm" onclick="maView='co';filter='all';doneTab=false;renderAll()">${ic('back', 15, 2)}รายชื่อบริษัท MA</button></div>` : '')
   // แถบเครื่องมือแถวเดียว: เลือกสถานะ (ดรอปดาวน์พร้อมจำนวน) ซ้าย · เรียงงาน (ปุ่มเดียวสลับ) ขวา — บนคอมสถานะอยู่ที่เมนูซ้ายแทน
   + (() => { const vis = ofType(u, jobVis(u)), n = vis.filter(isOpen).length; return `<div class="tbar">${textTabs([['open', 'ยังไม่เสร็จ', n], ['done', 'เสร็จแล้ว', vis.length - n]], doneTab === null ? '' : doneTab ? 'done' : 'open', 'setDoneTab')}${isStaff(u) ? jobPerBar() : ''}</div>${isStaff(u) ? jobPerRange() : ''}`; })()
   + `<div class="tlbar${doneTab || u.role === 'customer' ? ' no-state' : ''}"><label class="statesel ${filter !== 'all' ? 'on' : ''}"><select aria-label="สถานะงาน" onchange="setFilter(this.value)">${filtersFor(u).map(([k, l, fn]) => `<option value="${k}" ${filter === k ? 'selected' : ''}>${l} (${vis.filter(fn).length})</option>`).join('')}</select></label>
     <button type="button" class="sortbtn" onclick="setSort('${sortBy === 'date' ? 'priority' : 'date'}')" aria-label="เรียงงานตาม ${sortBy === 'date' ? 'วันที่แจ้ง' : 'ความสำคัญ'} แตะเพื่อสลับ">${ic('swap', 16, 2)}${sortBy === 'date' ? 'วันที่แจ้ง · เก่าสุดก่อน' : 'ความสำคัญ'}</button>${densityBtn()}</div>`
-  + `<div id="tlist">${ticketListHtml()}</div>`;
+  + `<div id="tlist">${ticketListHtml()}</div>`];
 }
 function ticketListHtml() {
   const arr = filteredTickets();
