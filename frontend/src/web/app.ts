@@ -1044,7 +1044,7 @@ function maOpenJobs(u, vis) {
   const fs = filtersFor(u).filter(([k]) => k !== 'all'), pv = vis.filter(jobPerOk), counts = fs.map(([k, l, fn]) => [k, k === 'closed' ? 'เสร็จแล้ว' : l, pv.filter(fn).length]);
   if (!maStatPicked && !counts.some(c => c[0] === maStat && c[2])) { const f = counts.find(c => c[2] && c[0] !== 'closed'); if (f) maStat = f[0]; }
   const fn = fs.find(x => x[0] === maStat)?.[2] ?? (() => false), rows = pv.filter(fn).sort(maStat === 'closed' ? (a, b) => (tkDoneT(b) || 0) - (tkDoneT(a) || 0) : hotFirst(byNextVisit(byPriority)));
-  return `<h4 class="sec-h">งาน MA <small class="muted">${vis.filter(isOpen).length}</small></h4><div class="tbar">${textTabs(counts, maStat, 'setMaStat')}${jobPerBar()}</div>${jobPerRange()}${rows.length ? `<div class="ma-num">${list(rows, { quick: true })}</div>` : `<p class="hint" style="margin:6px 0 0">ไม่มีงาน MA ในสถานะนี้${jobPer !== 'all' ? 'ของช่วงนี้' : ''}</p>`}<div style="height:14px"></div>`;
+  return `<div class="tbar">${textTabs(counts, maStat, 'setMaStat')}${jobPerBar()}</div>${jobPerRange()}${rows.length ? `<div class="ma-num">${list(rows, { quick: true })}</div>` : `<p class="hint" style="margin:6px 0 0">ไม่มีงาน MA ในสถานะนี้${jobPer !== 'all' ? 'ของช่วงนี้' : ''}</p>`}<div style="height:14px"></div>`;
 }
 function filtersFor(u) {
   const waiting = ['resolved', 'รอเซ็นรับ', x => x.status === 'resolved'];
