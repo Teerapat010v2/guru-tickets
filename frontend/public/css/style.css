@@ -5490,3 +5490,32 @@ html:root body .shell .page :is(.jc,.trow.ma-r).ma-go{background:repeating-linea
 .ls-tool{display:flex;gap:8px;margin:12px 0}
 .ls-coh .ls-act{margin-left:auto}
 @media(max-width:560px){.ls-th span:nth-child(5),.ls-n:nth-of-type(4){display:none}.ls-th span:not(:first-child),.ls-n{width:44px}}
+/* ประวัติการทำงาน แบบ Outlook: แถบตัวเลขเดียว · รายการจัดกลุ่มพับ/ขยายได้ · แถวแน่น */
+.sum-kpi{gap:0;padding:0;margin:0 0 10px;background:var(--card,#fff);border:1px solid var(--line,#e3e7ec);border-radius:10px;overflow:hidden;max-width:1100px}
+.sum-kpi .sk{border:0;border-radius:0;border-right:1px solid var(--line,#e3e7ec);padding:8px 12px;flex-direction:row;align-items:baseline;gap:6px;flex-wrap:wrap}
+.sum-kpi .sk:last-child{border-right:0}.sum-kpi .sk b{font-size:1.0625rem}.sum-kpi .sk span{order:2}
+@media(max-width:640px){.sum-kpi{grid-template-columns:repeat(3,minmax(0,1fr))}.sum-kpi .sk{border-bottom:1px solid var(--line,#e3e7ec);flex-direction:column;gap:0}}
+.sum-two{display:grid;grid-template-columns:1fr 1.4fr;gap:18px;padding:10px 14px;margin:0 0 10px;max-width:1100px}
+.sum-two:has(>.sum-card:only-child){grid-template-columns:1fr}
+@media(max-width:760px){.sum-two{grid-template-columns:1fr;gap:12px}}
+.sum-card h4{margin:0 0 6px}.day-bars{height:56px}
+.ox-bar{display:flex;align-items:center;gap:10px;margin:0 0 6px;max-width:1100px;font-size:.75rem;color:var(--text-2)}.ox-bar .sp{flex:1}
+.ox-list{padding:0;max-width:1100px;overflow:hidden}
+.ox-g+.ox-g{border-top:1px solid var(--line,#e3e7ec)}
+.ox-gh{display:flex;align-items:center;background:var(--bg-2,#f5f7fa);padding-right:6px}
+.ox-tg{flex:1;display:flex;align-items:center;gap:8px;padding:8px 12px;min-width:0;text-align:left;background:none;border:0;cursor:pointer}
+.ox-tg svg{transition:transform .15s;flex:none}.ox-g.on .ox-tg svg{transform:rotate(90deg)}
+.ox-tg b{font-size:.875rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ox-c{background:var(--primary);color:#fff;border-radius:9px;font-size:.6875rem;padding:0 7px;line-height:18px;flex:none}
+.ox-tg small{color:var(--text-2);font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ox-tg small em{font-style:normal;color:#c2410c;font-weight:600}
+.ox-r{display:flex;align-items:center;gap:10px;width:100%;padding:6px 12px 6px 30px;border:0;border-top:1px solid var(--line,#eef0f3);background:none;text-align:left;font-size:.8125rem;cursor:pointer}
+.ox-r:hover{background:var(--bg-2,#f5f7fa)}
+.ox-d{width:8px;height:8px;border-radius:50%;background:var(--dot,var(--primary));flex:none}
+.ox-s{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ox-m{flex:none;width:96px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ox-r time{flex:none;width:64px;text-align:right;color:var(--text-2);font-variant-numeric:tabular-nums}
+@media(max-width:560px){.ox-r{padding-left:22px;flex-wrap:wrap;row-gap:0}.ox-s{flex-basis:calc(100% - 90px)}.ox-m:nth-of-type(2){display:none}.ox-m{width:auto}.ox-tg small{display:none}}
+html:root body .ox-bar .lnk{background:none;border:0;box-shadow:none;padding:0;min-height:0;width:auto;font-size:.75rem;color:var(--primary);text-decoration:underline}
+html:root body .ox-bar .btn.sm{min-height:30px;padding:0 10px;font-size:.75rem;width:auto;white-space:nowrap}
+html:root body .ox-gh .ibtn{width:30px;height:30px;min-height:0;background:none;border:0;box-shadow:none}
+@media(max-width:560px){.ox-bar>span:first-child{display:none}.ox-bar{flex-wrap:nowrap}}
