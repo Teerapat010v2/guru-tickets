@@ -914,22 +914,24 @@ function dashRange() {
 }
 function setDashPeriod(k: string) { dashP = k; if (k === 'custom' && !dashFrom) { dashTo = new Date().toLocaleDateString('sv'); dashFrom = addDays(dashTo, -6); } renderAll(); }
 let dashList: { title: string; k: string; items: any[] }[] = [];
-const DASH_KL = { line: 'ทิกเก็ต', incident: 'แจ้งเหตุ', service: 'งานช่าง', maA: 'MA มอบหมายแล้ว', maD: 'MA เสร็จแล้ว', maU: 'MA ยังไม่มอบหมาย' };
+const DASH_KL = { line: 'ทิกเก็ต', incident: 'แจ้งเหตุ', service: 'งานช่าง', project: 'โปรเจกต์', maA: 'MA มอบหมายแล้ว', maD: 'MA เสร็จแล้ว', maU: 'MA ยังไม่มอบหมาย' };
 /* กดตัวเลขในตารางบริษัท: 1 งาน = เปิดเลย (MA ที่ยังไม่มอบหมาย = การ์ดมอบหมาย) · หลายงาน = รายการให้เลือก */
 function dashCell(i: number) {
   const d = dashList[i]; if (!d) return;
-  const one = (x: any) => x.c ? newMaFor(x.c.id) : d.k === 'maU' && canAssign(currentUser, x) ? openAssign(x.id) : openTicket(x.id);
+  const one = (x: any) => x.pj ? openProject(x.pj.id) : x.c ? newMaFor(x.c.id) : d.k === 'maU' && canAssign(currentUser, x) ? openAssign(x.id) : openTicket(x.id);
   if (d.items.length === 1) return one(d.items[0]);
-  openModal(`<div class="mh"><h3>${esc(d.title)}</h3>${xbtn()}</div><div class="dc-l">${d.items.map((x, j) => x.c
+  openModal(`<div class="mh"><h3>${esc(d.title)}</h3>${xbtn()}</div><div class="dc-l">${d.items.map((x, j) => x.pj
+    ? `<div class="dc-r"><button onclick="dashCellGo(${i},${j})"><b>${esc(x.pj.name)}</b><small>ความคืบหน้า ${pct(x.pj)}%${pjDay(x.pj) ? ' · กำหนด ' + fmtD(new Date(pjDay(x.pj) + 'T00:00')) : ''}</small></button></div>`
+    : x.c
     ? `<div class="dc-r"><button onclick="dashCellGo(${i},${j})"><b>${esc(x.c.name)}</b><small>ยังไม่มีงาน MA เดือนนี้</small></button></div>`
     : `<div class="dc-r"><button onclick="dashCellGo(${i},${j},1)"><b>${esc(x.subject)}</b><small>${x.id} · ${STATUS_LABEL[x.status]}${x.plan?.date ? ' · นัด ' + fmtD(new Date(x.plan.date + 'T00:00')) : ''}${techsOf(x).length ? ' · ' + esc(nicksOf(x)) : ''}</small></button>${d.k === 'maU' && canAssign(currentUser, x) ? `<button class="btn sm primary" onclick="dashCellGo(${i},${j})">มอบหมาย</button>` : ''}</div>`).join('')}</div>`);
 }
 function newMaFor(cid: string) { openCreate(); pickCustId(cid); }   // บริษัท MA ที่ยังไม่มีงานเดือนนี้ → ฟอร์มสร้างงาน MA ใส่บริษัทให้แล้ว
 function dashCellGo(i: number, j: number, view = 0) {
   const x = dashList[i].items[j]; closeModal();
-  if (x.c) newMaFor(x.c.id); else if (!view && dashList[i].k === 'maU') openAssign(x.id); else openTicket(x.id);
+  if (x.pj) openProject(x.pj.id); else if (x.c) newMaFor(x.c.id); else if (!view && dashList[i].k === 'maU') openAssign(x.id); else openTicket(x.id);
 }
-function setDashYm(v: string) { dashYm = v; renderAll(); }
+function dashYmGo(n: number) { const cur = new Date().toLocaleDateString('sv').slice(0, 7), b = dashYm || cur, d = new Date(+b.slice(0, 4), +b.slice(5) - 1 + n, 1), k = d.toLocaleDateString('sv').slice(0, 7); dashYm = k >= cur ? '' : k; renderAll(); }
 function setDashRange() { dashFrom = ($('dFrom') as HTMLInputElement).value; dashTo = ($('dTo') as HTMLInputElement).value; renderAll(); }
 function homeDash(u, base) {
   const day = (t: number) => new Date(t).toLocaleDateString('sv'), today = day(Date.now()), ym = today.slice(0, 7);
@@ -994,10 +996,10 @@ function homeDash(u, base) {
   const where = t => t.customer ? custName(t.customer) : branches.find(b => b.id === t.branch)?.name || '-';
   /* ตารางบริษัทที่มีงาน: ทิกเก็ต · แจ้งเหตุ · งานช่าง · MA (มอบหมายแล้ว / ยังไม่มอบหมาย / เสร็จแล้ว) · รวม
      MA นับตามวันนัดไป (ไม่มีวันนัด = วันเปิดงาน) · ช่วงที่คลุมเดือนนี้: บริษัท MA ที่ยังไม่มีงานเลย นับเป็น "ยังไม่มอบหมาย" */
-  type CoRow = { line: number; incident: number; service: number; maA: number; maU: number; maD: number };
+  type CoRow = { project: number; line: number; incident: number; service: number; maA: number; maU: number; maD: number };
   const coItems = new Map<string, any[]>(), pushIt = (n: string, k: string, x: any) => { const key = n + '|' + k; (coItems.get(key) ?? coItems.set(key, []).get(key)!).push(x); };
   dashList = [];
-  const byCo = new Map<string, CoRow>(), rowOf = k => byCo.get(k) ?? (byCo.set(k, { line: 0, incident: 0, service: 0, maA: 0, maU: 0, maD: 0 }), byCo.get(k)!);
+  const byCo = new Map<string, CoRow>(), rowOf = k => byCo.get(k) ?? (byCo.set(k, { project: 0, line: 0, incident: 0, service: 0, maA: 0, maU: 0, maD: 0 }), byCo.get(k)!);
   const rgAt = t => (typeGroup(t) === 'ma' && t.plan?.date ? new Date(t.plan.date + 'T00:00').getTime() : t.history[0].at.getTime());
   const maTo = rg.label === 'เดือนนี้' ? new Date(+rg.to.slice(0, 4), +rg.to.slice(5, 7), 0).toLocaleDateString('sv') : rg.to;   // งาน MA ที่นัดไว้ช่วงหลังวันนี้ของเดือนนี้ ก็นับเข้าเดือนนี้
   for (const t of all) if (typeGroup(t) === 'ma' ? day(rgAt(t)) >= rg.from && day(rgAt(t)) <= maTo : inRg(rgAt(t))) {
@@ -1005,17 +1007,18 @@ function homeDash(u, base) {
     if (g === 'ma') { const k = !isOpen(t) ? 'maD' : techsOf(t).length ? 'maA' : 'maU'; r[k]++; pushIt(where(t), k, t); } else { r[g] = (r[g] || 0) + 1; pushIt(where(t), g, t); }
   }
   const today0 = new Date().toLocaleDateString('sv');
+  for (const p of projects) if (canSeeProject(u, p)) { const d = pjDay(p) || (rg.to >= today0 ? today0 : ''); if (d >= rg.from && d <= maTo) { const n = p.customer ? custName(p.customer) : 'ไม่ระบุบริษัท'; rowOf(n).project++; pushIt(n, 'project', { pj: p }); } }   // โปรเจกต์นับตามกำหนดส่ง · ไม่มีกำหนด = นับเข้าช่วงที่คลุมวันนี้
   if (rg.from <= today0.slice(0, 7) + '-01' && rg.to >= today0) Object.values<any>(customers).filter(c => c.contract === 'ma' && canSeeCompany(u, c.id)).forEach(c => { const r = rowOf(c.name); if (!(r.maA + r.maU + r.maD)) { r.maU++; pushIt(c.name, 'maU', { c }); } });
-  const coTot = (r: CoRow) => r.line + r.incident + r.service + r.maA + r.maU + r.maD;
+  const coTot = (r: CoRow) => r.project + r.line + r.incident + r.service + r.maA + r.maU + r.maD;
   const coRank = [...byCo].filter(([, r]) => coTot(r)).sort((a, b) => coTot(b[1]) - coTot(a[1]) || a[0].localeCompare(b[0], 'th'));
   const coSum = (k: keyof CoRow) => coRank.reduce((a, [, r]) => a + r[k], 0), coCell = (n, c = '', nm = '', k = '') => `<td class="n${n ? '' : ' z'}${c}">${n ? (nm ? `<button class="dc" onclick="dashCell(${dashReg(nm, k)})">${n}</button>` : n) : '–'}</td>`;
   const dashReg = (nm: string, k: string) => dashList.push({ title: `${nm} · ${DASH_KL[k]}`, k, items: coItems.get(nm + '|' + k) || [] }) - 1;
   const lnk = (cls: string, txt: string, nm: string, k: string) => nm ? `<button class="${cls}" onclick="dashCell(${dashReg(nm, k)})">${txt}</button>` : `<span class="${cls}">${txt}</span>`;
   const maTxt = (a: number, d: number, u: number, nm = '') => [a ? lnk('mt-a', `มอบหมายแล้ว ${a}`, nm, 'maA') : '', d ? lnk('mt-d', `เสร็จแล้ว ${d}`, nm, 'maD') : '', u ? lnk('mt-u', `ยังไม่มอบหมาย ${u}`, nm, 'maU') : ''].filter(Boolean).join('') || '<span class="z">–</span>';
   const recentCard = `<section class="card dsh-card dsh-recent"><div class="dsh-h"><h3>บริษัทที่มีงาน <small class="muted">${coRank.length} บริษัท</small></h3><small>${esc(rg.label)}</small></div>
-    <div class="dsh-tw"><table class="dsh-tb"><thead><tr><th class="co">บริษัท</th><th>ทิกเก็ต</th><th>แจ้งเหตุ</th><th>งานช่าง</th><th class="ma">งาน MA</th><th>รวม</th></tr></thead>
-    <tbody>${coRank.map(([name, r]) => `<tr><td class="co" title="${esc(name)}">${esc(name)}</td>${coCell(r.line, '', name, 'line')}${coCell(r.incident, '', name, 'incident')}${coCell(r.service, '', name, 'service')}<td class="ma">${maTxt(r.maA, r.maD, r.maU, name)}</td><td class="n t">${coTot(r)}</td></tr>`).join('') || '<tr><td colspan="6" class="hint">ยังไม่มีงานในช่วงนี้</td></tr>'}</tbody>
-    <tfoot><tr><td class="co">รวม</td>${(['line', 'incident', 'service'] as (keyof CoRow)[]).map(k => `<td class="n">${coSum(k) || '–'}</td>`).join('')}<td class="ma">${maTxt(coSum('maA'), coSum('maD'), coSum('maU'))}</td><td class="n t">${coRank.reduce((a, [, r]) => a + coTot(r), 0)}</td></tr></tfoot></table></div></section>`;
+    <div class="dsh-tw"><table class="dsh-tb"><thead><tr><th class="co">บริษัท</th><th>ทิกเก็ต</th><th>แจ้งเหตุ</th><th>งานช่าง</th><th>โปรเจกต์</th><th class="ma">งาน MA</th><th>รวม</th></tr></thead>
+    <tbody>${coRank.map(([name, r]) => `<tr><td class="co" title="${esc(name)}">${esc(name)}</td>${coCell(r.line, '', name, 'line')}${coCell(r.incident, '', name, 'incident')}${coCell(r.service, '', name, 'service')}${coCell(r.project, '', name, 'project')}<td class="ma">${maTxt(r.maA, r.maD, r.maU, name)}</td><td class="n t">${coTot(r)}</td></tr>`).join('') || '<tr><td colspan="7" class="hint">ยังไม่มีงานในช่วงนี้</td></tr>'}</tbody>
+    <tfoot><tr><td class="co">รวม</td>${(['line', 'incident', 'service', 'project'] as (keyof CoRow)[]).map(k => `<td class="n">${coSum(k) || '–'}</td>`).join('')}<td class="ma">${maTxt(coSum('maA'), coSum('maD'), coSum('maU'))}</td><td class="n t">${coRank.reduce((a, [, r]) => a + coTot(r), 0)}</td></tr></tfoot></table></div></section>`;
   const rated = reportRows({ partner: 'all', period: '28' }), avg = avgRating(rated);
   const minis = `<div class="dsh-kpis dsh-mini">
     ${kpi('user', 'รอมอบหมายช่าง', num(waiting), signWait ? `รอลูกค้าเซ็น ${signWait} งาน` : 'ไม่มีงานรอเซ็น', "goTab('tickets');setFilter('new')", waiting > 0)}
@@ -1024,7 +1027,7 @@ function homeDash(u, base) {
     ${kpi('star', 'ความพึงพอใจ', avg ? String(avg) : '–', `28 วันล่าสุด · ${rated.filter(x => x.rating).length} รีวิว`, "goTab('reports')")}
   </div>`;
   const seg = [['today', 'วันนี้'], ['week', 'สัปดาห์นี้'], ['month', 'เดือนนี้'], ['custom', 'เลือกวันที่']];
-  const per = `<div class="dsh-per"><label class="perpick ${dashP !== 'month' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setDashPeriod(this.value)">${seg.map(([k, l]) => `<option value="${k}" ${dashP === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${dashP === 'month' ? `<input type="month" class="dsh-ym" value="${dashYm || ym}" max="${ym}" onchange="setDashYm(this.value)" aria-label="เดือน/ปี">` : ''}${dashP === 'custom' ? `<span class="dsh-rg"><input type="date" id="dFrom" value="${dashFrom}" max="${today}" onchange="setDashRange()" aria-label="ตั้งแต่วันที่"><span>–</span><input type="date" id="dTo" value="${dashTo}" max="${today}" onchange="setDashRange()" aria-label="ถึงวันที่"></span>` : ''}</div>`;
+  const per = `<div class="dsh-per"><label class="perpick ${dashP !== 'month' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setDashPeriod(this.value)">${seg.map(([k, l]) => `<option value="${k}" ${dashP === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${dashP === 'month' ? `<span class="dsh-ymp"><button onclick="dashYmGo(-1)" aria-label="เดือนก่อน">${ic('back', 16, 2)}</button><b>${new Date((dashYm || ym) + '-01T12:00').toLocaleDateString(loc(), { month: 'short', year: 'numeric' })}</b><button onclick="dashYmGo(1)" aria-label="เดือนถัดไป" ${dashYm && dashYm < ym ? '' : 'disabled'}>${ic('right', 16, 2)}</button></span>` : ''}${dashP === 'custom' ? `<span class="dsh-rg"><input type="date" id="dFrom" value="${dashFrom}" max="${today}" onchange="setDashRange()" aria-label="ตั้งแต่วันที่"><span>–</span><input type="date" id="dTo" value="${dashTo}" max="${today}" onchange="setDashRange()" aria-label="ถึงวันที่"></span>` : ''}</div>`;
   const ph = pageHead('หน้าหลัก'), rest = base.startsWith(ph) ? base.slice(ph.length) : base;
   return pageHead(`สวัสดี, ${esc(u.nick || String(u.name).split(' ')[0])}`, `ภาพรวมงาน · อัปเดต ${new Date().toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}`) + `<div class="dsh">${per}${kpis}<div class="dsh-row">${chart}${donut}</div><div class="dsh-row dsh-row2">${recentCard}${isStaff(u) ? `<section class="card dsh-card dsh-cal"><div class="calwrap">${calInner(calTickets(u))}</div></section>` : ''}</div>${minis}</div>`
     + `<h4 class="sec-h dsh-more">รายละเอียดงานวันนี้</h4>` + rest;

@@ -5661,3 +5661,5 @@ html:root body .dsh-row2{display:grid;grid-template-columns:auto minmax(320px,1f
 html:root body .dsh-row2{grid-template-columns:auto minmax(280px,340px);justify-content:start}
 html:root body .dsh-cal{padding:10px 12px}html:root body .dsh-cal .cal-c{height:32px;max-width:32px;font-size:.8125rem}
 html:root body .dsh-cal .cal-day .btn{padding:6px 10px;font-size:.8125rem}
+.dsh-ymp{display:inline-flex;align-items:center;gap:2px;background:var(--card,#fff);border-radius:99px;padding:3px}.dsh-ymp b{min-width:84px;text-align:center;font-weight:600;font-size:.9375rem}
+.dsh-ymp button{width:30px;height:30px;border:0;border-radius:50%;background:none;color:inherit;display:grid;place-items:center;cursor:pointer}.dsh-ymp button:hover:not(:disabled){background:var(--card-2,#eef1f5)}.dsh-ymp button:disabled{opacity:.3;cursor:default}
