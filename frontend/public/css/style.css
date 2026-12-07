@@ -5525,8 +5525,7 @@ html:root body .ox-gh .ibtn{width:30px;height:30px;min-height:0;background:none;
 .dsh-ty.ty-ma{background:#e3eefb;color:#1d4f91}.dsh-ty.ty-line{background:#e6f6ec;color:#17673a}.dsh-ty.ty-incident{background:#fdeceb;color:#a3281f}.dsh-ty.ty-pj{background:#f1eafb;color:#5b2ea6}
 html:root body .dsh-co .dsh-sub small:not(.x){white-space:normal}
 /* ปฏิทินเต็มจอ แบบ Outlook (หน้างาน · เฉพาะจอกว้าง) */
-.js-h .js-exp{margin-left:auto;width:30px;height:30px}
-@media(max-width:899px){.js-exp{display:none}}
+@media(max-width:899px){.cal-exp{display:none}}
 .doc.bigcal{flex-direction:column;background:var(--bg)}
 .bc-bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line,#e3e7ec)}
 .bc-bar>b{font-size:1.125rem;font-weight:600;margin:0 10px}.bc-bar .cal-leg{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
