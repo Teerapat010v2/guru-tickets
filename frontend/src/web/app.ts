@@ -918,15 +918,16 @@ const DASH_KL = { line: 'ทิกเก็ต', incident: 'แจ้งเห�
 /* กดตัวเลขในตารางบริษัท: 1 งาน = เปิดเลย (MA ที่ยังไม่มอบหมาย = การ์ดมอบหมาย) · หลายงาน = รายการให้เลือก */
 function dashCell(i: number) {
   const d = dashList[i]; if (!d) return;
-  const one = (x: any) => x.c ? openPartner(x.c.id) : d.k === 'maU' && canAssign(currentUser, x) ? openAssign(x.id) : openTicket(x.id);
+  const one = (x: any) => x.c ? newMaFor(x.c.id) : d.k === 'maU' && canAssign(currentUser, x) ? openAssign(x.id) : openTicket(x.id);
   if (d.items.length === 1) return one(d.items[0]);
   openModal(`<div class="mh"><h3>${esc(d.title)}</h3>${xbtn()}</div><div class="dc-l">${d.items.map((x, j) => x.c
     ? `<div class="dc-r"><button onclick="dashCellGo(${i},${j})"><b>${esc(x.c.name)}</b><small>ยังไม่มีงาน MA เดือนนี้</small></button></div>`
     : `<div class="dc-r"><button onclick="dashCellGo(${i},${j},1)"><b>${esc(x.subject)}</b><small>${x.id} · ${STATUS_LABEL[x.status]}${x.plan?.date ? ' · นัด ' + fmtD(new Date(x.plan.date + 'T00:00')) : ''}${techsOf(x).length ? ' · ' + esc(nicksOf(x)) : ''}</small></button>${d.k === 'maU' && canAssign(currentUser, x) ? `<button class="btn sm primary" onclick="dashCellGo(${i},${j})">มอบหมาย</button>` : ''}</div>`).join('')}</div>`);
 }
+function newMaFor(cid: string) { openCreate(); pickCustId(cid); }   // บริษัท MA ที่ยังไม่มีงานเดือนนี้ → ฟอร์มสร้างงาน MA ใส่บริษัทให้แล้ว
 function dashCellGo(i: number, j: number, view = 0) {
   const x = dashList[i].items[j]; closeModal();
-  if (x.c) openPartner(x.c.id); else if (!view && dashList[i].k === 'maU') openAssign(x.id); else openTicket(x.id);
+  if (x.c) newMaFor(x.c.id); else if (!view && dashList[i].k === 'maU') openAssign(x.id); else openTicket(x.id);
 }
 function setDashYm(v: string) { dashYm = v; renderAll(); }
 function setDashRange() { dashFrom = ($('dFrom') as HTMLInputElement).value; dashTo = ($('dTo') as HTMLInputElement).value; renderAll(); }
