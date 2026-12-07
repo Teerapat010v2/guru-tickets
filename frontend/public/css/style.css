@@ -5715,3 +5715,11 @@ html:root body .dsh-cal{display:flex;flex-direction:column;padding:12px 14px;min
 @media(max-width:900px){html:root body .dsh-row2{grid-template-columns:1fr}.dcal-g{grid-auto-rows:minmax(64px,1fr)}}
 html:root body .dsh-recent{align-self:start}
 :root[data-theme=dark]{--muted:#9AA7B5;--surface-2:#202B37}
+/* มือถือ: ปุ่มประเภทงานลงแถวของตัวเองใต้แถบไอคอน กว้างเท่ากัน 3 ปุ่ม (เหมือนหน้าทิกเก็ต) */
+@media (max-width:640px){
+  html:root body .phead:has(.ph-mid){flex-wrap:wrap}
+  html:root body .phead .ph-mid{order:5;flex:0 0 100%;overflow:visible;margin-top:8px}
+  html:root body .phead .ph-mid .tchips.tc-type{width:100%;gap:8px}
+  html:root body .phead .ph-mid .tchips.tc-type button{flex:1 1 0;min-width:0;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:6px!important;padding:11px 4px!important;font-size:.8125rem!important}
+  html:root body .phead .ph-mid .tc-l{display:inline;white-space:nowrap}
+}
