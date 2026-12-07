@@ -5697,3 +5697,21 @@ html:root[data-theme=dark] body .bc-c.today .bc-n i{background:rgba(90,162,255,.
 html:root[data-theme=dark] body .bc-c:not(.today):hover{background:rgba(255,255,255,.04)}
 html:root body .cal-h .cal-exp{background:var(--btn,#0b63ce);color:var(--on-btn,#fff)}html:root body .cal-h .cal-exp svg{stroke:var(--on-btn,#fff)}
 html:root body .bc-c.today .bc-n .bc-dn{background:var(--btn,#0b63ce);color:var(--on-btn,#fff)}
+/* ปฏิทินเดือนบนแดชบอร์ด (แถบงานสั้น ๆ: ตัวย่อประเภท + ชื่อย่อบริษัท) */
+html:root body .dsh-row2{grid-template-columns:auto minmax(440px,1fr);align-items:stretch}
+html:root body .dsh-cal{display:flex;flex-direction:column;padding:12px 14px;min-width:0}
+.dcal-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.dcal-h>b{font-size:1.0625rem;font-weight:700}.dcal-h>span{display:flex;align-items:center;gap:4px}
+.dcal-h .ibtn{width:30px;height:30px}.dcal-h .btn.sm{min-height:28px;padding:0 10px;font-size:.75rem}
+.dcal-w{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--bcl);border-bottom:2px solid var(--bcl);background:var(--bg-2);font-size:.75rem;font-weight:700;text-align:center}.dcal-w span{padding:4px 0;border-right:1px solid var(--bcl)}.dcal-w span:last-child{border-right:0}
+.dcal-g{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(84px,1fr);border-left:1px solid var(--bcl);border-top:0}
+.dcal-c{display:flex;flex-direction:column;gap:2px;padding:3px;min-width:0;overflow:hidden;border-right:1px solid var(--bcl);border-bottom:1px solid var(--bcl)}
+.dcal-c.wk{background:var(--bg-2)}.dcal-c.out{opacity:.5}.dcal-c.today{background:rgba(11,99,206,.08)}
+.dcal-n{font-size:.8125rem;font-weight:700;padding:0 4px;align-self:flex-start;border-radius:99px;line-height:1.5}
+.dcal-c.today .dcal-n{background:var(--btn,#0b63ce);color:var(--on-btn,#fff);padding:0 7px}
+.dcal-e{--kc:var(--k-open,#0668D3);display:block;width:100%;text-align:left;border:0;border-left:3px solid var(--kc);border-radius:4px;background:color-mix(in srgb,var(--kc) 16%,transparent);color:var(--text);font:inherit;font-size:.75rem;line-height:1.35;padding:1px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.dcal-e b{font-weight:800;margin-right:3px}.dcal-e:hover{background:color-mix(in srgb,var(--kc) 28%,transparent)}
+.dcal-e.k-late{--kc:#d32f2f}.dcal-e.k-today,.dcal-e.k-prog{--kc:var(--k-late,#e08a00)}.dcal-e.k-done,.dcal-e.k-sign{--kc:var(--k-done,#1e9e5a)}.dcal-e.k-hold,.dcal-e.k-ev{--kc:#8a94a3}
+.dcal-more{border:0;background:none;color:var(--primary);font:inherit;font-size:.6875rem;font-weight:600;text-align:left;padding:0 5px;cursor:pointer}
+@media(max-width:900px){html:root body .dsh-row2{grid-template-columns:1fr}.dcal-g{grid-auto-rows:minmax(64px,1fr)}}
+html:root body .dsh-recent{align-self:start}
+:root[data-theme=dark]{--muted:#9AA7B5;--surface-2:#202B37}
