@@ -5542,3 +5542,5 @@ html:root body .dsh-co .dsh-sub small:not(.x){white-space:normal}
 .bc-e.k-late{border-left-color:#d32f2f;background:rgba(211,47,47,.1)}.bc-e.k-today{border-left-color:var(--k-late);background:rgba(224,138,0,.12)}.bc-e.k-prog{border-left-color:var(--k-late);background:repeating-linear-gradient(135deg,rgba(224,138,0,.18) 0 6px,rgba(224,138,0,.06) 6px 12px)}
 .bc-e.k-done,.bc-e.k-sign{border-left-color:var(--k-done);background:rgba(30,158,90,.1)}.bc-e.k-hold{border-left-color:#8a94a3;background:rgba(138,148,163,.14)}
 .bc-more{border:0;background:none;color:var(--primary);font-size:.75rem;text-align:left;padding:0 6px;cursor:pointer}
+/* MA เดือนนี้: ยังไม่ไป / ยังไม่จัดตาราง = ส้ม · ปิดงานแล้ว = ปกติ (ลายริ้วตอนเริ่มงานยังใช้ .ma-go) */
+html:root body .shell .page .trow.ma-r.ma-wait:not(.ma-go):not(.ma-hot){background:color-mix(in srgb,#F26A21 10%,var(--card))!important;box-shadow:inset 4px 0 0 #F26A21!important;border-color:color-mix(in srgb,#F26A21 45%,transparent)!important}

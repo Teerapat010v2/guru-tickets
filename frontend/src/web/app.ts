@@ -165,7 +165,7 @@ let cmtVis = 'public';
 let tkTab = 'chat';   // แท็บที่เปิดอยู่ในหน้างาน: chat · info · wl · hist
 let cmtDraft = '';
 let gpsTimer = null;
-let jobType = 'service';   // ประเภทงานที่ทีมงานเลือกดู (หน้างาน / หน้าแรก)
+let jobType = 'ma';   // ประเภทงานที่ทีมงานเลือกดู (หน้างาน / หน้าแรก)
 let rpt = { partner: 'all', period: '28', view: 'summary', dim: 'partner', tech: 'all', metric: 'done' };
 let pfilter = 'all', pquery = '';
 let draft = { desc: '', urgent: false, site: '' };   // ร่างแจ้งปัญหาของลูกค้า — ไม่หายเมื่อปิดฟอร์มโดยไม่ตั้งใจ
@@ -890,7 +890,7 @@ function maMonthFold(key, always = false) {
   });
   if (!rows.length) return always ? empty('ยังไม่มีบริษัท MA ที่คุณรับผิดชอบ', 'building') : '';
   const open = rows.filter(r => r.rank < 2).length;
-  return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card cols2">${rows.map(({ c, t, flags, visit, due, rank }) => `<button class="trow ma-r${t ? ' s-' + t.status : ''}${t && isUnread(t) ? ' tkun' : ''}${t ? maCls(t) : ''}" onclick="${t && !always ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><span class="tr-ic">${ic('ma', 20, 1.8)}</span><div class="tr-m"><b>${always && tickets.some(x => x.customer === c.id && isMAJob(x) && (isOpen(x) || x.status === 'resolved')) ? `<span class="mdot${t && t.status === 'in_progress' ? ' ip' : ''}" aria-label="มีงานค้างหรือยังไม่เซ็น"></span>` : ''}${esc(c.name)}</b><small>${t ? `<span class="st">${STATUS_LABEL[t.status]}</span>` + (siteLabel(t) !== '-' ? ' · ' + esc(siteLabel(t)) : '') : esc(c.sites[0]?.name || '')}${always && (visit || due) ? ` · ${visit || due.slice(0, 7) === new Date().toLocaleDateString('sv').slice(0, 7) ? 'ต้องไปวันที่' : 'ครั้งถัดไป'} ${fmtD(new Date((visit || due) + 'T00:00'))}` : ''}${flags.length ? `<span class="ma-flag">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${visit === isoDay() && t && isOpen(t) ? maMapBtn(c, t) : ''}${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: always || open > 0, start: ['r-ma', 'a-ma', 'l-ma'].includes(key) ? 'closed' : undefined });
+  return fold(key, 'MA เดือนนี้ <small class="muted">(สัญญาบำรุงรักษา)</small>', `<div class="card cols2">${rows.map(({ c, t, flags, visit, due, rank }) => `<button class="trow ma-r${t ? ' s-' + t.status : ''}${t && isUnread(t) ? ' tkun' : ''}${t ? maCls(t) : ''}${rank < 2 ? ' ma-wait' : ''}" onclick="${t && !always ? `openTicket('${t.id}')` : `openPartner('${c.id}')`}"><span class="tr-ic">${ic('ma', 20, 1.8)}</span><div class="tr-m"><b>${always && tickets.some(x => x.customer === c.id && isMAJob(x) && (isOpen(x) || x.status === 'resolved')) ? `<span class="mdot${t && t.status === 'in_progress' ? ' ip' : ''}" aria-label="มีงานค้างหรือยังไม่เซ็น"></span>` : ''}${esc(c.name)}</b><small>${t ? `<span class="st">${t.status === 'closed' ? 'ปิดงานแล้ว' : STATUS_LABEL[t.status]}</span>` + (siteLabel(t) !== '-' ? ' · ' + esc(siteLabel(t)) : '') : esc(c.sites[0]?.name || '')}${always && (visit || due) ? ` · ${visit || due.slice(0, 7) === new Date().toLocaleDateString('sv').slice(0, 7) ? 'ต้องไปวันที่' : 'ครั้งถัดไป'} ${fmtD(new Date((visit || due) + 'T00:00'))}` : ''}${flags.length ? `<span class="ma-flag">${t ? ' · ' : ''}${flags.join(' · ')}</span>` : ''}</small></div>${visit === isoDay() && t && isOpen(t) ? maMapBtn(c, t) : ''}${ic('right', 16, 2)}</button>`).join('')}</div>`, { count: open, open: always || open > 0, start: ['r-ma', 'a-ma', 'l-ma'].includes(key) ? 'closed' : undefined });
 }
 /* ---------- หน้าหลักแบบแดชบอร์ด (ภาพรวมงาน) — เฉพาะบัญชีที่เจ้าของระบุ (สั่ง 1 ธ.ค. 2026) · บัญชีอื่นใช้หน้าหลักเดิม ----------
    การ์ดตัวเลข 4 ช่อง · กราฟงานเข้า/งานเสร็จ 7 วัน · งานเปิดตามประเภท (โดนัท) · งานล่าสุด · ช่างที่ปิดงานมากสุดเดือนนี้
@@ -1050,8 +1050,8 @@ const jobPerBar = () => `<label class="perpick ${jobPer !== 'all' ? 'on' : ''}">
 const jobPerRange = () => jobPer !== 'custom' ? '' : `<div class="dsh-rg" style="margin:-4px 0 10px"><input type="date" id="jFrom" value="${jobFrom}" max="${new Date().toLocaleDateString('sv')}" onchange="setJobRange()" aria-label="ตั้งแต่วันที่"><span>–</span><input type="date" id="jTo" value="${jobTo}" onchange="setJobRange()" aria-label="ถึงวันที่"></div>`;
 function maOpenJobs(u, vis) {
   if (!vis.length) return '';
-  const fs = filtersFor(u).filter(([k]) => k !== 'all'), pv = vis.filter(jobPerOk), counts = fs.map(([k, l, fn]) => [k, k === 'closed' ? 'เสร็จแล้ว' : l, pv.filter(fn).length]);
-  if (!maStatPicked && !counts.some(c => c[0] === maStat && c[2])) { const f = counts.find(c => c[2] && c[0] !== 'closed'); if (f) maStat = f[0]; }
+  const fs = filtersFor(u).filter(([k]) => k !== 'new').map(x => (x[0] === 'all' ? [x[0], 'ทั้งหมด', x[2]] : x)), pv = vis.filter(jobPerOk), counts = fs.map(([k, l, fn]) => [k, k === 'closed' ? 'เสร็จแล้ว' : l, pv.filter(fn).length]);
+  if (!maStatPicked && !counts.some(c => c[0] === maStat && c[2])) { const f = counts.find(c => c[2] && c[0] !== 'closed' && c[0] !== 'all'); if (f) maStat = f[0]; }
   const fn = fs.find(x => x[0] === maStat)?.[2] ?? (() => false), rows = pv.filter(fn).sort(maStat === 'closed' ? (a, b) => (tkDoneT(b) || 0) - (tkDoneT(a) || 0) : hotFirst(byNextVisit(byPriority)));
   return `<div class="tbar">${textTabs(counts, maStat, 'setMaStat')}${jobPerBar()}</div>${jobPerRange()}${rows.length ? `<div class="ma-num">${list(rows, { quick: true })}</div>` : `<p class="hint" style="margin:6px 0 0">ไม่มีงาน MA ในสถานะนี้${jobPer !== 'all' ? 'ของช่วงนี้' : ''}</p>`}<div style="height:14px"></div>`;
 }
