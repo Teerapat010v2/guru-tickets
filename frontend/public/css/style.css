@@ -5672,3 +5672,6 @@ html:root body .bc-c.today .bc-n{background:none;padding:0 2px}html:root body .b
 html:root body .bc-c.today .bc-n i{background:rgba(11,99,206,.14);color:var(--primary)}
 html:root body .bc-c:not(.today):hover{background:rgba(11,99,206,.035)}
 html:root body .bc-w span{text-align:left;letter-spacing:.01em}
+html:root body .js-cal{position:relative}
+@media(min-width:1100px){html:root body .js-cal{position:sticky}}
+html:root body .js-cal .cal-h .ag-sw{position:absolute;top:10px;right:12px;z-index:1}
