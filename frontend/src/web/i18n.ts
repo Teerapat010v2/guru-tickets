@@ -1021,6 +1021,7 @@ const EN_ALL: Record<string, string> = {
   "รูปภาพ": "Photo",
   "ไฟล์เสียงนี้ส่งไม่ได้": "This audio file cannot be sent",
   "ไฟล์รูปนี้ส่งไม่ได้": "This image file cannot be sent",
+  "ค้นหางานทั้งหมด: บริษัท ช่าง วันที่ เลขงาน": "Search all jobs: company, technician, date, job no.",
   "ค้นหา บริษัท ช่าง วันที่ เลขงาน": "Search company, technician, date, job no.",
   "ปฏิทินงาน": "Job calendar",
   "ส่งไฟล์": "Send file",

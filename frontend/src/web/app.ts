@@ -1065,11 +1065,17 @@ const searchText = (x): string => {
 function filteredTickets() {
   const f = filtersFor(currentUser).find(x => x[0] === filter) || filtersFor(currentUser)[0];
   const q = query.trim().toLowerCase();
+  if (q) return jobVis(currentUser).filter(x => searchText(x).includes(q)).sort(hotFirst(byNextVisit(sortBy === 'date' ? byDate : byPriority)));   // มีคำค้น = ค้นทุกงาน ทุกประเภท ทุกสถานะ
   return ofType(currentUser, jobVis(currentUser)).filter(x => doneTab === null || filter !== 'all' && currentUser.role !== 'customer' ? true : doneTab ? !isOpen(x) : isOpen(x)).filter(f[2]).filter(x => !isStaff(currentUser) || jobPerOk(x)).filter(x => !q ||
     searchText(x).includes(q)).sort(hotFirst(byNextVisit(sortBy === 'date' ? byDate : byPriority)));
 }
 function toggleSearch() { showSearch = !showSearch; if (!showSearch) query = ''; renderAll(); if (showSearch) setTimeout(() => $('q')?.focus(), 30); }
-function jobSearch(v: string) { query = v; $('tlist').innerHTML = ticketListHtml(); }
+const jobSearchBox = () => `<label class="hd-search">${ic('search', 16, 2)}<input id="q" type="search" placeholder="ค้นหางานทั้งหมด: บริษัท ช่าง วันที่ เลขงาน" value="${esc(query)}" oninput="jobSearch(this.value)" aria-label="ค้นหางาน"></label>`;
+function jobSearch(v: string) {
+  query = v;
+  if ($('tlist')) { $('tlist').innerHTML = ticketListHtml(); return; }
+  renderAll(); const el = $('q') as HTMLInputElement | null; if (el) { el.focus(); el.setSelectionRange(v.length, v.length); }   // หน้ารายชื่อบริษัท MA ไม่มีรายการงาน: สลับเป็นรายการผลค้นหา
+}
 /* หน้า งาน (ทีมงาน): รายการงานซ้าย + ปฏิทินขวา (คอม) · มือถือเรียงปฏิทินไว้ล่างสุด */
 function renderTickets() {
   const [head, rest] = renderJobsList();   // หัวหน้าต้องเป็นลูกตรงของ .page เหมือนหน้าอื่น (สี/สไตล์ผูกกับ .page>.phead)
@@ -1083,8 +1089,8 @@ function renderJobsList(): [string, string] {
   if (u.role === 'customer' && filter !== 'all') filter = 'all';   // แท็บ ยังไม่เสร็จ/เสร็จแล้ว ทำหน้าที่เดียวกับตัวเลือกสถานะ จึงไม่แสดงตัวเลือกซ้ำ
   const vis = ofType(u, jobVis(u));
   // ช่างในหมวด MA: เห็นเฉพาะบริษัทที่รับผิดชอบ เรียงแบบหน้าหัวหน้าทีม ไม่มีแท็บยังไม่เสร็จ/เสร็จแล้ว
-  if ((u.role === 'technician' || isManager(u)) && jobType === 'ma' && maView === 'co') return [pageHead(title, isManager(u) ? 'บริษัท MA ทั้งหมด' : 'บริษัท MA ที่คุณรับผิดชอบ'), typeChips(u) + maOpenJobs(u, vis) + maMonthFold('t-ma', true)];
-  return [pageHead(title, sub), `<div class="searchbox">${ic('search', 18)}<input id="q" type="search" placeholder="ค้นหา บริษัท ช่าง วันที่ เลขงาน" value="${esc(query)}" oninput="jobSearch(this.value)" aria-label="ค้นหางาน"></div>`
+  if ((u.role === 'technician' || isManager(u)) && jobType === 'ma' && maView === 'co' && !query.trim()) return [pageHead(title, isManager(u) ? 'บริษัท MA ทั้งหมด' : 'บริษัท MA ที่คุณรับผิดชอบ', jobSearchBox()), typeChips(u) + maOpenJobs(u, vis) + maMonthFold('t-ma', true)];
+  return [pageHead(title, sub, jobSearchBox()), ''
   + (isStaff(u) ? typeChips(u) : '')
   + (isStaff(u) && jobType === 'ma' ? `<div class="row" style="margin:2px 0 8px;justify-content:flex-start"><button class="btn sm" onclick="maView='co';filter='all';doneTab=false;renderAll()">${ic('back', 15, 2)}รายชื่อบริษัท MA</button></div>` : '')
   // แถบเครื่องมือแถวเดียว: เลือกสถานะ (ดรอปดาวน์พร้อมจำนวน) ซ้าย · เรียงงาน (ปุ่มเดียวสลับ) ขวา — บนคอมสถานะอยู่ที่เมนูซ้ายแทน
@@ -1095,6 +1101,7 @@ function renderJobsList(): [string, string] {
 }
 function ticketListHtml() {
   const arr = filteredTickets();
+  if (query.trim()) return `<p class="hint hd-hit">ค้นหาในทุกงาน · พบ ${arr.length} งาน</p>` + (arr.length ? list(arr, { quick: true }) : empty('ไม่พบงานที่ตรงเงื่อนไข', 'search'));
   if (arr.length) return isStaff(currentUser) && jobType === 'ma' ? `<div class="ma-num">${list(arr, { quick: true })}</div>` : list(arr, { quick: true });
   return currentUser.role === 'customer' && !visibleTickets(currentUser).length
     ? empty('ยังไม่มีงาน — มีอะไรให้ช่วย กดปุ่ม + ได้เลย', 'inbox')

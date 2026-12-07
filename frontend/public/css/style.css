@@ -5441,3 +5441,9 @@ html:root body .js-cal .cal-c{height:36px;font-size:.75rem;padding-top:6px}
 html:root body .js-cal .cal-c.today:not(.sel),html:root body .js-cal .cal-c.sel{width:28px;height:28px;padding-top:0;align-self:center;justify-self:center}
 html:root body .js-cal .cal-day>b{font-size:.8125rem}
 html:root body .js-cal .cal-day .trow{font-size:.75rem}
+/* ช่องค้นหาในเฮดเดอร์หน้างาน */
+.hd-search{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;max-width:340px;height:40px;padding:0 12px;border-radius:12px;background:var(--card);color:var(--text-2);box-shadow:0 0 0 1px var(--line)}
+.hd-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:.875rem;color:var(--text);padding:0;height:100%}
+.hd-search input::placeholder{color:var(--text-2);opacity:.8}
+.hd-search:focus-within{box-shadow:0 0 0 2px var(--primary)}
+.hd-hit{margin:4px 2px 8px}
