@@ -5601,3 +5601,14 @@ html:root body .dsh-co2 .dsh-n{font-size:.9375rem;text-align:right}
 .bc-grp .bc-sub:hover{background:rgba(255,255,255,.9)}
 .bc-grp .bc-sub em{font-style:normal;font-weight:600;font-size:.75rem}.bc-grp .bc-sub .bc-st{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bc-more{font-size:.875rem}
+/* บริษัทที่มีงาน (แบบกระชับ): ชื่อ + จำนวนแยกประเภทเป็นตัวหนังสือ · 2 คอลัมน์บนจอกว้าง ไม่ใช้หลอดยาว */
+html:root body .dsh-co2{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;max-height:none;overflow:visible}
+html:root body .dsh-co2 li{grid-template-columns:minmax(0,1fr) auto 44px;gap:10px;padding:5px 2px}
+html:root body .dsh-co2 li:nth-child(2){border-top:0}
+html:root body .dsh-cc{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 10px;font-size:.75rem;color:var(--text-2)}
+html:root body .dsh-ct{white-space:nowrap}.dsh-ct b{color:var(--text);margin-left:1px}
+html:root body .dsh-ct i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+html:root body .dsh-ct .dsh-c1{background:var(--c1)}html:root body .dsh-ct .dsh-c2{background:var(--c2)}html:root body .dsh-ct .dsh-c3{background:var(--c3)}html:root body .dsh-ct .dsh-c4{background:var(--c4)}
+html:root body .dsh-co2 .dsh-n{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+html:root body .dsh-co2 .dsh-n small{font-size:.625rem;font-weight:400;color:#c2410c}
+@media(max-width:900px){html:root body .dsh-co2{grid-template-columns:minmax(0,1fr)}html:root body .dsh-co2 li:nth-child(2){border-top:1px solid var(--line,#eef0f3)}}

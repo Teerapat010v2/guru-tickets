@@ -977,11 +977,10 @@ function homeDash(u, base) {
   const byCo = new Map<string, { n: number; o: number; d: number; t: Record<string, number> }>();
   for (const t of all) if (inRg(t.history[0].at.getTime())) { const k = where(t), c = byCo.get(k) ?? { n: 0, o: 0, d: 0, t: {} }; c.n++; c.t[typeGroup(t)] = (c.t[typeGroup(t)] || 0) + 1; if (isOpen(t)) c.o++; else c.d++; byCo.set(k, c); }
   /* บริษัทที่มีงาน: หลอดเดียวต่อบริษัท แบ่งสีตามประเภทงาน (สีเดียวกับโดนัท) · แสดงทุกบริษัทที่มีงานในช่วงนี้ */
-  const TYK = [['ma', 'งานบำรุงรักษา (MA)', 'dsh-c4'], ['line', 'ทิกเก็ต', 'dsh-c3'], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'dsh-c2'], ['service', 'งานช่าง/บริการ', 'dsh-c1']];
-  const coRank = [...byCo].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0], 'th')), coMax = coRank[0]?.[1].n || 1;
+  const TYK = [['ma', 'MA', 'dsh-c4'], ['line', 'ทิกเก็ต', 'dsh-c3'], ['incident', 'แจ้งเหตุ', 'dsh-c2'], ['service', 'งานช่าง', 'dsh-c1']];
+  const coRank = [...byCo].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0], 'th'));
   const recentCard = `<section class="card dsh-card dsh-recent"><div class="dsh-h"><h3>บริษัทที่มีงาน <small class="muted">${coRank.length} บริษัท</small></h3><small>${esc(rg.label)}</small></div>
-    <div class="dsh-leg">${TYK.map(([, l, c]) => `<span><i class="${c}"></i>${l}</span>`).join('')}</div>
-    <ol class="dsh-co dsh-co2">${coRank.map(([name, c]) => `<li><span class="dsh-cn" title="${esc(name)}">${esc(name)}</span><i class="dsh-sbar" style="width:${Math.max(8, Math.round(c.n / coMax * 100))}%">${TYK.map(([k, l, cl]) => c.t[k] ? `<u class="${cl}" style="flex:${c.t[k]}" title="${l} ${c.t[k]}"></u>` : '').join('')}</i><small class="dsh-oc">${c.o ? `ค้าง ${c.o}` : ''}</small><b class="dsh-n">${c.n}</b></li>`).join('') || '<p class="hint">ยังไม่มีงานในช่วงนี้</p>'}</ol></section>`;
+    <ol class="dsh-co dsh-co2">${coRank.map(([name, c]) => `<li><span class="dsh-cn" title="${esc(name)}">${esc(name)}</span><span class="dsh-cc">${TYK.map(([k, l, cl]) => c.t[k] ? `<span class="dsh-ct"><i class="${cl}"></i>${l} <b>${c.t[k]}</b></span>` : '').join('')}</span><b class="dsh-n" title="ทั้งหมด ${c.n} งาน${c.o ? ` · ค้าง ${c.o}` : ''}">${c.n}${c.o ? `<small>ค้าง ${c.o}</small>` : ''}</b></li>`).join('') || '<p class="hint">ยังไม่มีงานในช่วงนี้</p>'}</ol></section>`;
   const rated = reportRows({ partner: 'all', period: '28' }), avg = avgRating(rated);
   const minis = `<div class="dsh-kpis dsh-mini">
     ${kpi('user', 'รอมอบหมายช่าง', num(waiting), signWait ? `รอลูกค้าเซ็น ${signWait} งาน` : 'ไม่มีงานรอเซ็น', "goTab('tickets');setFilter('new')", waiting > 0)}
