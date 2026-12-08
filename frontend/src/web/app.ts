@@ -3356,14 +3356,6 @@ function stBar(js) {
   return `<div class="sum-card"><h4>สถานะงาน</h4><div class="st-bar" role="img" aria-label="สัดส่วนสถานะ">${c.map(([k, n]) => `<i class="p-${k}" style="flex:${n}" title="${STATUS_LABEL[k]} ${n}"></i>`).join('')}</div>
     <div class="st-leg">${c.map(([k, n]) => `<span class="pill p-${k}">${STATUS_LABEL[k]} <b>${n}</b></span>`).join('')}</div></div>`;
 }
-/* กราฟแท่งรายวันของเดือน: วันไหนมีเรื่องเข้ามากี่เรื่อง */
-function dayBars(js, ym) {
-  if (!js.length) return '';
-  const [y, m] = ym.split('-').map(Number), nd = new Date(y, m, 0).getDate(), c = Array(nd).fill(0);
-  js.forEach(t => { c[new Date(t.history[0].at).getDate() - 1]++; });
-  const mx = Math.max(...c);
-  return `<div class="sum-card"><h4>เรื่องที่เข้ามารายวัน</h4><div class="day-bars" role="img" aria-label="จำนวนเรื่องรายวัน">${c.map((n, i) => `<div title="${i + 1} · ${n} เรื่อง"><i style="height:${n ? Math.max(8, n / mx * 100) : 2}%" class="${n ? '' : 'z'}"></i><span>${(i + 1) % 5 === 0 || i === 0 ? i + 1 : ''}</span></div>`).join('')}</div></div>`;
-}
 function lineSumCoHtml() {
   const ym = lineSumCoYm || curYm(), js = lineJobs(lineSumCo, ym).reverse();
   const act = js.length ? `<span class="ls-act"><button class="btn sm" onclick="openLineCo('${lineSumCo}','${ym}')">${ic('print', 15, 2)}รายงาน</button></span>` : '';
@@ -3430,14 +3422,43 @@ function lineSumHtml() {
   const mo = lineJobs('', ym);
   mo.forEach(t => { (rows[t.customer] ||= { id: t.customer, js: [] }).js.push(t); });
   const list: any[] = Object.values(rows).map((g: any) => ({ ...g, K: kpiOf(g.js) })).sort((a: any, b: any) => b.K.n - a.K.n);
-  const sec = (g: any) => { const on = sumOpen.has(g.id), K = g.K;
-    return `<section class="ox-g${on ? ' on' : ''}"><div class="ox-gh"><button class="ox-tg" onclick="sumTog('${g.id}')" aria-expanded="${on}">${ic('right', 14, 2.4)}<b>${esc(custName(g.id))}</b><span class="ox-c">${K.n}</span><small>${K.done} เสร็จ${K.open ? ` · <em>${K.open} ค้าง</em>` : ''}${isNaN(K.avg) ? '' : ` · เฉลี่ย ${durTxt(K.avg)}`}</small></button></div>
-      ${on ? `<div class="ox-rows">${g.js.slice().reverse().map(t => `<button class="ox-r" onclick="openTicket('${t.id}')"><i class="ox-d p-${t.status}" title="${esc(STATUS_LABEL[t.status])}"></i><span class="ox-s">${esc(t.subject)}</span><span class="ox-m">${esc(techsOf(t).map(nickOf).join(', ') || '–')}</span><span class="ox-m">${isOpen(t) || isNaN(closeMs(t)) ? esc(STATUS_LABEL[t.status]) : durTxt(closeMs(t))}</span><time>${esc(fmtD(t.history[0].at))}</time></button>`).join('')}</div>` : ''}</section>`; };
-  return head + sumKpi(mo)
+  return `<div class="rp">${head}${lineRpKpi(mo, ym)}`
     + (lineCases.length ? `<div class="ls-warn">${ic('alert', 16, 2)}ยังมี ${lineCases.length} เรื่องรอยืนยันบริษัท — ยังไม่นับในสรุปนี้</div>` : '')
-    + (mo.length ? `<div class="card sum-two">${stBar(mo)}${dayBars(mo, ym)}</div>` : '')
-    + (list.length ? `<section class="ls-box"><div class="ox-bar"><b>แยกตามบริษัท</b><span class="sp"></span><button class="lnk" onclick="sumAll(${sumOpen.size < list.length})">${sumOpen.size < list.length ? 'ขยายทั้งหมด' : 'ยุบทั้งหมด'}</button></div><div class="card ox-list">${list.map(sec).join('')}</div></section>`
-      : empty('เดือนนี้ยังไม่มีเรื่องเข้ามา', 'inbox'));
+    + lineRpCharts(mo, ym) + lineRpOpen() + lineRpCos(list) + '</div>';
+}
+/* ตัวเลขหลักของเดือน พร้อมค่าเดือนก่อนไว้เทียบ · ความพึงพอใจแสดงเฉพาะเมื่อมีลูกค้าให้คะแนน */
+function lineRpKpi(mo, ym) {
+  const K = kpiOf(mo), prev = lineJobs('', lineYms(ym, 2)[0]), P = kpiOf(prev), avg = v => isNaN(v) ? '–' : durTxt(v), score = avgRating(mo);
+  const k = (l, v, sub, c = '') => `<div class="rp-k ${c}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`;
+  return `<div class="rp-kpi">${k('เรื่องที่แจ้ง', K.n, `เดือนก่อน ${P.n}`)}${k('ปิดงานแล้ว', `${K.pct}%`, `${K.done} จาก ${K.n} เรื่อง`, 'ok')}${k('ยังค้าง', K.open, `เดือนก่อน ${P.open}`, K.open ? 'warn' : '')}${k('เวลาปิดงานเฉลี่ย', avg(K.avg), `เดือนก่อน ${avg(P.avg)}`)}${mo.some(t => t.rating) ? k('ความพึงพอใจ', `${score.toFixed(1)}/5`, `${mo.filter(t => t.rating).length} รีวิว`) : ''}</div>`;
+}
+const rpBox = (title: string, body: string, sub = '') => `<section class="rp-box"><h4>${title}${sub ? `<small>${sub}</small>` : ''}</h4>${body}</section>`;
+/* แท่งแนวนอน: นับเรื่องตามคีย์ เรียงมากไปน้อย */
+function rpBars(js, keys: (t) => string[]) {
+  const m: Record<string, number> = {};
+  js.forEach(t => keys(t).forEach(k => { m[k] = (m[k] || 0) + 1; }));
+  const e = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 6), mx = e[0]?.[1] || 1;
+  return `<div class="rp-bars">${e.map(([k, n]) => `<div><span>${esc(k)}</span><i><u style="width:${n / mx * 100}%"></u></i><b>${n}</b></div>`).join('')}</div>`;
+}
+function lineRpCharts(mo, ym) {
+  const six = lineYms(ym).map(k => ({ k, K: kpiOf(lineJobs('', k)) })), mx = Math.max(1, ...six.map(x => x.K.n));
+  const trend = rpBox('แนวโน้ม 6 เดือน', `<div class="rp-trend">${six.map(x => `<div class="${x.k === ym ? 'on' : ''}" title="${esc(lineMonth(x.k))}: แจ้ง ${x.K.n} · เสร็จ ${x.K.done}"><b>${x.K.n || ''}</b><p><i style="height:${x.K.n / mx * 100}%"><u style="height:${x.K.pct}%"></u></i></p><span>${esc(lineMoShort(x.k))}</span></div>`).join('')}</div>`, '<em></em>เสร็จ <em class="o"></em>ค้าง');
+  if (!mo.length) return trend;
+  return `<div class="rp-grid">${trend}${stBar(mo).replace('sum-card', 'rp-box')}${rpBox('ประเภทปัญหา', rpBars(mo, t => [CATEGORIES[catOf(t)].label]))}${rpBox('ผู้ดำเนินการ', rpBars(mo, t => techsOf(t).length ? techsOf(t).map(nickOf) : ['ยังไม่มีผู้รับ']))}</div>`;
+}
+/* งานค้างตอนนี้ทุกเดือน เก่าสุดขึ้นก่อน = สิ่งที่ต้องตามต่อ */
+function lineRpOpen() {
+  const op = tkTickets().filter(isOpen).sort((a, b) => +new Date(a.history[0].at) - +new Date(b.history[0].at));
+  if (!op.length) return '';
+  return rpBox(`งานที่ยังค้างตอนนี้ (${op.length})`, op.slice(0, 5).map(t => `<button class="ox-r" onclick="openTicket('${t.id}')"><i class="ox-d p-${t.status}" title="${esc(STATUS_LABEL[t.status])}"></i><span class="ox-s">${esc(t.subject)}</span><span class="ox-m">${esc(custName(t.customer))}</span><span class="ox-m">${esc(techsOf(t).map(nickOf).join(', ') || 'ยังไม่มีผู้รับ')}</span><time>${esc(ago(new Date(t.history[0].at)))}</time></button>`).join(''), op.length > 5 ? 'แสดง 5 เรื่องที่เก่าที่สุด' : 'เรียงจากเก่าสุด');
+}
+function lineRpCos(list: any[]) {
+  if (!list.length) return empty('เดือนนี้ยังไม่มีเรื่องเข้ามา', 'inbox');
+  const all = sumOpen.size < list.length;
+  const row = (g: any) => { const on = sumOpen.has(g.id), K = g.K;
+    return `<button class="rp-co${on ? ' on' : ''}" onclick="sumTog('${g.id}')" aria-expanded="${on}"><span>${ic('right', 14, 2.4)}${esc(custName(g.id))}</span><b>${K.n}</b><b>${K.done}</b><b class="${K.open ? 'warn' : ''}">${K.open}</b><b>${isNaN(K.avg) ? '–' : durTxt(K.avg)}</b></button>`
+      + (on ? `<div class="rp-sub">${g.js.slice().reverse().map(t => `<button class="ox-r" onclick="openTicket('${t.id}')"><i class="ox-d p-${t.status}" title="${esc(STATUS_LABEL[t.status])}"></i><span class="ox-s">${esc(t.subject)}</span><span class="ox-m">${esc(techsOf(t).map(nickOf).join(', ') || '–')}</span><span class="ox-m">${isOpen(t) || isNaN(closeMs(t)) ? esc(STATUS_LABEL[t.status]) : durTxt(closeMs(t))}</span><time>${esc(fmtD(t.history[0].at))}</time></button>`).join('')}</div>` : ''); };
+  return rpBox('แยกตามบริษัท', `<div class="rp-co h"><span>บริษัท</span><b>เรื่อง</b><b>เสร็จ</b><b>ค้าง</b><b>เฉลี่ย</b></div>${list.map(row).join('')}`, `<button class="lnk" onclick="sumAll(${all})">${all ? 'ขยายทั้งหมด' : 'ยุบทั้งหมด'}</button>`);
 }
 const sumOpen = new Set<string>();
 const sumTog = id => { sumOpen.has(id) ? sumOpen.delete(id) : sumOpen.add(id); renderAll(); };
