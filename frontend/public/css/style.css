@@ -5946,3 +5946,6 @@ html:root body .shell .pg-line .tbar.lt-bar{margin:0 0 8px!important;gap:8px}
 html:root body .shell .pg-line .lt-bar :is(.ibtn,.ldp-d,.lnk){min-height:30px!important;height:30px;font-size:.8125rem}
 html:root body .shell .pg-line .lt-bar .ibtn{width:30px}
 html:root body .shell .pg-line .hm-main{padding-top:4px!important}
+/* โหมดมืด: หัววันของทิกเก็ตสีน้ำเงินเดียวกับเฮดเดอร์ */
+html:root[data-theme=dark] body .ltg .ltl-g>.ltl-d{background:var(--hdr,var(--sb-blue))!important;border-bottom-color:var(--hdr,var(--sb-blue))!important}
+html:root[data-theme=dark] body .ltg .ltl-g>.ltl-d :is(b,span){color:#fff!important}
