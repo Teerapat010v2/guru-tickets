@@ -5846,3 +5846,11 @@ html:root body .ls-box>.ox-bar{display:flex;align-items:center;gap:10px;margin:0
 html:root body .ls-box>.ox-list{border:0;border-radius:0;margin:0;box-shadow:none}
 html:root body .shell .pg-line .tbar.ls-head{border:1.5px solid var(--bcl)!important;border-radius:14px!important;background:var(--card)!important;padding:6px 10px!important;margin:0 0 10px!important}
 html:root body .shell .pg-line .card.sum-two{border:0!important;background:none!important;box-shadow:none!important;padding:0!important}
+/* พิมพ์ทิกเก็ต: เลือกหลายบริษัท + รายการงานแบบละเอียด */
+html:root body .tkp small{font-weight:400;opacity:.65}
+html:root body .tkp-co{max-height:132px;overflow-y:auto}
+html:root body .tkp-co .catpick label{flex:0 1 auto;min-width:0}
+.p-table.mr-det tbody{break-inside:avoid;page-break-inside:avoid}
+.p-table.mr-det td{overflow-wrap:anywhere;white-space:pre-line}
+.p-table.mr-det tr.h td{background:#F5F7FA;border-top:1px solid #9CA3AF;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.p-table.mr-det .r{text-align:right;width:28%}

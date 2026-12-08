@@ -3442,35 +3442,36 @@ function lineSumHtml() {
 const sumOpen = new Set<string>();
 const sumTog = id => { sumOpen.has(id) ? sumOpen.delete(id) : sumOpen.add(id); renderAll(); };
 const sumAll = on => { if (!on) sumOpen.clear(); else lineJobs('', lineSumYm || curYm()).forEach(t => sumOpen.add(t.customer)); renderAll(); };
-/* หน้าต่างพิมพ์รายงานทิกเก็ต: เลือกหมวด · บริษัท · ช่วงวันที่แจ้ง · สถานะ แล้วเห็นจำนวนเรื่องก่อนพิมพ์ */
+/* หน้าต่างพิมพ์รายงานทิกเก็ต: เลือกบริษัท · ช่วงวันที่แจ้ง · หมวด · สถานะ (ติ๊กได้หลายอัน ไม่ติ๊ก = ทั้งหมด) แล้วเห็นจำนวนเรื่องก่อนพิมพ์ */
 function openTkPrint(ym = '') {
   const cos = [...new Set<string>(tickets.filter(t => TK_CATS().some(([k]) => k === tkCatOf(t))).map(t => t.customer))].sort((a, b) => custName(a).localeCompare(custName(b), 'th'));
   const [y, m] = (ym || curYm()).split('-').map(Number), iso = (d: Date) => d.toLocaleDateString('sv');
-  const chips = (name: string, items: string[][], on: string) => `<div class="catpick">${items.map(([k, l]) => `<label><input type="radio" name="${name}" value="${k}" ${k === on ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
+  const chips = (name: string, items: string[][], on = '', type = 'checkbox') => `<div class="catpick">${items.map(([k, l]) => `<label><input type="${type}" name="${name}" value="${k}" ${k === on ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
+  const sts = ST_ORDER.filter(k => tickets.some(t => t.status === k)).map(k => [k, STATUS_LABEL[k]]), any = '<small>ไม่เลือก = ทั้งหมด</small>';
   openModal(`<div class="mh"><h3>พิมพ์รายงานทิกเก็ต</h3>${xbtn()}</div>
     <div class="tkp" onchange="tkPrintSync()">
-      <label class="fl">บริษัท<select id="tpCo"><option value="">ทุกบริษัท</option>${cos.map(c => `<option value="${c}">${esc(custName(c))}</option>`).join('')}</select></label>
-      <div class="fl">ช่วงวันที่แจ้ง${chips('tpPer', [['all', 'ทั้งหมด'], ['month', 'เดือนนี้'], ['prev', 'เดือนก่อน'], ['custom', 'เลือกวันที่']], !ym || ym === curYm() ? 'month' : 'custom')}
+      <div class="fl">บริษัท ${any}<div class="tkp-co">${chips('tpCo', cos.map(c => [c, esc(custName(c))]))}</div></div>
+      <div class="fl">ช่วงวันที่แจ้ง${chips('tpPer', [['all', 'ทั้งหมด'], ['month', 'เดือนนี้'], ['prev', 'เดือนก่อน'], ['custom', 'เลือกวันที่']], !ym || ym === curYm() ? 'month' : 'custom', 'radio')}
         <div class="two" id="tpRange"><label class="fl">ตั้งแต่<input type="date" id="tpFrom" value="${iso(new Date(y, m - 1, 1))}"></label><label class="fl">ถึง<input type="date" id="tpTo" value="${iso(new Date(y, m, 0))}"></label></div></div>
-      <div class="fl">หมวด${chips('tpCat', [['', 'ทั้งหมด'], ...TK_CATS()], '')}</div>
-      <div class="fl">สถานะ${chips('tpSt', [['', 'ทั้งหมด'], ['done', 'เสร็จแล้ว'], ['open', 'ยังค้าง']], '')}</div>
+      <div class="fl">หมวด ${any}${chips('tpCat', TK_CATS())}</div>
+      <div class="fl">สถานะ ${any}${chips('tpSt', sts)}</div>
     </div>
     <p class="tkp-n" id="tpN" role="status"></p>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="tpGo" onclick="tkPrintGo()">${ic('print', 16, 2)}พิมพ์ / PDF</button></div>`);
   tkPrintSync();
 }
 function tkPrintPick() {
-  const val = (n: string) => document.querySelector<HTMLInputElement>(`input[name=${n}]:checked`)?.value || '';
-  const cid = ($('tpCo') as any).value, per = val('tpPer'), cat = val('tpCat'), st = val('tpSt'), now = new Date();
+  const vals = (n: string) => [...document.querySelectorAll<HTMLInputElement>(`input[name=${n}]:checked`)].map(x => x.value);
+  const cos = vals('tpCo'), per = vals('tpPer')[0], cats = vals('tpCat'), sts = vals('tpSt'), now = new Date(), has = (a: string[], v: string) => !a.length || a.includes(v);
   const iso = (d: Date) => d.toLocaleDateString('sv'), mon = (n: number) => [iso(new Date(now.getFullYear(), now.getMonth() + n, 1)), iso(new Date(now.getFullYear(), now.getMonth() + n + 1, 0))];
   const [from, to] = per === 'month' ? mon(0) : per === 'prev' ? mon(-1) : per === 'custom' ? [$('tpFrom').value, $('tpTo').value] : ['', ''];
   const js = tickets.filter(t => {
     const k = tkCatOf(t), d = new Date(t.history[0].at).toLocaleDateString('sv');
-    return TK_CATS().some(([x]) => x === k) && (!cat || k === cat) && (!cid || t.customer === cid) && (!from || d >= from) && (!to || d <= to) && (!st || (st === 'open') === isOpen(t));
+    return TK_CATS().some(([x]) => x === k) && has(cats, k) && has(cos, t.customer) && has(sts, t.status) && (!from || d >= from) && (!to || d <= to);
   }).sort((a, b) => +new Date(a.history[0].at) - +new Date(b.history[0].at));
   const day = (d: string) => new Date(d + 'T12:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
-  const label = [from || to ? `${from ? day(from) : '…'} – ${to ? day(to) : '…'}` : 'ทั้งหมด', cat ? TK_CATS().find(([x]) => x === cat)?.[1] : '', st === 'done' ? 'เฉพาะเสร็จแล้ว' : st === 'open' ? 'เฉพาะยังค้าง' : ''].filter(Boolean).join(' · ');
-  return { cid, per, js, label };
+  const label = [from || to ? `${from ? day(from) : '…'} – ${to ? day(to) : '…'}` : 'ทั้งหมด', TK_CATS().filter(([x]) => cats.includes(x)).map(x => x[1]).join(', '), sts.map(k => STATUS_LABEL[k]).join(', ')].filter(Boolean).join(' · ');
+  return { cid: cos.length === 1 ? cos[0] : '', coName: cos.map(custName).join(', '), per, js, label };
 }
 function tkPrintSync() {
   const x = tkPrintPick();
@@ -3480,8 +3481,8 @@ function tkPrintSync() {
 }
 function tkPrintGo() {
   const x = tkPrintPick(); if (!x.js.length) return;
-  const html = lineCoHtml(x.cid, '', x.js, x.label);
-  closeModal(); openDoc(`รายงานทิกเก็ต ${x.label}${x.cid ? ' · ' + custName(x.cid) : ''}`, html);
+  const html = lineCoHtml(x.cid, '', x.js, x.label, x.coName);
+  closeModal(); openDoc(`รายงานทิกเก็ต ${x.label}${x.cid ? ' · ' + x.coName : ''}`, html);
 }
 
 function renderLineTech() {
@@ -3507,21 +3508,30 @@ function openLineCo(cid, ym = '') {
     <div class="row end"><button class="btn" onclick="printLineCo()" ${js.length ? '' : 'disabled'}>${ic('print', 16, 2)}พิมพ์ / PDF</button><button class="btn primary" onclick="mailLineCo()" ${js.length ? '' : 'disabled'}>${ic('send', 16, 2)}ส่งอีเมลลูกค้า</button></div>`);
 }
 function lineCoGo(d) { const [y, m] = lineYm.split('-').map(Number), n = new Date(y, m - 1 + d, 1).toLocaleDateString('sv').slice(0, 7); openLineCo(lineCo, n > curYm() ? curYm() : n); }
-function lineCoHtml(cid, ym, js = lineJobs(cid, ym), period = '') {
+function lineCoHtml(cid, ym, js = lineJobs(cid, ym), period = '', coName = '') {
   const K = kpiOf(js), d2 = d => new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
   const by = ST_ORDER.map(k => [k, js.filter(t => t.status === k).length]).filter(x => x[1]);
   const who = t => esc(techsOf(t).map(nickOf).join(', ') || '-');
+  const dt = d => `${d2(d)} ${new Date(d).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}`;
+  const tally = (head: string, keys: (t) => string[]) => { const m: Record<string, any> = {};
+    js.forEach(t => keys(t).forEach(k => { const r = m[k] ||= { n: 0, d: 0 }; r.n++; if (!isOpen(t)) r.d++; }));
+    return `<table class="p-table"><thead><tr><th>${head}</th><th>เรื่อง</th><th>เสร็จ</th><th>ค้าง</th></tr></thead><tbody>${Object.entries(m).sort((a, b) => b[1].n - a[1].n).map(([k, r]) => `<tr><td>${esc(k)}</td><td>${r.n}</td><td>${r.d}</td><td>${r.n - r.d}</td></tr>`).join('')}</tbody></table>`; };
+  let sec = 1;
   const co = !cid ? Object.values(js.reduce((a, t) => { (a[t.customer] ||= { id: t.customer, n: 0, d: 0 }).n++; if (!isOpen(t)) a[t.customer].d++; return a; }, {})).sort((a: any, b: any) => b.n - a.n) : [];
   return `${paperHead('รายงานสรุปการให้บริการ', 'Service Summary Report', `<div class="p-no"><b>${period ? 'ช่วง' : 'ประจำเดือน'}:</b> ${esc(period || lineMonth(ym))}</div>`)}
-    <table class="p-grid"><tr><th>บริษัท</th><td>${cid ? esc(custName(cid)) : 'ทุกบริษัท'}</td></tr></table>
-    <h2>1. สรุป</h2>
+    <table class="p-grid"><tr><th>บริษัท</th><td>${esc(coName || (cid ? custName(cid) : 'ทุกบริษัท'))}</td></tr></table>
+    <h2>${sec++}. สรุป</h2>
     <div class="mr-kpi"><div><span>เรื่องทั้งหมด</span><b>${K.n}</b></div><div><span>เสร็จแล้ว</span><b>${K.done} (${K.pct}%)</b></div><div><span>ยังค้าง</span><b>${K.open}</b></div>
       <div><span>เวลาปิดงานเฉลี่ย</span><b>${isNaN(K.avg) ? '–' : durTxt(K.avg)}</b></div><div><span>เวลาที่ให้บริการรวม</span><b>${num(K.hours)} ชม.</b></div><div><span>แก้ผ่านบอท</span><b>${K.bot}</b></div></div>
     <p class="hint" style="margin:6px 0 0">สถานะ: ${by.map(([k, n]) => `${esc(STATUS_LABEL[k])} ${n}`).join(' · ') || '-'}</p>
-    ${co.length ? `<h2>2. แยกตามบริษัท</h2><table class="p-table"><thead><tr><th>บริษัท</th><th>เรื่อง</th><th>เสร็จ</th><th>ค้าง</th></tr></thead><tbody>${co.map((c: any) => `<tr><td>${esc(custName(c.id))}</td><td>${c.n}</td><td>${c.d}</td><td>${c.n - c.d}</td></tr>`).join('')}</tbody></table>` : ''}
-    <h2>${co.length ? 3 : 2}. รายการงาน</h2>
-    <table class="p-table mr-jobs"><thead><tr><th>วันที่แจ้ง</th><th>เลขที่</th>${cid ? '' : '<th>บริษัท</th>'}<th>เรื่อง</th><th>สถานะ</th><th>ผู้ดำเนินการ</th><th>ใช้เวลา</th><th>สิ่งที่ปฏิบัติ</th></tr></thead><tbody>
-      ${js.map(t => `<tr><td class="nw">${esc(d2(t.history[0].at))}</td><td class="nw">${t.id}</td>${cid ? '' : `<td>${esc(custName(t.customer))}</td>`}<td>${esc(t.subject)}</td><td class="nw">${esc(STATUS_LABEL[t.status])}</td><td>${who(t)}</td><td class="nw">${isOpen(t) || isNaN(closeMs(t)) ? '–' : durTxt(closeMs(t))}</td><td>${esc(t.report?.summary || '-')}</td></tr>`).join('')}</tbody></table>
+    ${co.length ? `<h2>${sec++}. แยกตามบริษัท</h2><table class="p-table"><thead><tr><th>บริษัท</th><th>เรื่อง</th><th>เสร็จ</th><th>ค้าง</th></tr></thead><tbody>${co.map((c: any) => `<tr><td>${esc(custName(c.id))}</td><td>${c.n}</td><td>${c.d}</td><td>${c.n - c.d}</td></tr>`).join('')}</tbody></table>` : ''}
+    <h2>${sec++}. แยกตามผู้ดำเนินการ</h2>${tally('ผู้ดำเนินการ', t => techsOf(t).length ? techsOf(t).map(nickOf) : ['ยังไม่มีผู้รับ'])}
+    <h2>${sec++}. แยกตามประเภทปัญหา</h2>${tally('ประเภท', t => [CATEGORIES[catOf(t)].label])}
+    <h2>${sec++}. รายละเอียดงาน</h2>
+    <table class="p-table mr-det">${js.map(t => `<tbody><tr class="h"><td colspan="2"><b>${t.id} · ${esc(t.subject)}</b></td><td class="r">${esc(STATUS_LABEL[t.status])}</td></tr>
+      <tr><td>แจ้ง ${esc(dt(t.history[0].at))}<br>ปิด ${isOpen(t) || isNaN(closeMs(t)) ? '–' : `${esc(dt(tkDoneT(t)))} (${durTxt(closeMs(t))})`}</td>
+      <td>${cid ? '' : `บริษัท: ${esc(custName(t.customer))}<br>`}ผู้แจ้ง: ${esc(t.line?.name || nameOf(t.history[0].by))}<br>ความสำคัญ: ${esc(PRIORITY_LABEL[t.priority] || '-')}</td><td class="r">ผู้ดำเนินการ<br>${who(t)}</td></tr>
+      <tr><td colspan="3"><b>อาการ:</b> ${esc(t.desc || '-')}<br><b>การดำเนินการ:</b> ${esc(t.report?.summary || '-')}</td></tr></tbody>`).join('')}</table>
     <footer class="p-foot">เอกสารนี้สร้างโดยระบบ Guru IT Service Desk · ${esc(fmtS(new Date()))}</footer>`;
 }
 function printLineCo() { closeModal(); openDoc(`สรุปการให้บริการ ${lineMonth(lineYm)} · ${custName(lineCo)}`, lineCoHtml(lineCo, lineYm)); }
