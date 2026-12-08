@@ -5832,3 +5832,17 @@ html:root body .tkp .catpick label{flex:1 1 0;min-width:max-content}
 html:root body .tkp .catpick span{width:100%;min-height:36px;padding:6px 12px;justify-content:center}
 html:root body .tkp select,html:root body .tkp input[type=date]{min-height:38px;padding-top:6px;padding-bottom:6px}
 html:root body .tkp-n{margin:8px 0}
+/* ---------- ประวัติการทำงานทิกเก็ต: แถบเครื่องมือเดียว · ตัวเลข · กราฟ · บริษัท แยกเป็นช่อง ---------- */
+html:root body .pg-line .ls-head{max-width:none;gap:10px;margin-bottom:10px;padding:6px 10px;border:1.5px solid var(--bcl);border-radius:14px;background:var(--card)}
+html:root body .pg-line .ls-head .ttabs{margin:0}
+html:root body .ls-acts{display:flex;gap:6px;flex:none;margin-left:auto}
+html:root body .ls-acts .btn{margin:0;min-height:34px}
+html:root body .pg-line .sum-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 10px;padding:0;border:0;background:none}
+html:root body .pg-line .sum-kpi .sk{display:flex;flex-direction:column-reverse;align-items:flex-start;gap:2px;margin:0;padding:10px 14px;border:1.5px solid var(--bcl);border-radius:14px;background:var(--card)}
+html:root body .pg-line .sum-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px;padding:0;margin:0 0 10px;border:0;background:none;box-shadow:none}
+html:root body .pg-line .sum-two .sum-card{margin:0;padding:12px 14px;border:1.5px solid var(--bcl);border-radius:14px;background:var(--card)}
+html:root body .ls-box{border:1.5px solid var(--bcl);border-radius:14px;overflow:hidden;background:var(--card)}
+html:root body .ls-box>.ox-bar{display:flex;align-items:center;gap:10px;margin:0;padding:9px 14px;background:var(--bg-2);border-bottom:1.5px solid var(--bcl)}
+html:root body .ls-box>.ox-list{border:0;border-radius:0;margin:0;box-shadow:none}
+html:root body .shell .pg-line .tbar.ls-head{border:1.5px solid var(--bcl)!important;border-radius:14px!important;background:var(--card)!important;padding:6px 10px!important;margin:0 0 10px!important}
+html:root body .shell .pg-line .card.sum-two{border:0!important;background:none!important;box-shadow:none!important;padding:0!important}

@@ -3425,19 +3425,18 @@ function lineSumHtml() {
   const ym = lineSumYm || curYm(), rows: Record<string, any> = {};
   /* แท็บมุมมอง + ตัวเลือกเดือนเล็ก ๆ อยู่แถวเดียวกัน (ตัวเลือกเดือนเฉพาะมุมมองรายบริษัท) */
   const nav = lineSumMode === 'table' ? '' : `<div class="ls-mnav"><button class="ibtn" onclick="lineSumGo(-1)" aria-label="เดือนก่อน">${ic('back', 16, 2)}</button><b>${esc(lineMonth(ym))}</b><button class="ibtn" onclick="lineSumGo(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 16, 2)}</button></div>`;
-  const head = `<div class="tbar ls-head">${textTabs([['list', 'รายบริษัท', null], ['table', 'ตาราง', null]], lineSumMode, 'setLineSumMode')}${nav}</div>`;
+  const head = `<div class="tbar ls-head">${textTabs([['list', 'รายบริษัท', null], ['table', 'ตาราง', null]], lineSumMode, 'setLineSumMode')}${nav}<div class="ls-acts"><button class="btn sm primary" onclick="openTkPrint('${lineSumMode === 'table' ? '' : ym}')">${ic('print', 15, 2)}พิมพ์รายงาน</button><button class="btn sm" onclick="lineTableCsv()">${ic('download', 15, 2)}CSV</button></div></div>`;
   if (lineSumMode === 'table') return head + lineTableHtml();
   const mo = lineJobs('', ym);
   mo.forEach(t => { (rows[t.customer] ||= { id: t.customer, js: [] }).js.push(t); });
   const list: any[] = Object.values(rows).map((g: any) => ({ ...g, K: kpiOf(g.js) })).sort((a: any, b: any) => b.K.n - a.K.n);
-  const tool = `<div class="ls-tool"><button class="btn sm" onclick="openTkPrint('${ym}')">${ic('print', 15, 2)}พิมพ์รายงาน</button><button class="btn sm" onclick="lineTableCsv()">${ic('download', 15, 2)}CSV</button></div>`;
   const sec = (g: any) => { const on = sumOpen.has(g.id), K = g.K;
-    return `<section class="ox-g${on ? ' on' : ''}"><div class="ox-gh"><button class="ox-tg" onclick="sumTog('${g.id}')" aria-expanded="${on}">${ic('right', 14, 2.4)}<b>${esc(custName(g.id))}</b><span class="ox-c">${K.n}</span><small>${K.done} เสร็จ${K.open ? ` · <em>${K.open} ค้าง</em>` : ''}${isNaN(K.avg) ? '' : ` · เฉลี่ย ${durTxt(K.avg)}`}</small></button><button class="ibtn" onclick="openLineCo('${g.id}','${ym}')" aria-label="รายงาน ${esc(custName(g.id))}" title="รายงาน / ส่งลูกค้า">${ic('print', 16, 2)}</button></div>
+    return `<section class="ox-g${on ? ' on' : ''}"><div class="ox-gh"><button class="ox-tg" onclick="sumTog('${g.id}')" aria-expanded="${on}">${ic('right', 14, 2.4)}<b>${esc(custName(g.id))}</b><span class="ox-c">${K.n}</span><small>${K.done} เสร็จ${K.open ? ` · <em>${K.open} ค้าง</em>` : ''}${isNaN(K.avg) ? '' : ` · เฉลี่ย ${durTxt(K.avg)}`}</small></button></div>
       ${on ? `<div class="ox-rows">${g.js.slice().reverse().map(t => `<button class="ox-r" onclick="openTicket('${t.id}')"><i class="ox-d p-${t.status}" title="${esc(STATUS_LABEL[t.status])}"></i><span class="ox-s">${esc(t.subject)}</span><span class="ox-m">${esc(techsOf(t).map(nickOf).join(', ') || '–')}</span><span class="ox-m">${isOpen(t) || isNaN(closeMs(t)) ? esc(STATUS_LABEL[t.status]) : durTxt(closeMs(t))}</span><time>${esc(fmtD(t.history[0].at))}</time></button>`).join('')}</div>` : ''}</section>`; };
   return head + sumKpi(mo)
     + (lineCases.length ? `<div class="ls-warn">${ic('alert', 16, 2)}ยังมี ${lineCases.length} เรื่องรอยืนยันบริษัท — ยังไม่นับในสรุปนี้</div>` : '')
     + (mo.length ? `<div class="card sum-two">${stBar(mo)}${dayBars(mo, ym)}</div>` : '')
-    + (list.length ? `<div class="ox-bar"><span>จัดกลุ่มตามบริษัท</span><button class="lnk" onclick="sumAll(${sumOpen.size < list.length})">${sumOpen.size < list.length ? 'ขยายทั้งหมด' : 'ยุบทั้งหมด'}</button><span class="sp"></span><button class="btn sm" onclick="openTkPrint('${ym}')">${ic('print', 15, 2)}พิมพ์รายงาน</button><button class="btn sm" onclick="lineTableCsv()">${ic('download', 15, 2)}CSV</button></div><div class="card ox-list">${list.map(sec).join('')}</div>`
+    + (list.length ? `<section class="ls-box"><div class="ox-bar"><b>แยกตามบริษัท</b><span class="sp"></span><button class="lnk" onclick="sumAll(${sumOpen.size < list.length})">${sumOpen.size < list.length ? 'ขยายทั้งหมด' : 'ยุบทั้งหมด'}</button></div><div class="card ox-list">${list.map(sec).join('')}</div></section>`
       : empty('เดือนนี้ยังไม่มีเรื่องเข้ามา', 'inbox'));
 }
 const sumOpen = new Set<string>();
