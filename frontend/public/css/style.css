@@ -5729,3 +5729,6 @@ html:root body .dsh-recent{align-self:start}
   html:root body .tbar.lt-bar .ttabs{overflow-x:auto!important;scrollbar-width:none}
   html:root body .tbar.lt-bar .ttabs button,html:root body .tbar.lt-bar .ttabs button .tn{font-size:.8125rem}
 }
+/* แชท LINE: ปุ่มยกเลิกข้อความที่ยังไม่ส่ง · ช่องติ๊กแจ้งลูกค้าในฟอร์มนัดลงพื้นที่ */
+html:root body .bubble .unsend{display:block;margin-top:6px;padding:6px 12px;border:1.5px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer}
+.tell-line{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:600}.tell-line input{width:18px;height:18px;flex:none}

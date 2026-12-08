@@ -3856,7 +3856,17 @@ const LINE_QUICK = [
   ['แก้ไขแล้ว', 'แก้ไขเรียบร้อยแล้วครับ รบกวนลองใช้งานอีกครั้งนะครับ'],
 ];
 const lineQuickBar = (tk, u) => canComment(u, 'public') && tk.status !== 'closed'
-  ? `<div class="lk-quick" role="group" aria-label="ตอบด่วน">${isStaff(u) ? `<button type="button" class="lkq lkq-ai" onclick="lineDraft('${tk.id}', this)">${ic('info', 14, 2)}เอไอร่างคำตอบ</button><button type="button" class="lkq" onclick="lineDraftClear()">ล้างข้อความ</button>` : ''}${LINE_QUICK.map(([l, t], i) => `<button type="button" class="lkq" onclick="lineQuick('${tk.id}', ${i})" title="${esc(t)}">${esc(l)}</button>`).join('')}</div>` : '';
+  ? `<div class="lk-quick" role="group" aria-label="ตอบด่วน">${isStaff(u) ? `<button type="button" class="lkq lkq-ai" onclick="lineDraft('${tk.id}', this)">${ic('info', 14, 2)}เอไอร่างคำตอบ</button><button type="button" class="lkq" onclick="lineDraftClear()">ล้างข้อความ</button>` : ''}${isManager(u) ? `<button type="button" class="lkq" onclick="lineOnsite('${tk.id}')" title="นัดงานบริการ แล้วแจ้งวันเข้าให้ลูกค้า">${ic('car', 14, 2)}ลงพื้นที่</button>` : ''}${LINE_QUICK.map(([l, t], i) => `<button type="button" class="lkq" onclick="lineQuick('${tk.id}', ${i})" title="${esc(t)}">${esc(l)}</button>`).join('')}</div>` : '';
+/* ลงพื้นที่: เปิดฟอร์มสร้างงานบริการ ใส่ข้อมูลจากทิกเก็ตให้ · สร้างแล้วส่งวันนัดเข้า LINE ของทิกเก็ตเดิม (ติ๊กออกได้) */
+function lineOnsite(id: string) {
+  const tk = tickets.find(x => x.id === id); if (!tk) return;
+  openCreate('service');
+  if (tk.customer !== 'C-LINE-UNKNOWN') pickCustId(tk.customer);
+  const cat = document.querySelector<HTMLInputElement>(`input[name=cat][value="${tk.category}"]`); if (cat) cat.checked = true;
+  $('fSubj').value = tk.subject; $('fSubj').dataset.own = '1'; $('fDesc').value = `จากทิกเก็ต ${tk.id}`;
+  $('fErr').insertAdjacentHTML('beforebegin', `<label class="tell-line"><input type="checkbox" id="fTellLine" data-from="${id}" checked> แจ้งลูกค้าทาง LINE ว่าทีมงานจะเข้าไปตามวันนัด</label>`);
+}
+const onsiteMsg = (date: string, from: string, to: string) => `ทีมงานจะเข้าไป${new Date(date + 'T12:00').toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} เวลา ${from}–${to} น. ครับ`;
 let quickBusy = false;
 /* เอไอร่างคำตอบลงช่องพิมพ์ — ยังไม่ส่ง: ทีมงานแก้/ลบ แล้วกด "ส่ง" เอง */
 async function lineDraft(id, btn: HTMLButtonElement) {
@@ -3957,7 +3967,7 @@ function ticketSheet(id) {
   const all = actionsFor(u, tk), vis = all.filter(a => !a.manage || a.primary);
   const menuAct = all.some(a => a.manage) && isManager(u) ? { label: 'แก้ไข / จัดการงาน', short: 'แก้ไข', fn: `openTicketMenu('${tk.id}')`, primary: false, icon: 'pen' } : null;
   const acts = menuAct ? [...vis.filter(a => a.manage), menuAct, ...vis.filter(a => !a.manage)] : all;
-  const seen = tk.comments.filter(c => canSeeComment(u, c));
+  const seen = [...tk.comments.filter(c => canSeeComment(u, c)), ...heldOf(tk.id)];
   /* งานจาก LINE (ทีมงานดู): ลูกค้าอยู่ซ้าย · ทีมงานอยู่ขวา · ข้อความระบบเป็นบรรทัดเล็กกลางแชท */
   const lineT = !!tk.line && !cust, hm = d => d.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' });
   /* ขึ้นวันใหม่ = แถบวัน วันที่ คั่นกลางแชท (ในฟองยังเป็นเวลา) ทุกข้อความจึงรู้ทั้งวันและเวลา */
@@ -3974,7 +3984,7 @@ function ticketSheet(id) {
     const right = lineT ? !fromCust : c.by === u.id;
     const who = ai ? 'เอไอ · LINE' : fromCust ? `${tk.line.name || 'ลูกค้า'} · LINE` : team ? (c.author ? `${c.author} · LINE` : 'ทีมงาน · ตอบใน LINE') : nameOf(c.by);   // ทีมตอบใน LINE OA: ชื่อตามที่เห็นใน LINE
     return `<div class="bubble ${right ? 'me' : ''}${c.sending ? ' sending' : ''} ${fromCust ? 'cust' : ''} ${c.vis === 'internal' ? 'internal' : ''}">
-      <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}<span data-notr>${esc(who)}</span> · ${hm(c.at)}</div>${gallery(c.photos)}${c.text && !(c.photos?.length && /^\[ส่งรูปภาพ\]$/.test(c.text)) ? `<div class="btxt" data-notr>${esc(c.text)}</div>` : ''}</div>`;   // รูปจาก LINE ขึ้นแล้ว ไม่ต้องมีคำว่า [ส่งรูปภาพ]
+      <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}<span data-notr>${esc(who)}</span> · ${hm(c.at)}</div>${gallery(c.photos)}${c.text && !(c.photos?.length && /^\[ส่งรูปภาพ\]$/.test(c.text)) ? `<div class="btxt" data-notr>${esc(c.text)}</div>` : ''}${c.held ? `<button type="button" class="unsend" onclick="cancelSend('${c.id}')">ยกเลิก · กำลังจะส่ง</button>` : ''}</div>`;   // รูปจาก LINE ขึ้นแล้ว ไม่ต้องมีคำว่า [ส่งรูปภาพ]
   }
   const convo =`<div class="card"><div class="thread">${msgs}</div>${composerHtml(tk)}</div>`;
   const timeline = `<div class="timeline">${tk.history.slice().reverse().map(h => `<div><b>${h.from ? STATUS_LABEL[h.from] + ' → ' : ''}${STATUS_LABEL[h.to]}</b> <span>โดย ${esc(nameOf(h.by))}</span><br><span class="mono">${fmt(h.at)}</span>${h.reason ? `<div class="reason">${esc(h.reason)}</div>` : ''}</div>`).join('')}</div>`;
@@ -4757,6 +4767,8 @@ async function submitCreate() {
   const techJob = isTechPick(), branchId = (document.getElementById('fBranch') as HTMLSelectElement | null)?.value || '';
   const err = rawDate && !pDate ? 'วันที่ไม่ถูกต้อง (พิมพ์เป็น วว/ดด/ปปปป)' : pDate && (!hmOk(pFrom) || !hmOk(pTo)) ? 'เวลาไม่ถูกต้อง (พิมพ์เป็น ชช:นน เช่น 17:00)' : techJob && !branchId ? 'กรุณาเลือกสาขา' : !customer && !techJob ? 'กรุณาเลือกบริษัท (พิมพ์ค้นหาแล้วเลือกจากรายการ)' : pDate && pTo <= pFrom ? 'เวลาถึงต้องหลังเวลาเริ่ม' : kind === 'service' && !cat ? 'กรุณาเลือกประเภทปัญหา' : !subj ? 'กรุณากรอกหัวข้อ' : !(techJob && (!customer || !siteId)) && !sitesFor(u, customer).some(s => s.id === siteId) ? 'กรุณาเลือกสถานที่' : '';
   if (err) { $('fErr').textContent = err; return; }
+  const tell = document.getElementById('fTellLine') as HTMLInputElement | null, tellId = tell?.checked ? tell.dataset.from : '';
+  if (tellId && !pDate) { $('fErr').textContent = 'ใส่วันนัดก่อน เพื่อแจ้งลูกค้า (หรือติ๊กแจ้งลูกค้าออก)'; return; }
   stopVoice();
   const feeV = (document.getElementById('fFee') as HTMLInputElement | null)?.value.trim() ?? '';
   if (kind === 'service' && feeV !== '' && !(Number(feeV) >= 0 && Number(feeV) <= 1000000)) { $('fErr').textContent = 'เบี้ยเลี้ยงต้องเป็นจำนวนเงิน 0–1,000,000 บาท'; return; }
@@ -4770,16 +4782,34 @@ async function submitCreate() {
     calSel = pDate; calMonth = new Date(pDate.slice(0, 7) + '-01T00:00');
   }
   closeModal(); toast(`สร้างงาน ${d.id} แล้ว`);
+  if (tellId) api(`/tickets/${tellId}/comments`, { text: onsiteMsg(pDate, pFrom, pTo), vis: 'public', photos: [] })
+    .then(async r => { toast(lineSentMsg(r) || 'แจ้งลูกค้าแล้ว', 6000); await loadState(); renderAll(); })
+    .catch(e => toast(`สร้างงานแล้ว แต่แจ้งลูกค้าไม่สำเร็จ: ${e.message}`, 8000));
   renderAll(); if (pDate && techIds.length) offerInvite(d.id); else openTicket(d.id);
 }
 
 /* ส่งข้อความในแชทงาน: ขึ้นในแชทและล้างช่องพิมพ์ทันที (ไม่รอ LINE/เซิร์ฟเวอร์) แล้วส่งเบื้องหลัง · ส่งไม่สำเร็จ = เอาข้อความชั่วคราวออกและคืนข้อความให้ในช่องพิมพ์ */
+/* LINE เรียกคืนข้อความที่ส่งแล้วไม่ได้ → พักไว้ก่อนส่งจริง กดยกเลิกได้ในช่วงนี้
+   shortcut: คิวอยู่ในหน้าเว็บ ปิดแอปก่อนครบเวลา = ไม่ได้ส่ง (มีคำเตือน) · ถ้าต้องการให้ส่งแน่นอนค่อยย้ายคิวไปเซิร์ฟเวอร์ */
+const SEND_HOLD_MS = 8000;
+const held = new Map<string, { tid: string; c: any; done: (ok: boolean) => void; timer: any }>();
+const heldOf = (tid: string) => [...held.values()].filter(h => h.tid === tid).map(h => h.c);
+const holdSend = (tid: string, c: any) => new Promise<boolean>(done => held.set(c.id, { tid, c, done, timer: setTimeout(() => { held.delete(c.id); done(true); }, SEND_HOLD_MS) }));
+function cancelSend(key: string) { const h = held.get(key); if (!h) return; clearTimeout(h.timer); held.delete(key); h.done(false); }
+addEventListener('beforeunload', e => { if (held.size) e.preventDefault(); });
 async function sendChat(id: string, text: string, vis: string, photoIds: string[]) {
   const tk = tickets.find(x => x.id === id);
-  const tmp = { id: 'tmp-' + Date.now(), by: currentUser.id, vis, text, at: new Date(), photos: photoIds.slice(), sending: true };
-  tk?.comments.push(tmp);
-  clearPending('cmt'); cmtDraft = ''; renderAll();
-  const box = $('thread') || document.querySelector('.thread'); if (box) box.scrollTop = box.scrollHeight;
+  const tmp: any = { id: 'tmp-' + Date.now(), by: currentUser.id, vis, text, at: new Date(), photos: photoIds.slice(), sending: true };
+  const hold = !!tk?.line && vis === 'public' && isStaff(currentUser);
+  pending.cmt = []; cmtDraft = '';   // ห้ามใช้ clearPending: ลบข้อมูลรูปทิ้งก่อนส่ง
+  const scroll = () => { const box = $('thread') || document.querySelector('.thread'); if (box) box.scrollTop = box.scrollHeight; };
+  if (hold) {
+    tmp.held = true;
+    const wait = holdSend(id, tmp); renderAll(); scroll();
+    if (!await wait) { cmtDraft = text; pending.cmt = photoIds.slice(); toast('ยกเลิกแล้ว — ลูกค้าไม่ได้รับข้อความ'); renderAll(); return null; }
+    tmp.held = false;
+  }
+  tk?.comments.push(tmp); renderAll(); scroll();
   try {
     const d = await api(`/tickets/${id}/comments`, { text, vis, photos: photoIds.map(p => PHOTOS[p]) });
     const lineMsg = lineSentMsg(d);
