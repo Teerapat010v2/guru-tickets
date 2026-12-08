@@ -5899,3 +5899,11 @@ html:root body .rp .ox-r time{width:auto;min-width:88px;white-space:nowrap}
 @media(max-width:560px){html:root body .rp .ox-r .ox-m:nth-of-type(2){display:none}}
 /* หน้า งาน จอใหญ่: ปุ่มประเภทงานบนหัวขนาดเท่าปุ่มหน้า ทิกเก็ต */
 @media(min-width:768px){html:root body .shell .tchips.tc-type button{height:38px!important;min-height:38px!important;padding:0 14px 0 10px!important;font-size:.875rem!important;gap:7px!important}html:root body .shell .tchips.tc-type button svg{width:17px!important;height:17px!important}}
+/* หัวน้ำเงิน: ไอคอนในปุ่มประเภทใช้สีเดียวกับตัวหนังสือของปุ่ม (ธีมมืดเคยเป็นไอคอนขาวบนปุ่มขาว) */
+html:root body .shell .page>.phead .tchips button svg{color:inherit!important}
+html:root body .shell .page>.phead .tchips button b{color:inherit!important}
+html:root body .shell .page>.phead .tchips button.on :is(svg,b){color:#fff!important}
+/* ธีมมืด: ตัวแดง "ยังไม่มีคนรับ" สว่างขึ้น · ไอคอนปุ่มรับงานเป็นสีเข้มบนวงกลมสีอ่อน */
+html:root[data-theme=dark] body .shell .lr-un{color:#ff8a70!important}
+html:root[data-theme=dark] body .lk-claim-ic svg{color:#111827!important;stroke:#111827!important}
+html:root body .shell .page>.phead .tchips button svg *{color:inherit!important}
