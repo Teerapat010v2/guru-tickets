@@ -5907,3 +5907,11 @@ html:root body .shell .page>.phead .tchips button.on :is(svg,b){color:#fff!impor
 html:root[data-theme=dark] body .shell .lr-un{color:#ff8a70!important}
 html:root[data-theme=dark] body .lk-claim-ic svg{color:#111827!important;stroke:#111827!important}
 html:root body .shell .page>.phead .tchips button svg *{color:inherit!important}
+/* หน้าทิกเก็ต: การ์ดอ่านง่ายขึ้น — ชื่อบริษัทแยกบรรทัด ตัวใหญ่ขึ้น หัวเรื่องได้ 2 บรรทัด */
+html:root body .shell .jc-line .jc-h>b{font-size:.9375rem;line-height:1.4;-webkit-line-clamp:2}
+html:root body .shell .jc-line .jc-b.jc-1{font-size:.8125rem;row-gap:3px;padding-bottom:10px}
+html:root body .shell .jc-line .jc-b.jc-1>span:first-child{flex:1 1 100%;color:var(--text)}
+html:root body .shell .jc-line .jc-b.jc-1>.mono{margin-left:auto}
+/* ย่อแผง "เดือนนี้" → แผงเป็นแถบบรรทัดเดียวด้านบน รายการงานเต็มความกว้าง (การ์ดได้ 3 คอลัมน์) */
+html:root body .pg-line .ltl:has(>.jc){grid-template-columns:repeat(auto-fill,minmax(min(100%,max(320px,calc(33.333% - 8px))),1fr))}
+@media(min-width:960px){html:root body .pg-line:has(>.hm-side>.fold:not(.open)){grid-template-columns:minmax(0,1fr)}html:root body .pg-line:has(>.hm-side>.fold:not(.open))>.hm-side{grid-column:1;grid-row:auto;order:1;position:static;justify-self:end;margin-bottom:8px;padding-bottom:6px}html:root body .pg-line:has(>.hm-side>.fold:not(.open))>.hm-main{grid-column:1;order:2}html:root body .pg-line>.hm-side>.fold:not(.open){margin-bottom:0}}
