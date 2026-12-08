@@ -5899,12 +5899,3 @@ html:root body .rp .ox-r time{width:auto;min-width:88px;white-space:nowrap}
 @media(max-width:560px){html:root body .rp .ox-r .ox-m:nth-of-type(2){display:none}}
 /* หน้า งาน จอใหญ่: ปุ่มประเภทงานบนหัวขนาดเท่าปุ่มหน้า ทิกเก็ต */
 @media(min-width:768px){html:root body .shell .tchips.tc-type button{height:38px!important;min-height:38px!important;padding:0 14px 0 10px!important;font-size:.875rem!important;gap:7px!important}html:root body .shell .tchips.tc-type button svg{width:17px!important;height:17px!important}}
-/* หน้ารายการทิกเก็ต: ลดเส้น — เหลือขอบเฉพาะการ์ดงาน ส่วนอื่นแยกด้วยพื้นที่ว่างและพื้นสี */
-html:root body .shell .pg-line .hm-main{border:0!important;box-shadow:none!important;background:none!important;padding-left:0!important;padding-right:0!important}
-html:root body .shell .pg-line .ltg{gap:14px}
-html:root body .shell .pg-line .ltl-g{border:0!important;box-shadow:none!important;background:none!important;overflow:visible}
-html:root body .shell .pg-line .ltg .ltl-g>.ltl-d{border:0!important;background:none!important;padding:0 2px 6px!important}
-html:root body .shell .pg-line .ltl-g>.ltl{padding:0}
-html:root body .shell .pg-line .tbar .ttabs{border-bottom:0!important}
-html:root body .shell .pg-line .hm-side{border:0!important;box-shadow:none!important}
-html:root body .shell .pg-line .hm-side :is(div,.trow){border-color:transparent!important}
