@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { liveFrom, isLive, officeHours, parsePostback, parseCommand, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays } from './line.flow.ts';
+import { liveFrom, isLive, officeHours, parsePostback, parseCommand, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain } from './line.flow.ts';
 
 // เวลาไทย = UTC+7 → สร้าง Date จากเวลาไทย
 const bkk = (s: string) => new Date(`${s}+07:00`);
@@ -105,4 +105,14 @@ test('เวลาส่งแจ้งเตือน 17:00 จ–ศ เท่
   assert.equal(reminderDue(bkk('2026-12-05T17:00:00'), none, 17), false);   // เสาร์
   assert.equal(reminderDue(bkk('2026-12-07T17:00:00'), new Set(['2026-12-07']), 17), false);
   assert.equal(bkkDay(bkk('2026-11-30T23:30:00')), '2026-11-30');
+});
+
+test('เดาบริษัทจากโดเมนอีเมล', () => {
+  const rows = [{ id: 'gcf', refs: 'it@gcfood.com' }, { id: 'web', refs: 'https://www.daos.co.th/th' }, { id: 'free', refs: 'boss@gmail.com' }, { id: 'a', refs: 'x@dup.com' }, { id: 'b', refs: 'y@dup.com' }];
+  assert.equal(companyByDomain('Email: kanyanat.ler@gcfood.com', rows), 'gcf');
+  assert.equal(companyByDomain('somchai@daos.co.th ครับ', rows), 'web');
+  assert.equal(companyByDomain('me@gmail.com', rows), null);       // อีเมลสาธารณะ
+  assert.equal(companyByDomain('z@dup.com', rows), null);          // คลุมเครือ
+  assert.equal(companyByDomain('z@food.com', rows), null);         // โดเมนต้องตรงทั้งก้อน
+  assert.equal(companyByDomain('เข้าเว็บ gcfood.com ไม่ได้', rows), null);   // ไม่ใช่อีเมล
 });

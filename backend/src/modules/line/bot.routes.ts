@@ -11,7 +11,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms } from './line.flow.ts';
+import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms, companyByDomain } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -60,7 +60,14 @@ function osa(a: string, b: string) {
   }
   return d[a.length][b.length];
 }
+async function matchDomain(text: unknown): Promise<string | null> {
+  if (!String(text ?? '').includes('@')) return null;
+  const { rows } = await pool.query(`select c.id, concat_ws(' ', c.email, to_jsonb(c)->>'website', (select string_agg(u.email, ' ') from users u where u.customer_id = c.id and u.removed = false)) as refs
+    from customers c where to_jsonb(c)->>'deleted_at' is null and c.id <> 'C-LINE-UNKNOWN'`);
+  return companyByDomain(text, rows);
+}
 async function matchCompany(text: unknown): Promise<string | null> {
+  const byMail = await matchDomain(text); if (byMail) return byMail;
   const raw = String(text ?? ''), t = normCo(raw); if (t.length < 2) return null;
   const { rows } = await pool.query("select id, name, to_jsonb(c)->>'eng_name' as eng, to_jsonb(c)->>'short_name' as short from customers c where to_jsonb(c)->>'deleted_at' is null and id <> 'C-LINE-UNKNOWN'");
   const tokens = new Set(raw.toLowerCase().split(/[^a-z0-9&\u0E00-\u0E7F]+/).map(x => x.replace(/&/g, '')).filter(x => x.length >= 2 && !STOP_TOKENS.has(x)));
@@ -435,7 +442,7 @@ async function targetFor(c, cs, suggested) {
 /* รับเรื่องเข้าระบบ (กฎ 29 พ.ย. 2026): open=false (ค่าเริ่ม) = เก็บเป็นบทสนทนา 'chat' ยังไม่เปิด Ticket — รอลูกค้ากดปุ่ม "เปิด Ticket"
    open=true = เปิด Ticket ทันที (แบบเดิม) */
 async function intake(cs, given = null, open = false) {
-  const suggested = (cs.group_name ? await matchCompany(cs.group_name) : null) ?? given ?? (await matchCompany(cs.company_text)) ?? (await matchCompany(cs.display_name));
+  const suggested = (cs.group_name ? await matchCompany(cs.group_name) : null) ?? given ?? (await matchCompany(cs.company_text)) ?? (await matchCompany(cs.display_name)) ?? (await matchDomain(cs.detail));
   const out = await inTx(async c => {
     if (!open) {
       await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, photos, status, group_id, group_name, by_bot, solution, src) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'chat',$12,$13,$14,$15,$16)",

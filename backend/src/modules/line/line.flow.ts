@@ -173,3 +173,12 @@ export const modePerms = (s: { enabled: boolean; mode: string; greetText?: strin
   enabled: s.enabled, mode: s.mode, greetText: s.greetText ?? null, askCompany: s.enabled,
   allowGreet: s.enabled && s.mode !== 'collect', allowReply: s.enabled && ['normal', 'full'].includes(s.mode), allowSolve: s.enabled && s.mode === 'full',
 });
+
+/* เดาบริษัทจากโดเมนอีเมลที่ลูกค้าพิมพ์ เทียบกับอีเมล/เว็บไซต์ของบริษัท · อีเมลสาธารณะไม่นับ · ต้องตรงบริษัทเดียว */
+const FREE_MAIL = /^(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|proton|protonmail)\./;
+export function companyByDomain(text: unknown, rows: { id: string; refs: string | null }[]): string | null {
+  const said = [...String(text ?? '').toLowerCase().matchAll(/[a-z0-9._%+-]@((?:[a-z0-9-]+\.)+[a-z]{2,})/g)].map(m => m[1]).filter(d => !FREE_MAIL.test(d));
+  if (!said.length) return null;
+  const hit = rows.filter(r => (String(r.refs ?? '').toLowerCase().match(/(?:[a-z0-9-]+\.)+[a-z]{2,}(?![a-z0-9._%+-]*@)/g) ?? []).some(d => said.includes(d.replace(/^www\./, ''))));
+  return hit.length === 1 ? hit[0].id : null;
+}
