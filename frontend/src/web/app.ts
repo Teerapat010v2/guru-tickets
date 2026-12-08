@@ -3856,7 +3856,7 @@ const LINE_QUICK = [
   ['แก้ไขแล้ว', 'แก้ไขเรียบร้อยแล้วครับ รบกวนลองใช้งานอีกครั้งนะครับ'],
 ];
 const lineQuickBar = (tk, u) => canComment(u, 'public') && tk.status !== 'closed'
-  ? `<div class="lk-quick" role="group" aria-label="ตอบด่วน">${isStaff(u) ? `<button type="button" class="lkq lkq-ai" onclick="lineDraft('${tk.id}', this)">${ic('info', 14, 2)}เอไอร่างคำตอบ</button><button type="button" class="lkq" onclick="lineDraftClear()">ล้างข้อความ</button>` : ''}${isManager(u) ? `<button type="button" class="lkq" onclick="lineOnsite('${tk.id}')" title="นัดงานบริการ แล้วแจ้งวันเข้าให้ลูกค้า">${ic('car', 14, 2)}ลงพื้นที่</button>` : ''}${LINE_QUICK.map(([l, t], i) => `<button type="button" class="lkq" onclick="lineQuick('${tk.id}', ${i})" title="${esc(t)}">${esc(l)}</button>`).join('')}</div>` : '';
+  ? `<div class="lk-quick" role="group" aria-label="ตอบด่วน">${isStaff(u) ? `<button type="button" class="lkq lkq-ai" onclick="lineDraft('${tk.id}', this)">${ic('info', 14, 2)}เอไอร่างคำตอบ</button><button type="button" class="lkq" onclick="lineDraftClear()">ล้างข้อความ</button>` : ''}${LINE_QUICK.map(([l, t], i) => `<button type="button" class="lkq" onclick="lineQuick('${tk.id}', ${i})" title="${esc(t)}">${esc(l)}</button>`).join('')}${isManager(u) ? `<button type="button" class="lkq lkq-go" onclick="lineOnsite('${tk.id}')" title="นัดงานบริการ แล้วแจ้งวันเข้าให้ลูกค้า">${ic('car', 17, 2.2)}ลงพื้นที่</button>` : ''}</div>` : '';
 /* ลงพื้นที่: เปิดฟอร์มสร้างงานบริการ ใส่ข้อมูลจากทิกเก็ตให้ · สร้างแล้วส่งวันนัดเข้า LINE ของทิกเก็ตเดิม (ติ๊กออกได้) */
 function lineOnsite(id: string) {
   const tk = tickets.find(x => x.id === id); if (!tk) return;
