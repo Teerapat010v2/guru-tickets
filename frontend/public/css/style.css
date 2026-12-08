@@ -5897,3 +5897,5 @@ html:root body .rp-sub{background:var(--bg-2)}
 @media(max-width:560px){html:root body .rp-co{grid-template-columns:minmax(0,1fr) repeat(3,38px)}html:root body .rp-co>:nth-child(5){display:none}}
 html:root body .rp .ox-r time{width:auto;min-width:88px;white-space:nowrap}
 @media(max-width:560px){html:root body .rp .ox-r .ox-m:nth-of-type(2){display:none}}
+/* หน้า งาน จอใหญ่: ปุ่มประเภทงานบนหัวขนาดเท่าปุ่มหน้า ทิกเก็ต */
+@media(min-width:768px){html:root body .shell .tchips.tc-type button{height:38px!important;min-height:38px!important;padding:0 14px 0 10px!important;font-size:.875rem!important;gap:7px!important}html:root body .shell .tchips.tc-type button svg{width:17px!important;height:17px!important}}
