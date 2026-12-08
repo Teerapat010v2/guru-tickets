@@ -1072,18 +1072,22 @@ function jobPerOk(t) {
   if (jobPer === 'all') return true;
   const today = new Date().toLocaleDateString('sv'), dt = tkDoneT(t), done = isNaN(dt) ? '' : new Date(dt).toLocaleDateString('sv');
   const d = t.status === 'closed' ? done || t.plan?.date || '' : t.plan?.date || new Date(t.history[0].at).toLocaleDateString('sv');
+  return inPer(d, jobPer);
+}
+function inPer(d: string, per: string) {
+  const today = new Date().toLocaleDateString('sv');
   if (!d) return false;
-  if (jobPer === 'day') return d === today;
-  if (jobPer === 'week') { const from = addDays(today, -((new Date().getDay() + 6) % 7)); return d >= from && d <= addDays(from, 6); }
-  if (jobPer === 'custom') return (!jobFrom || d >= jobFrom) && (!jobTo || d <= jobTo);
+  if (per === 'day') return d === today;
+  if (per === 'week') { const from = addDays(today, -((new Date().getDay() + 6) % 7)); return d >= from && d <= addDays(from, 6); }
+  if (per === 'custom') return (!jobFrom || d >= jobFrom) && (!jobTo || d <= jobTo);
   return d.slice(0, 7) === today.slice(0, 7);
 }
 // ปุ่มเดียว (ดรอปดาวน์) ชิดขวาสุดของแถวแท็บสถานะ · เลือก "เลือกวันที่" แล้วมีช่องวันที่ขึ้นใต้แถว
-const jobPerText = () => {   // วันที่/เดือน/ปีของช่วงที่เลือก (ข้างปุ่มดรอปดาวน์)
+const jobPerText = (per = jobPer) => {   // วันที่/เดือน/ปีของช่วงที่เลือก (ข้างปุ่มดรอปดาวน์)
   const f = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d + 'T12:00').toLocaleDateString(loc(), o), today = new Date().toLocaleDateString('sv');
-  if (jobPer === 'day') return f(today, { day: 'numeric', month: 'short', year: 'numeric' });
-  if (jobPer === 'week') { const a = addDays(today, -((new Date().getDay() + 6) % 7)), b = addDays(a, 6); return `${f(a, { day: 'numeric', month: 'short' })} – ${f(b, { day: 'numeric', month: 'short', year: 'numeric' })}`; }
-  if (jobPer === 'month') return f(today, { month: 'long', year: 'numeric' });
+  if (per === 'day') return f(today, { day: 'numeric', month: 'short', year: 'numeric' });
+  if (per === 'week') { const a = addDays(today, -((new Date().getDay() + 6) % 7)), b = addDays(a, 6); return `${f(a, { day: 'numeric', month: 'short' })} – ${f(b, { day: 'numeric', month: 'short', year: 'numeric' })}`; }
+  if (per === 'month') return f(today, { month: 'long', year: 'numeric' });
   return '';
 };
 const jobPerBar = () => `<span class="per-w">${jobPerText() ? `<span class="per-d">${esc(jobPerText())}</span>` : ''}<label class="perpick ${jobPer !== 'all' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setJobPer(this.value)">${PER_SEG.map(([k, l]) => `<option value="${k}" ${jobPer === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></span>`;
@@ -3197,6 +3201,12 @@ const tkCatTabs = () => { const cur = curTkCat(); const on = k => (['sum', 'ai']
 const lineBadge = () => lineCases.length + lineTickets().filter(t => t.status === 'new').length;
 const setLineView = k => { lineView = k; lineSumCo = ''; renderAll(); };
 const setLineFilter = k => { lineFilter = k; renderAll(); };
+/* แท็บ เสร็จแล้ว ของทิกเก็ต: เลือกช่วงตามวันที่ทำเสร็จ (ค่าเริ่มต้น เดือนนี้) แทนตัวเลือกวัน */
+let tkPer = 'month';
+const setTkPer = k => { tkPer = k; renderAll(); };
+const tkPerOk = t => tkPer === 'all' || inPer(new Date(tkDoneT(t) || t.history[t.history.length - 1].at).toLocaleDateString('sv'), tkPer);
+const tkDoneSort = (a, b) => (tkDoneT(b) || 0) - (tkDoneT(a) || 0);
+const tkPerBar = () => `<span class="per-w">${jobPerText(tkPer) ? `<span class="per-d">${esc(jobPerText(tkPer))}</span>` : ''}<label class="perpick ${tkPer !== 'all' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setTkPer(this.value)">${[['all', 'ทั้งหมด'], ['month', 'เดือนนี้'], ['week', 'สัปดาห์นี้'], ['day', 'วันนี้']].map(([k, l]) => `<option value="${k}" ${tkPer === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></span>`;
 /* เลือกวันที่จะดู (หน้าทิกเก็ต · งานทั้งหมด): งานที่ลูกค้าแจ้ง / นัด / เสร็จ ในวันนั้น · ว่าง = ทุกวัน */
 let lineDay = '';
 /* งานของวันที่เลือก = แจ้ง/นัด/เสร็จวันนั้น · เลือก "วันนี้" รวมทุกงานที่ยังค้างอยู่ด้วย (แจ้งมาก่อนแต่ยังไม่เสร็จ = ยังเป็นงานของวันนี้ ห้ามหาย) */
@@ -3231,9 +3241,10 @@ function renderLine() {
   const fNew = t => t.status === 'new', fDoing = t => isOpen(t) && t.status !== 'new', fDone = t => !isOpen(t);
   const F = { all: () => true, new: fNew, doing: fDoing, done: fDone }, fk = F[lineFilter] ? lineFilter : 'all';
   const ld = lineDay ? lt.filter(lineOnDay) : lt;
-  const all = ld.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
+  const dn = lt.filter(t => fDone(t) && tkPerOk(t));
+  const all = fk === 'done' ? dn.sort(tkDoneSort) : ld.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
   /* หน้าตาเดียวกับหน้าหลัก: แท็บสถานะแบบตัวอักษร+ตัวเลข · รายการคอลัมน์เดียว · แผงสรุปเดือนนี้ด้านขวา */
-  const seg = `<div class="tbar lt-bar">${textTabs([['new', 'ใหม่', ld.filter(fNew).length], ['doing', 'กำลังทำ', ld.filter(fDoing).length], ['done', 'เสร็จแล้ว', ld.filter(fDone).length], ['all', 'ทั้งหมด', ld.length]], fk, 'setLineFilter')}${lineDayCtl()}</div>`;
+  const seg = `<div class="tbar lt-bar">${textTabs([['new', 'ใหม่', ld.filter(fNew).length], ['doing', 'กำลังทำ', ld.filter(fDoing).length], ['done', 'เสร็จแล้ว', dn.length], ['all', 'ทั้งหมด', ld.length]], fk, 'setLineFilter')}${fk === 'done' ? tkPerBar() : lineDayCtl()}</div>`;
   const body = lineView === 'all' ? `<div class="hm-main">${seg}${all.length ? ltList(all.slice(0, 80)) + `${all.length > 80 ? '<p class="hint">แสดง 80 งานล่าสุด · ดูย้อนหลังที่ "สรุปรายเดือน"</p>' : ''}` : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check')}</div>${lineSide(lt)}`
     : lineView === 'new' ? (lineCases.length ? lcCardsHtml() : empty('ไม่มีเรื่องรอยืนยัน — เมื่อบอทส่งเรื่องจากลูกค้าใหม่ จะขึ้นที่นี่', 'check'))
     : lineView === 'active' ? (act.length ? list(act.slice().sort((a, b) => Number(b.status === 'new') - Number(a.status === 'new') || byPriority(a, b)), { quick: true }) : empty('ไม่มีงานค้างจาก LINE', 'check'))
@@ -3438,9 +3449,10 @@ function renderLineTech() {
   const u = currentUser, lt0 = tkTickets(), lt = lineDay ? lt0.filter(lineOnDay) : lt0, mineF = t => techsOf(t).includes(u.id);
   // ใหม่ = รอคนรับ (ตรงกับเลขบนเมนู) · กำลังทำ = มีคนรับแล้วยังไม่เสร็จ
   const fNew = t => lineUnclaimed(t), fDoing = t => isOpen(t) && !lineUnclaimed(t), fDone = t => !isOpen(t);
-  const F = { new: fNew, doing: fDoing, mine: t => mineF(t) && isOpen(t), all: () => true }, fk = F[lineFilter] ? lineFilter : 'new';
-  const all = lt.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
-  const seg = `<div class="tbar lt-bar">${textTabs([['new', 'รอคนรับ', lt.filter(fNew).length], ['doing', 'กำลังทำ', lt.filter(fDoing).length], ['mine', 'งานของฉัน', lt.filter(F.mine).length], ['all', 'ทั้งหมด', lt.length]], fk, 'setLineFilter')}${lineDayCtl()}</div>`;   // แบบเดียวกับหน้าแอดมิน (ไม่มีตัวดันกลาง ไม่งั้นแท็บถูกบีบจนตัด)
+  const F = { new: fNew, doing: fDoing, mine: t => mineF(t) && isOpen(t), done: fDone, all: () => true }, fk = F[lineFilter] ? lineFilter : 'new';
+  const dn = lt0.filter(t => fDone(t) && tkPerOk(t));
+  const all = fk === 'done' ? dn.sort(tkDoneSort) : lt.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
+  const seg = `<div class="tbar lt-bar">${textTabs([['new', 'รอคนรับ', lt.filter(fNew).length], ['doing', 'กำลังทำ', lt.filter(fDoing).length], ['mine', 'งานของฉัน', lt.filter(F.mine).length], ['done', 'เสร็จแล้ว', dn.length], ['all', 'ทั้งหมด', lt.length]], fk, 'setLineFilter')}${fk === 'done' ? tkPerBar() : lineDayCtl()}</div>`;   // แบบเดียวกับหน้าแอดมิน (ไม่มีตัวดันกลาง ไม่งั้นแท็บถูกบีบจนตัด)
   if (lineView === 'sum') return pageHead('ทิกเก็ต', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้') + tkCatTabs() + tkSumCatTabs() + lineSumHtml();
   return pageHead('ทิกเก็ต', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้') + tkCatTabs()
     + `<div class="hm-main">${seg}${all.length ? list(all.slice(0, 80), { quick: true, lineClaim: true }) : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check')}</div>${lineSide(lt0)}`;   // แผงเดือนนี้นับจากทุกงาน ไม่ขึ้นกับวันที่เลือก

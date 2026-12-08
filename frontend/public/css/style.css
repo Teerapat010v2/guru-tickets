@@ -5722,3 +5722,10 @@ html:root body .dsh-recent{align-self:start}
   html:root body .phead .ph-mid .tchips.tc-type button,html:root body .phead .ph-mid .tchips.tc-type button:not(.on){height:50px!important;min-height:0!important}
   html:root body .phead .ph-mid .tchips.tc-type button svg,html:root body .phead .ph-mid .tchips.tc-type button svg.fx{width:16px!important;height:16px!important}
 }
+/* ทิกเก็ต แท็บเสร็จแล้ว: ปุ่มช่วงเวลา · มือถือขึ้นแถวของตัวเอง และแท็บ 5 อันของช่างไม่ล้นจอ */
+@media (max-width:599px){
+  html:root body .tbar.lt-bar{flex-wrap:wrap}
+  html:root body .tbar.lt-bar .per-w{flex:0 0 100%;justify-content:space-between;margin:4px 0 8px}
+  html:root body .tbar.lt-bar .ttabs{overflow-x:auto!important;scrollbar-width:none}
+  html:root body .tbar.lt-bar .ttabs button,html:root body .tbar.lt-bar .ttabs button .tn{font-size:.8125rem}
+}
