@@ -350,6 +350,15 @@ export async function sendCloseReminders({ dry = false, force = false } = {}) {
 }
 setInterval(() => { if (reminderDue()) sendCloseReminders().catch(err => console.error('line remind:', (err as Error).message)); }, 5 * 60 * 1000);
 
+/* ช่างกดรับงาน = บอกลูกค้าทาง LINE ว่ารับเรื่องแล้ว · บันทึกลงแชทงานเฉพาะเมื่อส่งถึง (กันช่างเข้าใจว่าลูกค้าได้รับแล้ว) */
+const CLAIM_MSG = 'รับเรื่องแล้วครับ กำลังดูให้ครับ';
+async function tellClaimed(tid: string, me) {
+  const { rows: [lc] } = await pool.query('select line_user_id, group_id from line_cases where ticket_id = $1 order by created_at desc limit 1', [tid]);
+  if (!lc || !process.env.LINE_CHANNEL_TOKEN) return;
+  if (!(await pushMessages(lc.group_id || lc.line_user_id, [{ type: 'text', text: CLAIM_MSG }]).catch(() => false))) { console.log(`line claim: ${tid} ส่งเข้า LINE ไม่สำเร็จ`); return; }
+  await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, me.id, CLAIM_MSG]);
+  bumpRev();
+}
 /* ทีมงานตอบลูกค้าจากทิกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" (คนตอบเป็นผู้รับงานถ้ายังไม่มี) + วิเคราะห์ใหม่
    ส่ง LINE ได้เมื่อมี LINE_CHANNEL_TOKEN เท่านั้น (นับโควต้าข้อความของ OA) · ไม่มี = บันทึกในทิกเก็ตอย่างเดียว */
 export async function lineStaffReply(tid: string, me, text: string, photoIds: string[] = []): Promise<'sent' | 'failed' | 'not_configured' | null> {
@@ -1019,8 +1028,9 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       await c.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,$2,'in_progress',$3,$4)", [cl[1], prev?.status ?? 'new', me.id, `${me.name} รับงานเอง (LINE)`]);   // รับแล้วเป็น "กำลังทำ" ทันที ไม่ต้องกดเริ่มงานอีกขั้น
       await audit(c, me, `รับงาน LINE ${cl[1]}`, r.rows[0].subject);
       await notify(c, (await dispatchers(c)).filter(x => x !== me.id), `${me.name} รับงานจาก LINE แล้ว`, r.rows[0].subject, cl[1]);
-      return true;
+      return 'claimed';
     });
+    if (out === 'claimed') await tellClaimed(cl[1], me).catch(e => console.log(`line claim: ${cl[1]} ${e.message}`));   // ร่วมทำงานไม่ส่งซ้ำ
     return out ? send(res, 200, { ok: true }) : send(res, 409, { error: 'already_taken' });
   }
 
