@@ -5737,12 +5737,6 @@ html:root body .lk-quick .lkq.lkq-go{margin-left:auto;position:sticky;right:0;z-
 html:root body .lk-quick .lkq.lkq-go svg{stroke:currentColor}
 /* ---------- หน้างาน LINE: แบ่งเป็นช่องชัดเจน (ข้อมูลงาน · เอไอสรุป · การแก้ไข · จัดการงาน | หัวแชท · ข้อความ · ตอบด่วน · พิมพ์) ---------- */
 html:root body #sheet[data-line="1"] .lk-grid .card{border:1.5px solid var(--bcl);border-radius:14px;box-shadow:none}
-/* เอไอสรุป: ไม่ลอยทับแชท ย้ายไปเป็นช่องของตัวเองใต้ข้อมูลงาน */
-html:root body #sheet[data-line="1"] .lk-ai-float{display:none}
-html:root body #sheet[data-line="1"] .lk-a .lk-bot{display:flex;gap:8px;margin:10px 0 0;padding:10px 12px;border:1px solid var(--bcl);border-radius:10px;background:var(--bg-2)}
-html:root body #sheet[data-line="1"] .lk-a .lk-bot-b{flex:1;min-width:0;align-items:stretch}
-html:root body #sheet[data-line="1"] .lk-a .lk-bot-b::before{content:"เอไอสรุป";font-size:.75rem;font-weight:700;color:var(--text-2)}
-html:root body #sheet[data-line="1"] .lk-a .lk-bot :is(.lk-say,.lk-todo){background:transparent;border:0;box-shadow:none;padding:2px 0}
 /* ข้อมูลงาน: บริษัท/ผู้รับงาน แถวละช่อง */
 html:root body #sheet[data-line="1"] .lk-a .lk-meta{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
 html:root body #sheet[data-line="1"] .lk-a .lk-mr{flex:0 0 100%;display:flex;align-items:center;gap:8px}
@@ -5760,3 +5754,30 @@ html:root body #sheet[data-line="1"] .lk-chat .lk-quick::before{content:"ตอ�
 html:root body #sheet[data-line="1"] .lk-chat .composer{margin-top:8px;padding:8px 10px;border:1px solid var(--bcl);border-radius:12px}
 html:root body #sheet[data-line="1"] .lk-foot .lc2-x{border:0;margin:0;padding:0}
 html:root body #sheet[data-line="1"] .lk-foot .lc2-x>small{display:block;font-size:.875rem;font-weight:700;color:var(--text)}
+/* หน้างาน LINE บนคอม: กระชับ — แชทใหญ่สุด · แถบหัวเตี้ย · ปุ่มเล็ก · คอลัมน์ข้อมูลแคบลง */
+@media (min-width:1100px){
+  html:root body #sheet[data-line="1"] .sheet-bar{padding-top:6px;padding-bottom:4px;min-height:0}
+  html:root body #sheet[data-line="1"] .sheet-bar .ibtn{width:34px;height:34px;min-height:0}
+  html:root body #sheet[data-line="1"] .sheet-bar h2{font-size:1.0625rem}
+  html:root body #sheet[data-line="1"] .sheet-body{padding-top:4px;padding-bottom:6px}
+  html:root body #sheet[data-line="1"] .lk-grid{grid-template-columns:minmax(0,1fr) minmax(280px,340px);column-gap:10px}
+  html:root body #sheet[data-line="1"] .lk-c .lk-chat{padding:6px 8px 8px}
+  html:root body #sheet[data-line="1"] .lk-chat .lk-quick{margin-top:5px;padding:4px 8px;gap:4px}
+  html:root body #sheet[data-line="1"] .lk-chat .lkq{min-height:0;padding:3px 9px}
+  html:root body #sheet[data-line="1"] .lk-chat .lkq.lkq-go{padding:4px 12px;font-size:.8125rem}
+  html:root body #sheet[data-line="1"] .lk-chat .composer{margin-top:5px;padding:5px 8px}
+  html:root body #sheet[data-line="1"] .lk-grid :is(.lk-a,.lk-r) .card{padding:8px 10px;margin-top:0;margin-bottom:8px;font-size:.875rem}
+  html:root body #sheet[data-line="1"] .lk-a .tk-title{font-size:1rem;margin:4px 0}
+  html:root body #sheet[data-line="1"] .lk-a .lk-meta{gap:2px;margin-top:4px;padding-top:6px}
+  html:root body #sheet[data-line="1"] .lk-foot .lc2-x p{margin:2px 0 4px;font-size:.8125rem}
+  html:root body #sheet[data-line="1"] .lk-foot .btn.sm{min-height:0;padding:3px 10px;font-size:.8125rem}
+  html:root body #sheet[data-line="1"] .lk-sec{margin:8px 0 6px;padding-top:8px}
+  html:root body #sheet[data-line="1"] .lk-foot .row.sq{gap:5px}
+  html:root body #sheet[data-line="1"] .lk-foot .row.sq .btn{min-height:32px;height:32px;padding:0 4px;gap:4px;font-size:.8125rem;border-radius:8px}
+  html:root body #sheet[data-line="1"] .lk-foot .row.sq .btn svg{width:15px!important;height:15px!important}
+  html:root body #sheet[data-line="1"] .lk-foot .row.sq .btn.primary{grid-column:auto}
+  html:root body #sheet[data-line="1"] .lk-r .tbar{margin:0 0 6px}
+}
+@media (min-width:1100px) and (hover:hover) and (pointer:fine){
+  html:root body #sheet[data-line="1"] .lk-c .lk-chat{height:calc(111.12dvh - 72px)}
+}
