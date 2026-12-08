@@ -5715,12 +5715,10 @@ html:root body .dsh-cal{display:flex;flex-direction:column;padding:12px 14px;min
 @media(max-width:900px){html:root body .dsh-row2{grid-template-columns:1fr}.dcal-g{grid-auto-rows:minmax(64px,1fr)}}
 html:root body .dsh-recent{align-self:start}
 :root[data-theme=dark]{--muted:#9AA7B5;--surface-2:#202B37}
-/* มือถือ: ปุ่มประเภทงานลงแถวของตัวเองใต้แถบไอคอน กว้างเท่ากัน 3 ปุ่ม ไอคอนอยู่บนชื่อ (ขนาดเท่าปุ่มหน้าทิกเก็ต) */
+/* มือถือ: ปุ่มประเภทงานลงแถวของตัวเองใต้แถบไอคอน · สูง 50px ไอคอน 16px เท่าปุ่มหน้าทิกเก็ต */
 @media (max-width:640px){
   html:root body .phead:has(.ph-mid){flex-wrap:wrap}
-  html:root body .phead .ph-mid{order:5;flex:0 0 100%;overflow:visible;margin-top:8px}
-  html:root body .phead .ph-mid .tchips.tc-type{width:100%;gap:8px}
-  html:root body .phead .ph-mid .tchips.tc-type button{flex:1 1 0;min-width:0;min-height:58px!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px!important;padding:6px 4px!important;font-size:.8125rem!important;overflow:hidden}
-  html:root body .phead .ph-mid .tchips.tc-type button svg{width:22px!important;height:22px!important;flex:none}
-  html:root body .phead .ph-mid .tc-l{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+  html:root body .phead .ph-mid{order:5;flex:0 0 100%;overflow:visible;margin-top:6px}
+  html:root body .phead .ph-mid .tchips.tc-type button,html:root body .phead .ph-mid .tchips.tc-type button:not(.on){height:50px!important;min-height:0!important}
+  html:root body .phead .ph-mid .tchips.tc-type button svg,html:root body .phead .ph-mid .tchips.tc-type button svg.fx{width:16px!important;height:16px!important}
 }
