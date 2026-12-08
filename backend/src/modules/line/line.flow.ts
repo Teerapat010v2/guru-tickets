@@ -182,3 +182,11 @@ export function companyByDomain(text: unknown, rows: { id: string; refs: string 
   const hit = rows.filter(r => (String(r.refs ?? '').toLowerCase().match(/(?:[a-z0-9-]+\.)+[a-z]{2,}(?![a-z0-9._%+-]*@)/g) ?? []).some(d => said.includes(d.replace(/^www\./, ''))));
   return hit.length === 1 ? hit[0].id : null;
 }
+
+/* คำในข้อความไว้เทียบตัวย่อ · แยกไทยกับอังกฤษที่พิมพ์ติดกันด้วย ("จากGCFครับ" → จาก, gcf, ครับ) */
+export const coTokens = (text: string) => (text.toLowerCase().match(/[a-z0-9&]+|[\u0E00-\u0E7F]+/g) ?? []).map(x => x.replace(/&/g, '')).filter(x => x.length >= 2);
+/* คำแรกของชื่อไทย (ไม่นับคำว่าบริษัท/จำกัด) — ลูกค้ามักเรียกสั้น ๆ เช่น "เตชะจรัส" · สั้นกว่า 5 ตัวไม่ใช้ */
+export function thaiShortName(name: string) {
+  const w = name.replace(/\(.*?\)|บริษัท|ห้างหุ้นส่วนจำกัด|หจก\.?|บจก\.?|มูลนิธิ|จำกัด/g, ' ').trim().split(/\s+/)[0] ?? '';
+  return w.length >= 5 && /[\u0E00-\u0E7F]/.test(w) ? w : '';
+}

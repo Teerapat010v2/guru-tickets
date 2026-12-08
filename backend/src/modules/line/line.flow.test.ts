@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { liveFrom, isLive, officeHours, parsePostback, parseCommand, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain } from './line.flow.ts';
+import { liveFrom, isLive, officeHours, parsePostback, parseCommand, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 // เวลาไทย = UTC+7 → สร้าง Date จากเวลาไทย
 const bkk = (s: string) => new Date(`${s}+07:00`);
@@ -115,4 +115,12 @@ test('เดาบริษัทจากโดเมนอีเมล', () =>
   assert.equal(companyByDomain('z@dup.com', rows), null);          // คลุมเครือ
   assert.equal(companyByDomain('z@food.com', rows), null);         // โดเมนต้องตรงทั้งก้อน
   assert.equal(companyByDomain('เข้าเว็บ gcfood.com ไม่ได้', rows), null);   // ไม่ใช่อีเมล
+});
+
+test('คำไว้เดาบริษัท: ไทยติดอังกฤษ + ชื่อไทยสั้น', () => {
+  assert.deepEqual(coTokens('ผมจากGCFครับ'), ['ผมจาก', 'gcf', 'ครับ']);
+  assert.deepEqual(coTokens('Jellie - GCF'), ['jellie', 'gcf']);
+  assert.equal(thaiShortName('บริษัท เตชะจรัส ฮอนด้า ออโตโมบิล จำกัด'), 'เตชะจรัส');
+  assert.equal(thaiShortName('มูลนิธิ สร้างรอยยิ้ม'), 'สร้างรอยยิ้ม');
+  assert.equal(thaiShortName('บริษัท ดี จำกัด'), '');
 });

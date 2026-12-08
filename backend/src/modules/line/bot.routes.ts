@@ -11,7 +11,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms, companyByDomain } from './line.flow.ts';
+import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -70,20 +70,23 @@ async function matchCompany(text: unknown): Promise<string | null> {
   const byMail = await matchDomain(text); if (byMail) return byMail;
   const raw = String(text ?? ''), t = normCo(raw); if (t.length < 2) return null;
   const { rows } = await pool.query("select id, name, to_jsonb(c)->>'eng_name' as eng, to_jsonb(c)->>'short_name' as short from customers c where to_jsonb(c)->>'deleted_at' is null and id <> 'C-LINE-UNKNOWN'");
-  const tokens = new Set(raw.toLowerCase().split(/[^a-z0-9&\u0E00-\u0E7F]+/).map(x => x.replace(/&/g, '')).filter(x => x.length >= 2 && !STOP_TOKENS.has(x)));
+  const tokens = new Set(coTokens(raw).filter(x => !STOP_TOKENS.has(x)));
+  const long = tokens.size > 6;   // ประโยคยาว: ตัวย่อ 2 ตัวกับการเดาคำพิมพ์ผิดพลาดง่าย จึงไม่ใช้
   const exact = new Set<string>(), abbr = new Set<string>(), part = new Set<string>();
   for (const r of rows) {
     for (const n of [normCo(r.name), normCo(r.eng)]) {
       if (n.length < 3) continue;
       if (n === t) exact.add(r.id); else if (t.length >= 4 && n.length >= 4 && (n.includes(t) || t.includes(n))) part.add(r.id);
     }
-    if (abbrsOf(r).some(a => tokens.has(a))) abbr.add(r.id);
+    if (abbrsOf(r).some(a => (!long || a.length >= 3) && tokens.has(a))) abbr.add(r.id);
   }
   // คำเด่นของชื่ออังกฤษ (≥4 ตัว ไม่ใช่คำทั่วไป) เป็นคำหนึ่งในข้อความ เช่น "Mon.crppk - Woothi" → Woothi Interdrug
   const word = new Set<string>();
   for (const r of rows) for (const w of String(r.eng ?? '').toLowerCase().split(/[^a-z0-9]+/).filter(x => x.length >= 4 && !CO_WORDS.test(x) && !GENERIC_EN.has(x))) if (tokens.has(w)) word.add(r.id);
+  for (const r of rows) { const w = thaiShortName(String(r.name ?? '')); if (w && raw.includes(w)) word.add(r.id); }
   for (const set of [exact, abbr, part, word]) { if (set.size === 1) return [...set][0]; if (set.size > 1) return null; }
   // พิมพ์ผิดเล็กน้อย: คำยาว ≥5 ตัวในข้อความ ห่างจากคำในชื่ออังกฤษไม่เกิน 1 ตัว (สลับตำแหน่งนับ 1)
+  if (long) return null;
   const typo = new Set<string>(), words = [...tokens].filter(x => /^[a-z]{5,}$/.test(x));
   for (const r of rows) for (const w of String(r.eng ?? '').toLowerCase().split(/[^a-z]+/).filter(x => x.length >= 5 && !CO_WORDS.test(x))) if (words.some(x => osa(x, w) <= 1)) typo.add(r.id);
   return typo.size === 1 ? [...typo][0] : null;
@@ -442,7 +445,7 @@ async function targetFor(c, cs, suggested) {
 /* รับเรื่องเข้าระบบ (กฎ 29 พ.ย. 2026): open=false (ค่าเริ่ม) = เก็บเป็นบทสนทนา 'chat' ยังไม่เปิด Ticket — รอลูกค้ากดปุ่ม "เปิด Ticket"
    open=true = เปิด Ticket ทันที (แบบเดิม) */
 async function intake(cs, given = null, open = false) {
-  const suggested = (cs.group_name ? await matchCompany(cs.group_name) : null) ?? given ?? (await matchCompany(cs.company_text)) ?? (await matchCompany(cs.display_name)) ?? (await matchDomain(cs.detail));
+  const suggested = (cs.group_name ? await matchCompany(cs.group_name) : null) ?? given ?? (await matchCompany(cs.company_text)) ?? (await matchCompany(cs.display_name)) ?? (await matchCompany(cs.detail));
   const out = await inTx(async c => {
     if (!open) {
       await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, photos, status, group_id, group_name, by_bot, solution, src) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'chat',$12,$13,$14,$15,$16)",
