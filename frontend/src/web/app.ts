@@ -3829,7 +3829,7 @@ function lineSummary(tk, u, acts0) {
     <div class="lk-meta"><span class="lk-mr lk-mr1">${ic('building', 14, 2)}${cust}</span><span class="lk-mr">${ic('user', 14, 2)}${isManager(u) && canAssign(u, tk) ? `<button type="button" class="lk-cust" onclick="openOwnerPick('${tk.id}')" title="รับเอง หรือ ส่งให้คนอื่น">${owner}${ic('pen', 13, 2)}</button>` : owner}</span>${chips.map(c => `<span class="lk-chip">${c}</span>`).join('')}</div>
     ${ai}
   </div>`;
-  const manage = claim && !isManager(u) ? '' : btns;   // หัวหน้าทีม/แอดมิน: ปุ่มรับงาน + ปุ่มจัดการ (มอบหมายให้คนอื่น) คู่กัน
+  const manage = claim && !isManager(u) || !btns ? '' : `<div class="lk-sec">จัดการงาน</div>${btns}`;   // หัวหน้าทีม/แอดมิน: ปุ่มรับงาน + ปุ่มจัดการ (มอบหมายให้คนอื่น) คู่กัน
   const foot = `<div class="card lk lk-foot">
     ${l.solution ? `<div class="lc2-x"><small>${l.byBot ? 'บอทแก้ให้แล้ว' : 'วิธีแก้'}</small><p data-notr>${esc(l.solution)}</p></div>` : ''}
     ${resolutionBox(tk, u)}${manage}</div>`;
