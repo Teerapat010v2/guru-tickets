@@ -359,16 +359,18 @@ async function tellClaimed(tid: string, me) {
   await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, me.id, CLAIM_MSG]);
   bumpRev();
 }
-/* ทีมงานตอบลูกค้าจากทิกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" (คนตอบเป็นผู้รับงานถ้ายังไม่มี) + วิเคราะห์ใหม่
+/* ทีมงานตอบลูกค้าจากทิกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" · งานที่ยังไม่มีเจ้าของ คนตอบเป็นผู้รับงาน (ไม่ส่งข้อความ "รับเรื่องแล้ว" เพิ่ม) + วิเคราะห์ใหม่
    ส่ง LINE ได้เมื่อมี LINE_CHANNEL_TOKEN เท่านั้น (นับโควต้าข้อความของ OA) · ไม่มี = บันทึกในทิกเก็ตอย่างเดียว */
 export async function lineStaffReply(tid: string, me, text: string, photoIds: string[] = []): Promise<'sent' | 'failed' | 'not_configured' | null> {
   const { rows: [lc] } = await pool.query('select id, line_user_id, group_id from line_cases where ticket_id = $1 order by created_at desc limit 1', [tid]);
   if (!lc) return null;
   await inTx(async c => {
     const { rows: [t] } = await c.query('select status, assignee_id from tickets where id = $1 for update', [tid]);
-    if (!t || !['new', 'assigned'].includes(t.status)) return;
-    await c.query("update tickets set status = 'in_progress', assignee_id = coalesce(assignee_id, $2), version = version + 1 where id = $1", [tid, me.id]);
-    await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,$2,$3,$4,$5)', [tid, t.status, 'in_progress', me.id, `${me.name} ตอบลูกค้าทาง LINE (รับเรื่องแล้ว)`]);
+    if (!t || !['new', 'assigned', 'in_progress', 'pending'].includes(t.status)) return;
+    const start = ['new', 'assigned'].includes(t.status), to = start ? 'in_progress' : t.status;
+    if (!start && t.assignee_id) return;   // มีเจ้าของและเริ่มแล้ว: ไม่ต้องเปลี่ยนอะไร
+    await c.query('update tickets set status = $3, assignee_id = coalesce(assignee_id, $2), version = version + 1 where id = $1', [tid, me.id, to]);
+    await c.query('insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,$2,$3,$4,$5)', [tid, t.status, to, me.id, t.assignee_id ? `${me.name} ตอบลูกค้าทาง LINE (รับเรื่องแล้ว)` : `${me.name} ตอบลูกค้าทาง LINE = รับงาน`]);
   });
   bumpRev();
   scheduleAnalyze(lc.id, 5000);
