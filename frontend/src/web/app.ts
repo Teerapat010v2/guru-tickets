@@ -536,7 +536,7 @@ let tabStack = [];
 function goTab(id, back?) {
   if (id === tab) return;
   if (back) tabStack.pop(); else { tabStack.push(tab); if (tabStack.length > 20) tabStack.shift(); }
-  tab = id; filter = 'all'; maStat = 'all'; maView = 'co'; homeTab = null; query = ''; showSearch = false; closeSheet(); renderAll(); $('screen').scrollTo(0, 0);
+  tab = id; filter = 'all'; lineFilter = 'new'; maStat = 'all'; maView = 'co'; homeTab = null; query = ''; showSearch = false; closeSheet(); renderAll(); $('screen').scrollTo(0, 0);
 }
 function goBack() { goTab(tabStack.at(-1) ?? 'home', true); }
 /* โลโก้: หน้าหลักของผู้ใช้ที่เข้าแล้ว หรือกลับหน้าเข้าสู่ระบบถ้ายังไม่เข้า */
@@ -3177,7 +3177,7 @@ const lcCardsHtml = () => { const opts = Object.values<any>(customers).sort((a, 
 async function openLineCases() { lineView = 'new'; goTab('line'); }
 
 /* ---------- แท็บ LINE (หัวหน้าทีม/ผู้ดูแล): งานที่บอท LINE ส่งเข้ามา — รอยืนยัน · งานค้าง · ประวัติและรายงานรายบริษัท (พิมพ์/ส่งอีเมลลูกค้า) · ไม่มีเรื่องเงิน (ส่วนใหญ่เป็นงานรีโมท) ---------- */
-let lineView = 'all', lineFilter = 'all', lineCo = '', lineYm = '';
+let lineView = 'all', lineFilter = 'new', lineCo = '', lineYm = '';
 const lineTickets = () => tickets.filter(t => t.line);
 /* หน้าทิกเก็ต แยกหมวดตามที่มาของงาน (เก็บประวัติทุกงานรวมที่เสร็จแล้ว · ไม่รวมงาน MA):
    งานจากไลน์ = มาจาก LINE · แจ้งเหตุ = ลูกค้าแจ้งเองในระบบ · งานบริการ = แอดมิน/หัวหน้าทีมสร้างสั่งงาน */
@@ -3187,7 +3187,7 @@ const tkCatOf = t => { const g = typeGroup(t); return g === 'ma' ? '' : g; };
 const TK_CATS = (): [string, string][] => [['incident', 'เหตุด่วน'], ...(lineOk ? [['line', 'งานจากไลน์'] as [string, string]] : [])];   // งานช่าง/บริการอยู่หน้า งาน ไม่แสดงในหน้า ทิกเก็ต
 const curTkCat = () => (TK_CATS().some(([k]) => k === tkCat) ? tkCat : TK_CATS()[0][0]);
 const tkTickets = () => { const k = curTkCat(); return tickets.filter(t => tkCatOf(t) === k); };
-function setTkCat(k) { tkCat = k; store.set('gitsd-tkcat', k); lineSumCo = ''; lineFilter = 'all'; if (['sum', 'ai'].includes(lineView) || (k !== 'line' && ['new', 'ai', 'active'].includes(lineView))) lineView = 'all'; renderAll(); }
+function setTkCat(k) { tkCat = k; store.set('gitsd-tkcat', k); lineSumCo = ''; lineFilter = 'new'; if (['sum', 'ai'].includes(lineView) || (k !== 'line' && ['new', 'ai', 'active'].includes(lineView))) lineView = 'all'; renderAll(); }
 function setTkSumCat(k) { tkCat = k; store.set('gitsd-tkcat', k); lineSumCo = ''; renderAll(); }
 /* หน้าสรุป: แท็บเลือกว่าจะสรุปหมวดไหน */
 const tkSumCatTabs = () => `<div class="tbar tk-sumcat">${textTabs(TK_CATS().map(([k, l]) => [k, l, null]), curTkCat(), 'setTkSumCat')}</div>`;
@@ -3239,7 +3239,7 @@ function renderLine() {
   const cos: Record<string, any> = {}; lt.forEach(t => { const g = cos[t.customer] ||= { id: t.customer, n: 0, done: 0, last: 0 }; g.n++; if (t.report) { g.done++; g.last = Math.max(g.last, +new Date(t.report.at)); } });
   /* ดูง่าย: ตัวกรองเป็นปุ่มตัวเลขแถวเดียว · รายการเป็นแถว เรียงงานใหม่ที่ยังไม่มีคนรับขึ้นก่อน */
   const fNew = t => t.status === 'new', fDoing = t => isOpen(t) && t.status !== 'new', fDone = t => !isOpen(t);
-  const F = { all: () => true, new: fNew, doing: fDoing, done: fDone }, fk = F[lineFilter] ? lineFilter : 'all';
+  const F = { all: () => true, new: fNew, doing: fDoing, done: fDone }, fk = F[lineFilter] ? lineFilter : 'new';
   const ld = lineDay ? lt.filter(lineOnDay) : lt;
   const dn = lt.filter(t => fDone(t) && tkPerOk(t));
   const all = fk === 'done' ? dn.sort(tkDoneSort) : ld.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
