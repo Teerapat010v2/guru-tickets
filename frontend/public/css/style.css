@@ -5918,3 +5918,12 @@ html:root body .pg-line .ltl:has(>.jc){grid-template-columns:repeat(auto-fill,mi
 /* ธีมมืด: การ์ดงานพื้นเทากลาง ไม่ย้อมน้ำเงิน (อ่านยาก) · สถานะดูจากแถบซ้ายและป้าย · การ์ดลายทาง (มีคนทำอยู่) คงเดิม */
 html:root[data-theme=dark] body .shell .page .jc.jc.jc[class*=" s-"]:not(.lt-taken):not(.s-in_progress):not(.s-pending){background:#333!important}
 html:root[data-theme=dark] body .shell .page .trow.trow.trow.ma-r:is(.s-new,.s-assigned,.s-resolved){background:#333!important}
+/* หน้าทิกเก็ต (ทุกบทบาท): การ์ดเล็กลง · ระยะขอบและตัวหนังสือกระชับ */
+html:root body .shell .pg-line .jc-line .jc-h{padding:6px 8px 3px;gap:6px}
+html:root body .shell .pg-line .jc-line .jc-h>.tr-ic{width:24px;height:24px;border-radius:7px}
+html:root body .shell .pg-line .jc-line .jc-h>.tr-ic svg{width:15px;height:15px}
+html:root body .shell .pg-line .jc-line .jc-h>b{font-size:.84375rem;line-height:1.35;-webkit-line-clamp:1}
+html:root body .shell .pg-line .jc-line .jc-h>.pill{font-size:.6875rem;padding-top:2px;padding-bottom:2px}
+html:root body .shell .pg-line .jc-line .jc-claim{width:28px;height:28px;min-height:0}
+html:root body .shell .pg-line .jc-line .jc-b.jc-1{font-size:.75rem;line-height:1.4;gap:1px 10px;padding:0 10px 6px 38px}
+html:root body .shell .pg-line .ltl{gap:8px!important}
