@@ -5781,3 +5781,25 @@ html:root body #sheet[data-line="1"] .lk-foot .lc2-x>small{display:block;font-si
 @media (min-width:1100px) and (hover:hover) and (pointer:fine){
   html:root body #sheet[data-line="1"] .lk-c .lk-chat{height:calc(111.12dvh - 72px)}
 }
+/* ---------- หน้าโปรเจกต์: แบ่งเป็นช่องมีกรอบ อ่านง่าย (สรุป · ขั้นตอนงาน · รายงานรายวันแยกใบ · ใครมาทำงาน) ---------- */
+html:root body #sheet[data-t=project] .pj-grid{gap:12px}
+html:root body #sheet[data-t=project] .pj-col>*{margin-top:0;margin-bottom:12px}
+html:root body #sheet[data-t=project] :is(.pjh,.pjc){border:1.5px solid var(--bcl);border-radius:14px;box-shadow:none}
+html:root body #sheet[data-t=project] .pjh{padding:14px}
+html:root body #sheet[data-t=project] .pj-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+html:root body #sheet[data-t=project] .pj-st{margin:0;padding:8px 10px;border:1px solid var(--bcl);border-radius:10px;background:var(--surface)}
+html:root body #sheet[data-t=project] .pj-rows{padding:8px 10px;border:1px solid var(--bcl);border-radius:10px;gap:4px}
+html:root body #sheet[data-t=project] .pj-team{margin-top:10px;padding:8px 10px;border:1px solid var(--bcl);border-radius:10px}
+html:root body #sheet[data-t=project] .pj-chips{gap:6px;margin-top:6px}
+html:root body #sheet[data-t=project] .pjc{padding:0;overflow:hidden}
+html:root body #sheet[data-t=project] .pjc-h{margin:0;padding:10px 14px;border-bottom:1.5px solid var(--bcl);background:var(--bg-2)}
+html:root body #sheet[data-t=project] .pjc>:not(.pjc-h){margin-left:12px;margin-right:12px}
+html:root body #sheet[data-t=project] .pj-step{border-bottom:1px solid var(--line);padding-top:8px;padding-bottom:8px}
+html:root body #sheet[data-t=project] .pj-step:last-child{border-bottom:0}
+html:root body #sheet[data-t=project] .dr-list{display:grid;gap:10px;margin-top:12px;margin-bottom:12px}
+html:root body #sheet[data-t=project] .dr-item{margin:0;padding:0;border:1px solid var(--bcl);border-radius:10px;background:var(--surface);overflow:hidden}
+html:root body #sheet[data-t=project] .dr-h{margin:0;padding:6px 10px;border-bottom:1px solid var(--bcl);background:var(--bg-2)}
+html:root body #sheet[data-t=project] .dr-b,html:root body #sheet[data-t=project] .dr-mailed{margin:0;padding:8px 12px}
+html:root body #sheet[data-t=project] .dr-b h4{margin:6px 0 2px}
+html:root body #sheet[data-t=project] .dr-b h4:first-child{margin-top:0}
+html:root body #sheet[data-t=project] .dr-b ul{margin:0}
