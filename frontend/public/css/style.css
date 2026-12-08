@@ -5817,3 +5817,6 @@ html:root body .pg-line .lsd .trow{min-height:0;padding:7px 2px}
 html:root body .pg-line .lsd .tr-m b{font-size:.875rem}
 html:root body .pg-line .lsd .btn.block{min-height:36px;padding:6px}
 html:root body .ltg .ltl-g>.ltl-d{background:var(--bg-2)!important;border-bottom:1.5px solid var(--bcl)!important}
+/* การ์ดทิกเก็ต: ขอบรอบใบชัดเจน (แถบสีสถานะด้านซ้าย = เงาด้านในเดิม ห้ามแตะ box-shadow) */
+html:root body .shell .pg-line .jc.jc[class*=" s-"]{border:1.5px solid #8b97a8!important}
+html:root[data-theme=dark] body .shell .pg-line .jc.jc[class*=" s-"]{border-color:#6b7789!important}
