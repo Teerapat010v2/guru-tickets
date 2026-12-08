@@ -3263,7 +3263,7 @@ function ltList(rows) {
   const g = new Map<string, any[]>();
   rows = rows.slice().sort((a, b) => +openedAt(b) - +openedAt(a));   // แบ่งตามวัน: ใหม่สุดก่อน
   for (const t of rows) { const k = openedAt(t).toLocaleDateString('sv'); if (!g.has(k)) g.set(k, []); g.get(k).push(t); }
-  return `<div class="ltl">${[...g].map(([k, ts]) => `<div class="ltl-d"><b>${ltDayLabel(k)}</b><span>${ts.length} เรื่อง</span></div>${ts.map(ltRow).join('')}`).join('')}</div>`;
+  return `<div class="ltg">${[...g].map(([k, ts]) => `<section class="ltl-g"><div class="ltl-d"><b>${ltDayLabel(k)}</b><span>${ts.length} เรื่อง</span></div><div class="ltl">${ts.map(ltRow).join('')}</div></section>`).join('')}</div>`;
 }
 /* การ์ดงานจากไลน์แบบกระชับ: หัว (ชื่อ + สถานะ + ปุ่มรับงาน ✓) + บรรทัดเดียว (บริษัท · ผู้แจ้ง · เวลา · ช่าง · เลขงาน) */
 const ltRow = t => {

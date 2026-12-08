@@ -5803,3 +5803,16 @@ html:root body #sheet[data-t=project] .dr-b,html:root body #sheet[data-t=project
 html:root body #sheet[data-t=project] .dr-b h4{margin:6px 0 2px}
 html:root body #sheet[data-t=project] .dr-b h4:first-child{margin-top:0}
 html:root body #sheet[data-t=project] .dr-b ul{margin:0}
+/* ---------- หน้าทิกเก็ต: แต่ละวันเป็นช่องของตัวเอง (หัววันแถบสี) · แผงเดือนนี้กระชับ ---------- */
+html:root body .ltg{display:grid;gap:10px}
+html:root body .ltl-g{border:1.5px solid var(--bcl);border-radius:14px;overflow:hidden;background:var(--card)}
+html:root body .ltg .ltl-g>.ltl-d{padding:8px 12px!important;margin:0!important;background:var(--bg-2);border-bottom:1.5px solid var(--bcl)}
+html:root body .ltl-g>.ltl-d b{font-size:.875rem;font-weight:700}
+html:root body .ltl-g>.ltl{border:0;border-radius:0;padding:8px;background:transparent}
+html:root body .ltl-g>.ltl:not(:has(>.jc)) .ltr+.ltr{margin-top:8px!important}
+html:root body .pg-line .lsd{padding:8px 10px}
+html:root body .pg-line .lsd-k{gap:6px;border-bottom:0;padding-bottom:4px}
+html:root body .pg-line .lsd-k div{align-items:center;padding:6px 2px;border:1px solid var(--bcl);border-radius:10px}
+html:root body .pg-line .lsd .trow{min-height:0;padding:7px 2px}
+html:root body .pg-line .lsd .tr-m b{font-size:.875rem}
+html:root body .pg-line .lsd .btn.block{min-height:36px;padding:6px}
