@@ -3193,7 +3193,7 @@ function setTkSumCat(k) { tkCat = k; store.set('gitsd-tkcat', k); lineSumCo = ''
 /* หน้าสรุป: แท็บเลือกว่าจะสรุปหมวดไหน */
 const tkSumCatTabs = () => `<div class="tbar tk-sumcat">${textTabs(TK_CATS().map(([k, l]) => [k, l, null]), curTkCat(), 'setTkSumCat')}</div>`;
 /* งานจากไลน์: แท็บย่อย งาน / รอยืนยัน / เอไอ (เฉพาะหมวดไลน์ · ไม่อยู่ในหน้าสรุป) */
-const tkLineTabs = () => `<div class="tbar lt-vbar">${textTabs([['all', 'งาน', null], ['new', 'รอยืนยัน', lineCases.length]], lineView === 'new' ? 'new' : 'all', 'setLineView')}</div>`;
+const tkLineTabs = () => !lineCases.length && lineView !== 'new' ? '' : `<div class="tbar lt-vbar">${textTabs([['all', 'งาน', null], ['new', 'รอยืนยัน', lineCases.length]], lineView === 'new' ? 'new' : 'all', 'setLineView')}</div>`;
 const TK_CAT_IC = { incident: 'siren', line: 'ticket', service: 'tool' };
 /* ชิปหมวดหน้าตาเดียวกับชิปประเภทงานหน้าหลัก/หน้างาน (typeChips) — ระบบย้ายชิปชุดแรกของหน้าขึ้นไปแถวหัวให้เอง */
 const tkCatTabs = () => { const cur = curTkCat(); const on = k => (['sum', 'ai'].includes(k) ? lineView === k : !['sum', 'ai'].includes(lineView) && cur === k);
@@ -3228,10 +3228,10 @@ function lineSide(lt) {
   const ym = curYm(), mo = lt.filter(t => ymOf(t.history[0].at) === ym), done = mo.filter(t => !isOpen(t)).length;
   const by: Record<string, number> = {}; mo.forEach(t => { by[t.customer] = (by[t.customer] || 0) + 1; });
   const top = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  return `<aside class="hm-side">${fold('l-month', `เดือนนี้ · ${esc(lineMonth(ym))}`, `<div class="card lsd">
+  return `<aside class="hm-side">${fold('l-month-r', `เดือนนี้ · ${esc(lineMonth(ym))}`, `<div class="card lsd">
     <div class="lsd-k"><div><b>${mo.length}</b><small>เรื่องที่แจ้ง</small></div><div><b>${done}</b><small>เสร็จแล้ว</small></div><div><b>${mo.length - done}</b><small>ยังค้าง</small></div></div>
     ${top.length ? `<div class="lsd-h">แจ้งบ่อยที่สุด</div>${top.map(([c, n]) => `<button class="trow" onclick="openLineSumCo('${c}','${ym}')"><div class="tr-m"><b>${esc(custName(c))}</b></div><span class="lsd-n">${n}</span>${ic('right', 16, 2)}</button>`).join('')}` : '<p class="hint" style="margin:6px 0 0">ยังไม่มีเรื่องเดือนนี้</p>'}
-    <button class="btn sm block" onclick="setLineView('sum')">${ic('chart', 16, 2)}ดูสรุปรายเดือน</button></div>`, { open: true })}</aside>`;
+    <button class="btn sm block" onclick="setLineView('sum')">${ic('chart', 16, 2)}ดูสรุปรายเดือน</button></div>`, { start: 'closed' })}</aside>`;
 }
 function renderLine() {
   if (currentUser.role === 'technician') return renderLineTech();

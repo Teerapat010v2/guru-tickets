@@ -5937,3 +5937,12 @@ html:root body .pg-line :is(.sum-kpi,.sum-two,.ox-list,.ox-bar,.ls-warn,.ls-box)
 html:root body .rp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:760px){html:root body .rp-grid{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:1700px){html:root body .rp-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* หน้าทิกเก็ต: แถวแท็บเตี้ยลง ให้การ์ดงานได้พื้นที่ */
+html:root body .shell .pg-line .tbar :is(.ttabs button){padding:4px 0 6px!important;min-height:0!important;font-size:.8125rem!important}
+html:root body .shell .pg-line .tbar .ttabs button .tn{font-size:.8125rem!important}
+html:root body .shell .pg-line .tbar .ttabs{margin:0!important;min-height:0}
+html:root body .shell .pg-line .tbar.lt-vbar{margin:0 0 6px!important}
+html:root body .shell .pg-line .tbar.lt-bar{margin:0 0 8px!important;gap:8px}
+html:root body .shell .pg-line .lt-bar :is(.ibtn,.ldp-d,.lnk){min-height:30px!important;height:30px;font-size:.8125rem}
+html:root body .shell .pg-line .lt-bar .ibtn{width:30px}
+html:root body .shell .pg-line .hm-main{padding-top:4px!important}
