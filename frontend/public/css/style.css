@@ -5915,3 +5915,6 @@ html:root body .shell .jc-line .jc-b.jc-1>.mono{margin-left:auto}
 /* ย่อแผง "เดือนนี้" → แผงเป็นแถบบรรทัดเดียวด้านบน รายการงานเต็มความกว้าง (การ์ดได้ 3 คอลัมน์) */
 html:root body .pg-line .ltl:has(>.jc){grid-template-columns:repeat(auto-fill,minmax(min(100%,max(320px,calc(33.333% - 8px))),1fr))}
 @media(min-width:960px){html:root body .pg-line:has(>.hm-side>.fold:not(.open)){grid-template-columns:minmax(0,1fr)}html:root body .pg-line:has(>.hm-side>.fold:not(.open))>.hm-side{grid-column:1;grid-row:auto;order:1;position:static;justify-self:end;margin-bottom:8px;padding-bottom:6px}html:root body .pg-line:has(>.hm-side>.fold:not(.open))>.hm-main{grid-column:1;order:2}html:root body .pg-line>.hm-side>.fold:not(.open){margin-bottom:0}}
+/* ธีมมืด: การ์ดงานพื้นเทากลาง ไม่ย้อมน้ำเงิน (อ่านยาก) · สถานะดูจากแถบซ้ายและป้าย · การ์ดลายทาง (มีคนทำอยู่) คงเดิม */
+html:root[data-theme=dark] body .shell .page .jc.jc.jc[class*=" s-"]:not(.lt-taken):not(.s-in_progress):not(.s-pending){background:#333!important}
+html:root[data-theme=dark] body .shell .page .trow.trow.trow.ma-r:is(.s-new,.s-assigned,.s-resolved){background:#333!important}
