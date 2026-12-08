@@ -589,7 +589,7 @@ const teamGroups = () => String(process.env.TEAM_LINE_GROUP_ID ?? '').split(/[,\
    ความปลอดภัย: เก็บเฉพาะเมื่อบอทตอบ 200 = บอทตรวจลายเซ็นของ LINE ผ่านแล้ว (ข้อความมาจาก LINE จริง) · ปิดได้ด้วย LINE_CAPTURE=0
    รอ 20 วินาทีก่อน: ถ้าบอทส่งเรื่องของคนนี้มาแล้วให้ข้าม · ข้อความต่อเนื่องจากคนเดิมใน 10 นาที = รวมเป็นเรื่องเดียว */
 const SKIP_TEXT = /^(สวัสดี(ครับ|ค่ะ|คะ|จ้า)?|ขอบคุณ(มาก)?(ครับ|ค่ะ|คะ)?|ok|okay|โอเค(ครับ|ค่ะ)?|ครับ|ค่ะ|คะ|ได้(ครับ|ค่ะ)|รับทราบ(ครับ|ค่ะ)?|👍|🙏)[\s!.~]*$/i;
-const MEDIA_TH = { image: 'ส่งรูปภาพ', video: 'ส่งวิดีโอ', file: 'ส่งไฟล์', audio: 'ส่งข้อความเสียง', location: 'ส่งตำแหน่ง' };
+const MEDIA_TH = { image: 'ส่งรูปภาพ', video: 'ส่งวิดีโอ', file: 'ส่งไฟล์', audio: 'ส่งข้อความเสียง', location: 'ส่งตำแหน่ง', sticker: 'ส่งสติกเกอร์' };
 async function lineName(path) {
   const tok = process.env.LINE_CHANNEL_TOKEN; if (!tok) return null;
   try { const r = await fetch(`https://api.line.me/v2/bot/${path}`, { headers: { authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(5000) }); if (!r.ok) return null; const d = (await r.json()) as any; return d.displayName ?? d.groupName ?? null; } catch { return null; }
@@ -610,6 +610,8 @@ async function captureEvent(e, canReply = false) {
   const cmd = m.type === 'text' ? parseCommand(text) : null;
   if (cmd) return void await runCommand(cmd, uid, gid, src.type, canReply && e.replyToken ? replyTo(e.replyToken) : pushTo(uid, gid));
   const rc = await recentCase(uid, gid);
+  // สติกเกอร์: ขึ้นแค่คำว่า [ส่งสติกเกอร์] ในงานเดิม ไม่ดึงรูป ไม่เปิดงานใหม่ ไม่ให้บอทตอบ
+  if (m.type === 'sticker') { if (rc) await appendToCase(rc, text); return; }
   // เจ้าของสั่ง 5 ธ.ค. 2026: ข้อความ LINE เปิด Ticket อัตโนมัติ (ไม่รอลูกค้ากดปุ่ม) · บทสนทนาที่ค้างเป็น 'chat' เปิดเมื่อมีข้อความต่อมา
   const openChat = async () => { if (rc && !rc.ticket_id && rc.status === 'chat') await openCase(rc.id); };
   if (!rc && m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text))) return;   // ทักทาย/ขอบคุณล้วน ๆ ไม่เริ่มบทสนทนาใหม่ (แต่ถ้ามีงานค้างอยู่ เก็บเข้างานเป็นหลักฐาน)
