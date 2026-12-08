@@ -217,6 +217,7 @@ function toggleFold(key, force) {
   document.querySelectorAll(`[data-fold="${key}"]`).forEach(s => {
     const open = force ?? !s.classList.contains('open');
     s.classList.toggle('open', open);
+    s.classList.toggle('just-open', open);   // เล่นอนิเมชันเฉพาะตอนผู้ใช้กดเปิด (วาดหน้าใหม่จะไม่มีคลาสนี้)
     s.querySelector('.fold-btn')?.setAttribute('aria-expanded', open);
     folds[key] = open;
   });

@@ -5927,3 +5927,7 @@ html:root body .shell .pg-line .jc-line .jc-h>.pill{font-size:.6875rem;padding-t
 html:root body .shell .pg-line .jc-line .jc-claim{width:28px;height:28px;min-height:0}
 html:root body .shell .pg-line .jc-line .jc-b.jc-1{font-size:.75rem;line-height:1.4;gap:1px 10px;padding:0 10px 6px 38px}
 html:root body .shell .pg-line .ltl{gap:8px!important}
+/* เปิดแผง "เดือนนี้": หมุนเข้ามาแล้วสไลด์เข้าที่ */
+@keyframes monthIn{0%{opacity:0;transform:perspective(900px) translateX(70%) rotateY(-75deg)}55%{opacity:1;transform:perspective(900px) translateX(22%) rotateY(0)}100%{transform:perspective(900px) translateX(0) rotateY(0)}}
+@keyframes monthChev{from{transform:rotate(-360deg)}to{transform:rotate(0)}}
+@media(prefers-reduced-motion:no-preference){html:root body .pg-line .hm-side>.fold.open.just-open{animation:monthIn .55s cubic-bezier(.2,.8,.2,1) both;transform-origin:right center}html:root body .pg-line .hm-side>.fold.open.just-open .fold-ic{animation:monthChev .55s ease both}}
