@@ -5855,7 +5855,7 @@ html:root body .tkp-co .catpick label{flex:0 1 auto;min-width:0}
 .p-table.mr-det tr.h td{background:#F5F7FA;border-top:1px solid #9CA3AF;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .p-table.mr-det .r{text-align:right;width:28%}
 /* ประวัติการทำงาน = หน้ารายงาน: ทุกส่วนกว้างเท่ากัน */
-html:root body .pg-line .rp{display:grid;gap:12px;max-width:1100px;grid-template-columns:minmax(0,1fr)}
+html:root body .pg-line .rp{display:grid;gap:12px;max-width:none;width:100%;grid-column:1/-1;grid-template-columns:minmax(0,1fr)}
 html:root body .shell .pg-line .rp .tbar.ls-head{margin:0!important}
 html:root body .pg-line .rp .ls-warn{margin:0;max-width:none}
 html:root body .pg-line .sum-kpi,html:root body .pg-line .sum-two{max-width:none}
@@ -5931,3 +5931,9 @@ html:root body .shell .pg-line .ltl{gap:8px!important}
 @keyframes monthIn{0%{opacity:0;transform:perspective(900px) translateX(70%) rotateY(-75deg)}55%{opacity:1;transform:perspective(900px) translateX(22%) rotateY(0)}100%{transform:perspective(900px) translateX(0) rotateY(0)}}
 @keyframes monthChev{from{transform:rotate(-360deg)}to{transform:rotate(0)}}
 @media(prefers-reduced-motion:no-preference){html:root body .pg-line .hm-side>.fold.open.just-open{animation:monthIn .55s cubic-bezier(.2,.8,.2,1) both;transform-origin:right center}html:root body .pg-line .hm-side>.fold.open.just-open .fold-ic{animation:monthChev .55s ease both}}
+/* รายงาน + หน้าบริษัท/ตาราง เต็มความกว้างจอ · จอใหญ่มาก: กราฟ 4 กล่องเรียงแถวเดียว */
+html:root body .pg-line :is(.sum-kpi,.sum-two,.ox-list,.ox-bar,.ls-warn,.ls-box){max-width:none}
+/* กราฟ 4 กล่อง: 1 / 2 / 4 คอลัมน์ ไม่ให้เหลือกล่องเดี่ยวแถวล่าง */
+html:root body .rp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:760px){html:root body .rp-grid{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:1700px){html:root body .rp-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
