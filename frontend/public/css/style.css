@@ -5820,3 +5820,15 @@ html:root body .ltg .ltl-g>.ltl-d{background:var(--bg-2)!important;border-bottom
 /* การ์ดทิกเก็ต: ขอบรอบใบชัดเจน (แถบสีสถานะด้านซ้าย = เงาด้านในเดิม ห้ามแตะ box-shadow) */
 html:root body .shell .pg-line .jc.jc[class*=" s-"]{border:1.5px solid #8b97a8!important}
 html:root[data-theme=dark] body .shell .pg-line .jc.jc[class*=" s-"]{border-color:#6b7789!important}
+/* หน้าต่างพิมพ์รายงานทิกเก็ต: แต่ละตัวเลือกเป็นช่องของตัวเอง */
+.tkp{display:grid;gap:10px}
+.tkp>.fl{margin:0;padding:10px 12px;border:1px solid var(--bcl);border-radius:12px}
+.tkp .catpick{margin-top:6px}.tkp .two{margin-top:8px}.tkp .two[hidden]{display:none}.tkp .two .fl{margin:0}
+.tkp-n{margin:10px 0;font-weight:700;text-align:center}
+html:root body .tkp{gap:8px}
+html:root body .tkp>.fl{padding:8px 10px}
+html:root body .tkp .catpick{display:flex;flex-wrap:wrap;gap:6px}
+html:root body .tkp .catpick label{flex:1 1 0;min-width:max-content}
+html:root body .tkp .catpick span{width:100%;min-height:36px;padding:6px 12px;justify-content:center}
+html:root body .tkp select,html:root body .tkp input[type=date]{min-height:38px;padding-top:6px;padding-bottom:6px}
+html:root body .tkp-n{margin:8px 0}

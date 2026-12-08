@@ -3430,20 +3430,60 @@ function lineSumHtml() {
   const mo = lineJobs('', ym);
   mo.forEach(t => { (rows[t.customer] ||= { id: t.customer, js: [] }).js.push(t); });
   const list: any[] = Object.values(rows).map((g: any) => ({ ...g, K: kpiOf(g.js) })).sort((a: any, b: any) => b.K.n - a.K.n);
-  const tool = `<div class="ls-tool"><button class="btn sm" onclick="printMonth('${ym}')" ${mo.length ? '' : 'disabled'}>${ic('print', 15, 2)}พิมพ์รายงานเดือนนี้</button><button class="btn sm" onclick="lineTableCsv()">${ic('download', 15, 2)}CSV</button></div>`;
+  const tool = `<div class="ls-tool"><button class="btn sm" onclick="openTkPrint('${ym}')">${ic('print', 15, 2)}พิมพ์รายงาน</button><button class="btn sm" onclick="lineTableCsv()">${ic('download', 15, 2)}CSV</button></div>`;
   const sec = (g: any) => { const on = sumOpen.has(g.id), K = g.K;
     return `<section class="ox-g${on ? ' on' : ''}"><div class="ox-gh"><button class="ox-tg" onclick="sumTog('${g.id}')" aria-expanded="${on}">${ic('right', 14, 2.4)}<b>${esc(custName(g.id))}</b><span class="ox-c">${K.n}</span><small>${K.done} เสร็จ${K.open ? ` · <em>${K.open} ค้าง</em>` : ''}${isNaN(K.avg) ? '' : ` · เฉลี่ย ${durTxt(K.avg)}`}</small></button><button class="ibtn" onclick="openLineCo('${g.id}','${ym}')" aria-label="รายงาน ${esc(custName(g.id))}" title="รายงาน / ส่งลูกค้า">${ic('print', 16, 2)}</button></div>
       ${on ? `<div class="ox-rows">${g.js.slice().reverse().map(t => `<button class="ox-r" onclick="openTicket('${t.id}')"><i class="ox-d p-${t.status}" title="${esc(STATUS_LABEL[t.status])}"></i><span class="ox-s">${esc(t.subject)}</span><span class="ox-m">${esc(techsOf(t).map(nickOf).join(', ') || '–')}</span><span class="ox-m">${isOpen(t) || isNaN(closeMs(t)) ? esc(STATUS_LABEL[t.status]) : durTxt(closeMs(t))}</span><time>${esc(fmtD(t.history[0].at))}</time></button>`).join('')}</div>` : ''}</section>`; };
   return head + sumKpi(mo)
     + (lineCases.length ? `<div class="ls-warn">${ic('alert', 16, 2)}ยังมี ${lineCases.length} เรื่องรอยืนยันบริษัท — ยังไม่นับในสรุปนี้</div>` : '')
     + (mo.length ? `<div class="card sum-two">${stBar(mo)}${dayBars(mo, ym)}</div>` : '')
-    + (list.length ? `<div class="ox-bar"><span>จัดกลุ่มตามบริษัท</span><button class="lnk" onclick="sumAll(${sumOpen.size < list.length})">${sumOpen.size < list.length ? 'ขยายทั้งหมด' : 'ยุบทั้งหมด'}</button><span class="sp"></span><button class="btn sm" onclick="printMonth('${ym}')">${ic('print', 15, 2)}รายงานเดือนนี้</button><button class="btn sm" onclick="lineTableCsv()">${ic('download', 15, 2)}CSV</button></div><div class="card ox-list">${list.map(sec).join('')}</div>`
+    + (list.length ? `<div class="ox-bar"><span>จัดกลุ่มตามบริษัท</span><button class="lnk" onclick="sumAll(${sumOpen.size < list.length})">${sumOpen.size < list.length ? 'ขยายทั้งหมด' : 'ยุบทั้งหมด'}</button><span class="sp"></span><button class="btn sm" onclick="openTkPrint('${ym}')">${ic('print', 15, 2)}พิมพ์รายงาน</button><button class="btn sm" onclick="lineTableCsv()">${ic('download', 15, 2)}CSV</button></div><div class="card ox-list">${list.map(sec).join('')}</div>`
       : empty('เดือนนี้ยังไม่มีเรื่องเข้ามา', 'inbox'));
 }
 const sumOpen = new Set<string>();
 const sumTog = id => { sumOpen.has(id) ? sumOpen.delete(id) : sumOpen.add(id); renderAll(); };
 const sumAll = on => { if (!on) sumOpen.clear(); else lineJobs('', lineSumYm || curYm()).forEach(t => sumOpen.add(t.customer)); renderAll(); };
-function printMonth(ym) { openDoc(`รายงานสรุป ${lineMonth(ym)}`, lineCoHtml('', ym)); }
+/* หน้าต่างพิมพ์รายงานทิกเก็ต: เลือกหมวด · บริษัท · ช่วงวันที่แจ้ง · สถานะ แล้วเห็นจำนวนเรื่องก่อนพิมพ์ */
+function openTkPrint(ym = '') {
+  const cos = [...new Set<string>(tickets.filter(t => TK_CATS().some(([k]) => k === tkCatOf(t))).map(t => t.customer))].sort((a, b) => custName(a).localeCompare(custName(b), 'th'));
+  const [y, m] = (ym || curYm()).split('-').map(Number), iso = (d: Date) => d.toLocaleDateString('sv');
+  const chips = (name: string, items: string[][], on: string) => `<div class="catpick">${items.map(([k, l]) => `<label><input type="radio" name="${name}" value="${k}" ${k === on ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
+  openModal(`<div class="mh"><h3>พิมพ์รายงานทิกเก็ต</h3>${xbtn()}</div>
+    <div class="tkp" onchange="tkPrintSync()">
+      <label class="fl">บริษัท<select id="tpCo"><option value="">ทุกบริษัท</option>${cos.map(c => `<option value="${c}">${esc(custName(c))}</option>`).join('')}</select></label>
+      <div class="fl">ช่วงวันที่แจ้ง${chips('tpPer', [['all', 'ทั้งหมด'], ['month', 'เดือนนี้'], ['prev', 'เดือนก่อน'], ['custom', 'เลือกวันที่']], !ym || ym === curYm() ? 'month' : 'custom')}
+        <div class="two" id="tpRange"><label class="fl">ตั้งแต่<input type="date" id="tpFrom" value="${iso(new Date(y, m - 1, 1))}"></label><label class="fl">ถึง<input type="date" id="tpTo" value="${iso(new Date(y, m, 0))}"></label></div></div>
+      <div class="fl">หมวด${chips('tpCat', [['', 'ทั้งหมด'], ...TK_CATS()], '')}</div>
+      <div class="fl">สถานะ${chips('tpSt', [['', 'ทั้งหมด'], ['done', 'เสร็จแล้ว'], ['open', 'ยังค้าง']], '')}</div>
+    </div>
+    <p class="tkp-n" id="tpN" role="status"></p>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="tpGo" onclick="tkPrintGo()">${ic('print', 16, 2)}พิมพ์ / PDF</button></div>`);
+  tkPrintSync();
+}
+function tkPrintPick() {
+  const val = (n: string) => document.querySelector<HTMLInputElement>(`input[name=${n}]:checked`)?.value || '';
+  const cid = ($('tpCo') as any).value, per = val('tpPer'), cat = val('tpCat'), st = val('tpSt'), now = new Date();
+  const iso = (d: Date) => d.toLocaleDateString('sv'), mon = (n: number) => [iso(new Date(now.getFullYear(), now.getMonth() + n, 1)), iso(new Date(now.getFullYear(), now.getMonth() + n + 1, 0))];
+  const [from, to] = per === 'month' ? mon(0) : per === 'prev' ? mon(-1) : per === 'custom' ? [$('tpFrom').value, $('tpTo').value] : ['', ''];
+  const js = tickets.filter(t => {
+    const k = tkCatOf(t), d = new Date(t.history[0].at).toLocaleDateString('sv');
+    return TK_CATS().some(([x]) => x === k) && (!cat || k === cat) && (!cid || t.customer === cid) && (!from || d >= from) && (!to || d <= to) && (!st || (st === 'open') === isOpen(t));
+  }).sort((a, b) => +new Date(a.history[0].at) - +new Date(b.history[0].at));
+  const day = (d: string) => new Date(d + 'T12:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+  const label = [from || to ? `${from ? day(from) : '…'} – ${to ? day(to) : '…'}` : 'ทั้งหมด', cat ? TK_CATS().find(([x]) => x === cat)?.[1] : '', st === 'done' ? 'เฉพาะเสร็จแล้ว' : st === 'open' ? 'เฉพาะยังค้าง' : ''].filter(Boolean).join(' · ');
+  return { cid, per, js, label };
+}
+function tkPrintSync() {
+  const x = tkPrintPick();
+  $('tpRange').hidden = x.per !== 'custom';
+  $('tpN').textContent = x.js.length ? `พบ ${x.js.length} เรื่อง` : 'ไม่พบเรื่องตามที่เลือก';
+  ($('tpGo') as HTMLButtonElement).disabled = !x.js.length;
+}
+function tkPrintGo() {
+  const x = tkPrintPick(); if (!x.js.length) return;
+  const html = lineCoHtml(x.cid, '', x.js, x.label);
+  closeModal(); openDoc(`รายงานทิกเก็ต ${x.label}${x.cid ? ' · ' + custName(x.cid) : ''}`, html);
+}
 
 function renderLineTech() {
   const u = currentUser, lt0 = tkTickets(), lt = lineDay ? lt0.filter(lineOnDay) : lt0, mineF = t => techsOf(t).includes(u.id);
@@ -3468,12 +3508,12 @@ function openLineCo(cid, ym = '') {
     <div class="row end"><button class="btn" onclick="printLineCo()" ${js.length ? '' : 'disabled'}>${ic('print', 16, 2)}พิมพ์ / PDF</button><button class="btn primary" onclick="mailLineCo()" ${js.length ? '' : 'disabled'}>${ic('send', 16, 2)}ส่งอีเมลลูกค้า</button></div>`);
 }
 function lineCoGo(d) { const [y, m] = lineYm.split('-').map(Number), n = new Date(y, m - 1 + d, 1).toLocaleDateString('sv').slice(0, 7); openLineCo(lineCo, n > curYm() ? curYm() : n); }
-function lineCoHtml(cid, ym) {
-  const js = lineJobs(cid, ym), K = kpiOf(js), d2 = d => new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+function lineCoHtml(cid, ym, js = lineJobs(cid, ym), period = '') {
+  const K = kpiOf(js), d2 = d => new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
   const by = ST_ORDER.map(k => [k, js.filter(t => t.status === k).length]).filter(x => x[1]);
   const who = t => esc(techsOf(t).map(nickOf).join(', ') || '-');
   const co = !cid ? Object.values(js.reduce((a, t) => { (a[t.customer] ||= { id: t.customer, n: 0, d: 0 }).n++; if (!isOpen(t)) a[t.customer].d++; return a; }, {})).sort((a: any, b: any) => b.n - a.n) : [];
-  return `${paperHead('รายงานสรุปการให้บริการ', 'Service Summary Report', `<div class="p-no"><b>ประจำเดือน:</b> ${esc(lineMonth(ym))}</div>`)}
+  return `${paperHead('รายงานสรุปการให้บริการ', 'Service Summary Report', `<div class="p-no"><b>${period ? 'ช่วง' : 'ประจำเดือน'}:</b> ${esc(period || lineMonth(ym))}</div>`)}
     <table class="p-grid"><tr><th>บริษัท</th><td>${cid ? esc(custName(cid)) : 'ทุกบริษัท'}</td></tr></table>
     <h2>1. สรุป</h2>
     <div class="mr-kpi"><div><span>เรื่องทั้งหมด</span><b>${K.n}</b></div><div><span>เสร็จแล้ว</span><b>${K.done} (${K.pct}%)</b></div><div><span>ยังค้าง</span><b>${K.open}</b></div>
