@@ -3327,9 +3327,26 @@ function aiSticker(k: 'claim' | 'done', id: string) { const m = aiMsgsRead(); ai
 async function aiSaveMsgs() {
   try { const d = await api('/line-bot/messages', aiMsgsRead()); aiSet.msgs = d; aiSet._st = null; toast('บันทึกข้อความแล้ว'); renderAll(); } catch (e) { toast(e.message); }
 }
+const aiStkUrl = (id: string) => /^u[a-z0-9]+$/.test(id) ? `/api/line-sticker/${id}.png` : `/line-stickers/${id}.png`;
+/* อัปโหลดสติกเกอร์ของทีม: ย่อเป็น PNG ด้านยาวไม่เกิน 512px (คงพื้นหลังโปร่งใส) แล้วส่งขึ้นเซิร์ฟเวอร์ */
+async function aiUploadSticker(input) {
+  const f = input.files?.[0]; input.value = ''; if (!f) return;
+  try {
+    const bmp = await createImageBitmap(f); let out = '';
+    for (const side of [512, 400, 300]) {
+      const s = Math.min(1, side / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); out = c.toDataURL('image/png'); if (out.length < 900_000) break;
+    }
+    const keep = aiMsgsRead(); const d = await api('/line-bot/stickers', { data: out }); aiSet.msgs = keep; aiSet.stickers = d.stickers; toast('อัปโหลดสติกเกอร์แล้ว'); renderAll();
+  } catch (e) { toast(e.message || 'เปิดไฟล์รูปนี้ไม่ได้'); }
+}
+async function aiRemoveSticker(id: string) {
+  if (!confirm('ลบสติกเกอร์นี้?')) return;
+  try { const keep = aiMsgsRead(); const d = await api('/line-bot/stickers', { remove: id }); aiSet.msgs = keep; aiSet.stickers = d.stickers; renderAll(); } catch (e) { toast(e.message); }
+}
 const aiMsgRow = (k: 'claim' | 'done', label: string, canEdit: boolean) => `<div class="ai-msg"><b>${label}</b>
   <input id="${k === 'claim' ? 'aiClaim' : 'aiDone'}" maxlength="200" placeholder="ข้อความ" value="${esc(aiSet.msgs[k].text)}" ${canEdit ? '' : 'disabled'}>
-  <span class="ai-stk" role="radiogroup" aria-label="สติกเกอร์">${(aiSet.stickers || []).map(id => `<button type="button" role="radio" aria-checked="${aiSet.msgs[k].sticker === id}" class="${aiSet.msgs[k].sticker === id ? 'on' : ''}" onclick="aiSticker('${k}','${id}')" ${canEdit ? '' : 'disabled'}><img src="/line-stickers/${id}.png" alt="${id}"></button>`).join('')}</span></div>`;
+  <span class="ai-stk" role="radiogroup" aria-label="สติกเกอร์">${(aiSet.stickers || []).map(id => `<button type="button" role="radio" aria-checked="${aiSet.msgs[k].sticker === id}" class="${aiSet.msgs[k].sticker === id ? 'on' : ''}" onclick="aiSticker('${k}','${id}')" ${canEdit ? '' : 'disabled'}><img src="${aiStkUrl(id)}" alt="สติกเกอร์"></button>`).join('')}</span></div>`;
 function aiPanelHtml() {
   if (!aiSet) { aiLoad(); return aiErr ? `<p class="hint">${esc(aiErr)}</p>` : '<p class="hint">กำลังโหลด…</p>'; }
   const mode = aiSet._mode ?? aiSet.mode, en = aiSet._en ?? aiSet.enabled, dirty = mode !== aiSet.mode || en !== aiSet.enabled, canEdit = currentUser.role === 'admin';
@@ -3342,7 +3359,8 @@ function aiPanelHtml() {
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
     <h4 class="sec-h">ข้อความตอนกดรับงาน / เสร็จงาน</h4>
     <div class="card ai-msgs">${aiMsgRow('claim', 'กดรับงาน', canEdit)}${aiMsgRow('done', 'กดเสร็จงาน', canEdit)}
-      <div class="row end"><span class="hint">ข้อความว่าง = ครับผม · กดสติกเกอร์ที่เลือกซ้ำ = ไม่ส่งสติกเกอร์</span><button class="btn primary sm" onclick="aiSaveMsgs()" ${canEdit ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึก</button></div></div>
+      ${canEdit ? `<div class="ai-up"><label class="btn sm">${ic('plus', 15, 2)}อัปโหลดสติกเกอร์<input type="file" accept="image/png" hidden onchange="aiUploadSticker(this)"></label>${(aiSet.stickers || []).filter(id => /^u/.test(id)).map(id => `<span class="ai-ux"><img src="${aiStkUrl(id)}" alt="สติกเกอร์ของทีม"><button type="button" onclick="aiRemoveSticker('${id}')" aria-label="ลบสติกเกอร์">${ic('x', 12, 2.8)}</button></span>`).join('')}</div>` : ''}
+      <div class="row end"><span class="hint">ข้อความว่าง = ครับผม · กดสติกเกอร์ที่เลือกซ้ำ = ไม่ส่งสติกเกอร์ · อัปโหลดเป็น PNG</span><button class="btn primary sm" onclick="aiSaveMsgs()" ${canEdit ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึก</button></div></div>
     <div class="ai-note">${ic('info', 16, 2)}<div>ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</div></div>
     <div class="row end"><span class="hint">${aiSet.updatedAt ? `แก้ล่าสุด ${esc(fmt(new Date(aiSet.updatedAt)))}${aiSet.updatedBy ? ' โดย ' + esc(nameOf(aiSet.updatedBy)) : ''}` : ''}</span><button class="btn primary" onclick="aiSave()" ${canEdit && (dirty || mode === 'greet') ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึก</button></div>
   </div>`;

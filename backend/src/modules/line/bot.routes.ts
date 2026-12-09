@@ -359,14 +359,16 @@ async function tellCustomer(tid: string, me, msgs: object[], text: string) {
   await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, me.id, text]);
   bumpRev();
 }
-const sticker = (id: string) => { const u = `${(process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '')}/line-stickers/${id}.png`; return { type: 'image', originalContentUrl: u, previewImageUrl: u }; };
+const sticker = (id: string) => { const u = `${(process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '')}${/^u[a-z0-9]+$/.test(id) ? '/api/line-sticker/' : '/line-stickers/'}${id}.png`; return { type: 'image', originalContentUrl: u, previewImageUrl: u }; };
 /* ข้อความ + สติกเกอร์ตอนกดรับงาน/เสร็จงาน: ผู้ดูแลแก้ได้ (bot_settings.msgs) · ว่าง/ยังไม่ได้รัน migration 053 = ค่าเริ่มต้น */
 const DEF_MSGS = { claim: { text: 'ครับผม', sticker: 'guru-hello2' }, done: { text: 'ครับผม', sticker: 'guru-thanks' } };
 export const STICKERS = ['guru-hello2', 'guru-thanks'];   // เลือกได้ในหน้าตั้งค่า · '' = ไม่ส่งสติกเกอร์
+/* สติกเกอร์ที่ทีมอัปโหลดเอง: msgs.custom = [{ id: 'u…', data: base64 PNG }] · ส่งให้ LINE ผ่าน GET /api/line-sticker/<id>.png (LINE ดึงรูปเองจึงเปิดสาธารณะ) */
 async function lineMsgs() {
   const { rows: [r] } = await pool.query('select msgs from bot_settings where id = 1').catch(() => ({ rows: [] as any[] }));
-  const pick = (k: 'claim' | 'done') => { const m = r?.msgs?.[k], d = DEF_MSGS[k]; return { text: clip(m?.text, 200) || d.text, sticker: typeof m?.sticker === 'string' && (m.sticker === '' || STICKERS.includes(m.sticker)) ? m.sticker : d.sticker }; };
-  return { claim: pick('claim'), done: pick('done') };
+  const ids = [...STICKERS, ...((r?.msgs?.custom ?? []) as any[]).map(x => x.id)];
+  const pick = (k: 'claim' | 'done') => { const m = r?.msgs?.[k], d = DEF_MSGS[k]; return { text: clip(m?.text, 200) || d.text, sticker: typeof m?.sticker === 'string' && (m.sticker === '' || ids.includes(m.sticker)) ? m.sticker : d.sticker }; };
+  return { claim: pick('claim'), done: pick('done'), stickers: ids };
 }
 const tell = async (k: 'claim' | 'done', tid: string, me) => { const m = (await lineMsgs())[k]; return tellCustomer(tid, me, [{ type: 'text', text: m.text }, ...(m.sticker ? [sticker(m.sticker)] : [])], m.text); };
 const tellClaimed = (tid: string, me) => tell('claim', tid, me);
@@ -964,7 +966,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET') {
       const { rows: [last] } = await pool.query('select max(created_at) as at, count(*) filter (where created_at > now() - interval \'1 day\')::int as day from line_cases');
-      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: STICKERS, hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
+      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: (await lineMsgs()).stickers, hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
     }
     if (req.method === 'PUT' || req.method === 'POST') {
       if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });   // เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ
@@ -987,18 +989,53 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (req.method === 'GET') return send(res, 200, await lineMsgs());
     if (req.method === 'PUT' || req.method === 'POST') {
       if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
-      const b = await readJson(req), one = (m: any, d: { text: string; sticker: string }) => ({ text: clip(m?.text, 200) || '', sticker: m?.sticker === '' || STICKERS.includes(m?.sticker) ? m.sticker : d.sticker }),
+      const b = await readJson(req), ids = (await lineMsgs()).stickers, one = (m: any, d: { text: string; sticker: string }) => ({ text: clip(m?.text, 200) || '', sticker: m?.sticker === '' || ids.includes(m?.sticker) ? m.sticker : d.sticker }),
         msgs = { claim: one(b.claim, DEF_MSGS.claim), done: one(b.done, DEF_MSGS.done) };
       try {
         await inTx(async c => {
           await c.query('insert into bot_settings (id) values (1) on conflict (id) do nothing');
-          await c.query('update bot_settings set msgs = $1::jsonb where id = 1', [JSON.stringify(msgs)]);
+          await c.query("update bot_settings set msgs = coalesce(msgs, '{}'::jsonb) || $1::jsonb where id = 1", [JSON.stringify(msgs)]);
           await audit(c, me, 'ตั้งค่าข้อความ LINE ตอนรับงาน/เสร็จงาน', `รับงาน: ${msgs.claim.text || '(ค่าเริ่ม)'} · เสร็จงาน: ${msgs.done.text || '(ค่าเริ่ม)'}`);
         });
       } catch (e) { return send(res, 500, { error: 'ยังบันทึกไม่ได้: ต้องรัน migration 053 ที่เซิร์ฟเวอร์ก่อน' }); }
       return send(res, 200, await lineMsgs());
     }
     return send(res, 405, { error: 'method' });
+  }
+  // รูปสติกเกอร์ที่ทีมอัปโหลด (สาธารณะ: LINE ดึงรูปเอง)
+  const stk = req.method === 'GET' && /^\/api\/line-sticker\/(u[a-z0-9]{1,20})\.png$/.exec(url);
+  if (stk) {
+    const { rows: [r] } = await pool.query('select x->>\'data\' as data from bot_settings, jsonb_array_elements(coalesce(msgs->\'custom\', \'[]\')) x where id = 1 and x->>\'id\' = $1', [stk[1]]).catch(() => ({ rows: [] as any[] }));
+    if (!r?.data) return send(res, 404, { error: 'not_found' });
+    res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' }); res.end(Buffer.from(r.data, 'base64')); return true;
+  }
+  // อัปโหลด/ลบสติกเกอร์ของทีม (ผู้ดูแล) · PNG ไม่เกิน ~700 KB · สูงสุด 12 รูป
+  if (url === '/api/line-bot/stickers' && req.method === 'POST') {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+    const b = await readJson(req, 1_200_000);
+    try {
+      if (b.remove) {
+        const id = String(b.remove);
+        await inTx(async c => {
+          await c.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{custom}', coalesce((select jsonb_agg(x) from jsonb_array_elements(coalesce(msgs->'custom', '[]'::jsonb)) x where x->>'id' <> $1), '[]'::jsonb)) where id = 1", [id]);
+          await audit(c, me, 'ลบสติกเกอร์ LINE', id);
+        });
+        return send(res, 200, await lineMsgs());
+      }
+      const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.data ?? ''));
+      const buf = m ? Buffer.from(m[1], 'base64') : null;
+      if (!buf || buf.length > 700_000 || buf.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') return send(res, 400, { error: 'ใช้ได้เฉพาะไฟล์ PNG ขนาดไม่เกิน 700 KB' });
+      if ((await lineMsgs()).stickers.length - STICKERS.length >= 12) return send(res, 400, { error: 'อัปโหลดได้สูงสุด 12 รูป ลบอันเก่าก่อน' });
+      const id = 'u' + Date.now().toString(36);
+      await inTx(async c => {
+        await c.query('insert into bot_settings (id) values (1) on conflict (id) do nothing');
+        await c.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{custom}', coalesce(msgs->'custom', '[]'::jsonb) || $1::jsonb) where id = 1", [JSON.stringify([{ id, data: m![1] }])]);
+        await audit(c, me, 'อัปโหลดสติกเกอร์ LINE', id);
+      });
+      return send(res, 200, { ...(await lineMsgs()), id });
+    } catch { return send(res, 500, { error: 'ยังบันทึกไม่ได้: ต้องรัน migration 053 ที่เซิร์ฟเวอร์ก่อน' }); }
   }
   // จำลิงก์ห้องแชท LINE OA ของลูกค้า/กลุ่ม (ทีมงานทุกคน)
   if (req.method === 'POST' && url === '/api/line-chat-link') {
