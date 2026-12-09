@@ -567,7 +567,7 @@ function actionsFor(u, tk) {
   }
   if (canSignOff(u, tk) && u.role === 'technician') acts.push({ label: 'ให้ลูกค้าเซ็นรับงานบนเครื่องนี้', short: 'ให้ลูกค้าเซ็น', fn: `openSignOff('${tk.id}')`, primary: true, icon: 'pen' });
   if (isManager(u) && tk.assignee) acts.push({ label: 'ส่งเมลแจ้งเตือนอีกครั้ง', short: 'ส่งเมล', fn: `askInviteKind('${tk.id}')`, primary: false, icon: 'send' });
-  (STATUS_FLOW[tk.status] || []).filter(to => canTransition(u, tk, to)).forEach(to => {
+  ([...(STATUS_FLOW[tk.status] || []), ...(lineQuickClose(tk) ? ['resolved'] : [])]).filter(to => canTransition(u, tk, to)).forEach(to => {
     const forward = to === 'resolved' || (to === 'in_progress' && ['assigned', 'pending'].includes(tk.status));
     const icon = to === 'pending' ? 'pause' : to === 'resolved' ? 'doc' : forward ? 'check' : 'undo';
     const lineDone = to === 'resolved' && !!tk.line;   // งาน LINE: ทำเสร็จ = ปิดงานเลย ไม่ออกใบรายงาน

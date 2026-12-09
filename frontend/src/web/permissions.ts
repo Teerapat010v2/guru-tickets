@@ -23,8 +23,10 @@ function canAssign(u, tk) { return isManager(u) && !!tk && tk.status !== 'closed
 function assignableTechs(u) {
   return Object.values(users).filter(x => x.role === 'technician' && !x.removed && (u.role === 'admin' || x.team === u.team));
 }
+const lineQuickClose = tk => !!tk?.line && ['new', 'assigned', 'pending'].includes(tk.status);
 function canTransition(u, tk, to) {
   if (u.role === 'customer' || to === 'assigned') return false;
+  if (to === 'resolved' && lineQuickClose(tk)) return isManager(u) || (u.role === 'technician' && (!tk.assignee || tk.assignee === u.id));   // งาน LINE: ปิดได้เลยไม่ต้องรอรับงาน
   if (!STATUS_FLOW[tk.status]?.includes(to)) return false;
   if (tk.status === 'closed' || tk.status === 'resolved') return isManager(u); // เปิดซ้ำ / ส่งกลับ / ปิดโดยไม่มีลายเซ็น
   if (u.role === 'technician') return tk.assignee === u.id;
