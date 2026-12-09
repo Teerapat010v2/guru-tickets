@@ -794,13 +794,12 @@ function workTabs(u) {
   const f = (k, l, pred) => { const arr = vis.filter(pred); return { k, l, arr }; };
   const dn = () => { const a = f('done', 'เสร็จแล้ว', x => x.status === 'closed'); a.arr = a.arr.slice().sort((x, y) => +new Date(y.report?.at || y.history?.at(-1)?.at || 0) - +new Date(x.report?.at || x.history?.at(-1)?.at || 0)); return a; };
   if (u.role === 'technician') return [
-    f('todo', 'ต้องทำ', x => ['assigned', 'in_progress'].includes(x.status)),
+    f('todo', 'ต้องทำ', x => ['assigned', 'in_progress', 'pending'].includes(x.status)),   // รวมงานที่พักไว้
     f('sign', 'รอเซ็นรับ', x => x.status === 'resolved'),
-    f('pending', 'พักงาน', x => x.status === 'pending'), dn()];
+    dn()];
   return [
     f('new', 'รอมอบหมาย', x => x.status === 'new'),
-    f('active', 'กำลังทำ', x => ['assigned', 'in_progress'].includes(x.status)),
-    f('pending', 'พักงาน', x => x.status === 'pending'),
+    f('active', 'กำลังทำ', x => ['assigned', 'in_progress', 'pending'].includes(x.status)),
     f('sign', 'รอเซ็นรับ', x => x.status === 'resolved'), dn()];
 }
 function setHomeTab(k) { homeTab = k; renderAll(); }
@@ -1106,10 +1105,10 @@ function maOpenJobs(u, vis) {
 function filtersFor(u) {
   const waiting = ['resolved', 'รอเซ็นรับ', x => x.status === 'resolved'];
   if (u.role === 'customer') return [['all', 'ทั้งหมด', () => true], ['open', 'ยังไม่เสร็จ', x => x.status !== 'closed'], ['closed', 'เสร็จแล้ว', x => x.status === 'closed']];
-  if (u.role === 'technician') return [['all', 'ทั้งหมด', () => true], ['new', 'รอคนรับ', x => x.status === 'new'], ['todo', 'ต้องทำ', x => ['assigned', 'in_progress'].includes(x.status)],
-    ['pending', 'พักงาน', x => x.status === 'pending'], waiting, ['closed', 'ปิดแล้ว', x => x.status === 'closed']];
+  if (u.role === 'technician') return [['all', 'ทั้งหมด', () => true], ['new', 'รอคนรับ', x => x.status === 'new'], ['todo', 'ต้องทำ', x => ['assigned', 'in_progress', 'pending'].includes(x.status)],
+    waiting, ['closed', 'ปิดแล้ว', x => x.status === 'closed']];
   return [['all', 'ทั้งหมด', () => true], ['new', 'รอมอบหมาย', x => x.status === 'new'],
-    ['active', 'กำลังทำ', x => ['assigned', 'in_progress'].includes(x.status)], ['pending', 'พักงาน', x => x.status === 'pending'],
+    ['active', 'กำลังทำ', x => ['assigned', 'in_progress', 'pending'].includes(x.status)],
     waiting, ['closed', 'ปิดแล้ว', x => x.status === 'closed']];
 }
 /* ค้นงานได้จากทุกอย่างที่เกี่ยวกับงาน: เลขงาน หัวข้อ บริษัท สถานที่ ช่างทุกคน สถานะ ความสำคัญ ประเภท ผู้แจ้ง LINE เลขใบรายงาน และวันที่ (วันแจ้ง/วันนัด/วันเสร็จ ทั้ง 2026-12-05, 5/12/2026, 5 ธ.ค.) */
