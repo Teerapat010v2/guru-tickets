@@ -3321,9 +3321,15 @@ async function aiSave() {
   const mode = aiSet._mode ?? aiSet.mode, enabled = aiSet._en ?? aiSet.enabled, greetText = ($('aiGreet') as any)?.value?.trim() ?? aiSet.greetText;
   try { aiSet = await api('/line-bot/settings', { mode, enabled, greetText }); toast('บันทึกการตั้งค่าเอไอแล้ว'); aiLoad(true); } catch (e) { toast(e.message); }
 }
+/* ข้อความ + สติกเกอร์ตอนกดรับงาน/เสร็จงาน: แก้ในช่องแล้วกดบันทึก · สติกเกอร์เลือกด้วยรูปเล็ก (กดซ้ำ = ไม่ส่ง) */
+const aiMsgsRead = () => ({ claim: { text: ($('aiClaim') as any)?.value.trim() ?? aiSet.msgs.claim.text, sticker: aiSet._st?.claim ?? aiSet.msgs.claim.sticker }, done: { text: ($('aiDone') as any)?.value.trim() ?? aiSet.msgs.done.text, sticker: aiSet._st?.done ?? aiSet.msgs.done.sticker } });
+function aiSticker(k: 'claim' | 'done', id: string) { const m = aiMsgsRead(); aiSet.msgs = m; aiSet._st = { claim: m.claim.sticker, done: m.done.sticker }; aiSet._st[k] = aiSet._st[k] === id ? '' : id; aiSet.msgs[k].sticker = aiSet._st[k]; renderAll(); }
 async function aiSaveMsgs() {
-  try { const d = await api('/line-bot/messages', { claimText: ($('aiClaim') as any).value.trim(), doneText: ($('aiDone') as any).value.trim() }); Object.assign(aiSet, d); toast('บันทึกข้อความแล้ว'); renderAll(); } catch (e) { toast(e.message); }
+  try { const d = await api('/line-bot/messages', aiMsgsRead()); aiSet.msgs = d; aiSet._st = null; toast('บันทึกข้อความแล้ว'); renderAll(); } catch (e) { toast(e.message); }
 }
+const aiMsgRow = (k: 'claim' | 'done', label: string, canEdit: boolean) => `<div class="ai-msg"><b>${label}</b>
+  <input id="${k === 'claim' ? 'aiClaim' : 'aiDone'}" maxlength="200" placeholder="ข้อความ" value="${esc(aiSet.msgs[k].text)}" ${canEdit ? '' : 'disabled'}>
+  <span class="ai-stk" role="radiogroup" aria-label="สติกเกอร์">${(aiSet.stickers || []).map(id => `<button type="button" role="radio" aria-checked="${aiSet.msgs[k].sticker === id}" class="${aiSet.msgs[k].sticker === id ? 'on' : ''}" onclick="aiSticker('${k}','${id}')" ${canEdit ? '' : 'disabled'}><img src="/line-stickers/${id}.png" alt="${id}"></button>`).join('')}</span></div>`;
 function aiPanelHtml() {
   if (!aiSet) { aiLoad(); return aiErr ? `<p class="hint">${esc(aiErr)}</p>` : '<p class="hint">กำลังโหลด…</p>'; }
   const mode = aiSet._mode ?? aiSet.mode, en = aiSet._en ?? aiSet.enabled, dirty = mode !== aiSet.mode || en !== aiSet.enabled, canEdit = currentUser.role === 'admin';
@@ -3335,9 +3341,8 @@ function aiPanelHtml() {
     <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en && canEdit ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
     <h4 class="sec-h">ข้อความตอนกดรับงาน / เสร็จงาน</h4>
-    <div class="card"><label class="fl">ตอนช่างกดรับงาน (ส่งพร้อมสติกเกอร์สวัสดี)<input id="aiClaim" maxlength="200" placeholder="ครับผม" value="${esc(aiSet.claimText || '')}" ${canEdit ? '' : 'disabled'}></label>
-      <label class="fl">ตอนกดเสร็จงาน (ส่งพร้อมสติกเกอร์ขอบคุณ)<input id="aiDone" maxlength="200" placeholder="ครับผม" value="${esc(aiSet.doneText || '')}" ${canEdit ? '' : 'disabled'}></label>
-      <div class="row end"><span class="hint">เว้นว่าง = ครับผม</span><button class="btn primary" onclick="aiSaveMsgs()" ${canEdit ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึกข้อความ</button></div></div>
+    <div class="card ai-msgs">${aiMsgRow('claim', 'กดรับงาน', canEdit)}${aiMsgRow('done', 'กดเสร็จงาน', canEdit)}
+      <div class="row end"><span class="hint">ข้อความว่าง = ครับผม · กดสติกเกอร์ที่เลือกซ้ำ = ไม่ส่งสติกเกอร์</span><button class="btn primary sm" onclick="aiSaveMsgs()" ${canEdit ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึก</button></div></div>
     <div class="ai-note">${ic('info', 16, 2)}<div>ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</div></div>
     <div class="row end"><span class="hint">${aiSet.updatedAt ? `แก้ล่าสุด ${esc(fmt(new Date(aiSet.updatedAt)))}${aiSet.updatedBy ? ' โดย ' + esc(nameOf(aiSet.updatedBy)) : ''}` : ''}</span><button class="btn primary" onclick="aiSave()" ${canEdit && (dirty || mode === 'greet') ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึก</button></div>
   </div>`;

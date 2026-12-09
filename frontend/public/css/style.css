@@ -5971,3 +5971,13 @@ html:root[data-theme=dark] body .ltg .ltl-g>.ltl-d :is(b,span){color:#fff!import
 html:root[lang=en] body,html:root[lang=en] body :is(button,input,select,textarea,.csr,text){font-family:Aptos,Calibri,'Segoe UI',-apple-system,Roboto,'Prompt',sans-serif}
 html:root[lang=en] body{font-size-adjust:.52}
 html:root[lang=en] body #sheet[data-line="1"] .lk-chat .lk-quick::before{content:"Quick replies"}
+
+/* ตั้งค่าข้อความรับงาน/เสร็จงาน: แถวเล็ก ช่องพิมพ์สั้น + สติกเกอร์ภาพเล็ก */
+html:root body .ai-msgs .ai-msg{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0}
+html:root body .ai-msgs .ai-msg b{flex:0 0 86px;font-size:13px}
+html:root body .ai-msgs .ai-msg input{flex:0 1 220px;min-width:0;height:34px;padding:0 10px;font-size:14px}
+html:root body .ai-msgs .ai-stk{display:flex;gap:6px}
+html:root body .ai-msgs .ai-stk button{width:40px;height:40px;padding:2px;border:2px solid transparent;border-radius:10px;background:transparent;cursor:pointer;opacity:.55}
+html:root body .ai-msgs .ai-stk button.on{border-color:#0668D3;opacity:1}
+html:root body .ai-msgs .ai-stk img{width:100%;height:100%;object-fit:contain}
+html:root body .ai-msgs .row.end{margin-top:6px}

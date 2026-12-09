@@ -360,14 +360,17 @@ async function tellCustomer(tid: string, me, msgs: object[], text: string) {
   bumpRev();
 }
 const sticker = (id: string) => { const u = `${(process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '')}/line-stickers/${id}.png`; return { type: 'image', originalContentUrl: u, previewImageUrl: u }; };
-/* ข้อความรับงาน/เสร็จงาน: ผู้ดูแลแก้ได้ (bot_settings.claim_text / done_text) · ว่างหรือยังไม่ได้รัน migration 053 = "ครับผม" */
-const DEF_MSG = 'ครับผม';
+/* ข้อความ + สติกเกอร์ตอนกดรับงาน/เสร็จงาน: ผู้ดูแลแก้ได้ (bot_settings.msgs) · ว่าง/ยังไม่ได้รัน migration 053 = ค่าเริ่มต้น */
+const DEF_MSGS = { claim: { text: 'ครับผม', sticker: 'guru-hello2' }, done: { text: 'ครับผม', sticker: 'guru-thanks' } };
+export const STICKERS = ['guru-hello2', 'guru-thanks'];   // เลือกได้ในหน้าตั้งค่า · '' = ไม่ส่งสติกเกอร์
 async function lineMsgs() {
-  const { rows: [r] } = await pool.query('select claim_text as "claimText", done_text as "doneText" from bot_settings where id = 1').catch(() => ({ rows: [] as any[] }));
-  return { claimText: r?.claimText || DEF_MSG, doneText: r?.doneText || DEF_MSG };
+  const { rows: [r] } = await pool.query('select msgs from bot_settings where id = 1').catch(() => ({ rows: [] as any[] }));
+  const pick = (k: 'claim' | 'done') => { const m = r?.msgs?.[k], d = DEF_MSGS[k]; return { text: clip(m?.text, 200) || d.text, sticker: typeof m?.sticker === 'string' && (m.sticker === '' || STICKERS.includes(m.sticker)) ? m.sticker : d.sticker }; };
+  return { claim: pick('claim'), done: pick('done') };
 }
-const tellClaimed = async (tid: string, me) => { const t = (await lineMsgs()).claimText; return tellCustomer(tid, me, [{ type: 'text', text: t }, sticker('guru-hello2')], t); };   // สติกเกอร์สวัสดี
-const tellDone = async (tid: string, me) => { const t = (await lineMsgs()).doneText; return tellCustomer(tid, me, [{ type: 'text', text: t }, sticker('guru-thanks')], t); };          // สติกเกอร์ขอบคุณ
+const tell = async (k: 'claim' | 'done', tid: string, me) => { const m = (await lineMsgs())[k]; return tellCustomer(tid, me, [{ type: 'text', text: m.text }, ...(m.sticker ? [sticker(m.sticker)] : [])], m.text); };
+const tellClaimed = (tid: string, me) => tell('claim', tid, me);
+const tellDone = (tid: string, me) => tell('done', tid, me);
 /* ทีมงานตอบลูกค้าจากทิกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" · งานที่ยังไม่มีเจ้าของ คนตอบเป็นผู้รับงาน (ไม่ส่งข้อความ "รับเรื่องแล้ว" เพิ่ม) + วิเคราะห์ใหม่
    ส่ง LINE ได้เมื่อมี LINE_CHANNEL_TOKEN เท่านั้น (นับโควต้าข้อความของ OA) · ไม่มี = บันทึกในทิกเก็ตอย่างเดียว */
 export async function lineStaffReply(tid: string, me, text: string, photoIds: string[] = []): Promise<'sent' | 'failed' | 'not_configured' | null> {
@@ -961,7 +964,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET') {
       const { rows: [last] } = await pool.query('select max(created_at) as at, count(*) filter (where created_at > now() - interval \'1 day\')::int as day from line_cases');
-      return send(res, 200, { ...(await botSettings()), ...(await lineMsgs()), hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
+      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: STICKERS, hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
     }
     if (req.method === 'PUT' || req.method === 'POST') {
       if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });   // เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ
@@ -984,12 +987,13 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (req.method === 'GET') return send(res, 200, await lineMsgs());
     if (req.method === 'PUT' || req.method === 'POST') {
       if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
-      const b = await readJson(req), claim = clip(b.claimText, 200) || null, done = clip(b.doneText, 200) || null;
+      const b = await readJson(req), one = (m: any, d: { text: string; sticker: string }) => ({ text: clip(m?.text, 200) || '', sticker: m?.sticker === '' || STICKERS.includes(m?.sticker) ? m.sticker : d.sticker }),
+        msgs = { claim: one(b.claim, DEF_MSGS.claim), done: one(b.done, DEF_MSGS.done) };
       try {
         await inTx(async c => {
           await c.query('insert into bot_settings (id) values (1) on conflict (id) do nothing');
-          await c.query('update bot_settings set claim_text = $1, done_text = $2 where id = 1', [claim, done]);
-          await audit(c, me, 'ตั้งค่าข้อความ LINE ตอนรับงาน/เสร็จงาน', `${claim ?? DEF_MSG} / ${done ?? DEF_MSG}`);
+          await c.query('update bot_settings set msgs = $1::jsonb where id = 1', [JSON.stringify(msgs)]);
+          await audit(c, me, 'ตั้งค่าข้อความ LINE ตอนรับงาน/เสร็จงาน', `รับงาน: ${msgs.claim.text || '(ค่าเริ่ม)'} · เสร็จงาน: ${msgs.done.text || '(ค่าเริ่ม)'}`);
         });
       } catch (e) { return send(res, 500, { error: 'ยังบันทึกไม่ได้: ต้องรัน migration 053 ที่เซิร์ฟเวอร์ก่อน' }); }
       return send(res, 200, await lineMsgs());
