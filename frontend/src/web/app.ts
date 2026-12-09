@@ -3321,6 +3321,9 @@ async function aiSave() {
   const mode = aiSet._mode ?? aiSet.mode, enabled = aiSet._en ?? aiSet.enabled, greetText = ($('aiGreet') as any)?.value?.trim() ?? aiSet.greetText;
   try { aiSet = await api('/line-bot/settings', { mode, enabled, greetText }); toast('บันทึกการตั้งค่าเอไอแล้ว'); aiLoad(true); } catch (e) { toast(e.message); }
 }
+async function aiSaveMsgs() {
+  try { const d = await api('/line-bot/messages', { claimText: ($('aiClaim') as any).value.trim(), doneText: ($('aiDone') as any).value.trim() }); Object.assign(aiSet, d); toast('บันทึกข้อความแล้ว'); renderAll(); } catch (e) { toast(e.message); }
+}
 function aiPanelHtml() {
   if (!aiSet) { aiLoad(); return aiErr ? `<p class="hint">${esc(aiErr)}</p>` : '<p class="hint">กำลังโหลด…</p>'; }
   const mode = aiSet._mode ?? aiSet.mode, en = aiSet._en ?? aiSet.enabled, dirty = mode !== aiSet.mode || en !== aiSet.enabled, canEdit = currentUser.role === 'admin';
@@ -3331,6 +3334,10 @@ function aiPanelHtml() {
     <h4 class="sec-h">โหมดการตอบลูกค้า</h4>
     <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en && canEdit ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
+    <h4 class="sec-h">ข้อความตอนกดรับงาน / เสร็จงาน</h4>
+    <div class="card"><label class="fl">ตอนช่างกดรับงาน (ส่งพร้อมสติกเกอร์สวัสดี)<input id="aiClaim" maxlength="200" placeholder="ครับผม" value="${esc(aiSet.claimText || '')}" ${canEdit ? '' : 'disabled'}></label>
+      <label class="fl">ตอนกดเสร็จงาน (ส่งพร้อมสติกเกอร์ขอบคุณ)<input id="aiDone" maxlength="200" placeholder="ครับผม" value="${esc(aiSet.doneText || '')}" ${canEdit ? '' : 'disabled'}></label>
+      <div class="row end"><span class="hint">เว้นว่าง = ครับผม</span><button class="btn primary" onclick="aiSaveMsgs()" ${canEdit ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึกข้อความ</button></div></div>
     <div class="ai-note">${ic('info', 16, 2)}<div>ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</div></div>
     <div class="row end"><span class="hint">${aiSet.updatedAt ? `แก้ล่าสุด ${esc(fmt(new Date(aiSet.updatedAt)))}${aiSet.updatedBy ? ' โดย ' + esc(nameOf(aiSet.updatedBy)) : ''}` : ''}</span><button class="btn primary" onclick="aiSave()" ${canEdit && (dirty || mode === 'greet') ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึก</button></div>
   </div>`;

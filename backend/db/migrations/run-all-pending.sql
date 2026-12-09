@@ -423,3 +423,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON asset_scans TO guru_app;
 
 -- 052: ผู้ใช้ระบบของเอไอที่ตอบลูกค้าทาง LINE (ล็อกอินไม่ได้ ไม่ขึ้นในรายชื่อ) — รันด้วยบัญชี postgres รันซ้ำได้
 INSERT INTO users (id, name, role, removed) VALUES ('ubot-ai', 'เอไอ LINE', 'admin', true) ON CONFLICT (id) DO NOTHING;
+
+-- 053: ข้อความที่ส่งหาลูกค้าตอนช่างกดรับงาน/กดเสร็จงาน (แก้ได้ในหน้า LINE) · ว่าง = ใช้ "ครับผม" · รันด้วยบัญชี postgres รันซ้ำได้
+ALTER TABLE bot_settings ADD COLUMN IF NOT EXISTS claim_text text;
+ALTER TABLE bot_settings ADD COLUMN IF NOT EXISTS done_text text;

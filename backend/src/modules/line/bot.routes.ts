@@ -360,9 +360,14 @@ async function tellCustomer(tid: string, me, msgs: object[], text: string) {
   bumpRev();
 }
 const sticker = (id: string) => { const u = `${(process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '')}/line-stickers/${id}.png`; return { type: 'image', originalContentUrl: u, previewImageUrl: u }; };
-const CLAIM_MSG = 'ครับผม', DONE_MSG = 'ครับผม';
-const tellClaimed = (tid: string, me) => tellCustomer(tid, me, [{ type: 'text', text: CLAIM_MSG }, sticker('guru-hello2')], CLAIM_MSG);   // สวัสดีครับ
-const tellDone = (tid: string, me) => tellCustomer(tid, me, [{ type: 'text', text: DONE_MSG }, sticker('guru-thanks')], DONE_MSG);          // ขอบคุณครับ
+/* ข้อความรับงาน/เสร็จงาน: ผู้ดูแลแก้ได้ (bot_settings.claim_text / done_text) · ว่างหรือยังไม่ได้รัน migration 053 = "ครับผม" */
+const DEF_MSG = 'ครับผม';
+async function lineMsgs() {
+  const { rows: [r] } = await pool.query('select claim_text as "claimText", done_text as "doneText" from bot_settings where id = 1').catch(() => ({ rows: [] as any[] }));
+  return { claimText: r?.claimText || DEF_MSG, doneText: r?.doneText || DEF_MSG };
+}
+const tellClaimed = async (tid: string, me) => { const t = (await lineMsgs()).claimText; return tellCustomer(tid, me, [{ type: 'text', text: t }, sticker('guru-hello2')], t); };   // สติกเกอร์สวัสดี
+const tellDone = async (tid: string, me) => { const t = (await lineMsgs()).doneText; return tellCustomer(tid, me, [{ type: 'text', text: t }, sticker('guru-thanks')], t); };          // สติกเกอร์ขอบคุณ
 /* ทีมงานตอบลูกค้าจากทิกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" · งานที่ยังไม่มีเจ้าของ คนตอบเป็นผู้รับงาน (ไม่ส่งข้อความ "รับเรื่องแล้ว" เพิ่ม) + วิเคราะห์ใหม่
    ส่ง LINE ได้เมื่อมี LINE_CHANNEL_TOKEN เท่านั้น (นับโควต้าข้อความของ OA) · ไม่มี = บันทึกในทิกเก็ตอย่างเดียว */
 export async function lineStaffReply(tid: string, me, text: string, photoIds: string[] = []): Promise<'sent' | 'failed' | 'not_configured' | null> {
@@ -956,7 +961,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET') {
       const { rows: [last] } = await pool.query('select max(created_at) as at, count(*) filter (where created_at > now() - interval \'1 day\')::int as day from line_cases');
-      return send(res, 200, { ...(await botSettings()), hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
+      return send(res, 200, { ...(await botSettings()), ...(await lineMsgs()), hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
     }
     if (req.method === 'PUT' || req.method === 'POST') {
       if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });   // เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ
@@ -968,6 +973,26 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
         await audit(c, me, 'ตั้งค่าเอไอ LINE', `${enabled ? 'เปิด' : 'ปิด'} · โหมด ${b.mode}`);
       });
       return send(res, 200, { ...(await botSettings()), hold: aiHold() });
+    }
+    return send(res, 405, { error: 'method' });
+  }
+  // ข้อความตอนกดรับงาน/เสร็จงาน (หัวหน้าทีม/ผู้ดูแลดู · ผู้ดูแลแก้) · ช่องว่าง = กลับเป็น "ครับผม"
+  if (url === '/api/line-bot/messages') {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
+    if (req.method === 'GET') return send(res, 200, await lineMsgs());
+    if (req.method === 'PUT' || req.method === 'POST') {
+      if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+      const b = await readJson(req), claim = clip(b.claimText, 200) || null, done = clip(b.doneText, 200) || null;
+      try {
+        await inTx(async c => {
+          await c.query('insert into bot_settings (id) values (1) on conflict (id) do nothing');
+          await c.query('update bot_settings set claim_text = $1, done_text = $2 where id = 1', [claim, done]);
+          await audit(c, me, 'ตั้งค่าข้อความ LINE ตอนรับงาน/เสร็จงาน', `${claim ?? DEF_MSG} / ${done ?? DEF_MSG}`);
+        });
+      } catch (e) { return send(res, 500, { error: 'ยังบันทึกไม่ได้: ต้องรัน migration 053 ที่เซิร์ฟเวอร์ก่อน' }); }
+      return send(res, 200, await lineMsgs());
     }
     return send(res, 405, { error: 'method' });
   }
