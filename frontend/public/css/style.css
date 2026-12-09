@@ -5949,17 +5949,21 @@ html:root body .shell .pg-line .hm-main{padding-top:4px!important}
 /* โหมดมืด: หัววันของทิกเก็ตสีน้ำเงินเดียวกับเฮดเดอร์ */
 html:root[data-theme=dark] body .ltg .ltl-g>.ltl-d{background:var(--hdr,var(--sb-blue))!important;border-bottom-color:var(--hdr,var(--sb-blue))!important}
 html:root[data-theme=dark] body .ltg .ltl-g>.ltl-d :is(b,span){color:#fff!important}
-/* หัวงาน LINE: แถบ 3 ขั้นแบบเตี้ย สีเต็มช่อง (น้ำเงิน → ส้ม → เขียว) + เวลาทำงานรวม */
-.lk-flow{display:flex;gap:3px;list-style:none;margin:8px 0 6px;padding:0}
-.lk-flow li{flex:1;min-width:0;text-align:center;border-radius:8px;padding:4px 4px 5px;background:var(--bg-2);border:1.5px solid var(--bcl,var(--line));color:var(--text-2);line-height:1.25}
-.lk-flow li b{display:flex;align-items:center;justify-content:center;gap:3px;font-size:.75rem;font-weight:700;white-space:nowrap}
-.lk-flow li small{display:block;font-size:.6875rem;min-height:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit}
-.lk-flow li.done{color:#fff;border-color:transparent}
-.lk-flow li.done.s0{background:#0668D3}
-.lk-flow li.done.s1{background:#B45309}
-.lk-flow li.done.s2{background:#15803D}
-.lk-flow li.now{border:1.5px dashed #D97706;color:var(--text)}
-.lk-time{display:flex;align-items:center;gap:5px;font-size:.8125rem;margin-bottom:8px;color:#B45309}
+/* ประวัติงาน LINE: ลำดับการทำงานแบบเตี้ย จุดสีน้ำเงิน → ส้ม → เขียว + เวลาทำงานรวม */
+.lk-seq{list-style:none;margin:0;padding:0}
+.lk-seq li{position:relative;padding:0 0 10px 22px;line-height:1.35}
+.lk-seq li:last-child{padding-bottom:0}
+.lk-seq li:not(:last-child)::after{content:'';position:absolute;left:6px;top:17px;bottom:1px;width:2px;background:var(--bcl,var(--line))}
+.lk-seq i{position:absolute;left:1px;top:3px;width:12px;height:12px;border-radius:50%;background:#64748B}
+.lk-seq .s0 i{background:#0668D3}
+.lk-seq .s1 i{background:#D97706}
+.lk-seq .s2 i{background:#16A34A}
+.lk-seq .todo i{background:transparent;border:2px dashed var(--text-3,#94a3b8)}
+.lk-seq b{font-size:.8125rem;font-weight:700}
+.lk-seq small{margin-left:8px;font-size:.75rem;color:var(--text-2)}
+.lk-seq .todo b{color:var(--text-2);font-weight:500}
+.lk-seq p{margin:2px 0 0;font-size:.75rem;color:var(--text-2)}
+.lk-time{display:flex;align-items:center;gap:5px;font-size:.8125rem;margin-bottom:10px;color:#B45309}
 .lk-time.over{color:#15803D}
 :root[data-theme=dark] .lk-time{color:#FBBF24}
 :root[data-theme=dark] .lk-time.over{color:#4ADE80}

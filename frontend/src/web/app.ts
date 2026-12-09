@@ -3890,18 +3890,29 @@ const spanText = (ms: number, en = false) => {
   return [d && `${d} ${en ? 'd' : 'วัน'}`, h && `${h} ${en ? 'h' : 'ชม.'}`, !d && mm && `${mm} ${en ? 'min' : 'นาที'}`].filter(Boolean).join(' ');
 };
 console.assert(spanText(30e3, true) === 'under 1 min' && spanText(80 * 60e3, true) === '1 h 20 min' && spanText(26 * 60 * 60e3, true) === '1 d 2 h', 'spanText');
-function lineFlow(tk) {
-  const first = re => tk.history.find(h => re.test(h.to)), over = /^(resolved|closed)$/.test(tk.status);
-  const got = first(/^(assigned|in_progress|resolved|closed)$/), end = over ? tk.history.slice().reverse().find(h => /^(resolved|closed)$/.test(h.to)) : null;
-  const at = over ? 3 : techsOf(tk).length ? 2 : 1;   // จำนวนขั้นที่ผ่านแล้ว
-  const opened = openedAt(tk), en = lang === 'en';
-  const when = d => { const x = new Date(d), t = x.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' }); return x.toDateString() === new Date().toDateString() ? t : `${x.toLocaleDateString(loc(), { day: 'numeric', month: 'short' })} ${t}`; };
-  const sub = [when(opened), at > 1 ? (got ? when(got.at) : '') : 'รอคนรับ', end ? when(end.at) : ''];
-  const from = at > 1 && got && got !== end ? new Date(got.at) : opened, ms = (end ? +new Date(end.at) : Date.now()) - +from;   // ปิดโดยไม่เคยกดรับ: นับจากตอนลูกค้าส่ง
-  const total = at > 1 && (!over || end) ? `${en ? (over ? 'Time spent' : 'Working for') : (over ? 'ใช้เวลาทำงาน' : 'ทำมาแล้ว')} <b>${spanText(ms, en)}</b>`
+/* แท็บประวัติของงาน LINE: ลำดับการทำงาน บนลงล่าง ลูกค้าส่งงานมา → รับงาน → เสร็จ (พักงาน/เปิดใหม่แทรกตามจริง) + เวลาทำงานรวม */
+function lineHistory(tk) {
+  const over = /^(resolved|closed)$/.test(tk.status), opened = openedAt(tk), en = lang === 'en';
+  const got = tk.history.find(h => /^(assigned|in_progress|resolved|closed)$/.test(h.to));
+  const end = over ? tk.history.slice().reverse().find(h => /^(resolved|closed)$/.test(h.to)) : null;
+  const claimed = over || techsOf(tk).length > 0;
+  const rows: { cls: string; label: string; at?: any; by?: string; note?: string }[] = [{ cls: 's0', label: lineStep(0), at: opened }];
+  let last = 's0';
+  for (const h of tk.history) {
+    if (h.to === 'new') continue;
+    const reopen = /^(resolved|closed)$/.test(h.from || '') && !/^(resolved|closed)$/.test(h.to), step = h.to in LINE_STEP ? LINE_STEP[h.to] : -1;
+    const cls = step < 0 ? 'sx' : `s${step}`;
+    if (cls === last && !reopen) continue;   // มอบหมาย → กำลังทำ = "รับงาน" ครั้งเดียว
+    rows.push({ cls, label: step < 0 ? STATUS_LABEL[h.to] : lineStep(step), at: h.at, by: nameOf(h.by), note: step < 0 || reopen ? h.reason : '' });
+    last = cls;
+  }
+  if (!claimed) rows.push({ cls: 's1 todo', label: lineStep(1) });
+  if (!over) rows.push({ cls: 's2 todo', label: lineStep(2) });
+  const from = claimed && got && got !== end ? new Date(got.at) : opened, ms = (end ? +new Date(end.at) : Date.now()) - +from;   // ปิดโดยไม่เคยกดรับ: นับจากตอนลูกค้าส่ง
+  const total = claimed && (!over || end) ? `${en ? (over ? 'Time spent' : 'Working for') : (over ? 'ใช้เวลาทำงาน' : 'ทำมาแล้ว')} <b>${spanText(ms, en)}</b>`
     : `${en ? 'Waiting for' : 'รอมาแล้ว'} <b>${spanText(Date.now() - +opened, en)}</b>`;
-  return `<ol class="lk-flow">${[0, 1, 2].map(i => `<li class="s${i} ${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><b>${i < at ? ic('check', 12, 3) : ''}${lineStep(i)}</b><small>${sub[i]}</small></li>`).join('')}</ol>
-    <div class="lk-time${over ? ' over' : ''}" data-notr>${ic('clock', 14, 2)}<span>${total}</span></div>`;
+  return `<div class="lk-time${over ? ' over' : ''}" data-notr>${ic('clock', 14, 2)}<span>${total}</span></div>
+    <ol class="lk-seq">${rows.map(r => `<li class="${r.cls}"><i></i><b>${r.label}</b><small>${r.at ? `<span data-notr>${fmt(r.at)}</span>${r.by ? ` · ${esc(r.by)}` : ''}` : ''}</small>${r.note ? `<p data-notr>${esc(r.note)}</p>` : ''}</li>`).join('')}</ol>`;
 }
 function lineSummary(tk, u, acts0) {
   const acts = acts0.filter(x => x.icon !== 'devices');   // งาน LINE: ไม่ต้องมีปุ่มเพิ่มอุปกรณ์ (ทำจากหน้าบริษัทได้)
@@ -3918,9 +3929,8 @@ function lineSummary(tk, u, acts0) {
   /* เอไอสรุป: แสดงในหัวงาน (มือถือ/จอแคบ) · บนคอมลอยอยู่มุมขวาบนของกล่องแชท (CSS เลือกว่าจะโชว์ที่ไหน) */
   const ai = `${a.summary && !sameAsTitle(a.summary) || a.next ? `<div class="lk-bot"><span class="lk-bot-ic" title="เอไอสรุป · แตะเพื่อย่อ/ขยาย" aria-label="เอไอสรุป" onclick="this.closest('.lk-ai-float')?.classList.toggle('min')">${ic('bot', 15, 2)}</span><div class="lk-bot-b">${a.summary && !sameAsTitle(a.summary) ? `<div class="lk-say" data-notr onclick="this.classList.toggle('open')" title="แตะเพื่ออ่านทั้งหมด">${esc(a.summary)}</div>` : ''}${a.next ? `<div class="lk-todo">${ic('right', 13, 2.4)}<b>ควรทำ</b><span data-notr>${esc(a.next)}</span></div>` : ''}</div></div>` : ''}`;
   const head = `<div class="card lk">
-    <div class="lk-top">${tk.status === 'pending' ? `<span class="pill p-pending">${STATUS_LABEL.pending}</span>` : ''}${['urgent', 'high'].includes(tk.priority) || ['urgent', 'high'].includes(a.priority) ? `<span class="prio prio-${['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority}">${PRIORITY_LABEL[['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority]}</span>` : ''}<span class="sp"></span><small class="lk-ago">${esc(ago(new Date(openedAt(tk))))}</small>${claim}</div>
+    <div class="lk-top"><span class="pill p-${tk.status}">${tk.status in LINE_STEP ? lineStep(LINE_STEP[tk.status]) : STATUS_LABEL[tk.status]}</span>${['urgent', 'high'].includes(tk.priority) || ['urgent', 'high'].includes(a.priority) ? `<span class="prio prio-${['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority}">${PRIORITY_LABEL[['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority]}</span>` : ''}<span class="sp"></span><small class="lk-ago">${esc(ago(new Date(openedAt(tk))))}</small>${claim}</div>
     <h3 class="tk-title" data-notr>${esc(tk.subject)}</h3>
-    ${lineFlow(tk)}
     <div class="lk-meta"><span class="lk-mr lk-mr1">${ic('building', 14, 2)}${cust}</span><span class="lk-mr">${ic('user', 14, 2)}${isManager(u) && canAssign(u, tk) ? `<button type="button" class="lk-cust" onclick="openOwnerPick('${tk.id}')" title="รับเอง หรือ ส่งให้คนอื่น">${owner}${ic('pen', 13, 2)}</button>` : owner}</span>${chips.map(c => `<span class="lk-chip">${c}</span>`).join('')}</div>
     ${ai}
   </div>`;
@@ -4082,8 +4092,8 @@ function ticketSheet(id) {
       <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}<span data-notr>${esc(who)}</span> · ${hm(c.at)}</div>${gallery(c.photos)}${c.text && !(c.photos?.length && /^\[ส่งรูปภาพ\]$/.test(c.text)) ? `<div class="btxt" data-notr>${esc(c.text)}</div>` : ''}${c.held ? `<button type="button" class="unsend" onclick="cancelSend('${c.id}')">ยกเลิก · กำลังจะส่ง</button>` : ''}</div>`;   // รูปจาก LINE ขึ้นแล้ว ไม่ต้องมีคำว่า [ส่งรูปภาพ]
   }
   const convo =`<div class="card"><div class="thread">${msgs}</div>${composerHtml(tk)}</div>`;
-  const timeline = `<div class="timeline">${tk.history.slice().reverse().map(h => `<div><b>${tk.line && h.to in LINE_STEP ? lineStep(LINE_STEP[h.to]) : (h.from ? STATUS_LABEL[h.from] + ' → ' : '') + STATUS_LABEL[h.to]}</b> <span>โดย ${esc(nameOf(h.by))}</span><br><span class="mono">${fmt(h.at)}</span>${h.reason ? `<div class="reason">${esc(h.reason)}</div>` : ''}</div>`).join('')}</div>`;
-  const history = `<div class="card">${timeline}</div>`;
+  const timeline = `<div class="timeline">${tk.history.slice().reverse().map(h => `<div><b>${h.from ? STATUS_LABEL[h.from] + ' → ' : ''}${STATUS_LABEL[h.to]}</b> <span>โดย ${esc(nameOf(h.by))}</span><br><span class="mono">${fmt(h.at)}</span>${h.reason ? `<div class="reason">${esc(h.reason)}</div>` : ''}</div>`).join('')}</div>`;
+  const history = `<div class="card">${tk.line && isStaff(u) ? lineHistory(tk) : timeline}</div>`;
   // ส่วนต่าง ๆ ของงานเป็นแท็บ ไม่เลื่อนหาลงไปยาว ๆ
   const tabsHtml = panes => { const list = panes.filter(Boolean), cur = list.find(p => p.k === tkTab) || list[0];
     return `<div class="tbar tk-tabs">${textTabs(list.map(p => [p.k, p.l, p.n]), cur.k, 'setTkTab')}</div>${cur.body}`; };
