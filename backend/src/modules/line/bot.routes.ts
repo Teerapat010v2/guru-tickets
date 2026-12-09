@@ -402,15 +402,15 @@ function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const tail = run.catch(() => {}); locks.set(key, tail); tail.then(() => { if (locks.get(key) === tail) locks.delete(key); });
   return run;
 }
-const convKey = (uid, gid) => `${uid}|${gid ?? ''}`;
+const convKey = (uid, gid) => gid ? `|${gid}` : `${uid}|`;   // กลุ่ม = ทั้งกลุ่มเป็นบทสนทนาเดียว (ไม่แยกตามคนพิมพ์)
 /* หัวข้อที่บอทตั้งแบบไม่บอกปัญหา (เช่น "บอทส่งต่อให้ทีม") → ใช้ข้อความลูกค้าบรรทัดแรกแทน */
 const GENERIC_SUBJ = /บอท|ส่งต่อให้ทีม|_task$|^admin|^task$/i;
 const goodSubject = (subj, detail) => { const d = String(detail ?? '').trim().split('\n')[0]; return (!subj || GENERIC_SUBJ.test(subj)) && d.length >= 2 ? clip(d, 140) : clip(subj, 140); };
-/* บทสนทนาเดียวกัน = คนเดิม/กลุ่มเดิม และงานยังไม่เสร็จ: ทุกข้อความใหม่ต่อเข้างานเดิมจนกว่าจะเสร็จงาน (หลักฐานการคุยระหว่างลูกค้าและช่าง)
+/* บทสนทนาเดียวกัน = คนเดิม (แชท 1:1) หรือกลุ่มเดิม (ทุกคนในกลุ่มรวมเป็นงานเดียว) และงานยังไม่เสร็จ: ทุกข้อความใหม่ต่อเข้างานเดิมจนกว่าจะเสร็จงาน (หลักฐานการคุยระหว่างลูกค้าและช่าง)
    งานปิดแล้ว → ข้อความถัดไปเป็นบทสนทนาใหม่ · บทสนทนาที่ยังไม่กดเปิด Ticket (status 'chat') นับ 12 ชม. ล่าสุด · เรื่องรอยืนยันบริษัทแบบเดิม 10 นาที */
 async function recentCase(uid, gid) {
   return (await pool.query(`select lc.id, lc.ticket_id, lc.detail, lc.status, t.subject from line_cases lc left join tickets t on t.id = lc.ticket_id
-    where lc.line_user_id = $1 and coalesce(lc.group_id, '') = coalesce($2, '') and lc.status <> 'rejected'
+    where (case when $2::text is null then lc.line_user_id = $1 and lc.group_id is null else lc.group_id = $2 end) and lc.status <> 'rejected'
       and ((t.id is not null and t.status not in ('resolved', 'closed') and to_jsonb(t)->>'deleted_at' is null)
         or (t.id is null and lc.status = 'chat' and lc.created_at > now() - interval '12 hours')
         or (t.id is null and lc.status <> 'chat' and lc.created_at > now() - interval '10 minutes'))

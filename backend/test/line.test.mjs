@@ -103,7 +103,7 @@ await q("insert into line_groups (group_id, group_name, customer_id) values ('Ct
 await T.captureEvent(ev('Utst3', 'แอร์เน็ตหลุด', { gid: 'Ctst1' })); await press('Utst3', { gid: 'Ctst1' });
 await T.captureEvent(ev('Utst4', 'ของผมก็หลุด', { gid: 'Ctst1' }));
 c = await casesOf('Utst3'); ok(c[0]?.tcust === gcf && c[0]?.group_id === 'Ctst1' && c[0]?.group_name === 'กลุ่มทดสอบ GCF', 'กลุ่มที่ผูกไว้ = บริษัทของกลุ่ม', `${c[0]?.tcust} ${c[0]?.group_name}`);
-ok((await casesOf('Utst4')).length === 1, 'คนละคนในกลุ่มเดียวกัน = งานของแต่ละคน');
+const gc = await q("select detail, ticket_id from line_cases where group_id = 'Ctst1'"); ok(gc.length === 1 && gc[0].ticket_id && gc[0].detail.includes('ของผมก็หลุด'), 'คนละคนในกลุ่มเดียวกัน = งานเดียวของกลุ่ม ต่อข้อความเข้างานเดิมจนกว่าจะเสร็จ', JSON.stringify(gc));
 
 console.log('\n[7] API บอท: โหมด collect, ส่งเรื่อง, รวมกับที่ .20 เก็บแล้ว');
 await q("update bot_settings set enabled = true, mode = 'collect'");
