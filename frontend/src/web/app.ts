@@ -3880,6 +3880,16 @@ function lineCard(tk) {
 }
 /* หัวงาน LINE (ทีมงาน): การ์ดเดียวจบ — สถานะ · หัวข้อ · บริษัท/คนรับ · สรุปปัญหา + ควรทำอะไร · คนแจ้ง + ปุ่มแชท · ปุ่มรับงาน/ปุ่มทำงาน
    ตัดกล่อง "เปลี่ยนสถานะได้เฉพาะ…" และหมวด "อื่น ๆ" ออก (ไม่ช่วยตัดสินใจ) */
+/* งาน LINE มี 3 ขั้นพอ: ลูกค้าส่งงานมา → รับงาน → เสร็จ (สถานะย่อยในระบบยุบรวมตามนี้) */
+const LINE_STEP = { new: 0, assigned: 1, in_progress: 1, resolved: 2, closed: 2 };
+const lineStep = (i: number) => (lang === 'en' ? ['Received', 'Accepted', 'Done'] : ['ลูกค้าส่งงานมา', 'รับงาน', 'เสร็จ'])[i];
+function lineFlow(tk) {
+  const first = re => tk.history.find(h => re.test(h.to)), over = /^(resolved|closed)$/.test(tk.status);
+  const got = first(/^(assigned|in_progress|resolved|closed)$/), end = over ? tk.history.slice().reverse().find(h => /^(resolved|closed)$/.test(h.to)) : null;
+  const at = over ? 3 : techsOf(tk).length ? 2 : 1;   // จำนวนขั้นที่ผ่านแล้ว
+  const sub = [fmt(openedAt(tk)), at > 1 ? [techsOf(tk).map(x => esc(shortOf(x))).join(', '), got ? fmt(got.at) : ''].filter(Boolean).join(' · ') : 'รอคนรับ', end ? fmt(end.at) : ''];
+  return `<ol class="lk-flow">${[0, 1, 2].map(i => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><i>${i < at ? ic('check', 14, 3) : i + 1}</i><b>${lineStep(i)}</b><small>${sub[i]}</small></li>`).join('')}</ol>`;
+}
 function lineSummary(tk, u, acts0) {
   const acts = acts0.filter(x => x.icon !== 'devices');   // งาน LINE: ไม่ต้องมีปุ่มเพิ่มอุปกรณ์ (ทำจากหน้าบริษัทได้)
   const l = tk.line, a = l.analysis || {}, who = l.name || 'ลูกค้า LINE', sameAsTitle = v => !v || String(v).trim() === String(tk.subject).trim();
@@ -3895,8 +3905,9 @@ function lineSummary(tk, u, acts0) {
   /* เอไอสรุป: แสดงในหัวงาน (มือถือ/จอแคบ) · บนคอมลอยอยู่มุมขวาบนของกล่องแชท (CSS เลือกว่าจะโชว์ที่ไหน) */
   const ai = `${a.summary && !sameAsTitle(a.summary) || a.next ? `<div class="lk-bot"><span class="lk-bot-ic" title="เอไอสรุป · แตะเพื่อย่อ/ขยาย" aria-label="เอไอสรุป" onclick="this.closest('.lk-ai-float')?.classList.toggle('min')">${ic('bot', 15, 2)}</span><div class="lk-bot-b">${a.summary && !sameAsTitle(a.summary) ? `<div class="lk-say" data-notr onclick="this.classList.toggle('open')" title="แตะเพื่ออ่านทั้งหมด">${esc(a.summary)}</div>` : ''}${a.next ? `<div class="lk-todo">${ic('right', 13, 2.4)}<b>ควรทำ</b><span data-notr>${esc(a.next)}</span></div>` : ''}</div></div>` : ''}`;
   const head = `<div class="card lk">
-    <div class="lk-top"><span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>${['urgent', 'high'].includes(tk.priority) || ['urgent', 'high'].includes(a.priority) ? `<span class="prio prio-${['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority}">${PRIORITY_LABEL[['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority]}</span>` : ''}<span class="sp"></span><small class="lk-ago">${esc(ago(new Date(openedAt(tk))))}</small>${claim}</div>
+    <div class="lk-top">${tk.status === 'pending' ? `<span class="pill p-pending">${STATUS_LABEL.pending}</span>` : ''}${['urgent', 'high'].includes(tk.priority) || ['urgent', 'high'].includes(a.priority) ? `<span class="prio prio-${['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority}">${PRIORITY_LABEL[['urgent', 'high'].includes(tk.priority) ? tk.priority : a.priority]}</span>` : ''}<span class="sp"></span><small class="lk-ago">${esc(ago(new Date(openedAt(tk))))}</small>${claim}</div>
     <h3 class="tk-title" data-notr>${esc(tk.subject)}</h3>
+    ${lineFlow(tk)}
     <div class="lk-meta"><span class="lk-mr lk-mr1">${ic('building', 14, 2)}${cust}</span><span class="lk-mr">${ic('user', 14, 2)}${isManager(u) && canAssign(u, tk) ? `<button type="button" class="lk-cust" onclick="openOwnerPick('${tk.id}')" title="รับเอง หรือ ส่งให้คนอื่น">${owner}${ic('pen', 13, 2)}</button>` : owner}</span>${chips.map(c => `<span class="lk-chip">${c}</span>`).join('')}</div>
     ${ai}
   </div>`;
@@ -4058,7 +4069,7 @@ function ticketSheet(id) {
       <div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}<span data-notr>${esc(who)}</span> · ${hm(c.at)}</div>${gallery(c.photos)}${c.text && !(c.photos?.length && /^\[ส่งรูปภาพ\]$/.test(c.text)) ? `<div class="btxt" data-notr>${esc(c.text)}</div>` : ''}${c.held ? `<button type="button" class="unsend" onclick="cancelSend('${c.id}')">ยกเลิก · กำลังจะส่ง</button>` : ''}</div>`;   // รูปจาก LINE ขึ้นแล้ว ไม่ต้องมีคำว่า [ส่งรูปภาพ]
   }
   const convo =`<div class="card"><div class="thread">${msgs}</div>${composerHtml(tk)}</div>`;
-  const timeline = `<div class="timeline">${tk.history.slice().reverse().map(h => `<div><b>${h.from ? STATUS_LABEL[h.from] + ' → ' : ''}${STATUS_LABEL[h.to]}</b> <span>โดย ${esc(nameOf(h.by))}</span><br><span class="mono">${fmt(h.at)}</span>${h.reason ? `<div class="reason">${esc(h.reason)}</div>` : ''}</div>`).join('')}</div>`;
+  const timeline = `<div class="timeline">${tk.history.slice().reverse().map(h => `<div><b>${tk.line && h.to in LINE_STEP ? lineStep(LINE_STEP[h.to]) : (h.from ? STATUS_LABEL[h.from] + ' → ' : '') + STATUS_LABEL[h.to]}</b> <span>โดย ${esc(nameOf(h.by))}</span><br><span class="mono">${fmt(h.at)}</span>${h.reason ? `<div class="reason">${esc(h.reason)}</div>` : ''}</div>`).join('')}</div>`;
   const history = `<div class="card">${timeline}</div>`;
   // ส่วนต่าง ๆ ของงานเป็นแท็บ ไม่เลื่อนหาลงไปยาว ๆ
   const tabsHtml = panes => { const list = panes.filter(Boolean), cur = list.find(p => p.k === tkTab) || list[0];

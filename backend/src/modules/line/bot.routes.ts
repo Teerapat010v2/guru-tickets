@@ -350,15 +350,19 @@ export async function sendCloseReminders({ dry = false, force = false } = {}) {
 }
 setInterval(() => { if (reminderDue()) sendCloseReminders().catch(err => console.error('line remind:', (err as Error).message)); }, 5 * 60 * 1000);
 
-/* ช่างกดรับงาน = บอกลูกค้าทาง LINE ว่ารับเรื่องแล้ว · บันทึกลงแชทงานเฉพาะเมื่อส่งถึง (กันช่างเข้าใจว่าลูกค้าได้รับแล้ว) */
-const CLAIM_MSG = 'รับเรื่องแล้วครับ กำลังดูให้ครับ';
-async function tellClaimed(tid: string, me) {
+/* กดรับงาน / กดเสร็จงาน = บอกลูกค้าทาง LINE ด้วยข้อความ + สติกเกอร์ Guru IT · บันทึกลงแชทงานเฉพาะเมื่อส่งถึง (กันช่างเข้าใจว่าลูกค้าได้รับแล้ว)
+   Messaging API ส่งสติกเกอร์ที่บริษัททำเองแบบ type sticker ไม่ได้ จึงส่งเป็นรูปจาก public/line-stickers */
+async function tellCustomer(tid: string, me, msgs: object[], text: string) {
   const { rows: [lc] } = await pool.query('select line_user_id, group_id from line_cases where ticket_id = $1 order by created_at desc limit 1', [tid]);
   if (!lc || !process.env.LINE_CHANNEL_TOKEN) return;
-  if (!(await pushMessages(lc.group_id || lc.line_user_id, [{ type: 'text', text: CLAIM_MSG }]).catch(() => false))) { console.log(`line claim: ${tid} ส่งเข้า LINE ไม่สำเร็จ`); return; }
-  await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, me.id, CLAIM_MSG]);
+  if (!(await pushMessages(lc.group_id || lc.line_user_id, msgs).catch(() => false))) { console.log(`line tell: ${tid} ส่งเข้า LINE ไม่สำเร็จ`); return; }
+  await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, me.id, text]);
   bumpRev();
 }
+const sticker = (id: string) => { const u = `${(process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '')}/line-stickers/${id}.png`; return { type: 'image', originalContentUrl: u, previewImageUrl: u }; };
+const CLAIM_MSG = 'รับเรื่องแล้วครับ กำลังดูให้ครับ', DONE_MSG = 'เรียบร้อยครับ';
+const tellClaimed = (tid: string, me) => tellCustomer(tid, me, [sticker('780763850'), { type: 'text', text: CLAIM_MSG }], CLAIM_MSG);   // สวัสดีครับ
+const tellDone = (tid: string, me) => tellCustomer(tid, me, [{ type: 'text', text: DONE_MSG }, sticker('792553878')], DONE_MSG);          // ขอบคุณครับ
 /* ทีมงานตอบลูกค้าจากทิกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" · งานที่ยังไม่มีเจ้าของ คนตอบเป็นผู้รับงาน (ไม่ส่งข้อความ "รับเรื่องแล้ว" เพิ่ม) + วิเคราะห์ใหม่
    ส่ง LINE ได้เมื่อมี LINE_CHANNEL_TOKEN เท่านั้น (นับโควต้าข้อความของ OA) · ไม่มี = บันทึกในทิกเก็ตอย่างเดียว */
 export async function lineStaffReply(tid: string, me, text: string, photoIds: string[] = []): Promise<'sent' | 'failed' | 'not_configured' | null> {
@@ -1059,7 +1063,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       await audit(c, me, `ปิดงาน LINE ${dn[1]}`, t.subject);
       return { code: 200, body: { ok: true } };
     });
-    if (out.code === 200) bumpRev();
+    if (out.code === 200) { bumpRev(); await tellDone(dn[1], me).catch(e => console.log(`line done: ${dn[1]} ${e.message}`)); }
     return send(res, out.code, out.body);
   }
 

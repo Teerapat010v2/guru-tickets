@@ -5949,3 +5949,18 @@ html:root body .shell .pg-line .hm-main{padding-top:4px!important}
 /* โหมดมืด: หัววันของทิกเก็ตสีน้ำเงินเดียวกับเฮดเดอร์ */
 html:root[data-theme=dark] body .ltg .ltl-g>.ltl-d{background:var(--hdr,var(--sb-blue))!important;border-bottom-color:var(--hdr,var(--sb-blue))!important}
 html:root[data-theme=dark] body .ltg .ltl-g>.ltl-d :is(b,span){color:#fff!important}
+/* หัวงาน LINE: แถบ 3 ขั้น ลูกค้าส่งงานมา → รับงาน → เสร็จ */
+.lk-flow{display:flex;list-style:none;margin:10px 0 12px;padding:0}
+.lk-flow li{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;position:relative}
+.lk-flow li+li::before{content:'';position:absolute;top:13px;right:calc(50% + 18px);width:calc(100% - 36px);height:3px;border-radius:2px;background:var(--line)}
+.lk-flow li.done+li.done::before,.lk-flow li.done+li.now::before{background:#16915a}
+.lk-flow i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:.8125rem;font-weight:700;border:2px solid var(--line);color:var(--text-2);background:var(--card)}
+.lk-flow li.done i{background:#16915a;border-color:#16915a;color:#fff}
+.lk-flow li.now i{border-color:#0668D3;color:#fff;background:#0668D3;box-shadow:0 0 0 4px rgba(6,104,211,.22)}
+.lk-flow b{font-size:.8125rem;font-weight:700;line-height:1.3}
+.lk-flow small{font-size:.6875rem;color:var(--text-2);line-height:1.35;overflow-wrap:anywhere}
+.lk-flow li:not(.done):not(.now) b{color:var(--text-2);font-weight:500}
+/* โหมดอังกฤษ: ฟอนต์เดียวกับ Outlook (Aptos / Calibri) · font-size-adjust กันตัวดูเล็กลง · ภาษาไทยยังเป็น Prompt */
+html:root[lang=en] body,html:root[lang=en] body :is(button,input,select,textarea,.csr,text){font-family:Aptos,Calibri,'Segoe UI',-apple-system,Roboto,'Prompt',sans-serif}
+html:root[lang=en] body{font-size-adjust:.52}
+html:root[lang=en] body #sheet[data-line="1"] .lk-chat .lk-quick::before{content:"Quick replies"}

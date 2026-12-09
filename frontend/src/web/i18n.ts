@@ -2010,7 +2010,6 @@ const EN_PAT: [string, string][] = [
   ["{}ค้นหา", "{}Search"],
   ["{}ล้าง", "{}Clear"],
   ["{}เซ็น", "{}Sign"],
-  ["{}ช่าง{}", "{}Technician{}"],
 ];
 for (const [k, v] of Object.entries(EN_ALL)) if (!(k in EN)) { (EN as any)[k] = v; if (k.replace(/[^฀-๿]/g, '').length <= 8) WHOLE_ONLY.add(k); }
 const PAT_RE: [RegExp, string][] = EN_PAT.map(([k, v]) => [new RegExp('^' + k.split('{}').map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('([\\s\\S]*?)') + '$'), v]);
@@ -2021,7 +2020,7 @@ const byPattern = (s: string): string | null => {
   if (c && (EN as any)[c[1]]) return s.replace(t, `${(EN as any)[c[1]]} (${c[2]})`);
   for (const [re, to] of PAT_RE) {
     const m = t.match(re);
-    if (m) { let i = 0; return s.replace(t, () => to.replace(/\{\}/g, () => { const g = m[++i] || ''; return /[฀-๿]/.test(g) ? toEN(g) : g; })); }
+    if (m) { let i = 0; const out = s.replace(t, () => to.replace(/\{\}/g, () => { const g = m[++i] || ''; return /[฀-๿]/.test(g) ? toEN(g) : g; })); if (!/[A-Za-z][ก-๛]/.test(out)) return out; }   // ผลที่ไทยติดอังกฤษ = รูปแบบจับผิด ลองตัวอื่น
   }
   return null;
 };
@@ -2034,12 +2033,22 @@ RULES.unshift(
   [/ติดตามได้ที่ "งานของฉัน" — เราจะแจ้งเมื่อช่างออกเดินทาง/g, 'Track it in "My jobs" — we tell you when the technician sets off'],
 );
 
+Object.assign(EN, {
+  'จัดการงาน': 'Manage job', 'แนวโน้ม 6 เดือน': '6-month trend', 'ผู้ดำเนินการ': 'Handled by', 'ขยายทั้งหมด': 'Expand all', 'เฉลี่ย': 'Average',
+  'แยกตามบริษัท': 'By company', 'เรียงจากเก่าสุด': 'Oldest first', 'สัดส่วนสถานะ': 'Status breakdown', 'ขยายปฏิทิน': 'Expand calendar',
+  'งานที่ยังค้างตอนนี้': 'Open jobs now', 'เสร็จแล้ว': 'Done', 'ปิดงานแล้ว': 'Closed', 'ประจำเดือน': 'monthly', 'รอคนรับ': 'Unclaimed',
+  'งาน MA': 'MA job', 'ดูงานที่เสร็จแล้ว': 'View done jobs', 'ตอบด่วน': 'Quick replies', 'ล่าสุด': 'latest', 'แชร์ตำแหน่งเฉพาะระหว่างภารกิจ · ลูกค้าเห็นแค่ "กำลังเดินทาง"': 'Location is shared only during a mission · the customer sees only "On the way"',
+});
+RULES.unshift([/มีนัด (\d+) (?:งาน|jobs)/g, '$1 booked'], [/(\d+) บริษัท(?![ก-๛])(?! MA)/g, '$1 companies'], [/ดูงานที่เสร็จแล้ว/g, 'View done jobs'], [/เสร็จแล้ว/g, 'Done'], [/ปิดงานแล้ว/g, 'Closed']);
+
 /* คีย์ยาวก่อน เพื่อไม่ให้คำสั้นไปตัดคำยาว */
 const EN_KEYS = Object.keys(EN).filter(k => !WHOLE_ONLY.has(k)).sort((a, b) => b.length - a.length);
 const EN_RE = new RegExp(EN_KEYS.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
-const toEN = s => EN[s.trim()] !== undefined && EN[s.trim()] !== null ? s.replace(s.trim(), EN[s.trim()]) : byPattern(s) ?? RULES.reduce((x, [re, to]) => x.replace(re, to), s).replace(EN_RE, m => EN[m]);
+/* แปลทีละคำได้เฉพาะเมื่อแปลครบทั้งก้อน — เหลือไทยติดกับอังกฤษ (เช่น "สอบถามProblemการActive") ให้คงภาษาไทยทั้งก้อน */
+const words = (x: string) => { const y = x.replace(EN_RE, m => '\x01' + EN[m] + '\x02'); return /[ก-๛]\x01|\x02[ก-๛]/.test(y) ? x : y.replace(/[\x01\x02]/g, ''); };
+const toEN = s => EN[s.trim()] !== undefined && EN[s.trim()] !== null ? s.replace(s.trim(), EN[s.trim()]) : byPattern(s) ?? RULES.reduce((x, [re, to]) => x.replace(re, to), s).split(/( · | — |\n)/).map(words).join('');
 console.assert(toEN('บันทึก') === 'Save' && toEN('T-1001 · แจ้ง เมื่อสักครู่') === 'T-1001 · reported just now'
-  && toEN('บริษัท ทดสอบ จำกัด') === 'บริษัท ทดสอบ จำกัด' && toEN('บริษัท') === 'Company'
+  && toEN('บริษัท ทดสอบ จำกัด') === 'บริษัท ทดสอบ จำกัด' && toEN('สอบถามปัญหาการใช้งาน') === 'สอบถามปัญหาการใช้งาน' && toEN('งานช่าง/บริการ 1') === 'Tech / Service 1' && toEN('เสร็จแล้ว 2') === 'Done 2' && toEN('บริษัท') === 'Company'
   && toEN('ยังไม่มีงานที่ทำเสร็จในช่วงนี้') === 'No jobs completed in this period', 'toEN');
 
 /* แปลข้อความและป้ายกำกับที่วาดไว้แล้ว — เรียกซ้ำได้ เพราะข้อความที่แปลแล้วไม่มีคำไทยเหลือ */
