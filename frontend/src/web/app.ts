@@ -319,6 +319,13 @@ async function compressPhoto(file, maxSide = 1024, quality = 0.7) {
   const id = `P${nextPhotoNo++}`; PHOTOS[id] = c.toDataURL('image/jpeg', quality);
   return id;
 }
+/* วางรูป (แคปจอ/คัดลอกรูป แล้ว Ctrl+V) ลงช่องพิมพ์แชทงาน = แนบรูปเหมือนกดปุ่มรูป */
+document.addEventListener('paste', e => {
+  if ((e.target as HTMLElement)?.id !== 'newCmt') return;
+  const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
+  if (!files.length) return;   // ข้อความล้วน = วางตามปกติ
+  e.preventDefault(); addPhotos('cmt', { files });
+});
 async function addPhotos(key, input) {
   const files = [...input.files]; input.value = '';
   const room = maxOf(key) - pending[key].length;
@@ -3770,6 +3777,8 @@ function renderSheet() {
   const v = sheetStack.at(-1); if (!v) return;
   const body = $('sheet').querySelector('.sheet-body');
   const keep = body && body.dataset.key === v.t + v.id ? body.scrollTop : 0;
+  /* วาดแผ่นใหม่ (ข้อความใหม่/ส่งข้อความ/ซิงก์) ต้องไม่ทำให้ช่องพิมพ์แชทหลุดโฟกัสหรือเคอร์เซอร์เด้งไปต้นข้อความ */
+  const ta = document.activeElement as HTMLTextAreaElement | null, typingBack = ta?.id === 'newCmt' ? [ta.selectionStart, ta.selectionEnd] : null;
   const [title, inner] = ({ partner: partnerSheet, tech: techSheet, project: projectSheet, branch: branchSheet }[v.t] || ticketSheet)(v.id);
   $('sheet').dataset.t = v.t;   // โปรเจกต์ใช้แผงกว้าง (CSS)
   const lt = v.t === 'ticket' && isStaff(currentUser) && tickets.find(x => x.id === v.id)?.line;
@@ -3779,6 +3788,8 @@ function renderSheet() {
     <div class="sheet-body" data-key="${v.t + v.id}"><div class="sheet-inner" id="sheetInner">${inner}</div></div>`;
   $('sheet').querySelector('.sheet-body').scrollTop = keep;
   const thread = $('sheet').querySelector('.thread'); if (thread) thread.scrollTop = thread.scrollHeight;   // ข้อความล่าสุดอยู่ล่างกล่องแชท
+  const nb = typingBack && ($('newCmt') as HTMLTextAreaElement | null);
+  if (nb) { nb.focus({ preventScroll: true }); nb.setSelectionRange(typingBack[0], typingBack[1]); }
 }
 
 /* ---------- รายละเอียดงาน (แต่ละส่วนย่อ/ขยายได้) ---------- */
@@ -4910,7 +4921,7 @@ async function sendChat(id: string, text: string, vis: string, photoIds: string[
   if (hold) {
     tmp.held = true;
     const wait = holdSend(id, tmp); renderAll(); scroll();
-    if (!await wait) { cmtDraft = text; pending.cmt = photoIds.slice(); toast('ยกเลิกแล้ว — ลูกค้าไม่ได้รับข้อความ'); renderAll(); return null; }
+    if (!await wait) { cmtDraft = text + (cmtDraft ? '\n' + cmtDraft : ''); pending.cmt = photoIds.slice(); toast('ยกเลิกแล้ว — ลูกค้าไม่ได้รับข้อความ'); renderAll(); return null; }
     tmp.held = false;
   }
   tk?.comments.push(tmp); renderAll(); scroll();
@@ -4922,7 +4933,7 @@ async function sendChat(id: string, text: string, vis: string, photoIds: string[
     return d;
   } catch (e) {
     if (tk) tk.comments = tk.comments.filter(c => c !== tmp);
-    cmtDraft = text; toast(e.message); renderAll(); return null;
+    cmtDraft = text + (cmtDraft ? '\n' + cmtDraft : ''); toast(e.message); renderAll(); return null;
   }
 }
 async function addComment(id) {
