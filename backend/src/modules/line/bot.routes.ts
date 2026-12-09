@@ -361,7 +361,7 @@ async function tellCustomer(tid: string, me, msgs: object[], text: string) {
 }
 const sticker = (id: string) => { const u = `${(process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '')}/line-stickers/${id}.png`; return { type: 'image', originalContentUrl: u, previewImageUrl: u }; };
 const CLAIM_MSG = 'ครับผม', DONE_MSG = 'เรียบร้อยครับ';
-const tellClaimed = (tid: string, me) => tellCustomer(tid, me, [{ type: 'text', text: CLAIM_MSG }, sticker('780763850')], CLAIM_MSG);   // สวัสดีครับ
+const tellClaimed = (tid: string, me) => tellCustomer(tid, me, [{ type: 'text', text: CLAIM_MSG }, sticker('guru-hello')], CLAIM_MSG);   // สวัสดีครับ
 const tellDone = (tid: string, me) => tellCustomer(tid, me, [{ type: 'text', text: DONE_MSG }, sticker('792553878')], DONE_MSG);          // ขอบคุณครับ
 /* ทีมงานตอบลูกค้าจากทิกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" · งานที่ยังไม่มีเจ้าของ คนตอบเป็นผู้รับงาน (ไม่ส่งข้อความ "รับเรื่องแล้ว" เพิ่ม) + วิเคราะห์ใหม่
    ส่ง LINE ได้เมื่อมี LINE_CHANNEL_TOKEN เท่านั้น (นับโควต้าข้อความของ OA) · ไม่มี = บันทึกในทิกเก็ตอย่างเดียว */
