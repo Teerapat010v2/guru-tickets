@@ -3883,12 +3883,25 @@ function lineCard(tk) {
 /* งาน LINE มี 3 ขั้นพอ: ลูกค้าส่งงานมา → รับงาน → เสร็จ (สถานะย่อยในระบบยุบรวมตามนี้) */
 const LINE_STEP = { new: 0, assigned: 1, in_progress: 1, resolved: 2, closed: 2 };
 const lineStep = (i: number) => (lang === 'en' ? ['Received', 'Accepted', 'Done'] : ['ลูกค้าส่งงานมา', 'รับงาน', 'เสร็จ'])[i];
+/* เวลาทำงาน = ตั้งแต่กดรับงานจนกดเสร็จ (นับตามนาฬิกา ไม่ใช่ชั่วโมงใน Work log) */
+const spanText = (ms: number, en = false) => {
+  const m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
+  if (m < 1) return en ? 'under 1 min' : 'ไม่ถึง 1 นาที';
+  return [d && `${d} ${en ? 'd' : 'วัน'}`, h && `${h} ${en ? 'h' : 'ชม.'}`, !d && mm && `${mm} ${en ? 'min' : 'นาที'}`].filter(Boolean).join(' ');
+};
+console.assert(spanText(30e3, true) === 'under 1 min' && spanText(80 * 60e3, true) === '1 h 20 min' && spanText(26 * 60 * 60e3, true) === '1 d 2 h', 'spanText');
 function lineFlow(tk) {
   const first = re => tk.history.find(h => re.test(h.to)), over = /^(resolved|closed)$/.test(tk.status);
   const got = first(/^(assigned|in_progress|resolved|closed)$/), end = over ? tk.history.slice().reverse().find(h => /^(resolved|closed)$/.test(h.to)) : null;
   const at = over ? 3 : techsOf(tk).length ? 2 : 1;   // จำนวนขั้นที่ผ่านแล้ว
-  const sub = [fmt(openedAt(tk)), at > 1 ? [techsOf(tk).map(x => esc(shortOf(x))).join(', '), got ? fmt(got.at) : ''].filter(Boolean).join(' · ') : 'รอคนรับ', end ? fmt(end.at) : ''];
-  return `<ol class="lk-flow">${[0, 1, 2].map(i => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><i>${i < at ? ic('check', 14, 3) : i + 1}</i><b>${lineStep(i)}</b><small>${sub[i]}</small></li>`).join('')}</ol>`;
+  const opened = openedAt(tk), en = lang === 'en';
+  const when = d => { const x = new Date(d), t = x.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' }); return x.toDateString() === new Date().toDateString() ? t : `${x.toLocaleDateString(loc(), { day: 'numeric', month: 'short' })} ${t}`; };
+  const sub = [when(opened), at > 1 ? (got ? when(got.at) : '') : 'รอคนรับ', end ? when(end.at) : ''];
+  const from = at > 1 && got && got !== end ? new Date(got.at) : opened, ms = (end ? +new Date(end.at) : Date.now()) - +from;   // ปิดโดยไม่เคยกดรับ: นับจากตอนลูกค้าส่ง
+  const total = at > 1 && (!over || end) ? `${en ? (over ? 'Time spent' : 'Working for') : (over ? 'ใช้เวลาทำงาน' : 'ทำมาแล้ว')} <b>${spanText(ms, en)}</b>`
+    : `${en ? 'Waiting for' : 'รอมาแล้ว'} <b>${spanText(Date.now() - +opened, en)}</b>`;
+  return `<ol class="lk-flow">${[0, 1, 2].map(i => `<li class="s${i} ${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><b>${i < at ? ic('check', 12, 3) : ''}${lineStep(i)}</b><small>${sub[i]}</small></li>`).join('')}</ol>
+    <div class="lk-time${over ? ' over' : ''}" data-notr>${ic('clock', 14, 2)}<span>${total}</span></div>`;
 }
 function lineSummary(tk, u, acts0) {
   const acts = acts0.filter(x => x.icon !== 'devices');   // งาน LINE: ไม่ต้องมีปุ่มเพิ่มอุปกรณ์ (ทำจากหน้าบริษัทได้)
