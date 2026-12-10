@@ -378,7 +378,7 @@ const holidayMenuOn = async () => (await holidayCfg()).on;
 async function menuNow(forceHoliday = false): Promise<unknown[] | null> {
   const base = (process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '');
   const h = await holidayCfg();
-  if (forceHoliday || h.on) return [{ type: 'text', text: h.text }, urgentMenuMessage(`${base}/api/line-menu-urgent`)];
+  if (forceHoliday || h.on) return [{ type: 'text', text: h.text }, urgentMenuMessage(`${base}/api/line-menu-urgent2`)];   // เปลี่ยนที่อยู่เมื่อเปลี่ยนภาพ: LINE แคชภาพตามที่อยู่ (urgent2 = ภาพ 1040x520)
   return await imagemapOn() ? [menuMessage(`${base}/api/line-menu`)] : null;
 }
 /* ข้อความ + สติกเกอร์ตอนกดรับงาน/เสร็จงาน: ผู้ดูแลแก้ได้ (bot_settings.msgs) · ว่าง/ยังไม่ได้รัน migration 053 = ค่าเริ่มต้น */
@@ -1077,7 +1077,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     return send(res, 200, { topics });
   }
   // ภาพเมนู 4 ปุ่ม (LINE imagemap เรียก <baseUrl>/<ความกว้าง> เอง จึงเปิดสาธารณะ)
-  const mn = req.method === 'GET' && /^\/api\/line-menu(-urgent)?\/(240|300|460|700|1040)$/.exec(url);
+  const mn = req.method === 'GET' && /^\/api\/line-menu(-urgent2?)?\/(240|300|460|700|1040)$/.exec(url);
   if (mn) {
     try {
       res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' });
