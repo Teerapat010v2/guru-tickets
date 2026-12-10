@@ -76,3 +76,28 @@ export function validSignature(raw, header, secret = process.env.LINE_CHANNEL_SE
   const mac = createHmac('sha256', secret).update(raw).digest(), got = Buffer.from(header, 'base64');
   return got.length === mac.length && timingSafeEqual(got, mac);
 }
+
+/* Rich menu (แถบเมนูใต้ช่องพิมพ์ในแชท LINE): แตะแล้วลูกค้าส่งคำว่า "เมนู" → บอทตอบภาพ 4 ปุ่ม
+   สถานะอ่านจาก LINE เองโดยหาชื่อเมนู (ไม่เก็บในฐานข้อมูล) · เปิด = ลบของเก่าชื่อเดียวกันก่อน แล้วสร้างใหม่ + อัปโหลดภาพ + ตั้งเป็นค่าเริ่มต้นของทุกคน */
+const RICH_NAME = 'guru-it-menu';
+const lineJson = async (method: string, url: string, body?: unknown, raw?: { type: string; data: Buffer }) => {
+  const r = await fetch(url, { method, headers: { authorization: `Bearer ${process.env.LINE_CHANNEL_TOKEN}`, ...(raw ? { 'content-type': raw.type } : body ? { 'content-type': 'application/json' } : {}) },
+    body: (raw ? raw.data : body ? JSON.stringify(body) : undefined) as any, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`LINE ${method} ${url.split('/v2/bot/')[1]} ตอบ ${r.status}: ${(await r.text()).slice(0, 160)}`);
+  return r.status === 204 || !(r.headers.get('content-type') ?? '').includes('json') ? {} : await r.json() as any;
+};
+const richIds = async () => ((await lineJson('GET', 'https://api.line.me/v2/bot/richmenu/list')).richmenus ?? []).filter((m: any) => m.name === RICH_NAME).map((m: any) => m.richMenuId as string);
+export async function richMenuState(): Promise<boolean> { if (!lineEnabled()) return false; try { return (await richIds()).length > 0; } catch { return false; } }
+export async function setRichMenu(on: boolean, image: Buffer) {
+  if (!lineEnabled()) throw new Error('ยังไม่ได้ตั้ง LINE_CHANNEL_TOKEN');
+  const old = await richIds();
+  if (old.length) await lineJson('DELETE', 'https://api.line.me/v2/bot/user/all/richmenu').catch(() => {});   // ยกเลิกค่าเริ่มต้นก่อนลบ (ไม่มีค่าเริ่มต้น = ข้าม)
+  for (const id of old) await lineJson('DELETE', `https://api.line.me/v2/bot/richmenu/${id}`);
+  if (!on) return;
+  const { richMenuId } = await lineJson('POST', 'https://api.line.me/v2/bot/richmenu', { size: { width: 2500, height: 843 }, selected: true, name: RICH_NAME, chatBarText: 'เมนูแจ้งปัญหา IT',
+    areas: [{ bounds: { x: 0, y: 0, width: 2500, height: 843 }, action: { type: 'message', text: 'เมนู' } }] });
+  try {
+    await lineJson('POST', `https://api-data.line.me/v2/bot/richmenu/${richMenuId}/content`, undefined, { type: 'image/jpeg', data: image });
+    await lineJson('POST', `https://api.line.me/v2/bot/user/all/richmenu/${richMenuId}`);
+  } catch (e) { await lineJson('DELETE', `https://api.line.me/v2/bot/richmenu/${richMenuId}`).catch(() => {}); throw e; }   // ไม่ทิ้งเมนูครึ่งๆกลางๆ ไว้ที่ LINE
+}

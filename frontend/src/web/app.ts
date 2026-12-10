@@ -3324,6 +3324,13 @@ async function aiSave() {
 /* ข้อความ + สติกเกอร์ตอนกดรับงาน/เสร็จงาน: แก้ในช่องแล้วกดบันทึก · สติกเกอร์เลือกด้วยรูปเล็ก (กดซ้ำ = ไม่ส่ง) */
 const aiMsgsRead = () => ({ claim: { text: ($('aiClaim') as any)?.value.trim() ?? aiSet.msgs.claim.text, sticker: aiSet._st?.claim ?? aiSet.msgs.claim.sticker }, done: { text: ($('aiDone') as any)?.value.trim() ?? aiSet.msgs.done.text, sticker: aiSet._st?.done ?? aiSet.msgs.done.sticker } });
 function aiSticker(k: 'claim' | 'done', id: string) { const m = aiMsgsRead(); aiSet.msgs = m; aiSet._st = { claim: m.claim.sticker, done: m.done.sticker }; aiSet._st[k] = aiSet._st[k] === id ? '' : id; aiSet.msgs[k].sticker = aiSet._st[k]; renderAll(); }
+/* เปิด/ปิด Rich menu (แถบใต้ช่องพิมพ์ใน LINE) และภาพเมนู 4 ปุ่ม: สลับแล้วสั่งเซิร์ฟเวอร์ทันที (Rich menu ต้องเรียก LINE ใช้เวลาสองสามวินาที) */
+let aiMenuBusy = false;
+async function aiMenu(k: 'rich' | 'imagemap') {
+  if (aiMenuBusy || !aiSet?.menu) return; aiMenuBusy = true; const keep = aiMsgsRead(); renderAll();
+  try { aiSet.menu = await api('/line-bot/menu', { [k]: !aiSet.menu[k] }); aiSet.msgs = keep; toast(aiSet.menu[k] ? 'เปิดแล้ว' : 'ปิดแล้ว'); } catch (e) { toast(e.message, 8000); }
+  aiMenuBusy = false; renderAll();
+}
 async function aiSaveMsgs() {
   try { const d = await api('/line-bot/messages', aiMsgsRead()); aiSet.msgs = d; aiSet._st = null; toast('บันทึกข้อความแล้ว'); renderAll(); } catch (e) { toast(e.message); }
 }
@@ -3357,6 +3364,9 @@ function aiPanelHtml() {
     <h4 class="sec-h">โหมดการตอบลูกค้า</h4>
     <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en && canEdit ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
+    <h4 class="sec-h">เมนูใน LINE</h4>
+    <div class="card ai-menus">${[['rich', 'แถบเมนูใต้ช่องพิมพ์ (Rich menu)', 'ลูกค้าแตะแล้วขึ้นภาพ 4 ปุ่ม'], ['imagemap', 'ภาพเมนู 4 ปุ่ม', 'ขอรีโมท · เหตุด่วน/ออนไซต์ · ปัญหาทั่วไป · ติดต่อเจ้าหน้าที่ · ลูกค้าพิมพ์ "เมนู" ก็ได้']].map(([k, l, d]) => `<div class="ai-mrow"><div><b>${l}</b><small>${d}</small></div>
+      <button class="ai-sw ${aiSet.menu?.[k] ? 'on' : ''}" onclick="aiMenu('${k}')" ${canEdit && aiSet.menu && !aiMenuBusy ? '' : 'disabled'} role="switch" aria-checked="${!!aiSet.menu?.[k]}" aria-label="${l}"><i></i></button></div>`).join('')}</div>
     <h4 class="sec-h">ข้อความตอนกดรับงาน / เสร็จงาน</h4>
     <div class="card ai-msgs">${aiMsgRow('claim', 'กดรับงาน', canEdit)}${aiMsgRow('done', 'กดเสร็จงาน', canEdit)}
       ${canEdit ? `<div class="ai-up"><label class="btn sm">${ic('plus', 15, 2)}อัปโหลดสติกเกอร์<input type="file" accept="image/png" hidden onchange="aiUploadSticker(this)"></label>${(aiSet.stickers || []).filter(id => /^u/.test(id)).map(id => `<span class="ai-ux"><img src="${aiStkUrl(id)}" alt="สติกเกอร์ของทีม"><button type="button" onclick="aiRemoveSticker('${id}')" aria-label="ลบสติกเกอร์">${ic('x', 12, 2.8)}</button></span>`).join('')}</div>` : ''}

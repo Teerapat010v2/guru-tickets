@@ -11,7 +11,7 @@ import { openTicketTx } from '../ticket/ticket.service.ts';
 import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
-import { replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
+import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
 import { TOPICS, menuMessage, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
@@ -363,6 +363,8 @@ async function tellCustomer(tid: string, me, msgs: object[], text: string) {
 const sticker = (id: string) => { const u = `${(process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '')}${/^u[a-z0-9]+$/.test(id) ? '/api/line-sticker/' : '/line-stickers/'}${id}.png`; return { type: 'image', originalContentUrl: u, previewImageUrl: u }; };
 const menuCache = new Map<string, Buffer>();
 const menuPng = (w: string) => { let b = menuCache.get(w); if (!b) menuCache.set(w, b = readFileSync(new URL(`../../../assets/line-menu/${w}.png`, import.meta.url))); return b; };
+/* ภาพเมนู 4 ปุ่ม (imagemap) เปิด/ปิดได้ที่ตั้งค่าเอไอ: เก็บใน bot_settings.msgs.menu.imagemap · ไม่มีค่า/ยังไม่รัน migration 053 = เปิด */
+const imagemapOn = async () => { const { rows: [r] } = await pool.query("select msgs->'menu'->>'imagemap' as v from bot_settings where id = 1").catch(() => ({ rows: [] as any[] })); return r?.v !== 'false'; };
 /* ข้อความ + สติกเกอร์ตอนกดรับงาน/เสร็จงาน: ผู้ดูแลแก้ได้ (bot_settings.msgs) · ว่าง/ยังไม่ได้รัน migration 053 = ค่าเริ่มต้น */
 const DEF_MSGS = { claim: { text: 'ครับผม', sticker: 'guru-hello2' }, done: { text: 'ครับผม', sticker: 'guru-thanks' } };
 export const STICKERS = ['guru-hello2', 'guru-thanks'];   // เลือกได้ในหน้าตั้งค่า · '' = ไม่ส่งสติกเกอร์
@@ -608,7 +610,7 @@ async function onPostback(e, uid: string, gid: string | null) {
 /* คำสั่งจากปุ่ม: เปิด Ticket · ดูสถานะ · แก้ไขแล้ว (แจ้งเจ้าหน้าที่ ไม่ปิดเอง) — ผู้เรียกถือ withLock ของบทสนทนาแล้ว */
 async function runCommand(cmd: Cmd, uid: string, gid: string | null, srcType: string, send: Send) {
   const say = (text: string) => send([{ type: 'text', text }]);
-  if (cmd.act === 'menu') { await send([menuMessage(`${(process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '')}/api/line-menu`)]); return { act: cmd.act }; }
+  if (cmd.act === 'menu') { if (!(await imagemapOn())) return { act: cmd.act }; await send([menuMessage(`${(process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '')}/api/line-menu`)]); return { act: cmd.act }; }
   if (cmd.act === 'open' || cmd.act === 'topic') {
     const r = await openFromLine(uid, gid, srcType);
     if (!r?.ticketId) { await say('ขออภัยครับ เปิด Ticket ไม่สำเร็จ กรุณากดอีกครั้ง หรือโทรหาทีมงาน'); return { act: cmd.act }; }
@@ -985,7 +987,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET') {
       const { rows: [last] } = await pool.query('select max(created_at) as at, count(*) filter (where created_at > now() - interval \'1 day\')::int as day from line_cases');
-      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: (await lineMsgs()).stickers, hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
+      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: (await lineMsgs()).stickers, menu: { rich: await richMenuState(), imagemap: await imagemapOn() }, hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
     }
     if (req.method === 'PUT' || req.method === 'POST') {
       if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });   // เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ
@@ -999,6 +1001,25 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       return send(res, 200, { ...(await botSettings()), hold: aiHold() });
     }
     return send(res, 405, { error: 'method' });
+  }
+  // เปิด/ปิด Rich menu (แถบใต้ช่องพิมพ์) และภาพเมนู 4 ปุ่ม — ผู้ดูแลเท่านั้น
+  if (url === '/api/line-bot/menu' && req.method === 'POST') {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+    const b = await readJson(req);
+    try {
+      if (typeof b.rich === 'boolean') {
+        await setRichMenu(b.rich, readFileSync(new URL('../../../assets/line-menu/rich.jpg', import.meta.url)));
+        await audit(pool, me, `${b.rich ? 'เปิด' : 'ปิด'} Rich menu LINE`, '');
+      }
+      if (typeof b.imagemap === 'boolean') {
+        await pool.query("insert into bot_settings (id) values (1) on conflict (id) do nothing");
+        await pool.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{menu}', coalesce(msgs->'menu', '{}'::jsonb) || jsonb_build_object('imagemap', $1::boolean), true) where id = 1", [b.imagemap]);
+        await audit(pool, me, `${b.imagemap ? 'เปิด' : 'ปิด'} ภาพเมนู 4 ปุ่ม LINE`, '');
+      }
+    } catch (e) { return send(res, 502, { error: String((e as Error).message).includes('msgs') ? 'ยังบันทึกไม่ได้: ต้องรัน migration 053 ที่เซิร์ฟเวอร์ก่อน' : (e as Error).message }); }
+    return send(res, 200, { rich: await richMenuState(), imagemap: await imagemapOn() });
   }
   // ภาพเมนู 4 ปุ่ม (LINE imagemap เรียก <baseUrl>/<ความกว้าง> เอง จึงเปิดสาธารณะ)
   const mn = req.method === 'GET' && /^\/api\/line-menu\/(240|300|460|700|1040)$/.exec(url);
