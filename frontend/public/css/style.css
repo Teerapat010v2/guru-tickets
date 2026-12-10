@@ -5988,3 +5988,10 @@ html:root body .ai-msgs .ai-ux button{position:absolute;top:-6px;right:-6px;widt
 html:root body .ai-menus .ai-mrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
 html:root body .ai-menus .ai-mrow b{display:block;font-size:14px}
 html:root body .ai-menus .ai-mrow small{display:block;color:var(--muted,#64748b);font-size:12px}
+html:root body .ai-tps .ai-tpg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+html:root body .ai-tps .ai-tp{border:1px solid var(--line,#e2e8f0);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+html:root body .ai-tps .ai-tph{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+html:root body .ai-tps .ai-tph i{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#0668D3;color:#fff}
+html:root body .ai-tps .ai-tph small{flex:1 0 100%;color:var(--muted,#64748b);font-size:12px}
+html:root body .ai-tps .ai-tpr{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+html:root body .ai-tps textarea{min-height:64px}

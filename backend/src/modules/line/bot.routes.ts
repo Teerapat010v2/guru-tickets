@@ -12,7 +12,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { TOPICS, menuMessage, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, menuMessage, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -365,6 +365,11 @@ const menuCache = new Map<string, Buffer>();
 const menuPng = (w: string) => { let b = menuCache.get(w); if (!b) menuCache.set(w, b = readFileSync(new URL(`../../../assets/line-menu/${w}.png`, import.meta.url))); return b; };
 /* ภาพเมนู 4 ปุ่ม (imagemap) เปิด/ปิดได้ที่ตั้งค่าเอไอ: เก็บใน bot_settings.msgs.menu.imagemap · ไม่มีค่า/ยังไม่รัน migration 053 = เปิด */
 const imagemapOn = async () => { const { rows: [r] } = await pool.query("select msgs->'menu'->>'imagemap' as v from bot_settings where id = 1").catch(() => ({ rows: [] as any[] })); return r?.v !== 'false'; };
+/* ปุ่มในภาพเมนู: ผู้ดูแลตั้งข้อความตอบกลับ ความเร่งด่วน และประเภทงานของแต่ละปุ่มได้ (bot_settings.msgs.topics) · ว่าง/ไม่ถูกต้อง = ค่าเริ่มต้นใน TOPICS */
+const TOPIC_KEYS = Object.keys(TOPICS) as TopicKey[];
+const cleanTopics = (t: any) => Object.fromEntries(TOPIC_KEYS.map(k => { const m = t?.[k], d = TOPICS[k];
+  return [k, { text: d.text, ask: clip(m?.ask, 500) || d.ask, priority: PRIOS.includes(m?.priority) ? m.priority : d.priority, mode: m?.mode === 'remote' || m?.mode === 'onsite' ? m.mode : d.mode }]; })) as Record<TopicKey, { text: string; ask: string; priority: string; mode: string }>;
+async function topicCfg() { const { rows: [r] } = await pool.query("select msgs->'topics' as t from bot_settings where id = 1").catch(() => ({ rows: [] as any[] })); return cleanTopics(r?.t); }
 /* ข้อความ + สติกเกอร์ตอนกดรับงาน/เสร็จงาน: ผู้ดูแลแก้ได้ (bot_settings.msgs) · ว่าง/ยังไม่ได้รัน migration 053 = ค่าเริ่มต้น */
 const DEF_MSGS = { claim: { text: 'ครับผม', sticker: 'guru-hello2' }, done: { text: 'ครับผม', sticker: 'guru-thanks' } };
 export const STICKERS = ['guru-hello2', 'guru-thanks'];   // เลือกได้ในหน้าตั้งค่า · '' = ไม่ส่งสติกเกอร์
@@ -616,13 +621,13 @@ async function runCommand(cmd: Cmd, uid: string, gid: string | null, srcType: st
     if (!r?.ticketId) { await say('ขออภัยครับ เปิด Ticket ไม่สำเร็จ กรุณากดอีกครั้ง หรือโทรหาทีมงาน'); return { act: cmd.act }; }
     if (!r.existing) { retitle(r.caseId); console.log(`line: ลูกค้ากดเปิด Ticket ${r.ticketId}`); }
     if (cmd.act === 'topic') {   // หัวข้อจากภาพเมนู: ตั้งความเร่งด่วน/ประเภทงาน (ทิกเก็ตเดิม = แค่บันทึกว่าลูกค้าเลือกหัวข้อนี้ ไม่แก้ค่าที่ทีมตั้งแล้ว)
-      const tp = TOPICS[cmd.topic!];
+      const tp = (await topicCfg())[cmd.topic!];
       if (!r.existing) await pool.query("update tickets set priority = $2, work_mode = $3 where id = $1", [r.ticketId, tp.priority, tp.mode]);
       await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [r.ticketId, BOT.id, `ลูกค้าเลือกหัวข้อจากเมนู LINE: ${tp.text}`]);
       await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('topic', $2::text) where id = $1", [r.caseId, cmd.topic]);   // ให้ตอนลูกค้าตอบกลับรู้ว่ากำลังรอข้อมูลอะไร
     }
     bumpRev();
-    await send([ticketOpenedText(r.ticketId, officeHours(), r.existing), ...(cmd.act === 'topic' ? [{ type: 'text', text: TOPICS[cmd.topic!].ask }] : [])]);
+    await send([ticketOpenedText(r.ticketId, officeHours(), r.existing), ...(cmd.act === 'topic' ? [{ type: 'text', text: (await topicCfg())[cmd.topic!].ask }] : [])]);
     return { act: cmd.act, ticketId: r.ticketId, caseId: r.caseId, existing: r.existing };
   }
   if (cmd.act === 'status') { await send([statusMessage(await ticketsOf(uid, gid), STATUS_TH)]); return { act: cmd.act }; }
@@ -987,7 +992,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET') {
       const { rows: [last] } = await pool.query('select max(created_at) as at, count(*) filter (where created_at > now() - interval \'1 day\')::int as day from line_cases');
-      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: (await lineMsgs()).stickers, menu: { rich: await richMenuState(), imagemap: await imagemapOn() }, hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
+      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: (await lineMsgs()).stickers, menu: { rich: await richMenuState(), imagemap: await imagemapOn() }, topics: await topicCfg(), hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
     }
     if (req.method === 'PUT' || req.method === 'POST') {
       if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });   // เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ
@@ -1020,6 +1025,21 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       }
     } catch (e) { return send(res, 502, { error: String((e as Error).message).includes('msgs') ? 'ยังบันทึกไม่ได้: ต้องรัน migration 053 ที่เซิร์ฟเวอร์ก่อน' : (e as Error).message }); }
     return send(res, 200, { rich: await richMenuState(), imagemap: await imagemapOn() });
+  }
+  // ตั้งค่ารายปุ่มของภาพเมนู 4 ปุ่ม (ผู้ดูแล) · ส่ง { remote: { ask, priority, mode }, urgent: {...}, ... }
+  if (url === '/api/line-bot/topics' && req.method === 'POST') {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+    const topics = cleanTopics((await readJson(req)).topics);
+    try {
+      await inTx(async c => {
+        await c.query('insert into bot_settings (id) values (1) on conflict (id) do nothing');
+        await c.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{topics}', $1::jsonb, true) where id = 1", [JSON.stringify(topics)]);
+        await audit(c, me, 'ตั้งค่าปุ่มภาพเมนู LINE', TOPIC_KEYS.map(k => `${topics[k].text}: ${topics[k].priority}/${topics[k].mode}`).join(' · '));
+      });
+    } catch { return send(res, 500, { error: 'ยังบันทึกไม่ได้: ต้องรัน migration 053 ที่เซิร์ฟเวอร์ก่อน' }); }
+    return send(res, 200, { topics });
   }
   // ภาพเมนู 4 ปุ่ม (LINE imagemap เรียก <baseUrl>/<ความกว้าง> เอง จึงเปิดสาธารณะ)
   const mn = req.method === 'GET' && /^\/api\/line-menu\/(240|300|460|700|1040)$/.exec(url);

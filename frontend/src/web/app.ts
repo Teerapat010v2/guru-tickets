@@ -3322,7 +3322,10 @@ async function aiSave() {
   try { aiSet = await api('/line-bot/settings', { mode, enabled, greetText }); toast('บันทึกการตั้งค่าเอไอแล้ว'); aiLoad(true); } catch (e) { toast(e.message); }
 }
 /* ข้อความ + สติกเกอร์ตอนกดรับงาน/เสร็จงาน: แก้ในช่องแล้วกดบันทึก · สติกเกอร์เลือกด้วยรูปเล็ก (กดซ้ำ = ไม่ส่ง) */
-const aiMsgsRead = () => ({ claim: { text: ($('aiClaim') as any)?.value.trim() ?? aiSet.msgs.claim.text, sticker: aiSet._st?.claim ?? aiSet.msgs.claim.sticker }, done: { text: ($('aiDone') as any)?.value.trim() ?? aiSet.msgs.done.text, sticker: aiSet._st?.done ?? aiSet.msgs.done.sticker } });
+/* ปุ่มในภาพเมนู: อ่านค่าจากช่องบนจอ (ยังไม่กดบันทึกก็ไม่หาย เมื่อหน้าวาดใหม่) */
+const aiTopicsRead = () => Object.fromEntries(Object.entries(aiSet.topics || {}).map(([k, t]: [string, any]) => [k, { ...t, ask: ($('aiTa-' + k) as any)?.value.trim() ?? t.ask, priority: ($('aiTp-' + k) as any)?.value ?? t.priority, mode: ($('aiTm-' + k) as any)?.value ?? t.mode }]));
+const aiMsgsRead = () => { if (aiSet?.topics) aiSet.topics = aiTopicsRead(); return aiMsgsRead0(); };
+const aiMsgsRead0 = () => ({ claim: { text: ($('aiClaim') as any)?.value.trim() ?? aiSet.msgs.claim.text, sticker: aiSet._st?.claim ?? aiSet.msgs.claim.sticker }, done: { text: ($('aiDone') as any)?.value.trim() ?? aiSet.msgs.done.text, sticker: aiSet._st?.done ?? aiSet.msgs.done.sticker } });
 function aiSticker(k: 'claim' | 'done', id: string) { const m = aiMsgsRead(); aiSet.msgs = m; aiSet._st = { claim: m.claim.sticker, done: m.done.sticker }; aiSet._st[k] = aiSet._st[k] === id ? '' : id; aiSet.msgs[k].sticker = aiSet._st[k]; renderAll(); }
 /* เปิด/ปิด Rich menu (แถบใต้ช่องพิมพ์ใน LINE) และภาพเมนู 4 ปุ่ม: สลับแล้วสั่งเซิร์ฟเวอร์ทันที (Rich menu ต้องเรียก LINE ใช้เวลาสองสามวินาที) */
 let aiMenuBusy = false;
@@ -3331,6 +3334,14 @@ async function aiMenu(k: 'rich' | 'imagemap') {
   try { aiSet.menu = await api('/line-bot/menu', { [k]: !aiSet.menu[k] }); aiSet.msgs = keep; toast(aiSet.menu[k] ? 'เปิดแล้ว' : 'ปิดแล้ว'); } catch (e) { toast(e.message, 8000); }
   aiMenuBusy = false; renderAll();
 }
+async function aiSaveTopics() {
+  try { const d = await api('/line-bot/topics', { topics: aiTopicsRead() }); aiSet.topics = d.topics; toast('บันทึกปุ่มเมนูแล้ว'); renderAll(); } catch (e) { toast(e.message, 8000); }
+}
+const TOPIC_ICON = { remote: 'globe', urgent: 'alert', general: 'chat', contact: 'user' };
+const aiTopicCard = (k: string, t: any, canEdit: boolean) => `<div class="ai-tp"><div class="ai-tph"><i>${ic(TOPIC_ICON[k] || 'chat', 18, 2)}</i><b>${esc(t.text)}</b><small>ข้อความที่ลูกค้าส่งเมื่อกดปุ่มนี้</small></div>
+  <label class="fl">ข้อความตอบกลับ (ถามข้อมูลต่อ)<textarea id="aiTa-${k}" rows="2" maxlength="500" ${canEdit ? '' : 'disabled'}>${esc(t.ask)}</textarea></label>
+  <div class="ai-tpr"><label class="fl">ความเร่งด่วน<select id="aiTp-${k}" ${canEdit ? '' : 'disabled'}>${[['urgent', 'ด่วนมาก'], ['high', 'สูง'], ['medium', 'ปานกลาง'], ['low', 'ต่ำ']].map(([v, l]) => `<option value="${v}" ${t.priority === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="fl">ประเภทงาน<select id="aiTm-${k}" ${canEdit ? '' : 'disabled'}><option value="remote" ${t.mode === 'remote' ? 'selected' : ''}>รีโมท</option><option value="onsite" ${t.mode === 'onsite' ? 'selected' : ''}>ลงพื้นที่ (ออนไซต์)</option></select></label></div></div>`;
 async function aiSaveMsgs() {
   try { const d = await api('/line-bot/messages', aiMsgsRead()); aiSet.msgs = d; aiSet._st = null; toast('บันทึกข้อความแล้ว'); renderAll(); } catch (e) { toast(e.message); }
 }
@@ -3367,6 +3378,9 @@ function aiPanelHtml() {
     <h4 class="sec-h">เมนูใน LINE</h4>
     <div class="card ai-menus">${[['rich', 'แถบเมนูใต้ช่องพิมพ์ (Rich menu)', 'ลูกค้าแตะแล้วขึ้นภาพ 4 ปุ่ม'], ['imagemap', 'ภาพเมนู 4 ปุ่ม', 'ขอรีโมท · เหตุด่วน/ออนไซต์ · ปัญหาทั่วไป · ติดต่อเจ้าหน้าที่ · ลูกค้าพิมพ์ "เมนู" ก็ได้']].map(([k, l, d]) => `<div class="ai-mrow"><div><b>${l}</b><small>${d}</small></div>
       <button class="ai-sw ${aiSet.menu?.[k] ? 'on' : ''}" onclick="aiMenu('${k}')" ${canEdit && aiSet.menu && !aiMenuBusy ? '' : 'disabled'} role="switch" aria-checked="${!!aiSet.menu?.[k]}" aria-label="${l}"><i></i></button></div>`).join('')}</div>
+    ${aiSet.topics ? `<h4 class="sec-h">ปุ่มในภาพเมนู</h4>
+    <div class="card ai-tps"><div class="ai-tpg">${Object.entries(aiSet.topics).map(([k, t]) => aiTopicCard(k, t, canEdit)).join('')}</div>
+      <div class="row end"><span class="hint">กดปุ่มแล้วระบบเปิดทิกเกตและส่งข้อความตอบกลับนี้ · ทิกเกตที่เปิดอยู่แล้วจะไม่ถูกเปลี่ยนความเร่งด่วน/ประเภทงาน</span><button class="btn primary sm" onclick="aiSaveTopics()" ${canEdit ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึกปุ่ม</button></div></div>` : ''}
     <h4 class="sec-h">ข้อความตอนกดรับงาน / เสร็จงาน</h4>
     <div class="card ai-msgs">${aiMsgRow('claim', 'กดรับงาน', canEdit)}${aiMsgRow('done', 'กดเสร็จงาน', canEdit)}
       ${canEdit ? `<div class="ai-up"><label class="btn sm">${ic('plus', 15, 2)}อัปโหลดสติกเกอร์<input type="file" accept="image/png" hidden onchange="aiUploadSticker(this)"></label>${(aiSet.stickers || []).filter(id => /^u/.test(id)).map(id => `<span class="ai-ux"><img src="${aiStkUrl(id)}" alt="สติกเกอร์ของทีม"><button type="button" onclick="aiRemoveSticker('${id}')" aria-label="ลบสติกเกอร์">${ic('x', 12, 2.8)}</button></span>`).join('')}</div>` : ''}

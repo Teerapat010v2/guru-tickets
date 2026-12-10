@@ -34,7 +34,7 @@ export const PB = { open: 'gt=open', status: 'gt=status', solved: 'gt=solved&t='
 export type TopicKey = 'remote' | 'urgent' | 'general' | 'contact';
 export type Cmd = { act: 'open' | 'status' | 'solved' | 'menu' | 'topic'; ticket?: string; topic?: TopicKey };
 /* ภาพเมนู 4 ปุ่ม (imagemap): กดแล้วลูกค้าส่งข้อความตามช่อง text → .20 เปิด Ticket ตั้งความเร่งด่วน/ประเภทงานตามหัวข้อ · ข้อความต้องตรงกับที่แสดงบนภาพ */
-export const TOPICS: Record<TopicKey, { text: string; priority: 'medium' | 'urgent'; mode: 'remote' | 'onsite'; ask: string }> = {
+export const TOPICS: Record<TopicKey, { text: string; priority: string; mode: string; ask: string }> = {
   remote: { text: 'ขอรีโมท', priority: 'medium', mode: 'remote', ask: 'รบกวนเปิดโปรแกรม RustDesk แล้วส่งเลข ID (ตัวเลข 9–10 หลัก) พร้อมบอกเรื่องที่ต้องการให้แก้ไขครับ' },
   urgent: { text: 'เหตุด่วน/ออนไซต์', priority: 'urgent', mode: 'onsite', ask: 'ขอทราบสถานที่/สาขาที่ให้เข้าไป เบอร์โทรติดต่อ และอาการที่เกิดขึ้นครับ' },
   general: { text: 'ปัญหาทั่วไป', priority: 'medium', mode: 'remote', ask: 'พิมพ์ปัญหาที่พบ หรือส่งรูปหน้าจอมาได้เลยครับ' },
