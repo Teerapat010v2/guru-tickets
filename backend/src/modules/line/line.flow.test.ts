@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, TOPICS, topicReply, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, urgentMenuMessage, isDayOff, TOPICS, topicReply, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 // เวลาไทย = UTC+7 → สร้าง Date จากเวลาไทย
 const bkk = (s: string) => new Date(`${s}+07:00`);
@@ -148,4 +148,13 @@ test('คำตอบหลังกดปุ่มเมนูสั้น: ข
   assert.ok(open.text.includes('T-12') && open.text.includes(TOPICS.remote.ask) && open.text.split('\n').length === 2);
   assert.ok(open.text.length < 80);
   assert.ok(topicReply('T-12', 'x', { open: false, next: 'พรุ่งนี้ เวลา 9:00 น.' }).text.includes('พรุ่งนี้'));
+});
+
+test('เมนูวันหยุด: เสาร์-อาทิตย์/วันหยุดพิเศษ = ปุ่มเดียว แจ้งเหตุด่วน เปิดทิกเกตด่วนออนไซต์', () => {
+  assert.equal(isDayOff(new Date('2026-12-12T05:00:00Z')), true);    // เสาร์
+  assert.equal(isDayOff(new Date('2026-12-11T05:00:00Z')), false);   // ศุกร์
+  assert.equal(isDayOff(new Date('2026-12-11T05:00:00Z'), new Set(['2026-12-11'])), true);
+  const m = urgentMenuMessage('https://x/api/line-menu-urgent');
+  assert.equal(m.actions.length, 1);
+  assert.deepEqual(parseCommand(m.actions[0].text), { act: 'topic', topic: 'urgent' });
 });

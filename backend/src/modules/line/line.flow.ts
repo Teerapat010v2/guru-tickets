@@ -17,6 +17,8 @@ export const bkkDay = (d = new Date()) => ymd(bkk(d));
 const workday = (b: Date, hol: Set<string>) => b.getUTCDay() >= 1 && b.getUTCDay() <= 5 && !hol.has(ymd(b));
 
 /** อยู่ในเวลาทำการไหม + ถ้าไม่ใช่ วันทำการถัดไปคือวันไหน (ข้อความไทย) */
+/** วันหยุด = เสาร์–อาทิตย์ หรือวันหยุดพิเศษ (ไม่นับนอกเวลาของวันทำการ) */
+export const isDayOff = (d = new Date(), hol = holidays()) => !workday(bkk(d), hol);
 export function officeHours(d = new Date(), hol = holidays()) {
   const b = bkk(d), h = b.getUTCHours() + b.getUTCMinutes() / 60;
   const open = workday(b, hol) && h >= OPEN_HOUR && h < CLOSE_HOUR;
@@ -53,6 +55,7 @@ export const CMD = { open: 'เปิด Ticket', status: 'ดูสถานะ
 export function parseCommand(text: unknown): Cmd | null {
   const s = String(text ?? '').trim().replace(/\s+/g, ' ');
   if (s === 'เมนู') return { act: 'menu' };
+  if (s === 'แจ้งเหตุด่วน') return { act: 'topic', topic: 'urgent' };   // ปุ่มเดียวของเมนูวันหยุด
   const tp = (Object.keys(TOPICS) as TopicKey[]).find(k => TOPICS[k].text === s);
   if (tp) return { act: 'topic', topic: tp };
   if (/^เปิด ?ticket$/i.test(s) || /^เปิด ?ทิ[กค]เก็ต$/.test(s)) return { act: 'open' };
@@ -89,6 +92,10 @@ export function menuMessage(baseUrl: string) {
   return { type: 'imagemap', baseUrl, altText: 'เมนูแจ้งปัญหา: ขอรีโมท · เหตุด่วน/ออนไซต์ · ปัญหาทั่วไป · ติดต่อเจ้าหน้าที่', baseSize: { width: 1040, height: 693 },
     actions: keys.map((k, i) => ({ type: 'message', text: TOPICS[k].text, area: { x: (i % 2) * w, y: Math.floor(i / 2) * h, width: w, height: i < 2 ? h : 693 - h } })) };
 }
+
+/** เมนูวันหยุด: ภาพเดียว ปุ่มเดียว "แจ้งเหตุด่วน" (วันหยุดรับเฉพาะเหตุด่วน) */
+export const urgentMenuMessage = (baseUrl: string) => ({ type: 'imagemap', baseUrl, altText: 'วันหยุดรับเฉพาะเหตุด่วน: กดแจ้งเหตุด่วน', baseSize: { width: 1040, height: 1040 },
+  actions: [{ type: 'message', text: 'แจ้งเหตุด่วน', area: { x: 0, y: 0, width: 1040, height: 1040 } }] });
 
 /** ข้อความหลังเปิด Ticket สำเร็จ */
 export function ticketOpenedText(id: string, oh = officeHours(), existing = false) {

@@ -433,6 +433,7 @@ const EN = {
   'ทิกเกตที่เปิดอยู่แล้วจะไม่ถูกเปลี่ยนความเร่งด่วน/ประเภทงาน': 'Tickets that are already open keep their priority and job type',
   'ข้อความตอนกดรับงาน / เสร็จงาน': 'Messages when a job is accepted / finished', 'กดรับงาน': 'Accept job', 'กดเสร็จงาน': 'Finish job',
   'อัปโหลดสติกเกอร์': 'Upload sticker', 'สติกเกอร์': 'Sticker', 'สติกเกอร์ของทีม': 'Team sticker', 'ลบสติกเกอร์': 'Delete sticker',
+  'เมนูวันหยุด (แจ้งเหตุด่วน)': 'Holiday menu (urgent report)', 'เสาร์-อาทิตย์และวันหยุดพิเศษ ขึ้นภาพ "แจ้งเหตุด่วน" ปุ่มเดียวแทนภาพ 4 ปุ่ม · วันหยุดรับเฉพาะเหตุด่วน': 'On weekends and special holidays, one "Report urgent issue" image replaces the 4-button image · holidays accept urgent issues only',
   'ข้อความว่าง = ครับผม · กดสติกเกอร์ที่เลือกซ้ำ = ไม่ส่งสติกเกอร์ · อัปโหลดเป็น PNG': 'Empty = "ครับผม" · tap the selected sticker again to send none · upload PNG files',
 };
 
