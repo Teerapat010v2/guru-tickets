@@ -12,7 +12,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { TOPICS, menuMessage, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, menuMessage, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -429,6 +429,14 @@ async function recentCase(uid, gid) {
         or (t.id is null and lc.status <> 'chat' and lc.created_at > now() - interval '10 minutes'))
     order by lc.created_at desc limit 1`, [uid, gid])).rows[0];
 }
+/* ลูกค้ากดหัวข้อ "ขอรีโมท" แล้วตอบเลขรีโมท → จดเลขไว้ในบันทึกภายในของทิกเก็ต (ครั้งเดียว) ให้ช่างหาง่าย */
+async function noteRemoteId(rc, text: string) {
+  const id = remoteIdIn(text); if (!id) return;
+  const { rows: [r] } = await pool.query("select ai->>'topic' as topic, ai->>'remoteId' as rid from line_cases where id = $1", [rc.id]).catch(() => ({ rows: [] as any[] }));
+  if (r?.topic !== 'remote' || r.rid) return;
+  await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('remoteId', $2::text) where id = $1", [rc.id, id]);
+  await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [rc.ticket_id, BOT.id, `เลขรีโมทจากลูกค้า: ${id}`]);
+}
 /* ต่อข้อความลงเรื่องเดิม (ข้ามถ้าข้อความนี้มีอยู่แล้ว เช่น บอทส่งข้อความเดียวกับที่ .20 เก็บไปแล้ว) */
 async function appendToCase(rc, text) {
   const t = String(text ?? '').trim(); if (!t) return false;
@@ -437,6 +445,7 @@ async function appendToCase(rc, text) {
   if (last.includes(t) || (t.length > 20 && String(rc.detail ?? '').includes(t))) return false;
   await pool.query("update line_cases set detail = left(coalesce(detail, '') || E'\n' || $2, 4000) where id = $1", [rc.id, t]);
   if (rc.ticket_id) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [rc.ticket_id, BOT.id, t]);
+  if (rc.ticket_id) await noteRemoteId(rc, t);
   return true;
 }
 
@@ -608,9 +617,10 @@ async function runCommand(cmd: Cmd, uid: string, gid: string | null, srcType: st
       const tp = TOPICS[cmd.topic!];
       if (!r.existing) await pool.query("update tickets set priority = $2, work_mode = $3 where id = $1", [r.ticketId, tp.priority, tp.mode]);
       await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [r.ticketId, BOT.id, `ลูกค้าเลือกหัวข้อจากเมนู LINE: ${tp.text}`]);
+      await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('topic', $2::text) where id = $1", [r.caseId, cmd.topic]);   // ให้ตอนลูกค้าตอบกลับรู้ว่ากำลังรอข้อมูลอะไร
     }
     bumpRev();
-    await send([ticketOpenedText(r.ticketId, officeHours(), r.existing)]);
+    await send([ticketOpenedText(r.ticketId, officeHours(), r.existing), ...(cmd.act === 'topic' ? [{ type: 'text', text: TOPICS[cmd.topic!].ask }] : [])]);
     return { act: cmd.act, ticketId: r.ticketId, caseId: r.caseId, existing: r.existing };
   }
   if (cmd.act === 'status') { await send([statusMessage(await ticketsOf(uid, gid), STATUS_TH)]); return { act: cmd.act }; }

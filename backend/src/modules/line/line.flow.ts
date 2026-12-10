@@ -34,11 +34,11 @@ export const PB = { open: 'gt=open', status: 'gt=status', solved: 'gt=solved&t='
 export type TopicKey = 'remote' | 'urgent' | 'general' | 'contact';
 export type Cmd = { act: 'open' | 'status' | 'solved' | 'menu' | 'topic'; ticket?: string; topic?: TopicKey };
 /* ภาพเมนู 4 ปุ่ม (imagemap): กดแล้วลูกค้าส่งข้อความตามช่อง text → .20 เปิด Ticket ตั้งความเร่งด่วน/ประเภทงานตามหัวข้อ · ข้อความต้องตรงกับที่แสดงบนภาพ */
-export const TOPICS: Record<TopicKey, { text: string; priority: 'medium' | 'urgent'; mode: 'remote' | 'onsite' }> = {
-  remote: { text: 'ขอรีโมท', priority: 'medium', mode: 'remote' },
-  urgent: { text: 'เหตุด่วน/ออนไซต์', priority: 'urgent', mode: 'onsite' },
-  general: { text: 'ปัญหาทั่วไป', priority: 'medium', mode: 'remote' },
-  contact: { text: 'ติดต่อเจ้าหน้าที่', priority: 'medium', mode: 'remote' },
+export const TOPICS: Record<TopicKey, { text: string; priority: 'medium' | 'urgent'; mode: 'remote' | 'onsite'; ask: string }> = {
+  remote: { text: 'ขอรีโมท', priority: 'medium', mode: 'remote', ask: 'รบกวนส่งเลขรีโมท (AnyDesk หรือ TeamViewer) และบอกเรื่องที่ต้องการให้แก้ไขครับ' },
+  urgent: { text: 'เหตุด่วน/ออนไซต์', priority: 'urgent', mode: 'onsite', ask: 'ขอทราบสถานที่/สาขาที่ให้เข้าไป เบอร์โทรติดต่อ และอาการที่เกิดขึ้นครับ' },
+  general: { text: 'ปัญหาทั่วไป', priority: 'medium', mode: 'remote', ask: 'พิมพ์ปัญหาที่พบ หรือส่งรูปหน้าจอมาได้เลยครับ' },
+  contact: { text: 'ติดต่อเจ้าหน้าที่', priority: 'medium', mode: 'remote', ask: 'ขอเบอร์โทรที่สะดวก และช่วงเวลาที่ให้เจ้าหน้าที่ติดต่อกลับครับ' },
 };
 export function parsePostback(data: unknown): { act: 'open' | 'status' | 'solved'; ticket?: string } | null {
   const s = String(data ?? '');
@@ -209,3 +209,6 @@ export function thaiShortName(name: string) {
   const w = name.replace(/\(.*?\)|บริษัท|ห้างหุ้นส่วนจำกัด|หจก\.?|บจก\.?|มูลนิธิ|จำกัด/g, ' ').trim().split(/\s+/)[0] ?? '';
   return w.length >= 5 && /[\u0E00-\u0E7F]/.test(w) ? w : '';
 }
+
+/** เลขรีโมท AnyDesk/TeamViewer ในข้อความ (9–10 หลัก เว้นวรรค/ขีดได้) · ไม่นับเบอร์โทรที่ขึ้นต้นด้วย 0 */
+export const remoteIdIn = (text: string) => /(?<![\d])([1-9]\d{2}[ -]?\d{3}[ -]?\d{3,4})(?!\d)/.exec(String(text ?? ''))?.[1]?.replace(/\D/g, '') ?? null;

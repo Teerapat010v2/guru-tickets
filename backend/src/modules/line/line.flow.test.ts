@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, TOPICS, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, TOPICS, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 // เวลาไทย = UTC+7 → สร้าง Date จากเวลาไทย
 const bkk = (s: string) => new Date(`${s}+07:00`);
@@ -133,4 +133,12 @@ test('ภาพเมนู 4 ปุ่ม: ข้อความที่กด
   assert.deepEqual(m.actions.map(a => parseCommand(a.text)?.topic), ['remote', 'urgent', 'general', 'contact']);
   assert.equal(m.actions.reduce((n, a) => n + a.area.width * a.area.height, 0), 1040 * 693);   // ไม่เหลือช่องว่าง ไม่ซ้อนกัน
   assert.equal(TOPICS.urgent.priority, 'urgent');
+});
+
+test('จับเลขรีโมทจากคำตอบลูกค้า: AnyDesk/TeamViewer ได้ เบอร์โทรไม่ใช่', () => {
+  assert.equal(remoteIdIn('anydesk 123 456 789 ช่วยดูเครื่องหน่อย'), '123456789');
+  assert.equal(remoteIdIn('เลข 1234567890'), '1234567890');
+  assert.equal(remoteIdIn('เบอร์ 0812345678'), null);
+  assert.equal(remoteIdIn('เครื่องเปิดไม่ติด'), null);
+  assert.ok(Object.values(TOPICS).every(t => t.ask.length > 5));
 });
