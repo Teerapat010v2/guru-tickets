@@ -3335,6 +3335,9 @@ async function aiMenu(k: 'rich' | 'imagemap') {
   aiMenuBusy = false; renderAll();
 }
 /* ปุ่มบันทึกปุ่มเดียวท้ายหน้า: เก็บค่าจากทุกช่องก่อน แล้วค่อยส่งทีละส่วน (aiSave โหลดหน้าใหม่ จึงต้องอ่านทุกอย่างให้ครบก่อน) */
+/* แท็บในหน้าตั้งค่าเอไอ: วาดทีละแท็บ จึงเก็บค่าที่พิมพ์ค้างไว้ใน aiSet ก่อนสลับ (ไม่งั้นช่องที่ถูกซ่อนจะหาย) */
+let aiTab = 'main';
+function aiGo(t: string) { if (aiSet) { aiKeepGreet(); if (aiSet.topics) aiSet.topics = aiTopicsRead(); aiSet.msgs = aiMsgsRead0(); aiSet._st = { claim: aiSet.msgs.claim.sticker, done: aiSet.msgs.done.sticker }; } aiTab = t; renderAll(); }
 async function aiSaveAll() {
   const body = { mode: aiSet._mode ?? aiSet.mode, enabled: aiSet._en ?? aiSet.enabled, greetText: ($('aiGreet') as any)?.value?.trim() ?? aiSet.greetText };
   const topics = aiSet.topics ? aiTopicsRead() : null, msgs = aiMsgsRead();
@@ -3379,23 +3382,29 @@ const aiMsgRow = (k: 'claim' | 'done', label: string, canEdit: boolean) => `<div
 function aiPanelHtml() {
   if (!aiSet) { aiLoad(); return aiErr ? `<p class="hint">${esc(aiErr)}</p>` : '<p class="hint">กำลังโหลด…</p>'; }
   const mode = aiSet._mode ?? aiSet.mode, en = aiSet._en ?? aiSet.enabled, canEdit = currentUser.role === 'admin';
-  return `<div class="ai-p">${canEdit ? '' : '<div class="ai-note" role="alert">ดูได้อย่างเดียว เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ</div>'}
-    <div class="ai-head card"><div class="ai-dot ${en && !aiSet.hold ? 'on' : ''}"></div><div class="ai-ht"><b>เอไอ LINE ${aiSet.hold ? 'ถูกพักไว้' : en ? 'กำลังทำงาน' : 'ปิดอยู่'}</b><small>${aiSet.lastAt ? `เรื่องล่าสุด ${esc(fmt(new Date(aiSet.lastAt)))} · 24 ชม. ล่าสุด ${aiSet.today} เรื่อง` : 'ยังไม่มีเรื่องเข้ามา'}</small></div>
-      <button class="ai-sw ${en ? 'on' : ''}" onclick="aiToggle()" ${canEdit ? '' : 'disabled'} role="switch" aria-checked="${en}" aria-label="เปิด/ปิดเอไอ"><i></i></button></div>
-    ${aiSet.hold ? `<div class="ai-note ai-hold" role="alert">${ic('info', 16, 2)}<div><b>ล็อกพักเอไอเปิดอยู่ เอไอจะไม่ตอบลูกค้า</b><br>เลือกโหมดและบันทึกได้ แต่จะมีผลเมื่อเจ้าของสั่งปลดล็อกบนเซิร์ฟเวอร์</div></div>` : ''}
+  const mainH = `
     <h4 class="sec-h">โหมดการตอบลูกค้า</h4>
     <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en && canEdit ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
+  `, menuH = `
     <h4 class="sec-h">เมนูใน LINE</h4>
     <div class="card ai-menus">${[['rich', 'แถบเมนูใต้ช่องพิมพ์ (Rich menu)', 'ลูกค้าแตะแล้วขึ้นภาพ 4 ปุ่ม'], ['imagemap', 'ภาพเมนู 4 ปุ่ม', 'ขอรีโมท · เหตุด่วน/ออนไซต์ · ปัญหาทั่วไป · ติดต่อเจ้าหน้าที่ · ลูกค้าพิมพ์ "เมนู" ก็ได้']].map(([k, l, d]) => `<div class="ai-mrow"><div><b>${l}</b><small>${d}</small></div>
       <button class="ai-sw ${aiSet.menu?.[k] ? 'on' : ''}" onclick="aiMenu('${k}')" ${canEdit && aiSet.menu && !aiMenuBusy ? '' : 'disabled'} role="switch" aria-checked="${!!aiSet.menu?.[k]}" aria-label="${l}"><i></i></button></div>`).join('')}</div>
     ${aiSet.topics ? `<h4 class="sec-h">ปุ่มในภาพเมนู</h4>
     <div class="card ai-tps"><div class="ai-tpg">${Object.entries(aiSet.topics).map(([k, t]) => aiTopicCard(k, t, canEdit)).join('')}</div>
       <p class="hint">ทิกเกตที่เปิดอยู่แล้วจะไม่ถูกเปลี่ยนความเร่งด่วน/ประเภทงาน</p></div>` : ''}
+  `, msgsH = `
     <h4 class="sec-h">ข้อความตอนกดรับงาน / เสร็จงาน</h4>
     <div class="card ai-msgs">${aiMsgRow('claim', 'กดรับงาน', canEdit)}${aiMsgRow('done', 'กดเสร็จงาน', canEdit)}
       ${canEdit ? `<div class="ai-up"><label class="btn sm">${ic('plus', 15, 2)}อัปโหลดสติกเกอร์<input type="file" accept="image/png" hidden onchange="aiUploadSticker(this)"></label>${(aiSet.stickers || []).filter(id => /^u/.test(id)).map(id => `<span class="ai-ux"><img src="${aiStkUrl(id)}" alt="สติกเกอร์ของทีม"><button type="button" onclick="aiRemoveSticker('${id}')" aria-label="ลบสติกเกอร์">${ic('x', 12, 2.8)}</button></span>`).join('')}</div>` : ''}
       <p class="hint">ข้อความว่าง = ครับผม · กดสติกเกอร์ที่เลือกซ้ำ = ไม่ส่งสติกเกอร์ · อัปโหลดเป็น PNG</p></div>
+  `;
+  return `<div class="ai-p">${canEdit ? '' : '<div class="ai-note" role="alert">ดูได้อย่างเดียว เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ</div>'}
+    <div class="ai-head card"><div class="ai-dot ${en && !aiSet.hold ? 'on' : ''}"></div><div class="ai-ht"><b>เอไอ LINE ${aiSet.hold ? 'ถูกพักไว้' : en ? 'กำลังทำงาน' : 'ปิดอยู่'}</b><small>${aiSet.lastAt ? `เรื่องล่าสุด ${esc(fmt(new Date(aiSet.lastAt)))} · 24 ชม. ล่าสุด ${aiSet.today} เรื่อง` : 'ยังไม่มีเรื่องเข้ามา'}</small></div>
+      <button class="ai-sw ${en ? 'on' : ''}" onclick="aiToggle()" ${canEdit ? '' : 'disabled'} role="switch" aria-checked="${en}" aria-label="เปิด/ปิดเอไอ"><i></i></button></div>
+    ${aiSet.hold ? `<div class="ai-note ai-hold" role="alert">${ic('info', 16, 2)}<div><b>ล็อกพักเอไอเปิดอยู่ เอไอจะไม่ตอบลูกค้า</b><br>เลือกโหมดและบันทึกได้ แต่จะมีผลเมื่อเจ้าของสั่งปลดล็อกบนเซิร์ฟเวอร์</div></div>` : ''}
+    <div class="ai-tabs" role="tablist">${[['main', 'ทั่วไป'], ['menu', 'เมนู LINE'], ['msgs', 'ข้อความ']].map(([k, l]) => `<button role="tab" aria-selected="${aiTab === k}" class="${aiTab === k ? 'on' : ''}" onclick="aiGo('${k}')">${l}</button>`).join('')}</div>
+    ${aiTab === 'main' ? mainH : aiTab === 'menu' ? menuH : msgsH}
     <div class="ai-note">${ic('info', 16, 2)}<div>ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</div></div>
     <div class="ai-bar"><span class="hint">${aiSet.updatedAt ? `แก้ล่าสุด ${esc(fmt(new Date(aiSet.updatedAt)))}${aiSet.updatedBy ? ' โดย ' + esc(nameOf(aiSet.updatedBy)) : ''}` : ''}</span><button class="btn primary" onclick="aiSaveAll()" ${canEdit ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึกทั้งหมด</button></div>
   </div>`;
