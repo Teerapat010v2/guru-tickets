@@ -6011,3 +6011,6 @@ html:root body .ai-p .ai-tabs{display:flex;gap:4px;border-bottom:1px solid var(-
 html:root body .ai-p .ai-tabs button{border:0;background:none;padding:10px 16px;font:inherit;font-weight:600;color:var(--text-2);border-bottom:3px solid transparent;margin-bottom:-1px;cursor:pointer}
 html:root body .ai-p .ai-tabs button.on{color:var(--primary);border-bottom-color:var(--primary)}
 html:root body .ai-p .ai-tps .ai-tpg{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+html:root body .ai-p .fold{margin:10px 0}
+html:root body .ai-p .ai-ss{margin-left:10px;color:var(--text-2);font-size:12px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}
+html:root body .ai-p .fold-b{padding-top:6px}

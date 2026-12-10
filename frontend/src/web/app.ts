@@ -3384,20 +3384,12 @@ function aiPanelHtml() {
   if (!aiSet) { aiLoad(); return aiErr ? `<p class="hint">${esc(aiErr)}</p>` : '<p class="hint">กำลังโหลด…</p>'; }
   const mode = aiSet._mode ?? aiSet.mode, en = aiSet._en ?? aiSet.enabled, canEdit = currentUser.role === 'admin';
   const mainH = `
-    <h4 class="sec-h">โหมดการตอบลูกค้า</h4>
     <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en && canEdit ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
-  `, menuH = `
-    <h4 class="sec-h">เมนูใน LINE</h4>
+  `, swH = `
     <div class="card ai-menus">${[['rich', 'แถบเมนูใต้ช่องพิมพ์ (Rich menu)', 'ลูกค้าแตะแล้วขึ้นภาพ 4 ปุ่ม'], ['imagemap', 'ภาพเมนู 4 ปุ่ม', 'ขอรีโมท · เหตุด่วน/ออนไซต์ · ปัญหาทั่วไป · ติดต่อเจ้าหน้าที่ · ลูกค้าพิมพ์ "เมนู" ก็ได้'], ['holiday', 'เมนูวันหยุด (แจ้งเหตุด่วน)', 'เปิดอยู่ = ทุกวันขึ้นภาพ "แจ้งเหตุด่วน" ปุ่มเดียวแทนภาพ 4 ปุ่ม · เปิดตอนวันหยุด ปิดเมื่อกลับมาทำการ']].map(([k, l, d]) => `<div class="ai-mrow"><div><b>${l}</b><small>${d}</small></div>
-      <button class="ai-sw ${aiSet.menu?.[k] ? 'on' : ''}" onclick="aiMenu('${k}')" ${canEdit && aiSet.menu && !aiMenuBusy ? '' : 'disabled'} role="switch" aria-checked="${!!aiSet.menu?.[k]}" aria-label="${l}"><i></i></button></div>`).join('')}</div>
-    ${aiSet.menu?.holidayText != null ? `<h4 class="sec-h">ข้อความเมนูวันหยุด</h4>
-    <div class="card"><label class="fl">ข้อความที่ขึ้นพร้อมปุ่มแจ้งเหตุด่วน (วันหยุด ลูกค้าพิมพ์มาหรือกดเมนู)<textarea id="aiHol" rows="2" maxlength="300" ${canEdit ? '' : 'disabled'}>${esc(aiSet.menu.holidayText)}</textarea></label></div>` : ''}
-    ${aiSet.topics ? `<h4 class="sec-h">ปุ่มในภาพเมนู</h4>
-    <div class="card ai-tps"><div class="ai-tpg">${Object.entries(aiSet.topics).map(([k, t]) => aiTopicCard(k, t, canEdit)).join('')}</div>
-      <p class="hint">ทิกเกตที่เปิดอยู่แล้วจะไม่ถูกเปลี่ยนความเร่งด่วน/ประเภทงาน</p></div>` : ''}
-  `, msgsH = `
-    <h4 class="sec-h">ข้อความตอนกดรับงาน / เสร็จงาน</h4>
+      <button class="ai-sw ${aiSet.menu?.[k] ? 'on' : ''}" onclick="aiMenu('${k}')" ${canEdit && aiSet.menu && !aiMenuBusy ? '' : 'disabled'} role="switch" aria-checked="${!!aiSet.menu?.[k]}" aria-label="${l}"><i></i></button></div>`).join('')}</div>`, holH = aiSet.menu?.holidayText != null ? `<div class="card"><label class="fl">ข้อความที่ขึ้นพร้อมปุ่มแจ้งเหตุด่วน (วันหยุด ลูกค้าพิมพ์มาหรือกดเมนู)<textarea id="aiHol" rows="2" maxlength="300" ${canEdit ? '' : 'disabled'}>${esc(aiSet.menu.holidayText)}</textarea></label></div>` : '', tpH = aiSet.topics ? `<div class="card ai-tps"><div class="ai-tpg">${Object.entries(aiSet.topics).map(([k, t]) => aiTopicCard(k, t, canEdit)).join('')}</div>
+      <p class="hint">ทิกเกตที่เปิดอยู่แล้วจะไม่ถูกเปลี่ยนความเร่งด่วน/ประเภทงาน</p></div>` : '', msgsH = `
     <div class="card ai-msgs">${aiMsgRow('claim', 'กดรับงาน', canEdit)}${aiMsgRow('done', 'กดเสร็จงาน', canEdit)}
       ${canEdit ? `<div class="ai-up"><label class="btn sm">${ic('plus', 15, 2)}อัปโหลดสติกเกอร์<input type="file" accept="image/png" hidden onchange="aiUploadSticker(this)"></label>${(aiSet.stickers || []).filter(id => /^u/.test(id)).map(id => `<span class="ai-ux"><img src="${aiStkUrl(id)}" alt="สติกเกอร์ของทีม"><button type="button" onclick="aiRemoveSticker('${id}')" aria-label="ลบสติกเกอร์">${ic('x', 12, 2.8)}</button></span>`).join('')}</div>` : ''}
       <p class="hint">ข้อความว่าง = ครับผม · กดสติกเกอร์ที่เลือกซ้ำ = ไม่ส่งสติกเกอร์ · อัปโหลดเป็น PNG</p></div>
@@ -3407,8 +3399,12 @@ function aiPanelHtml() {
       <button class="ai-sw ${en ? 'on' : ''}" onclick="aiToggle()" ${canEdit ? '' : 'disabled'} role="switch" aria-checked="${en}" aria-label="เปิด/ปิดเอไอ"><i></i></button></div>
     ${aiSet.hold ? `<div class="ai-note ai-hold" role="alert">${ic('info', 16, 2)}<div><b>ล็อกพักเอไอเปิดอยู่ เอไอจะไม่ตอบลูกค้า</b><br>เลือกโหมดและบันทึกได้ แต่จะมีผลเมื่อเจ้าของสั่งปลดล็อกบนเซิร์ฟเวอร์</div></div>` : ''}
     <div class="ai-tabs" role="tablist">${[['main', 'ทั่วไป'], ['menu', 'เมนู LINE'], ['msgs', 'ข้อความอัตโนมัติ']].map(([k, l]) => `<button role="tab" aria-selected="${aiTab === k}" class="${aiTab === k ? 'on' : ''}" onclick="aiGo('${k}')">${l}</button>`).join('')}</div>
-    ${aiTab === 'main' ? mainH : aiTab === 'menu' ? menuH : msgsH}
-    <div class="ai-note">${ic('info', 16, 2)}<div>ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</div></div>
+    ${aiTab === 'main' ? fold('ai-modes', 'โหมดการตอบลูกค้า', mainH, { open: true, extra: `<span class="ai-ss">${esc(AI_MODES.find(m => m[0] === mode)?.[1] ?? '')}</span>` })
+        + fold('ai-info', 'การทำงานของเอไอ', '<p class="hint">ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</p>', { start: 'closed' })
+      : aiTab === 'menu' ? fold('ai-sw', 'เมนูใน LINE', swH, { open: true, extra: `<span class="ai-ss">${['rich', 'imagemap', 'holiday'].filter(k => aiSet.menu?.[k]).map(k => ({ rich: 'แถบเมนู', imagemap: '4 ปุ่ม', holiday: 'เหตุด่วน' }[k])).map(x => `<span>${x}</span>`).join(' · ') || '<span>ปิดทั้งหมด</span>'}</span>` })
+        + (holH ? fold('ai-hol', 'ข้อความเมนูวันหยุด', holH, { start: 'closed', extra: `<span class="ai-ss">${esc(String(aiSet.menu.holidayText).slice(0, 36))}</span>` }) : '')
+        + (tpH ? fold('ai-tp', 'ปุ่มในภาพเมนู', tpH, { start: 'closed', extra: '<span class="ai-ss">4 ปุ่ม</span>' }) : '')
+      : fold('ai-msgs', 'ข้อความตอนกดรับงาน / เสร็จงาน', msgsH, { open: true })}
     <div class="ai-bar"><span class="hint">${aiSet.updatedAt ? `แก้ล่าสุด ${esc(fmt(new Date(aiSet.updatedAt)))}${aiSet.updatedBy ? ' โดย ' + esc(nameOf(aiSet.updatedBy)) : ''}` : ''}</span><button class="btn primary" onclick="aiSaveAll()" ${canEdit ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึกทั้งหมด</button></div>
   </div>`;
 }
