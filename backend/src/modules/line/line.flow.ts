@@ -108,6 +108,7 @@ export function ticketOpenedText(id: string, oh = officeHours(), existing = fals
 }
 
 /** คำตอบสั้นหลังกดปุ่มในภาพเมนู: รับเรื่อง + เลขทิกเกต + คำถามต่อ ในข้อความเดียว (นอกเวลาทำการต่อท้ายว่าทีมดูแลเมื่อไร) */
+export const HOLIDAY_TEXT = 'วันนี้เป็นวันหยุด ทีมรับเฉพาะเหตุด่วนครับ หากเร่งด่วนกดปุ่มด้านล่างเพื่อแจ้งเหตุได้เลย';
 export function topicReply(id: string, ask: string, oh = officeHours()) {
   return { type: 'text', text: [`รับเรื่องแล้วครับ (${id})`, ask, oh.open ? '' : `ทีมดูแล${oh.next}ครับ`].filter(Boolean).join('\n') };
 }

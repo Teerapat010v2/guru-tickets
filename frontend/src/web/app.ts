@@ -3330,20 +3330,21 @@ function aiSticker(k: 'claim' | 'done', id: string) { const m = aiMsgsRead(); ai
 /* เปิด/ปิด Rich menu (แถบใต้ช่องพิมพ์ใน LINE) และภาพเมนู 4 ปุ่ม: สลับแล้วสั่งเซิร์ฟเวอร์ทันที (Rich menu ต้องเรียก LINE ใช้เวลาสองสามวินาที) */
 let aiMenuBusy = false;
 async function aiMenu(k: 'rich' | 'imagemap' | 'holiday') {
-  if (aiMenuBusy || !aiSet?.menu) return; aiMenuBusy = true; const keep = aiMsgsRead(); renderAll();
-  try { aiSet.menu = await api('/line-bot/menu', { [k]: !aiSet.menu[k] }); aiSet.msgs = keep; toast(aiSet.menu[k] ? 'เปิดแล้ว' : 'ปิดแล้ว'); } catch (e) { toast(e.message, 8000); }
+  if (aiMenuBusy || !aiSet?.menu) return; aiMenuBusy = true; const keep = aiMsgsRead(), ht = ($('aiHol') as any)?.value ?? aiSet.menu.holidayText; renderAll();
+  try { aiSet.menu = { ...(await api('/line-bot/menu', { [k]: !aiSet.menu[k] })), holidayText: ht }; aiSet.msgs = keep; toast(aiSet.menu[k] ? 'เปิดแล้ว' : 'ปิดแล้ว'); } catch (e) { toast(e.message, 8000); }
   aiMenuBusy = false; renderAll();
 }
 /* ปุ่มบันทึกปุ่มเดียวท้ายหน้า: เก็บค่าจากทุกช่องก่อน แล้วค่อยส่งทีละส่วน (aiSave โหลดหน้าใหม่ จึงต้องอ่านทุกอย่างให้ครบก่อน) */
 /* แท็บในหน้าตั้งค่าเอไอ: วาดทีละแท็บ จึงเก็บค่าที่พิมพ์ค้างไว้ใน aiSet ก่อนสลับ (ไม่งั้นช่องที่ถูกซ่อนจะหาย) */
 let aiTab = 'main';
-function aiGo(t: string) { if (aiSet) { aiKeepGreet(); if (aiSet.topics) aiSet.topics = aiTopicsRead(); aiSet.msgs = aiMsgsRead0(); aiSet._st = { claim: aiSet.msgs.claim.sticker, done: aiSet.msgs.done.sticker }; } aiTab = t; renderAll(); }
+function aiGo(t: string) { if (aiSet) { aiKeepGreet(); if (aiSet.menu) aiSet.menu.holidayText = ($('aiHol') as any)?.value ?? aiSet.menu.holidayText; if (aiSet.topics) aiSet.topics = aiTopicsRead(); aiSet.msgs = aiMsgsRead0(); aiSet._st = { claim: aiSet.msgs.claim.sticker, done: aiSet.msgs.done.sticker }; } aiTab = t; renderAll(); }
 async function aiSaveAll() {
   const body = { mode: aiSet._mode ?? aiSet.mode, enabled: aiSet._en ?? aiSet.enabled, greetText: ($('aiGreet') as any)?.value?.trim() ?? aiSet.greetText };
   const topics = aiSet.topics ? aiTopicsRead() : null, msgs = aiMsgsRead();
   try {
     await api('/line-bot/settings', body);
     if (topics) await api('/line-bot/topics', { topics });
+    if (aiSet.menu) await api('/line-bot/menu', { holidayText: ($('aiHol') as any)?.value ?? aiSet.menu.holidayText });
     await api('/line-bot/messages', msgs);
     toast('บันทึกแล้ว'); aiSet = null; aiLoad(true);
   } catch (e) { toast(e.message, 8000); }
@@ -3390,6 +3391,8 @@ function aiPanelHtml() {
     <h4 class="sec-h">เมนูใน LINE</h4>
     <div class="card ai-menus">${[['rich', 'แถบเมนูใต้ช่องพิมพ์ (Rich menu)', 'ลูกค้าแตะแล้วขึ้นภาพ 4 ปุ่ม'], ['imagemap', 'ภาพเมนู 4 ปุ่ม', 'ขอรีโมท · เหตุด่วน/ออนไซต์ · ปัญหาทั่วไป · ติดต่อเจ้าหน้าที่ · ลูกค้าพิมพ์ "เมนู" ก็ได้'], ['holiday', 'เมนูวันหยุด (แจ้งเหตุด่วน)', 'เสาร์-อาทิตย์และวันหยุดพิเศษ ขึ้นภาพ "แจ้งเหตุด่วน" ปุ่มเดียวแทนภาพ 4 ปุ่ม · วันหยุดรับเฉพาะเหตุด่วน']].map(([k, l, d]) => `<div class="ai-mrow"><div><b>${l}</b><small>${d}</small></div>
       <button class="ai-sw ${aiSet.menu?.[k] ? 'on' : ''}" onclick="aiMenu('${k}')" ${canEdit && aiSet.menu && !aiMenuBusy ? '' : 'disabled'} role="switch" aria-checked="${!!aiSet.menu?.[k]}" aria-label="${l}"><i></i></button></div>`).join('')}</div>
+    ${aiSet.menu?.holidayText != null ? `<h4 class="sec-h">ข้อความเมนูวันหยุด</h4>
+    <div class="card"><label class="fl">ข้อความที่ขึ้นพร้อมปุ่มแจ้งเหตุด่วน (วันหยุด ลูกค้าพิมพ์มาหรือกดเมนู)<textarea id="aiHol" rows="2" maxlength="300" ${canEdit ? '' : 'disabled'}>${esc(aiSet.menu.holidayText)}</textarea></label></div>` : ''}
     ${aiSet.topics ? `<h4 class="sec-h">ปุ่มในภาพเมนู</h4>
     <div class="card ai-tps"><div class="ai-tpg">${Object.entries(aiSet.topics).map(([k, t]) => aiTopicCard(k, t, canEdit)).join('')}</div>
       <p class="hint">ทิกเกตที่เปิดอยู่แล้วจะไม่ถูกเปลี่ยนความเร่งด่วน/ประเภทงาน</p></div>` : ''}
