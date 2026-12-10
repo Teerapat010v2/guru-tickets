@@ -34,7 +34,7 @@ export function officeHours(d = new Date(), hol = holidays()) {
 /* ---------- ปุ่มใน LINE (postback: ลูกค้ากดแล้วเข้า webhook เป็น event "postback" · displayText = ข้อความที่ขึ้นในห้องแชทแทนลูกค้า) ---------- */
 export const PB = { open: 'gt=open', status: 'gt=status', solved: 'gt=solved&t=' };
 export type TopicKey = 'remote' | 'urgent' | 'general' | 'contact';
-export type Cmd = { act: 'open' | 'status' | 'solved' | 'menu' | 'topic'; ticket?: string; topic?: TopicKey };
+export type Cmd = { act: 'open' | 'status' | 'solved' | 'menu' | 'topic'; ticket?: string; topic?: TopicKey; holiday?: boolean };
 /* ภาพเมนู 4 ปุ่ม (imagemap): กดแล้วลูกค้าส่งข้อความตามช่อง text → .20 เปิด Ticket ตั้งความเร่งด่วน/ประเภทงานตามหัวข้อ · ข้อความต้องตรงกับที่แสดงบนภาพ */
 export const TOPICS: Record<TopicKey, { text: string; priority: string; mode: string; ask: string }> = {
   remote: { text: 'ขอรีโมท', priority: 'medium', mode: 'remote', ask: 'ส่งเลข RustDesk ID กับเรื่องที่ให้แก้ด้วยครับ' },
@@ -55,6 +55,7 @@ export const CMD = { open: 'เปิด Ticket', status: 'ดูสถานะ
 export function parseCommand(text: unknown): Cmd | null {
   const s = String(text ?? '').trim().replace(/\s+/g, ' ');
   if (s === 'เมนู') return { act: 'menu' };
+  if (s === 'เมนูวันหยุด') return { act: 'menu', holiday: true };   // เรียกดูเมนูวันหยุดได้ทุกวัน (ใช้ทดสอบ)
   if (s === 'แจ้งเหตุด่วน') return { act: 'topic', topic: 'urgent' };   // ปุ่มเดียวของเมนูวันหยุด
   const tp = (Object.keys(TOPICS) as TopicKey[]).find(k => TOPICS[k].text === s);
   if (tp) return { act: 'topic', topic: tp };

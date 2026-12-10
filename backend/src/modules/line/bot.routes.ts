@@ -373,9 +373,11 @@ async function topicCfg() { const { rows: [r] } = await pool.query("select msgs-
 /* เมนูวันหยุด (ภาพ "แจ้งเหตุด่วน" ปุ่มเดียว): เปิด/ปิดที่ตั้งค่าเอไอ · เก็บ msgs.menu.holiday · ไม่มีค่า = เปิด */
 const holidayMenuOn = async () => { const { rows: [r] } = await pool.query("select msgs->'menu'->>'holiday' as v from bot_settings where id = 1").catch(() => ({ rows: [] as any[] })); return r?.v !== 'false'; };
 /* ภาพเมนูที่จะส่งตอนนี้: วันหยุด (และเปิดสวิตช์) = ปุ่มแจ้งเหตุด่วนปุ่มเดียว · นอกนั้น = 4 ปุ่ม */
-async function menuNow() {
+/* สวิตช์แยกกัน: "ภาพเมนู 4 ปุ่ม" คุมวันทำการ · "เมนูวันหยุด" คุมวันหยุด (วันหยุดปิดเมนูวันหยุด = ใช้ 4 ปุ่มถ้าเปิดอยู่) · ปิดทั้งคู่ตามวัน = ไม่ส่งอะไร (null) */
+async function menuNow(forceHoliday = false) {
   const base = (process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '');
-  return isDayOff() && await holidayMenuOn() ? urgentMenuMessage(`${base}/api/line-menu-urgent`) : menuMessage(`${base}/api/line-menu`);
+  if ((forceHoliday || isDayOff()) && await holidayMenuOn()) return urgentMenuMessage(`${base}/api/line-menu-urgent`);
+  return await imagemapOn() ? menuMessage(`${base}/api/line-menu`) : null;
 }
 /* ข้อความ + สติกเกอร์ตอนกดรับงาน/เสร็จงาน: ผู้ดูแลแก้ได้ (bot_settings.msgs) · ว่าง/ยังไม่ได้รัน migration 053 = ค่าเริ่มต้น */
 const DEF_MSGS = { claim: { text: 'ครับผม', sticker: 'guru-hello2' }, done: { text: 'ครับผม', sticker: 'guru-thanks' } };
@@ -622,7 +624,7 @@ async function onPostback(e, uid: string, gid: string | null) {
 /* คำสั่งจากปุ่ม: เปิด Ticket · ดูสถานะ · แก้ไขแล้ว (แจ้งเจ้าหน้าที่ ไม่ปิดเอง) — ผู้เรียกถือ withLock ของบทสนทนาแล้ว */
 async function runCommand(cmd: Cmd, uid: string, gid: string | null, srcType: string, send: Send) {
   const say = (text: string) => send([{ type: 'text', text }]);
-  if (cmd.act === 'menu') { if (!(await imagemapOn())) return { act: cmd.act }; await send([await menuNow()]); return { act: cmd.act }; }
+  if (cmd.act === 'menu') { const m = await menuNow(!!cmd.holiday); if (m) await send([m]); return { act: cmd.act }; }
   if (cmd.act === 'open' || cmd.act === 'topic') {
     const r = await openFromLine(uid, gid, srcType, cmd.act === 'topic');   // กดปุ่มหัวข้อ = เปิดทิกเกตให้คนที่กด (แม้ในกลุ่ม)
     if (!r?.ticketId) { await say('ขออภัยครับ เปิด Ticket ไม่สำเร็จ กรุณากดอีกครั้ง หรือโทรหาทีมงาน'); return { act: cmd.act }; }
@@ -745,12 +747,13 @@ async function dailyMenu(e: any) {
   const src = e?.source ?? {}, m = e?.message ?? {}, gid = src.type === 'group' ? src.groupId : src.type === 'room' ? src.roomId : null;
   if (e?.type !== 'message' || m.type !== 'text' || !src.userId || (gid && teamGroups().includes(gid))) return;
   const text = String(m.text ?? '').trim();
-  if (parseCommand(text) || !wantsHelp(e, text) || !(await imagemapOn())) return;
+  if (parseCommand(text) || !wantsHelp(e, text)) return;
   const key = convKey(src.userId, gid), day = new Date().toLocaleDateString('sv', { timeZone: 'Asia/Bangkok' });
   if (menuDay.get(key) === day) return;
+  const menu = await menuNow(); if (!menu) return;
   menuDay.set(key, day);
   if (menuDay.size > 5000) menuDay.clear();
-  await pushMessages(gid || src.userId, [await menuNow()]);
+  await pushMessages(gid || src.userId, [menu]);
 }
 const captureLater = (raw: Buffer, canReply = false) => {
   if (process.env.LINE_CAPTURE === '0') return;

@@ -158,3 +158,8 @@ test('เมนูวันหยุด: เสาร์-อาทิตย์/�
   assert.equal(m.actions.length, 1);
   assert.deepEqual(parseCommand(m.actions[0].text), { act: 'topic', topic: 'urgent' });
 });
+
+test('เมนูวันหยุดเรียกดูได้ด้วยคำว่า เมนูวันหยุด', () => {
+  assert.deepEqual(parseCommand('เมนูวันหยุด'), { act: 'menu', holiday: true });
+  assert.deepEqual(parseCommand('เมนู'), { act: 'menu' });
+});
