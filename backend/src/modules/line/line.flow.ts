@@ -95,8 +95,8 @@ export function menuMessage(baseUrl: string) {
 }
 
 /** เมนูวันหยุด: ภาพเดียว ปุ่มเดียว "แจ้งเหตุด่วน" (วันหยุดรับเฉพาะเหตุด่วน) */
-export const urgentMenuMessage = (baseUrl: string) => ({ type: 'imagemap', baseUrl, altText: 'วันหยุดรับเฉพาะเหตุด่วน: กดแจ้งเหตุด่วน', baseSize: { width: 1040, height: 1040 },
-  actions: [{ type: 'message', text: 'แจ้งเหตุด่วน', area: { x: 0, y: 0, width: 1040, height: 1040 } }] });
+export const urgentMenuMessage = (baseUrl: string) => ({ type: 'imagemap', baseUrl, altText: 'วันหยุดรับเฉพาะเหตุด่วน: กดแจ้งเหตุด่วน', baseSize: { width: 1040, height: 520 },   // ภาพจัตุรัสครึ่งความสูงตรงกลาง ไม่ให้ปุ่มใหญ่เต็มแชท
+  actions: [{ type: 'message', text: 'แจ้งเหตุด่วน', area: { x: 260, y: 0, width: 520, height: 520 } }] });
 
 /** ข้อความหลังเปิด Ticket สำเร็จ */
 export function ticketOpenedText(id: string, oh = officeHours(), existing = false) {
