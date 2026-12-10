@@ -5998,3 +5998,11 @@ html:root body .ai-tps textarea{min-height:64px}
 html:root body .ai-p .ai-bar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;background:var(--bg,#fff);border-top:1px solid var(--line,#e2e8f0)}
 html:root body .ai-p .ai-tps .hint,html:root body .ai-p .ai-msgs .hint{margin:8px 0 0}
 html:root body .ai-p .sec-h{margin:14px 0 6px}
+html:root body .ai-p{max-width:760px;margin-inline:auto}
+html:root body .ai-p .ai-tps .ai-tpg{grid-template-columns:repeat(2,1fr)}
+html:root body .ai-p .ai-m{padding:10px 12px}
+html:root body .ai-p .ai-bar .btn{flex:0 0 auto;width:auto}
+@media(max-width:560px){html:root body .ai-p .ai-tps .ai-tpg{grid-template-columns:1fr}}
+html:root body .ai-p .ai-bar{background:transparent;border:0;padding:8px 0;justify-content:flex-end;pointer-events:none}
+html:root body .ai-p .ai-bar .hint{display:none}
+html:root body .ai-p .ai-bar .btn{pointer-events:auto;box-shadow:0 4px 14px rgba(6,104,211,.35)}
