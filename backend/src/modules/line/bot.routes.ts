@@ -12,7 +12,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, isDayOff, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -370,14 +370,15 @@ const TOPIC_KEYS = Object.keys(TOPICS) as TopicKey[];
 const cleanTopics = (t: any) => Object.fromEntries(TOPIC_KEYS.map(k => { const m = t?.[k], d = TOPICS[k];
   return [k, { text: d.text, ask: clip(m?.ask, 500) || d.ask, priority: PRIOS.includes(m?.priority) ? m.priority : d.priority, mode: m?.mode === 'remote' || m?.mode === 'onsite' ? m.mode : d.mode }]; })) as Record<TopicKey, { text: string; ask: string; priority: string; mode: string }>;
 async function topicCfg() { const { rows: [r] } = await pool.query("select msgs->'topics' as t from bot_settings where id = 1").catch(() => ({ rows: [] as any[] })); return cleanTopics(r?.t); }
-/* เมนูวันหยุด (ภาพ "แจ้งเหตุด่วน" ปุ่มเดียว): เปิด/ปิดที่ตั้งค่าเอไอ · เก็บ msgs.menu.holiday · ไม่มีค่า = เปิด */
-async function holidayCfg() { const { rows: [r] } = await pool.query("select msgs->'menu'->>'holiday' as v, msgs->'menu'->>'holidayText' as t from bot_settings where id = 1").catch(() => ({ rows: [] as any[] })); return { on: r?.v !== 'false', text: clip(r?.t, 300) || HOLIDAY_TEXT }; }
+/* เมนูวันหยุด (ภาพ "แจ้งเหตุด่วน" ปุ่มเดียว): เปิด/ปิดที่ตั้งค่าเอไอ · เก็บ msgs.menu.holiday · ไม่มีค่า = ปิด */
+async function holidayCfg() { const { rows: [r] } = await pool.query("select msgs->'menu'->>'holiday' as v, msgs->'menu'->>'holidayText' as t from bot_settings where id = 1").catch(() => ({ rows: [] as any[] })); return { on: r?.v === 'true', text: clip(r?.t, 300) || HOLIDAY_TEXT }; }
 const holidayMenuOn = async () => (await holidayCfg()).on;
 /* ภาพเมนูที่จะส่งตอนนี้: วันหยุด (และเปิดสวิตช์) = ปุ่มแจ้งเหตุด่วนปุ่มเดียว · นอกนั้น = 4 ปุ่ม */
-/* สวิตช์แยกกัน: "ภาพเมนู 4 ปุ่ม" คุมวันทำการ · "เมนูวันหยุด" คุมวันหยุด (วันหยุดปิดเมนูวันหยุด = ใช้ 4 ปุ่มถ้าเปิดอยู่) · ปิดทั้งคู่ตามวัน = ไม่ส่งอะไร (null) */
+/* สวิตช์แยกกัน: "เมนูวันหยุด" เปิด = ทุกวันขึ้นปุ่มแจ้งเหตุด่วนปุ่มเดียว (ไม่ผูกกับวันในปฏิทิน ผู้ดูแลเปิด/ปิดเอง) · ปิด = ภาพ 4 ปุ่มถ้าเปิดอยู่ · ปิดทั้งคู่ = ไม่ส่งอะไร (null) */
 async function menuNow(forceHoliday = false): Promise<unknown[] | null> {
   const base = (process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '');
-  if (forceHoliday || isDayOff()) { const h = await holidayCfg(); if (h.on) return [{ type: 'text', text: h.text }, urgentMenuMessage(`${base}/api/line-menu-urgent`)]; }
+  const h = await holidayCfg();
+  if (forceHoliday || h.on) return [{ type: 'text', text: h.text }, urgentMenuMessage(`${base}/api/line-menu-urgent`)];
   return await imagemapOn() ? [menuMessage(`${base}/api/line-menu`)] : null;
 }
 /* ข้อความ + สติกเกอร์ตอนกดรับงาน/เสร็จงาน: ผู้ดูแลแก้ได้ (bot_settings.msgs) · ว่าง/ยังไม่ได้รัน migration 053 = ค่าเริ่มต้น */
@@ -750,7 +751,7 @@ async function dailyMenu(e: any) {
   if (e?.type !== 'message' || m.type !== 'text' || !src.userId || (gid && teamGroups().includes(gid))) return;
   const text = String(m.text ?? '').trim();
   if (parseCommand(text) || !wantsHelp(e, text)) return;
-  const key = convKey(src.userId, gid), day = new Date().toLocaleDateString('sv', { timeZone: 'Asia/Bangkok' }), off = isDayOff() && await holidayMenuOn();
+  const key = convKey(src.userId, gid), day = new Date().toLocaleDateString('sv', { timeZone: 'Asia/Bangkok' }), off = await holidayMenuOn();
   /* วันหยุด (เปิดเมนูวันหยุด): ข้อความไหนก็ตามขึ้นปุ่มแจ้งเหตุด่วน แต่ไม่ถี่กว่า 30 นาทีต่อบทสนทนา · วันทำการ: วันละครั้ง */
   const stamp = off ? String(Math.floor(Date.now() / 1_800_000)) : day;
   if (menuDay.get(key) === stamp) return;
