@@ -4481,7 +4481,7 @@ html:root body .cal-c.today:not(.sel),html:root body .cal-c.sel{border-radius:50
 
 /* ปุ่มปฏิทินด้านบน: จุดแดงเมื่อมีงานถึงวันทำที่ยังไม่กดเริ่ม */
 html:root body .ibtn.cal-btn{position:relative}
-html:root body .ibtn.cal-btn.has-dot::after{content:'';position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--danger,#D93025);box-shadow:0 0 0 2px var(--bg,#fff)}
+html:root body .ibtn.cal-btn.has-dot::after{content:'';position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--danger,#D93025);box-shadow:0 0 0 2px var(--bg)}
 
 /* รายการแถวที่มีขอบสี: ไม่ซ้อนกล่องในกล่อง — เอาพื้น/ขอบของการ์ดห่อออก ให้แต่ละแถวเป็นกรอบเดี่ยว เว้นระยะเท่ากัน */
 html:root body .card:has(>.trow:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed)){background:none!important;border:0!important;box-shadow:none!important;padding:0!important;display:flex;flex-direction:column;gap:8px;overflow:visible}
@@ -5987,15 +5987,15 @@ html:root body .ai-msgs .ai-ux img{width:100%;height:100%;object-fit:contain}
 html:root body .ai-msgs .ai-ux button{position:absolute;top:-6px;right:-6px;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:#64748b;color:#fff;display:grid;place-items:center;cursor:pointer}
 html:root body .ai-menus .ai-mrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
 html:root body .ai-menus .ai-mrow b{display:block;font-size:14px}
-html:root body .ai-menus .ai-mrow small{display:block;color:var(--muted,#64748b);font-size:12px}
+html:root body .ai-menus .ai-mrow small{display:block;color:var(--text-2);font-size:12px}
 html:root body .ai-tps .ai-tpg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
-html:root body .ai-tps .ai-tp{border:1px solid var(--line,#e2e8f0);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+html:root body .ai-tps .ai-tp{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
 html:root body .ai-tps .ai-tph{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 html:root body .ai-tps .ai-tph i{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#0668D3;color:#fff}
-html:root body .ai-tps .ai-tph small{flex:1 0 100%;color:var(--muted,#64748b);font-size:12px}
+html:root body .ai-tps .ai-tph small{flex:1 0 100%;color:var(--text-2);font-size:12px}
 html:root body .ai-tps .ai-tpr{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 html:root body .ai-tps textarea{min-height:64px}
-html:root body .ai-p .ai-bar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;background:var(--bg,#fff);border-top:1px solid var(--line,#e2e8f0)}
+html:root body .ai-p .ai-bar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;background:var(--bg);border-top:1px solid var(--line)}
 html:root body .ai-p .ai-tps .hint,html:root body .ai-p .ai-msgs .hint{margin:8px 0 0}
 html:root body .ai-p .sec-h{margin:14px 0 6px}
 html:root body .ai-p{max-width:760px;margin-inline:auto}
@@ -6005,9 +6005,9 @@ html:root body .ai-p .ai-bar .btn{flex:0 0 auto;width:auto}
 @media(max-width:560px){html:root body .ai-p .ai-tps .ai-tpg{grid-template-columns:1fr}}
 html:root body .ai-p .ai-bar{background:transparent;border:0;padding:8px 0;justify-content:flex-end;pointer-events:none}
 html:root body .ai-p .ai-bar .hint{display:none}
-html:root body .ai-p .ai-bar .btn{pointer-events:auto;box-shadow:0 4px 14px rgba(6,104,211,.35)}
+html:root body .ai-p .ai-bar .btn{pointer-events:auto;box-shadow:var(--shadow)}
 html:root body .ai-p{max-width:none}
-html:root body .ai-p .ai-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line,#e2e8f0);margin:14px 0 4px}
-html:root body .ai-p .ai-tabs button{border:0;background:none;padding:10px 16px;font:inherit;font-weight:600;color:var(--muted,#64748b);border-bottom:3px solid transparent;margin-bottom:-1px;cursor:pointer}
-html:root body .ai-p .ai-tabs button.on{color:#0668D3;border-bottom-color:#0668D3}
+html:root body .ai-p .ai-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:14px 0 4px}
+html:root body .ai-p .ai-tabs button{border:0;background:none;padding:10px 16px;font:inherit;font-weight:600;color:var(--text-2);border-bottom:3px solid transparent;margin-bottom:-1px;cursor:pointer}
+html:root body .ai-p .ai-tabs button.on{color:var(--primary);border-bottom-color:var(--primary)}
 html:root body .ai-p .ai-tps .ai-tpg{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}

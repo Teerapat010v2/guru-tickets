@@ -423,6 +423,17 @@ const EN = {
   'สัญญาบำรุงรักษา': 'Maintenance Agreement', '(สัญญาบำรุงรักษา)': '(Maintenance Agreement)', '(MA = สัญญาบำรุงรักษา)': '(MA = Maintenance Agreement)', 'ยังไม่มอบหมายช่าง': 'No technician assigned yet', 'ตารางยังไม่มีช่างประจำ': 'Schedule has no regular technician', 'ยังไม่ตั้งตารางงาน MA': 'No MA schedule set up', 'บันทึกแล้ว — ยังไม่ได้เลือกช่างประจำ ระบบจะเตือนหัวหน้าทีมก่อนถึงวันที่กำหนด': 'Saved — no regular technician chosen; the team leaders will be reminded before the due date', 'งาน MA เดือนนี้ยังไม่ได้มอบหมายช่าง': 'This month\'s MA job has no technician assigned',
   /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
   '(ตั้งครั้งเดียว ระบบสร้างงานและมอบหมายช่างให้ทุกเดือน)': '(set once — the system creates and assigns the job every month)', 'ช่างประจำ': 'Regular technician', 'ตั้งครั้งเดียว ระบบสร้างงานและมอบหมายช่างให้อัตโนมัติทุกเดือน — แก้เมื่อมีการเปลี่ยนแปลงเท่านั้น': 'Set it once — the system creates the job and assigns the technician automatically every month. Edit only when something changes.', 'ตั้งเวลา MA ประจำ': 'Set the regular MA schedule', 'ตั้งเวลา MA ประจำแล้ว — ระบบสร้างงานให้ทุกเดือน': 'Regular MA schedule saved — the system creates the job every month', 'เพิ่มตารางอีกชุด (เช่น แยกตามสถานที่)': 'Add another schedule (e.g. per site)',
+  /* ตั้งค่าเอไอ LINE: แท็บ เมนู ปุ่มในภาพเมนู ข้อความรับงาน/เสร็จงาน */
+  'ทั่วไป': 'General', 'ข้อความอัตโนมัติ': 'Auto messages', 'เมนู LINE': 'LINE menu', 'บันทึกทั้งหมด': 'Save all',
+  'เมนูใน LINE': 'Menus in LINE', 'แถบเมนูใต้ช่องพิมพ์ (Rich menu)': 'Bottom bar menu (Rich menu)', 'ลูกค้าแตะแล้วขึ้นภาพ 4 ปุ่ม': 'Customer taps it to see the 4-button image',
+  'ภาพเมนู 4 ปุ่ม': '4-button image menu', 'ขอรีโมท · เหตุด่วน/ออนไซต์ · ปัญหาทั่วไป · ติดต่อเจ้าหน้าที่ · ลูกค้าพิมพ์ "เมนู" ก็ได้': 'Remote help · Urgent/On-site · General issue · Contact staff · customers can also type "เมนู"',
+  'ปุ่มในภาพเมนู': 'Buttons in the image menu', 'ข้อความที่ลูกค้าส่งเมื่อกดปุ่มนี้': 'Text the customer sends when tapping this button',
+  'ข้อความตอบกลับ (ถามข้อมูลต่อ)': 'Reply (asks for more details)', 'ความเร่งด่วน': 'Priority', 'ลงพื้นที่ (ออนไซต์)': 'On-site', 'On-site (ออนไซต์)': 'On-site',
+  'ขอรีโมท': 'Remote help', 'เหตุด่วน/ออนไซต์': 'Urgent / On-site', 'ปัญหาทั่วไป': 'General issue', 'ติดต่อเจ้าหน้าที่': 'Contact staff',
+  'ทิกเกตที่เปิดอยู่แล้วจะไม่ถูกเปลี่ยนความเร่งด่วน/ประเภทงาน': 'Tickets that are already open keep their priority and job type',
+  'ข้อความตอนกดรับงาน / เสร็จงาน': 'Messages when a job is accepted / finished', 'กดรับงาน': 'Accept job', 'กดเสร็จงาน': 'Finish job',
+  'อัปโหลดสติกเกอร์': 'Upload sticker', 'สติกเกอร์': 'Sticker', 'สติกเกอร์ของทีม': 'Team sticker', 'ลบสติกเกอร์': 'Delete sticker',
+  'ข้อความว่าง = ครับผม · กดสติกเกอร์ที่เลือกซ้ำ = ไม่ส่งสติกเกอร์ · อัปโหลดเป็น PNG': 'Empty = "ครับผม" · tap the selected sticker again to send none · upload PNG files',
 };
 
 /* คำแปลของฟีเจอร์ใหม่: ปฏิทินสร้างงาน · คำเชิญ Outlook และตัวช่วย · อุปกรณ์ลูกค้า · แก้ไข/ลบงาน — ใช้ Object.assign เพื่อไม่ชนคีย์เดิม (ค่าที่ใส่ทีหลังชนะ) */
