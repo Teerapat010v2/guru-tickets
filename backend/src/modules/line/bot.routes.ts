@@ -428,13 +428,13 @@ const GENERIC_SUBJ = /บอท|ส่งต่อให้ทีม|_task$|^adm
 const goodSubject = (subj, detail) => { const d = String(detail ?? '').trim().split('\n')[0]; return (!subj || GENERIC_SUBJ.test(subj)) && d.length >= 2 ? clip(d, 140) : clip(subj, 140); };
 /* บทสนทนาเดียวกัน = คนเดิม (แชท 1:1) หรือกลุ่มเดิม (ทุกคนในกลุ่มรวมเป็นงานเดียว) และงานยังไม่เสร็จ: ทุกข้อความใหม่ต่อเข้างานเดิมจนกว่าจะเสร็จงาน (หลักฐานการคุยระหว่างลูกค้าและช่าง)
    งานปิดแล้ว → ข้อความถัดไปเป็นบทสนทนาใหม่ · บทสนทนาที่ยังไม่กดเปิด Ticket (status 'chat') นับ 12 ชม. ล่าสุด · เรื่องรอยืนยันบริษัทแบบเดิม 10 นาที */
-async function recentCase(uid, gid) {
+async function recentCase(uid, gid, own = false) {
   return (await pool.query(`select lc.id, lc.ticket_id, lc.detail, lc.status, t.subject from line_cases lc left join tickets t on t.id = lc.ticket_id
-    where (case when $2::text is null then lc.line_user_id = $1 and lc.group_id is null else lc.group_id = $2 end) and lc.status <> 'rejected'
+    where (case when $2::text is null then lc.line_user_id = $1 and lc.group_id is null else lc.group_id = $2 and (not $3::boolean or lc.line_user_id = $1) end) and lc.status <> 'rejected'
       and ((t.id is not null and t.status not in ('resolved', 'closed') and to_jsonb(t)->>'deleted_at' is null)
         or (t.id is null and lc.status = 'chat' and lc.created_at > now() - interval '12 hours')
         or (t.id is null and lc.status <> 'chat' and lc.created_at > now() - interval '10 minutes'))
-    order by lc.created_at desc limit 1`, [uid, gid])).rows[0];
+    order by (lc.line_user_id = $1) desc, lc.created_at desc limit 1`, [uid, gid, own])).rows[0];   // ในกลุ่ม: งานของคนที่พิมพ์เองมาก่อน ไม่มี = งานของกลุ่ม
 }
 /* ลูกค้ากดหัวข้อ "ขอรีโมท" แล้วตอบเลข RustDesk ID → จดเลขไว้ในบันทึกภายในของทิกเก็ต (ครั้งเดียว) ให้ช่างหาง่าย */
 async function noteRemoteId(rc, text: string) {
@@ -565,8 +565,8 @@ async function openCaseTx(caseId: string): Promise<{ ticketId: string; existing:
   });
 }
 /* ลูกค้ากด "เปิด Ticket": ใช้บทสนทนาล่าสุดของคนนี้/กลุ่มนี้ (ไม่มี = สร้างใหม่) แล้วเปิด Ticket · ผู้เรียกถือ withLock แล้ว */
-async function openFromLine(uid: string, gid: string | null, srcType: string) {
-  const rc = await recentCase(uid, gid);
+async function openFromLine(uid: string, gid: string | null, srcType: string, own = false) {
+  const rc = await recentCase(uid, gid, own);
   if (rc?.ticket_id) return { ticketId: rc.ticket_id as string, existing: true, caseId: rc.id as string };
   let id = rc?.id;
   if (!id) {
@@ -617,7 +617,7 @@ async function runCommand(cmd: Cmd, uid: string, gid: string | null, srcType: st
   const say = (text: string) => send([{ type: 'text', text }]);
   if (cmd.act === 'menu') { if (!(await imagemapOn())) return { act: cmd.act }; await send([menuMessage(`${(process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '')}/api/line-menu`)]); return { act: cmd.act }; }
   if (cmd.act === 'open' || cmd.act === 'topic') {
-    const r = await openFromLine(uid, gid, srcType);
+    const r = await openFromLine(uid, gid, srcType, cmd.act === 'topic');   // กดปุ่มหัวข้อ = เปิดทิกเกตให้คนที่กด (แม้ในกลุ่ม)
     if (!r?.ticketId) { await say('ขออภัยครับ เปิด Ticket ไม่สำเร็จ กรุณากดอีกครั้ง หรือโทรหาทีมงาน'); return { act: cmd.act }; }
     if (!r.existing) { retitle(r.caseId); console.log(`line: ลูกค้ากดเปิด Ticket ${r.ticketId}`); }
     if (cmd.act === 'topic') {   // หัวข้อจากภาพเมนู: ตั้งความเร่งด่วน/ประเภทงาน (ทิกเก็ตเดิม = แค่บันทึกว่าลูกค้าเลือกหัวข้อนี้ ไม่แก้ค่าที่ทีมตั้งแล้ว)
@@ -732,12 +732,26 @@ function queueReply(caseId: string, e: any) {
   replyTimers.set(caseId, setTimeout(() => { replyTimers.delete(caseId); autoReply(caseId, e).catch(err => console.error('line ai reply:', (err as Error).message)); }, 6000));
 }
 
+/* ภาพเมนู 4 ปุ่มส่งเองวันละครั้งต่อบทสนทนา (ลูกค้าทักมาครั้งแรกของวัน) · จำในหน่วยความจำ: เซิร์ฟเวอร์รีสตาร์ตแล้วอาจส่งซ้ำอีกครั้งในวันนั้น · กลุ่ม: เฉพาะข้อความที่ดูเป็นเรื่องขอความช่วยเหลือ */
+const menuDay = new Map<string, string>();
+async function dailyMenu(e: any) {
+  const src = e?.source ?? {}, m = e?.message ?? {}, gid = src.type === 'group' ? src.groupId : src.type === 'room' ? src.roomId : null;
+  if (e?.type !== 'message' || m.type !== 'text' || !src.userId || (gid && teamGroups().includes(gid))) return;
+  const text = String(m.text ?? '').trim();
+  if (parseCommand(text) || !wantsHelp(e, text) || !(await imagemapOn())) return;
+  const key = convKey(src.userId, gid), day = new Date().toLocaleDateString('sv', { timeZone: 'Asia/Bangkok' });
+  if (menuDay.get(key) === day) return;
+  menuDay.set(key, day);
+  if (menuDay.size > 5000) menuDay.clear();
+  await pushMessages(gid || src.userId, [menuMessage(`${(process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '')}/api/line-menu`)]);
+}
 const captureLater = (raw: Buffer, canReply = false) => {
   if (process.env.LINE_CAPTURE === '0') return;
   let evs: any[] = []; try { evs = JSON.parse(raw.toString()).events ?? []; } catch { return; }
   // เก็บทันที (เรียลไทม์) · เรียงคิวต่อบทสนทนา · เสร็จแล้วเพิ่มเลขแก้ไขให้หน้าเว็บที่เปิดอยู่โหลดแชทใหม่ภายในไม่กี่วินาที
   for (const e of evs) {
     const src = e.source ?? {}, key = convKey(src.userId, src.groupId ?? src.roomId ?? null);
+    dailyMenu(e).catch(err => console.error('line menu:', (err as Error).message));
     withLock(key, () => captureEvent(e, canReply)).then(caseId => { bumpRev(); if (caseId && canReply && e.replyToken) queueReply(caseId, e); }, err => console.error('line capture:', (err as Error).message));
   }
 };
