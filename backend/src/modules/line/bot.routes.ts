@@ -686,16 +686,18 @@ async function captureEvent(e, canReply = false) {
   // สติกเกอร์: ขึ้นแค่คำว่า [ส่งสติกเกอร์] ในงานเดิม ไม่ดึงรูป ไม่เปิดงานใหม่ ไม่ให้บอทตอบ
   if (m.type === 'sticker') { if (rc) await appendToCase(rc, text); return; }
   // เจ้าของสั่ง 5 ธ.ค. 2026: ข้อความ LINE เปิด Ticket อัตโนมัติ (ไม่รอลูกค้ากดปุ่ม) · บทสนทนาที่ค้างเป็น 'chat' เปิดเมื่อมีข้อความต่อมา
-  const openChat = async () => { if (rc && !rc.ticket_id && rc.status === 'chat') await openCase(rc.id); };
+  /* โหมดเมนูวันหยุดเปิดอยู่: ข้อความที่พิมพ์เข้ามาเก็บเป็นบทสนทนา ยังไม่เปิดทิกเกต ไม่ชวนกดเปิด ไม่ตอบอัตโนมัติ — ทิกเกตเกิดเมื่อลูกค้ากดปุ่มแจ้งเหตุด่วนเท่านั้น */
+  const hold = await holidayMenuOn();
+  const openChat = async () => { if (!hold && rc && !rc.ticket_id && rc.status === 'chat') await openCase(rc.id); };
   if (!rc && m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text))) return;   // ทักทาย/ขอบคุณล้วน ๆ ไม่เริ่มบทสนทนาใหม่ (แต่ถ้ามีงานค้างอยู่ เก็บเข้างานเป็นหลักฐาน)
   // รูปจากลูกค้า: .20 ดึงไฟล์จาก LINE เอง (ไม่ต้องรอบอท) → ขึ้นในแชททิกเก็ตพร้อมรูป
   const photo = m.type === 'image' ? await lineImage(String(m.id ?? '')).catch(() => null) : null;
-  if (rc && photo) { await addCasePhoto(rc, photo); await openChat(); if (!rc.ticket_id && await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e)) return; return rc.id as string; }
+  if (rc && photo) { await addCasePhoto(rc, photo); await openChat(); if (!hold && !rc.ticket_id && await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e)) return; return rc.id as string; }
   if (rc) {   // บทสนทนาเดียวกัน (หัวข้อสรุปใหม่จากข้อความทั้งหมดในเบื้องหลัง): ต่อท้ายงานเดิม (ถ้าบอทส่งข้อความนี้มาแล้วจะไม่ซ้ำ) · ข้อความอาจเป็นคำตอบว่าเป็นบริษัทไหน
     if (await appendToCase(rc, text)) retitle(rc.id);
     if (m.type === 'text') await fillCompany(rc.id, text, true);
     await openChat();
-    if (!rc.ticket_id && await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e)) return;   // ยังไม่ได้เปิด Ticket = ชวนกดปุ่ม
+    if (!hold && !rc.ticket_id && await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e)) return;   // ยังไม่ได้เปิด Ticket = ชวนกดปุ่ม
     return rc.id as string;
   }
   const known = (await pool.query('select display_name from line_contacts where line_user_id = $1', [uid])).rows[0]?.display_name ?? null;
@@ -703,9 +705,9 @@ async function captureEvent(e, canReply = false) {
   const gname = gid && e.source.type === 'group' ? ((await pool.query('select group_name from line_groups where group_id = $1', [gid])).rows[0]?.group_name ?? await lineName(`group/${gid}/summary`)) : null;
   const first = text.split('\n')[0];
   const out = await intake({ id: caseId(), src: 'webhook', line_user_id: uid, display_name: name, company_text: null, subject: clip(first.length >= 3 ? first : `ข้อความจาก LINE: ${first}`, 140), detail: clip(text, 4000),
-    group_id: gid, group_name: gname, category: 'other', priority: 'medium', ai_note: null, by_bot: false, solution: null, photos: photo ? [photo] : [] }, null, true);
+    group_id: gid, group_name: gname, category: 'other', priority: 'medium', ai_note: null, by_bot: false, solution: null, photos: photo ? [photo] : [] }, null, !hold);
   if (out?.caseId && photo) lineImgAt.set(out.caseId, Date.now());
-  if (out?.caseId) { retitle(out.caseId); if (await maybePrompt(out.caseId, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e)) return; return out.caseId as string; }
+  if (out?.caseId) { retitle(out.caseId); if (!hold && await maybePrompt(out.caseId, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e)) return; return out.caseId as string; }
 }
 /* ---------- ตอบลูกค้าอัตโนมัติตามโหมด ---------- */
 async function replyState(caseId: string) {
@@ -751,9 +753,9 @@ async function dailyMenu(e: any) {
   if (e?.type !== 'message' || m.type !== 'text' || !src.userId || (gid && teamGroups().includes(gid))) return;
   const text = String(m.text ?? '').trim();
   if (parseCommand(text) || !wantsHelp(e, text)) return;
-  const key = convKey(src.userId, gid), day = new Date().toLocaleDateString('sv', { timeZone: 'Asia/Bangkok' }), off = await holidayMenuOn();
-  /* วันหยุด (เปิดเมนูวันหยุด): ข้อความไหนก็ตามขึ้นปุ่มแจ้งเหตุด่วน แต่ไม่ถี่กว่า 30 นาทีต่อบทสนทนา · วันทำการ: วันละครั้ง */
-  const stamp = off ? String(Math.floor(Date.now() / 1_800_000)) : day;
+  const key = convKey(src.userId, gid), day = new Date().toLocaleDateString('sv', { timeZone: 'Asia/Bangkok' });
+  /* เปิดเมนูวันหยุด: ข้อความไหนก็ตามขึ้นปุ่มแจ้งเหตุด่วนพร้อมข้อความ · ครั้งเดียวต่อวันต่อบทสนทนา (พิมพ์ "เมนู" เรียกซ้ำได้) */
+  const stamp = day;
   if (menuDay.get(key) === stamp) return;
   const menu = await menuNow(); if (!menu) return;
   menuDay.set(key, stamp);
@@ -767,7 +769,7 @@ const captureLater = (raw: Buffer, canReply = false) => {
   for (const e of evs) {
     const src = e.source ?? {}, key = convKey(src.userId, src.groupId ?? src.roomId ?? null);
     dailyMenu(e).catch(err => console.error('line menu:', (err as Error).message));
-    withLock(key, () => captureEvent(e, canReply)).then(caseId => { bumpRev(); if (caseId && canReply && e.replyToken) queueReply(caseId, e); }, err => console.error('line capture:', (err as Error).message));
+    withLock(key, () => captureEvent(e, canReply)).then(async caseId => { bumpRev(); if (caseId && canReply && e.replyToken && !(await holidayMenuOn())) queueReply(caseId, e); }, err => console.error('line capture:', (err as Error).message));
   }
 };
 
