@@ -283,8 +283,11 @@ async function analyze(caseId: string) {
 }
 /* วิเคราะห์ใหม่หลังข้อความเงียบไป 15 วินาที (ลูกค้ามักส่งหลายข้อความติดกัน) · ทำทีละเรื่อง ไม่ทำให้การเก็บข้อความช้า */
 const aiTimers = new Map<string, ReturnType<typeof setTimeout>>(), aiBusy = new Set<string>(), aiAgain = new Set<string>();
-export function scheduleAnalyze(caseId: string, delay = 15000) {
+const aiSeen = new Set<string>();
+export function scheduleAnalyze(caseId: string, delay?: number) {
   if (!process.env.OLLAMA_URL || !caseId) return;
+  delay ??= aiSeen.has(caseId) ? 15000 : 4000;   // งานใหม่: วิเคราะห์เต็มหลังข้อความแรกแค่ 4 วินาที · รอบต่อไปรอข้อความเงียบ 15 วินาที
+  aiSeen.add(caseId); if (aiSeen.size > 3000) aiSeen.clear();
   clearTimeout(aiTimers.get(caseId));
   aiTimers.set(caseId, setTimeout(async () => {
     aiTimers.delete(caseId);
@@ -294,7 +297,30 @@ export function scheduleAnalyze(caseId: string, delay = 15000) {
     finally { aiBusy.delete(caseId); if (aiAgain.delete(caseId)) scheduleAnalyze(caseId, 1000); }
   }, delay));
 }
-const retitle = (caseId: string) => scheduleAnalyze(caseId);
+/* ตั้งชื่อเรื่องเร็วที่สุด: ทันทีที่ลูกค้าพิมพ์ปัญหา ให้เอไอตั้งชื่อสั้นๆ (ถามแค่ชื่อ ไม่เกิน 40 โทเคน ~1-3 วินาที) แล้วการวิเคราะห์เต็มค่อยปรับต่อ
+   ทำเฉพาะงานที่ยังไม่เคยวิเคราะห์ และชื่อยังเป็นของระบบ (ไม่ทับที่ทีมแก้/บอทสรุปไว้) · ครั้งเดียวต่องาน */
+const quickDone = new Set<string>();
+async function quickTitle(caseId: string) {
+  const base = process.env.OLLAMA_URL; if (!base || !caseId || quickDone.has(caseId)) return;
+  quickDone.add(caseId); if (quickDone.size > 2000) quickDone.clear();
+  try {
+    const { rows: [c] } = await pool.query(`select lc.id, lc.subject, lc.detail, lc.ticket_id, t.subject as tsubj, lc.ai is null as fresh, lc.ai->>'botTitle' as bot_title
+      from line_cases lc left join tickets t on t.id = lc.ticket_id where lc.id = $1 and (t.id is null or to_jsonb(t)->>'deleted_at' is null)`, [caseId]);
+    const text = String(c?.detail ?? '').replace(/\s+/g, ' ').trim().slice(0, 600);
+    if (!c || !c.fresh || c.bot_title || (c.ticket_id && c.tsubj !== c.subject)) return;
+    if (text.length < 6 || SKIP_TEXT.test(text)) { quickDone.delete(caseId); return; }   // ยังไม่มีเนื้อหาปัญหา ลองใหม่ตอนมีข้อความต่อ
+    const r = await fetch(`${base.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', prompt: `ข้อความจากลูกค้าที่แจ้งปัญหา IT:\n${text}\n\nตั้งชื่อเรื่องงานภาษาไทยสั้น ๆ ไม่เกิน 40 ตัวอักษร บอกปัญหาที่พบ ไม่ใส่คำทักทาย คำขอบคุณ หรือเครื่องหมายคำพูด ตอบเฉพาะชื่อเรื่องบรรทัดเดียว`,
+        stream: false, think: false, options: { temperature: 0.1, num_predict: 40 } }), signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return;
+    const t = clip(String(((await r.json()) as any).response ?? '').trim().split('\n')[0].replace(/^["'“”‘’「」]+|["'“”‘’.」]+$/g, ''), 60);
+    if (t.length < 4 || SKIP_TEXT.test(t) || /^(ขอบคุณ|สวัสดี|รับทราบ|โอเค)/.test(t) || t === c.subject) return;
+    if (c.ticket_id) { const u = await pool.query('update tickets set subject = $2 where id = $1 and subject = $3', [c.ticket_id, t, c.tsubj]); if (!u.rowCount) return; }
+    await pool.query('update line_cases set subject = $2 where id = $1', [c.id, t]);
+    bumpRev();
+  } catch { /* เอไอไม่ตอบ: การวิเคราะห์เต็มจะตั้งชื่อให้ภายหลัง */ }
+}
+const retitle = (caseId: string) => { quickTitle(caseId); scheduleAnalyze(caseId); };
 
 /* ตอนเซิร์ฟเวอร์เริ่ม: งาน LINE ที่ยังไม่เสร็จและยังไม่เคยวิเคราะห์ → วิเคราะห์ (ทีละงาน) */
 setTimeout(() => {
