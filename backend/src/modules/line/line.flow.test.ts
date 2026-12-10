@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { liveFrom, isLive, officeHours, parsePostback, parseCommand, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, TOPICS, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 // เวลาไทย = UTC+7 → สร้าง Date จากเวลาไทย
 const bkk = (s: string) => new Date(`${s}+07:00`);
@@ -123,4 +123,14 @@ test('คำไว้เดาบริษัท: ไทยติดอังก
   assert.equal(thaiShortName('บริษัท เตชะจรัส ฮอนด้า ออโตโมบิล จำกัด'), 'เตชะจรัส');
   assert.equal(thaiShortName('มูลนิธิ สร้างรอยยิ้ม'), 'สร้างรอยยิ้ม');
   assert.equal(thaiShortName('บริษัท ดี จำกัด'), '');
+});
+
+test('ภาพเมนู 4 ปุ่ม: ข้อความที่กดต้องแปลงเป็นหัวข้อ และพื้นที่กดครอบทั้งภาพไม่ซ้อนกัน', () => {
+  assert.deepEqual(parseCommand('เมนู'), { act: 'menu' });
+  for (const k of Object.keys(TOPICS)) assert.deepEqual(parseCommand(TOPICS[k].text), { act: 'topic', topic: k });
+  const m = menuMessage('https://x.test/api/line-menu');
+  assert.equal(m.actions.length, 4);
+  assert.deepEqual(m.actions.map(a => parseCommand(a.text)?.topic), ['remote', 'urgent', 'general', 'contact']);
+  assert.equal(m.actions.reduce((n, a) => n + a.area.width * a.area.height, 0), 1040 * 693);   // ไม่เหลือช่องว่าง ไม่ซ้อนกัน
+  assert.equal(TOPICS.urgent.priority, 'urgent');
 });

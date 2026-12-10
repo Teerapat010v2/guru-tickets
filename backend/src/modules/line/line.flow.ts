@@ -31,6 +31,15 @@ export function officeHours(d = new Date(), hol = holidays()) {
 
 /* ---------- ปุ่มใน LINE (postback: ลูกค้ากดแล้วเข้า webhook เป็น event "postback" · displayText = ข้อความที่ขึ้นในห้องแชทแทนลูกค้า) ---------- */
 export const PB = { open: 'gt=open', status: 'gt=status', solved: 'gt=solved&t=' };
+export type TopicKey = 'remote' | 'urgent' | 'general' | 'contact';
+export type Cmd = { act: 'open' | 'status' | 'solved' | 'menu' | 'topic'; ticket?: string; topic?: TopicKey };
+/* ภาพเมนู 4 ปุ่ม (imagemap): กดแล้วลูกค้าส่งข้อความตามช่อง text → .20 เปิด Ticket ตั้งความเร่งด่วน/ประเภทงานตามหัวข้อ · ข้อความต้องตรงกับที่แสดงบนภาพ */
+export const TOPICS: Record<TopicKey, { text: string; priority: 'medium' | 'urgent'; mode: 'remote' | 'onsite' }> = {
+  remote: { text: 'ขอรีโมท', priority: 'medium', mode: 'remote' },
+  urgent: { text: 'เหตุด่วน/ออนไซต์', priority: 'urgent', mode: 'onsite' },
+  general: { text: 'ปัญหาทั่วไป', priority: 'medium', mode: 'remote' },
+  contact: { text: 'ติดต่อเจ้าหน้าที่', priority: 'medium', mode: 'remote' },
+};
 export function parsePostback(data: unknown): { act: 'open' | 'status' | 'solved'; ticket?: string } | null {
   const s = String(data ?? '');
   if (s === PB.open) return { act: 'open' };
@@ -41,8 +50,11 @@ export function parsePostback(data: unknown): { act: 'open' | 'status' | 'solved
 /* ปุ่มส่ง "ข้อความ" (message action) แทน postback (30 พ.ย. 2026): webhook ของ LINE OA ชี้ไปที่ AI บน VPS ตั้งแต่ 26 พ.ย.
    postback จึงไม่ถึง guru-tickets · ข้อความปกติ VPS ส่งต่อมาทาง /api/bot/cases ทุกข้อความ → guru-tickets อ่านคำสั่งจากข้อความ (parseCommand) */
 export const CMD = { open: 'เปิด Ticket', status: 'ดูสถานะ Ticket', solved: (id: string) => `${id} แก้ไขแล้ว` };
-export function parseCommand(text: unknown): { act: 'open' | 'status' | 'solved'; ticket?: string } | null {
+export function parseCommand(text: unknown): Cmd | null {
   const s = String(text ?? '').trim().replace(/\s+/g, ' ');
+  if (s === 'เมนู') return { act: 'menu' };
+  const tp = (Object.keys(TOPICS) as TopicKey[]).find(k => TOPICS[k].text === s);
+  if (tp) return { act: 'topic', topic: tp };
   if (/^เปิด ?ticket$/i.test(s) || /^เปิด ?ทิ[กค]เก็ต$/.test(s)) return { act: 'open' };
   if (/^(ดู)?สถานะ ?ticket$/i.test(s) || s === 'สถานะ') return { act: 'status' };
   const m = /^(T-\d{1,10}) ?แก้ไขแล้ว$/i.exec(s);
@@ -69,6 +81,13 @@ export function openTicketPrompt(oh = officeHours()) {
     },
     quickReply: { items: [{ type: 'action', action: pbAction('เปิด Ticket', PB.open) }, { type: 'action', action: pbAction('ดูสถานะ Ticket', PB.status) }] },
   };
+}
+
+/** ภาพเมนู 4 ปุ่ม: baseUrl ต่อท้าย /<ความกว้าง> เองโดย LINE (240/300/460/700/1040) · แบ่งภาพ 2×2 */
+export function menuMessage(baseUrl: string) {
+  const w = 520, h = 346, keys: TopicKey[] = ['remote', 'urgent', 'general', 'contact'];
+  return { type: 'imagemap', baseUrl, altText: 'เมนูแจ้งปัญหา: ขอรีโมท · เหตุด่วน/ออนไซต์ · ปัญหาทั่วไป · ติดต่อเจ้าหน้าที่', baseSize: { width: 1040, height: 693 },
+    actions: keys.map((k, i) => ({ type: 'message', text: TOPICS[k].text, area: { x: (i % 2) * w, y: Math.floor(i / 2) * h, width: w, height: i < 2 ? h : 693 - h } })) };
 }
 
 /** ข้อความหลังเปิด Ticket สำเร็จ */

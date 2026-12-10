@@ -1,4 +1,5 @@
 import type http from 'node:http';
+import { readFileSync } from 'node:fs';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { pool, audit, inTx } from '../../database/pool.ts';
 import { send, readJson, PHOTO_BODY, clientIp } from '../../common/http.ts';
@@ -11,7 +12,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, menuMessage, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -360,6 +361,8 @@ async function tellCustomer(tid: string, me, msgs: object[], text: string) {
   bumpRev();
 }
 const sticker = (id: string) => { const u = `${(process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '')}${/^u[a-z0-9]+$/.test(id) ? '/api/line-sticker/' : '/line-stickers/'}${id}.png`; return { type: 'image', originalContentUrl: u, previewImageUrl: u }; };
+const menuCache = new Map<string, Buffer>();
+const menuPng = (w: string) => { let b = menuCache.get(w); if (!b) menuCache.set(w, b = readFileSync(new URL(`../../../assets/line-menu/${w}.png`, import.meta.url))); return b; };
 /* ข้อความ + สติกเกอร์ตอนกดรับงาน/เสร็จงาน: ผู้ดูแลแก้ได้ (bot_settings.msgs) · ว่าง/ยังไม่ได้รัน migration 053 = ค่าเริ่มต้น */
 const DEF_MSGS = { claim: { text: 'ครับผม', sticker: 'guru-hello2' }, done: { text: 'ครับผม', sticker: 'guru-thanks' } };
 export const STICKERS = ['guru-hello2', 'guru-thanks'];   // เลือกได้ในหน้าตั้งค่า · '' = ไม่ส่งสติกเกอร์
@@ -594,12 +597,18 @@ async function onPostback(e, uid: string, gid: string | null) {
   return runCommand(pb, uid, gid, e.source?.type, replyTo(e.replyToken));
 }
 /* คำสั่งจากปุ่ม: เปิด Ticket · ดูสถานะ · แก้ไขแล้ว (แจ้งเจ้าหน้าที่ ไม่ปิดเอง) — ผู้เรียกถือ withLock ของบทสนทนาแล้ว */
-async function runCommand(cmd: { act: 'open' | 'status' | 'solved'; ticket?: string }, uid: string, gid: string | null, srcType: string, send: Send) {
+async function runCommand(cmd: Cmd, uid: string, gid: string | null, srcType: string, send: Send) {
   const say = (text: string) => send([{ type: 'text', text }]);
-  if (cmd.act === 'open') {
+  if (cmd.act === 'menu') { await send([menuMessage(`${(process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '')}/api/line-menu`)]); return { act: cmd.act }; }
+  if (cmd.act === 'open' || cmd.act === 'topic') {
     const r = await openFromLine(uid, gid, srcType);
     if (!r?.ticketId) { await say('ขออภัยครับ เปิด Ticket ไม่สำเร็จ กรุณากดอีกครั้ง หรือโทรหาทีมงาน'); return { act: cmd.act }; }
     if (!r.existing) { retitle(r.caseId); console.log(`line: ลูกค้ากดเปิด Ticket ${r.ticketId}`); }
+    if (cmd.act === 'topic') {   // หัวข้อจากภาพเมนู: ตั้งความเร่งด่วน/ประเภทงาน (ทิกเก็ตเดิม = แค่บันทึกว่าลูกค้าเลือกหัวข้อนี้ ไม่แก้ค่าที่ทีมตั้งแล้ว)
+      const tp = TOPICS[cmd.topic!];
+      if (!r.existing) await pool.query("update tickets set priority = $2, work_mode = $3 where id = $1", [r.ticketId, tp.priority, tp.mode]);
+      await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [r.ticketId, BOT.id, `ลูกค้าเลือกหัวข้อจากเมนู LINE: ${tp.text}`]);
+    }
     bumpRev();
     await send([ticketOpenedText(r.ticketId, officeHours(), r.existing)]);
     return { act: cmd.act, ticketId: r.ticketId, caseId: r.caseId, existing: r.existing };
@@ -980,6 +989,14 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       return send(res, 200, { ...(await botSettings()), hold: aiHold() });
     }
     return send(res, 405, { error: 'method' });
+  }
+  // ภาพเมนู 4 ปุ่ม (LINE imagemap เรียก <baseUrl>/<ความกว้าง> เอง จึงเปิดสาธารณะ)
+  const mn = req.method === 'GET' && /^\/api\/line-menu\/(240|300|460|700|1040)$/.exec(url);
+  if (mn) {
+    try {
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' });
+      res.end(menuPng(mn[1])); return true;
+    } catch { return send(res, 404, { error: 'not_found' }); }
   }
   // ข้อความตอนกดรับงาน/เสร็จงาน (หัวหน้าทีม/ผู้ดูแลดู · ผู้ดูแลแก้) · ช่องว่าง = กลับเป็น "ครับผม"
   if (url === '/api/line-bot/messages') {

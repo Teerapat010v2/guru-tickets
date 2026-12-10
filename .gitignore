@@ -16,3 +16,6 @@ backups/
 
 # backup copies of source files
 *.bak*
+
+# graphify (กราฟโครงสร้างโค้ด สร้างใหม่ได้)
+graphify-out/
