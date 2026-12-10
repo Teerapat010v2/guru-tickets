@@ -135,8 +135,8 @@ test('ภาพเมนู 4 ปุ่ม: ข้อความที่กด
   assert.equal(TOPICS.urgent.priority, 'urgent');
 });
 
-test('จับเลขรีโมทจากคำตอบลูกค้า: AnyDesk/TeamViewer ได้ เบอร์โทรไม่ใช่', () => {
-  assert.equal(remoteIdIn('anydesk 123 456 789 ช่วยดูเครื่องหน่อย'), '123456789');
+test('จับเลข RustDesk ID จากคำตอบลูกค้า เบอร์โทรไม่ใช่', () => {
+  assert.equal(remoteIdIn('rustdesk 123 456 789 ช่วยดูเครื่องหน่อย'), '123456789');
   assert.equal(remoteIdIn('เลข 1234567890'), '1234567890');
   assert.equal(remoteIdIn('เบอร์ 0812345678'), null);
   assert.equal(remoteIdIn('เครื่องเปิดไม่ติด'), null);

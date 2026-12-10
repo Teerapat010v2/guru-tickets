@@ -429,13 +429,13 @@ async function recentCase(uid, gid) {
         or (t.id is null and lc.status <> 'chat' and lc.created_at > now() - interval '10 minutes'))
     order by lc.created_at desc limit 1`, [uid, gid])).rows[0];
 }
-/* ลูกค้ากดหัวข้อ "ขอรีโมท" แล้วตอบเลขรีโมท → จดเลขไว้ในบันทึกภายในของทิกเก็ต (ครั้งเดียว) ให้ช่างหาง่าย */
+/* ลูกค้ากดหัวข้อ "ขอรีโมท" แล้วตอบเลข RustDesk ID → จดเลขไว้ในบันทึกภายในของทิกเก็ต (ครั้งเดียว) ให้ช่างหาง่าย */
 async function noteRemoteId(rc, text: string) {
   const id = remoteIdIn(text); if (!id) return;
   const { rows: [r] } = await pool.query("select ai->>'topic' as topic, ai->>'remoteId' as rid from line_cases where id = $1", [rc.id]).catch(() => ({ rows: [] as any[] }));
   if (r?.topic !== 'remote' || r.rid) return;
   await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('remoteId', $2::text) where id = $1", [rc.id, id]);
-  await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [rc.ticket_id, BOT.id, `เลขรีโมทจากลูกค้า: ${id}`]);
+  await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [rc.ticket_id, BOT.id, `RustDesk ID จากลูกค้า: ${id}`]);
 }
 /* ต่อข้อความลงเรื่องเดิม (ข้ามถ้าข้อความนี้มีอยู่แล้ว เช่น บอทส่งข้อความเดียวกับที่ .20 เก็บไปแล้ว) */
 async function appendToCase(rc, text) {
