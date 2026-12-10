@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, TOPICS, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, TOPICS, topicReply, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 // เวลาไทย = UTC+7 → สร้าง Date จากเวลาไทย
 const bkk = (s: string) => new Date(`${s}+07:00`);
@@ -141,4 +141,11 @@ test('จับเลข RustDesk ID จากคำตอบลูกค้า 
   assert.equal(remoteIdIn('เบอร์ 0812345678'), null);
   assert.equal(remoteIdIn('เครื่องเปิดไม่ติด'), null);
   assert.ok(Object.values(TOPICS).every(t => t.ask.length > 5));
+});
+
+test('คำตอบหลังกดปุ่มเมนูสั้น: ข้อความเดียว มีเลขทิกเกตและคำถามต่อ', () => {
+  const open = topicReply('T-12', TOPICS.remote.ask, { open: true, next: null });
+  assert.ok(open.text.includes('T-12') && open.text.includes(TOPICS.remote.ask) && open.text.split('\n').length === 2);
+  assert.ok(open.text.length < 80);
+  assert.ok(topicReply('T-12', 'x', { open: false, next: 'พรุ่งนี้ เวลา 9:00 น.' }).text.includes('พรุ่งนี้'));
 });

@@ -35,10 +35,10 @@ export type TopicKey = 'remote' | 'urgent' | 'general' | 'contact';
 export type Cmd = { act: 'open' | 'status' | 'solved' | 'menu' | 'topic'; ticket?: string; topic?: TopicKey };
 /* ภาพเมนู 4 ปุ่ม (imagemap): กดแล้วลูกค้าส่งข้อความตามช่อง text → .20 เปิด Ticket ตั้งความเร่งด่วน/ประเภทงานตามหัวข้อ · ข้อความต้องตรงกับที่แสดงบนภาพ */
 export const TOPICS: Record<TopicKey, { text: string; priority: string; mode: string; ask: string }> = {
-  remote: { text: 'ขอรีโมท', priority: 'medium', mode: 'remote', ask: 'รบกวนเปิดโปรแกรม RustDesk แล้วส่งเลข ID (ตัวเลข 9–10 หลัก) พร้อมบอกเรื่องที่ต้องการให้แก้ไขครับ' },
-  urgent: { text: 'เหตุด่วน/ออนไซต์', priority: 'urgent', mode: 'onsite', ask: 'ขอทราบสถานที่/สาขาที่ให้เข้าไป เบอร์โทรติดต่อ และอาการที่เกิดขึ้นครับ' },
-  general: { text: 'ปัญหาทั่วไป', priority: 'medium', mode: 'remote', ask: 'พิมพ์ปัญหาที่พบ หรือส่งรูปหน้าจอมาได้เลยครับ' },
-  contact: { text: 'ติดต่อเจ้าหน้าที่', priority: 'medium', mode: 'remote', ask: 'ขอเบอร์โทรที่สะดวก และช่วงเวลาที่ให้เจ้าหน้าที่ติดต่อกลับครับ' },
+  remote: { text: 'ขอรีโมท', priority: 'medium', mode: 'remote', ask: 'ส่งเลข RustDesk ID กับเรื่องที่ให้แก้ด้วยครับ' },
+  urgent: { text: 'เหตุด่วน/ออนไซต์', priority: 'urgent', mode: 'onsite', ask: 'บอกสถานที่ เบอร์ติดต่อ และอาการด้วยครับ' },
+  general: { text: 'ปัญหาทั่วไป', priority: 'medium', mode: 'remote', ask: 'พิมพ์ปัญหาหรือส่งรูปได้เลยครับ' },
+  contact: { text: 'ติดต่อเจ้าหน้าที่', priority: 'medium', mode: 'remote', ask: 'ขอเบอร์ที่สะดวก และเวลาที่ให้โทรกลับครับ' },
 };
 export function parsePostback(data: unknown): { act: 'open' | 'status' | 'solved'; ticket?: string } | null {
   const s = String(data ?? '');
@@ -97,6 +97,11 @@ export function ticketOpenedText(id: string, oh = officeHours(), existing = fals
     : `ตอนนี้นอกเวลาทำการ (จ–ศ 9:00–18:00 น.) ทีมจะดำเนินการ${oh.next} พิมพ์รายละเอียดหรือส่งรูปไว้ก่อนได้เลย`;
   return { type: 'text', text: `${head}\n${tail}\nเลข Ticket: ${id}`,
     quickReply: { items: [{ type: 'action', action: pbAction('ดูสถานะ Ticket', PB.status) }, { type: 'action', action: pbAction('แก้ไขแล้ว', '', CMD.solved(id)) }] } };
+}
+
+/** คำตอบสั้นหลังกดปุ่มในภาพเมนู: รับเรื่อง + เลขทิกเกต + คำถามต่อ ในข้อความเดียว (นอกเวลาทำการต่อท้ายว่าทีมดูแลเมื่อไร) */
+export function topicReply(id: string, ask: string, oh = officeHours()) {
+  return { type: 'text', text: [`รับเรื่องแล้วครับ (${id})`, ask, oh.open ? '' : `ทีมดูแล${oh.next}ครับ`].filter(Boolean).join('\n') };
 }
 
 /** สถานะ Ticket ของลูกค้า (ไม่เกิน 5 งาน) + ปุ่ม "แก้ไขแล้ว" ต่องาน */
