@@ -44,10 +44,10 @@ export const pushMessages = (to: string, messages: unknown[]) => to ? lineCall('
    ไฟล์จริงใหญ่เกิน ~1 MB = ใช้รูปย่อ (preview) ของ LINE แทน · LINE เก็บไฟล์ไว้ไม่กี่วัน จึงต้องดึงทันทีที่ได้รับข้อความ */
 const IMG_MAX = 1_000_000;
 async function lineBlob(url: string) {
-  const r = await fetch(url, { headers: { authorization: `Bearer ${process.env.LINE_CHANNEL_TOKEN}` }, signal: AbortSignal.timeout(15000) }).catch(() => null);
-  if (!r?.ok) return null;
+  const r = await fetch(url, { headers: { authorization: `Bearer ${process.env.LINE_CHANNEL_TOKEN}` }, signal: AbortSignal.timeout(15000) }).catch(err => { console.error('line image:', (err as Error).message); return null; });
+  if (!r?.ok) { if (r) console.error('line image:', r.status, (await r.text()).slice(0, 150)); return null; }
   const type = (r.headers.get('content-type') ?? '').split(';')[0].trim();
-  if (!/^image\/(jpeg|png)$/.test(type)) return null;
+  if (!/^image\/(jpeg|png)$/.test(type)) { console.error('line image: ชนิดไฟล์ไม่รองรับ', type); return null; }
   const buf = Buffer.from(await r.arrayBuffer());
   return { type, buf };
 }
