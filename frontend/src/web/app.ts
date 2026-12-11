@@ -1762,11 +1762,12 @@ function setPayMonth(delta) {
 function techMonthCard(id, showOt = true) {
   ensureOts();
   const ym = payYm || curYm(), m = techMonth(id, ym), ot = otsYm === ym ? otOf(id) : { n: 0, amt: 0 }, [y, mo] = ym.split('-'), label = new Date(+y, +mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' });
+  const pay = techPay(id, ym + '-01', monthEnd(ym), ALL_TYPES, showOt ? ot : { n: 0, amt: 0 });   // ยอดรวมของเดือน = ตัวเลขเดียวกับใบรายงาน (MA + โปรเจกต์ + งานบริการ/ช่าง/พิเศษ + OT)
   const jobs = m.jobs.slice().sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)).map(t => {
     const fee = jobFee(t) || 0;
     return `<button class="paylist" onclick="openTicket('${t.id}')"><span><b>${esc(t.subject)}</b><small>${jobKindTag(t, currentUser)}${new Date(t.report.at).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })} · ${esc(t.customer ? custName(t.customer) : (branches.find(b => b.id === t.branch)?.name || '-'))}</small></span><span class="paynum">${fee ? num(fee) + ' ฿' : '–'}${t.report.km ? `<small>${num(t.report.km)} กม.</small>` : ''}</span></button>`; }).join('');
   return `<div class="card paycard"><div class="paynav"><button class="ibtn" onclick="setPayMonth(-1)" aria-label="เดือนก่อน">${ic('back', 20, 2)}</button><b>${label}</b><button class="ibtn" onclick="setPayMonth(1)" aria-label="เดือนถัดไป" ${ym >= curYm() ? 'disabled' : ''}>${ic('right', 20, 2)}</button></div>
-    <div class="paysum"><div><b>${m.jobs.length}</b><span>งาน</span></div><div><b>${num(m.fee)}</b><span>บาท</span></div><div><b>${num(m.km)}</b><span>กม.</span></div>${showOt ? `<div><b>${num(ot.amt)}</b><span>OT บาท (${ot.n})</span></div>` : ''}</div>
+    <div class="paysum"><div><b>${m.jobs.length}</b><span>งาน</span></div><div><b>${num(pay.total)}</b><span>รวมทั้งเดือน (บาท)</span></div><div><b>${num(m.km)}</b><span>กม.</span></div>${showOt ? `<div><b>${num(ot.amt)}</b><span>OT บาท (${ot.n})</span></div>` : ''}</div>
     ${jobs ? `<div class="paylist-box">${jobs}</div>` : '<p class="hint" style="margin:8px 0 0;text-align:center">ไม่มีงานที่ออกใบรายงานในเดือนนี้</p>'}
     <p class="hint" style="margin:8px 0 0">เบี้ยเลี้ยงนับเฉพาะงานที่ไปหน้างานและออกใบรายงานแล้ว ตามค่า On-site ของแต่ละบริษัท</p>
     ${m.jobs.length ? `<button class="btn soft sm block-sm" style="margin-top:10px" onclick="openMonthReport('${id}')">${ic('doc', 16, 2)}รายงานการปฏิบัติงานประจำเดือน</button>` : ''}</div>`;
@@ -6329,7 +6330,7 @@ function otTeamList() {
 const payIds = ym => { const ids = new Set<string>(); tickets.filter(t => t.report && ymOf(t.report.at) === ym).forEach(t => (techsOf(t).length ? techsOf(t) : [t.report.by]).forEach(x => x && !isExcl(t, x) && ids.add(x)));
   projects.forEach(p => { p.tasks.forEach(x => x.done && x.doneBy && x.doneAt && ymOf(x.doneAt) === ym && ids.add(x.doneBy)); (p.reports ?? []).forEach(r => r.by && r.day.startsWith(ym) && ids.add(r.by)); (p.visits ?? []).forEach(v => v.day.startsWith(ym) && ids.add(v.user)); });
   if (otsYm === ym) ots.forEach(o => ids.add(o.user)); return [...ids].filter(x => users[x]?.role === 'technician'); };
-const monthEnd = ym => { const e = lastDayOf(ym); return e > todayS() ? todayS() : e; };
+const monthEnd = ym => lastDayOf(ym);   // ทั้งเดือน รวมงานที่ลงวันล่วงหน้า
 /* ยอดรายเดือนของช่างแต่ละคน: ตัวคำนวณเดียวกับหน้า "ฉัน" (ทุกประเภทงาน) · OT ใช้ของเดือนที่โหลดไว้ */
 const payRows = ym => payIds(ym).map(id => ({ id, name: nameOf(id), ...techPay(id, ym + '-01', monthEnd(ym), ALL_TYPES, otsYm === ym ? otOf(id) : { n: 0, amt: 0 }) })).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'th'));
 const csvCell = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
