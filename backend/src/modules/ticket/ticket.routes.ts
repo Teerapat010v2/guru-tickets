@@ -67,6 +67,11 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         await c.query(`insert into reports (ticket_id, no, summary, parts, hours, by_user, at)
                        values ($1, 'SR-' || extract(year from now())::int || '-' || lpad(nextval('report_seq')::text, 4, '0'), $2, '', 0, $3, coalesce($4::date + time '12:00', now()))`, [id, desc.slice(0, 2000), me.id, day || null]);
         await c.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, 'new', 'closed', $2, $3)", [id, me.id, `บันทึกงานพิเศษ (ไม่ต้องเซ็นรับ): ${desc}`.slice(0, 500)]);
+        // วันที่ที่ลงตอนสร้าง = วันของงานทุกที่ (ประวัติ/รายการ/รายงาน) ไม่ใช่เวลาที่กดบันทึก
+        if (day) {
+          await c.query("update ticket_history set at = $2::date + time '12:00' where ticket_id = $1", [id, day]);
+          await c.query("update tickets set created_at = $2::date + time '12:00' where id = $1", [id, day]);
+        }
         await audit(c, me, `งานพิเศษ ${id}`, `${subject} · ${fee} บาท`);
         await notify(c, (await dispatchers(c)).filter(u => u !== me.id), 'มีการบันทึกงานพิเศษ', `${subject} · ${fee} บาท · ${me.name}`, id);
       });
