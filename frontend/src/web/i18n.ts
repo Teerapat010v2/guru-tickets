@@ -438,7 +438,7 @@ const EN = {
   'ปุ่ม': 'Button',
   'เมนูวันหยุด': 'Holiday menu', 'แถบใต้ช่องพิมพ์ใน LINE': 'Bar under the LINE chat box', 'ลูกค้ากดเลือกเรื่องที่แจ้ง': 'Customer taps the issue type', 'ขึ้นเฉพาะปุ่มเหตุด่วน': 'Shows only the urgent button', 'ตอนช่างกดรับงาน / เสร็จงาน': 'When a tech accepts / finishes a job',
   'การทำงานของเอไอ': 'How the AI works', 'แถบเมนู': 'Bottom bar', 'เหตุด่วน': 'Urgent', 'ปิดทั้งหมด': 'All off', '4 ปุ่ม': '4 buttons',
-  'ข้อความว่าง = ครับผม · กดสติกเกอร์ที่เลือกซ้ำ = ไม่ส่งสติกเกอร์ · อัปโหลดเป็น PNG': 'Empty = "ครับผม" · tap the selected sticker again to send none · upload PNG files',
+  'ข้อความว่าง = ไม่ส่งข้อความ ส่งแต่สติกเกอร์ · กดสติกเกอร์ที่เลือกซ้ำ = ไม่ส่งสติกเกอร์ · อัปโหลดเป็น PNG': 'Empty = "ครับผม" · tap the selected sticker again to send none · upload PNG files',
 };
 
 /* คำแปลของฟีเจอร์ใหม่: ปฏิทินสร้างงาน · คำเชิญ Outlook และตัวช่วย · อุปกรณ์ลูกค้า · แก้ไข/ลบงาน — ใช้ Object.assign เพื่อไม่ชนคีย์เดิม (ค่าที่ใส่ทีหลังชนะ) */

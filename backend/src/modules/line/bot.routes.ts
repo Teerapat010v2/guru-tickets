@@ -431,10 +431,13 @@ export const STICKERS = ['guru-hello2', 'guru-thanks'];   // เลือกไ�
 async function lineMsgs() {
   const { rows: [r] } = await pool.query('select msgs from bot_settings where id = 1').catch(() => ({ rows: [] as any[] }));
   const ids = [...STICKERS, ...((r?.msgs?.custom ?? []) as any[]).map(x => x.id)];
-  const pick = (k: 'claim' | 'done') => { const m = r?.msgs?.[k], d = DEF_MSGS[k]; return { text: clip(m?.text, 200) || d.text, sticker: typeof m?.sticker === 'string' && (m.sticker === '' || ids.includes(m.sticker)) ? m.sticker : d.sticker }; };
+  const pick = (k: 'claim' | 'done') => { const m = r?.msgs?.[k], d = DEF_MSGS[k]; return { text: typeof m?.text === 'string' ? clip(m.text, 200) : d.text, sticker: typeof m?.sticker === 'string' && (m.sticker === '' || ids.includes(m.sticker)) ? m.sticker : d.sticker }; };
   return { claim: pick('claim'), done: pick('done'), stickers: ids };
 }
-const tell = async (k: 'claim' | 'done', tid: string, me) => { const m = (await lineMsgs())[k]; return tellCustomer(tid, me, [{ type: 'text', text: m.text }, ...(m.sticker ? [sticker(m.sticker)] : [])], m.text); };
+const tell = async (k: 'claim' | 'done', tid: string, me) => {
+  const m = (await lineMsgs())[k], text = m.text || (m.sticker ? '' : DEF_MSGS[k].text);   // ว่างทั้งคู่ = ครับผม
+  return tellCustomer(tid, me, [...(text ? [{ type: 'text', text }] : []), ...(m.sticker ? [sticker(m.sticker)] : [])], text || '[สติกเกอร์]');
+};
 const tellClaimed = (tid: string, me) => tell('claim', tid, me);
 const tellDone = (tid: string, me) => tell('done', tid, me);
 /* ทีมงานตอบลูกค้าจากทิกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" · งานที่ยังไม่มีเจ้าของ คนตอบเป็นผู้รับงาน (ไม่ส่งข้อความ "รับเรื่องแล้ว" เพิ่ม) + วิเคราะห์ใหม่
@@ -1167,7 +1170,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       res.end(menuPng(mn[2], !!mn[1])); return true;
     } catch { return send(res, 404, { error: 'not_found' }); }
   }
-  // ข้อความตอนกดรับงาน/เสร็จงาน (หัวหน้าทีม/ผู้ดูแลดู · ผู้ดูแลแก้) · ช่องว่าง = กลับเป็น "ครับผม"
+  // ข้อความตอนกดรับงาน/เสร็จงาน (หัวหน้าทีม/ผู้ดูแลดู · ผู้ดูแลแก้) · ช่องว่าง = ไม่ส่งข้อความ ส่งแต่สติกเกอร์ (ว่างทั้งคู่ = "ครับผม")
   if (url === '/api/line-bot/messages') {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
