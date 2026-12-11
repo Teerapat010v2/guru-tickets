@@ -222,3 +222,9 @@ test('ความรู้จากไฟล์ md: หยิบหัวข้
   assert.ok(r.includes('ถอดอุปกรณ์ USB') && !r.includes('ลบงานค้าง'));
   assert.equal(pickKnowledge('ลูกค้า: ขอใบเสนอราคา', files), '');
 });
+
+test('REMOTE_ASK_RE จับคำขอรีโมท', async () => {
+  const { REMOTE_ASK_RE } = await import('./line.flow.ts');
+  for (const t of ['ไม่ได้เลยค่ะ รีโมทมาดูให้หน่อยค่ะ', 'ขอ remote หน่อย', 'ขอเข้าเครื่องได้ไหม']) assert.ok(REMOTE_ASK_RE.test(t), t);
+  for (const t of ['เวิร์ดมีปัญหาค่ะ', 'ปริ้นไม่ออก']) assert.ok(!REMOTE_ASK_RE.test(t), t);
+});

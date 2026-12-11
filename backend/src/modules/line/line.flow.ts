@@ -231,6 +231,7 @@ export function humanizeOk(orig: string, out: string | null): out is string {
   return keepTokens(orig).every(k => out.includes(k));
 }
 /* ลูกค้าลองตามที่เอไอบอกแล้วไม่หาย → ไม่ฝืนแก้ต่อ ไม่ส่งคำตอบเดิมซ้ำ ส่งต่อช่างทันที + แจ้งเตือนช่างให้เข้าไปทำ/รีโมท */
+export const REMOTE_ASK_RE = /รีโมท|remote|rustdesk|anydesk|teamviewer|ultraviewer|ขอเข้าเครื่อง/i;
 export const NOT_FIXED_RE = /ยังไม่(ได้|หาย|ดีขึ้น|ปกติ)|ยังเหมือนเดิม|เหมือนเดิม|ไม่ได้ผล|ไม่หาย|ยัง(เป็น|ขึ้น|ใช้ไม่ได้|ไม่ติด|ปริ้นไม่ออก|ไม่ออก)|ลอง(แล้ว|ทำแล้ว)[^\n]{0,15}(ไม่|ยัง)|ก็ยังไม่/;
 const normRp = (t: string) => String(t).replace(/[\s\p{P}]+/gu, '').toLowerCase();
 const gramsRp = (t: string) => { const n = normRp(t), g = new Set<string>(); for (let i = 0; i + 2 <= n.length; i++) g.add(n.slice(i, i + 2)); return g; };
