@@ -4978,15 +4978,18 @@ function openSpecialForm(subj = '') {
   const kp = (v, i, l, on = false) => `<label><input type="radio" name="kind" value="${v}"${on ? ' checked' : ''} onchange="goCreateKind('${v}')"><span>${ic(i, 18)}${l}</span></label>`;
   openModal(`<div class="mh"><h3>บันทึกงานพิเศษ</h3>${xbtn()}</div>
     <div class="fl">ชนิดงาน <em>*</em><div class="catpick kindpick">${kp('service', 'tool', 'งานช่าง/บริการ')}${kp('special', 'star', 'งานพิเศษ', true)}${kp('ma', 'clock', MA_NAME())}${kp('project', 'folder', 'โปรเจกต์')}</div></div>
+    <div class="create-grid"><div class="cg-col">
     <label class="fl">ชื่องาน <em>*</em><input id="spSubj" maxlength="120" placeholder="เช่น ย้ายห้องเซิร์ฟเวอร์ให้ลูกค้า" value="${esc(subj)}"></label>
     <div id="fDescBox"><label class="fl" for="fDesc">อธิบายการทำงาน <em>*</em></label>
     ${voiceBox('fDesc', 'rows="4" maxlength="2000" placeholder="ทำอะไรบ้าง อย่างไร ผลเป็นอย่างไร"')}
     <div class="tools">${voiceBtn('fDesc', 'พูด')}${photoBtn('create', 'แนบรูปหลักฐาน')}</div>
     ${thumbsBox('create')}<p class="hint">แนบรูปหลักฐานอย่างน้อย 1 รูป <em>*</em></p></div>
+    </div><div class="cg-col">
     <div class="two"><label class="fl">ค่างาน (บาท) <em>*</em><input id="spFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="เช่น 500"></label>
     <label class="fl">วันที่ทำงาน <small>ไม่บังคับ — ว่าง = วันนี้</small><span class="dpick"><input id="fDate" type="text" inputmode="numeric" placeholder="วว/ดด/ปปปป" maxlength="10" autocomplete="off" oninput="maskDate(this)"><button type="button" class="btn sm" onclick="pickDateNative()">เลือกวัน</button><input id="fDateN" type="date" tabindex="-1" aria-hidden="true" onchange="dateFromNative(this)"></span></label></div>
     <label class="fl">สถานที่ <small>ไม่บังคับ</small><input id="spLoc" maxlength="100" placeholder="เช่น ออฟฟิศลูกค้า / ไซต์งาน"></label>
     <div class="err" id="fErr" role="alert"></div>
+    </div></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="fGo" onclick="submitSpecial()">บันทึกงานพิเศษ</button></div>`);
 }
 async function submitSpecial() {
