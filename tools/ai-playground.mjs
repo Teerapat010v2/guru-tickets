@@ -66,8 +66,8 @@ button.p{background:var(--p);color:#fff;border-color:var(--p)}
 <form id="f"><input id="t" placeholder="พิมพ์เป็นลูกค้า เช่น ปริ้นเตอร์ปริ้นไม่ออกครับ" autocomplete="off" autofocus><button class="p">ส่ง</button></form></main>
 <script>
 const $=id=>document.getElementById(id),log=$('log'),DEF=__DEF__;let msgs=[];
-$('url').value=DEF.url;$('model').value=DEF.model;
-for(const k of ['mode','url','model','extra']){const v=localStorage.getItem('aiplay-'+k);if(v!=null&&k!=='url'&&k!=='model')$(k).value=v;$(k).addEventListener('change',()=>localStorage.setItem('aiplay-'+k,$(k).value))}
+$('url').value=DEF.url;$('model').value=DEF.model;   // ค่าที่เคยแก้ในหน้านี้จะถูกจำไว้ (localStorage) ทับค่าเริ่ม
+for(const k of ['mode','url','model','extra']){const v=localStorage.getItem('aiplay-'+k);if(v!=null)$(k).value=v;$(k).addEventListener('change',()=>localStorage.setItem('aiplay-'+k,$(k).value))}
 function add(c,t){const d=document.createElement('div');d.className='m '+c;d.textContent=t;log.append(d);log.scrollTop=log.scrollHeight;return d}
 function note(t,err){const d=add('n'+(err?' err':''),t);return d}
 $('clr').onclick=()=>{msgs=[];log.innerHTML='';$('t').focus()};
