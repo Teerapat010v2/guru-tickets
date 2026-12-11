@@ -823,11 +823,14 @@ async function autoReply(caseId: string, e: any) {
   console.log(`line ai: ${s.ticket_id} ตอบลูกค้าแล้ว (โหมด ${st.mode})`);
   bumpRev();
 }
-/* ลูกค้ามักพิมพ์หลายข้อความติดกัน: รอเงียบ 6 วินาทีแล้วตอบครั้งเดียวด้วย replyToken ล่าสุด */
+/* ลูกค้ามักพิมพ์หลายข้อความติดกัน: รอเงียบแล้วตอบครั้งเดียวด้วย replyToken ล่าสุด */
 const replyTimers = new Map<string, ReturnType<typeof setTimeout>>();
-function queueReply(caseId: string, e: any) {
+/* โหมดตอบปกติรอ 30 วินาที (ลูกค้าอาจพิมพ์เพิ่ม · replyToken ใช้ได้ ~1 นาที) โหมดอื่น 6 วินาที */
+async function queueReply(caseId: string, e: any) {
   clearTimeout(replyTimers.get(caseId));
-  replyTimers.set(caseId, setTimeout(() => { replyTimers.delete(caseId); autoReply(caseId, e).catch(err => console.error('line ai reply:', (err as Error).message)); }, 6000));
+  const wait = (await botSettings()).mode === 'normal' ? 30000 : 6000;
+  clearTimeout(replyTimers.get(caseId));
+  replyTimers.set(caseId, setTimeout(() => { replyTimers.delete(caseId); autoReply(caseId, e).catch(err => console.error('line ai reply:', (err as Error).message)); }, wait));
 }
 
 /* ภาพเมนู 4 ปุ่มส่งเองวันละครั้งต่อบทสนทนา (ลูกค้าทักมาครั้งแรกของวัน) · จำในหน่วยความจำ: เซิร์ฟเวอร์รีสตาร์ตแล้วอาจส่งซ้ำอีกครั้งในวันนั้น · กลุ่ม: เฉพาะข้อความที่ดูเป็นเรื่องขอความช่วยเหลือ */
