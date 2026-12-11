@@ -79,7 +79,7 @@ button.p{background:var(--p);color:#fff;border-color:var(--p)}
 </style>
 <aside>
 <h1>ลองคุยกับเอไอ LINE</h1><small>รันในเครื่องนี้เท่านั้น · ไม่ส่งเข้า LINE ไม่แตะฐานข้อมูล · ใช้ prompt และด่านตรวจเดียวกับระบบจริง</small>
-<label>โหมดเอไอ<select id="mode"><option value="full">full — ช่วยแก้เบื้องต้น</option><option value="normal">normal — ตอบทั่วไป</option><option value="greet">greet — รับเรื่องอย่างเดียว</option><option value="collect">collect — เก็บเฉยๆ</option></select></label>
+<label>โหมดเอไอ<select id="mode"><option value="normal">normal — ตอบปกติ (แนะนำแก้เบื้องต้น)</option><option value="greet">greet — รับเรื่องอย่างเดียว</option><option value="collect">collect — เก็บเฉยๆ</option></select></label>
 <label>Ollama URL<input id="url"></label>
 <label>โมเดล<input id="model"></label>
 <label>ความรู้/กฎที่ลองเพิ่ม (ใส่ใน prompt เฉพาะหน้านี้)<textarea id="extra" rows="7" placeholder="เช่น&#10;- เครื่องปริ้นยี่ห้อ X ให้กดปุ่ม Reset ค้าง 5 วินาที&#10;- ถ้าลูกค้าถามเรื่อง VPN ให้ถามว่าใช้โปรแกรมอะไร"></textarea></label>

@@ -3308,8 +3308,7 @@ let aiSet: any = null, aiErr = '', aiBusy = false;
 const AI_MODES = [
   ['collect', 'เก็บข้อมูลอย่างเดียว', 'ดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ต ไม่ตอบลูกค้าเลย', 'inbox'],
   ['greet', 'ตอบแค่ทักทาย / รับเรื่อง', 'ตอบสั้น ๆ ว่า "รับเรื่องแล้ว กำลังดำเนินการให้" ไม่ให้คำแนะนำ', 'chat'],
-  ['normal', 'ตอบปกติ', 'ตอบคำถามทั่วไปได้ เรื่องที่เอไอทำเองไม่ได้จะถามเก็บข้อมูลให้ช่าง 3 ข้อ', 'user'],
-  ['full', 'จัดการได้ทุกอย่าง', 'แนะนำวิธีแก้เบื้องต้นได้ ทีมช่างเป็นคนปิดงาน', 'check']];
+  ['normal', 'ตอบปกติ', 'ตอบคำถามและแนะนำวิธีแก้เบื้องต้น · ลองแล้วไม่หายหรือเรื่องที่ทำเองไม่ได้ ส่งต่อช่าง (เรื่องที่ทำเองไม่ได้ถามเก็บข้อมูล 3 ข้อ)', 'user']];
 async function aiLoad(force = false) {
   if (aiBusy || (aiSet && !force)) return; aiBusy = true;
   try { aiSet = await api('/line-bot/settings'); aiErr = ''; } catch (e) { aiErr = e.message; } finally { aiBusy = false; renderAll(); }
@@ -3396,7 +3395,7 @@ const aiMsgRow = (k: 'claim' | 'done', label: string, canEdit: boolean) => `<div
   <span class="ai-stk" role="radiogroup" aria-label="สติกเกอร์">${(aiSet.stickers || []).map(id => `<button type="button" role="radio" aria-checked="${aiSet.msgs[k].sticker === id}" class="${aiSet.msgs[k].sticker === id ? 'on' : ''}" onclick="aiSticker('${k}','${id}')" ${canEdit ? '' : 'disabled'}><img src="${aiStkUrl(id)}" alt="สติกเกอร์"></button>`).join('')}</span></div>`;
 function aiPanelHtml() {
   if (!aiSet) { aiLoad(); return aiErr ? `<p class="hint">${esc(aiErr)}</p>` : '<p class="hint">กำลังโหลด…</p>'; }
-  const mode = aiSet._mode ?? aiSet.mode, en = aiSet._en ?? aiSet.enabled, canEdit = canLineAdmin(currentUser);
+  const mode = (aiSet._mode ?? aiSet.mode) === 'full' ? 'normal' : (aiSet._mode ?? aiSet.mode), en = aiSet._en ?? aiSet.enabled, canEdit = canLineAdmin(currentUser);
   const mainH = `
     <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en && canEdit ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ">${esc(aiSet.greetText || '')}</textarea></label>` : ''}

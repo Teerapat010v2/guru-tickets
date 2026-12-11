@@ -23,7 +23,7 @@ test('modePerms: แต่ละโหมดทำได้เท่าที่
   const p = (mode: string, enabled = true) => modePerms({ enabled, mode });
   assert.deepEqual([p('collect').allowGreet, p('collect').allowReply, p('collect').allowSolve], [false, false, false]);
   assert.deepEqual([p('greet').allowGreet, p('greet').allowReply, p('greet').allowSolve], [true, false, false]);
-  assert.deepEqual([p('normal').allowGreet, p('normal').allowReply, p('normal').allowSolve], [true, true, false]);
+  assert.deepEqual([p('normal').allowGreet, p('normal').allowReply, p('normal').allowSolve], [true, true, true]);
   assert.deepEqual([p('full').allowGreet, p('full').allowReply, p('full').allowSolve], [true, true, true]);
   for (const m of ['collect', 'greet', 'normal', 'full']) assert.deepEqual([p(m, false).allowGreet, p(m, false).allowReply, p(m, false).allowSolve, p(m, false).askCompany], [false, false, false, false]);
 });
