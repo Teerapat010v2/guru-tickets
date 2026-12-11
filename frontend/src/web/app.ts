@@ -2395,7 +2395,7 @@ function renderProjects() {
   const specials = staff ? visibleTickets(u).filter(t => t.jobKind === 'special' && t.report).sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)) : [];
   if (pjFilter === 'special' && !staff) pjFilter = 'active';
   const arr = vis.filter(p => (pjFilter === 'done') === (pct(p) === 100)).sort((a, b) => a.due - b.due);
-  const acts = (isManager(u) ? ibtn('plus', 'สร้างโปรเจกต์', 'openProjectForm()') : '') + (u.role === 'technician' || u.role === 'admin' ? ibtn('plus', 'บันทึกงานพิเศษ', 'openSpecialForm()') : '');
+  const acts = '';   // สร้างงานพิเศษ/โปรเจกต์ผ่านปุ่ม สร้างงาน ด้านบน (เลือกชนิดงาน)
   const spHtml = specials.length
     ? `<p class="hint" style="margin:0 0 8px">${specials.length} งาน · รวมค่างาน ฿${num(specials.reduce((a, t) => a + (t.fee || 0), 0))}${isManager(u) ? ' · เห็นทุกคน' : ''}</p><div class="list">${specials.map(t => jobCard(t)).join('')}</div>`
     : empty('ยังไม่มีงานพิเศษ', 'folder');
@@ -2835,7 +2835,7 @@ function delProject(id) {
   });
 }
 /* แท็บชนิดงานในฟอร์มโปรเจกต์: สลับไปฟอร์มงานช่าง/บริการ หรือ MA (หน้าต่างขนาดเดียวกัน) */
-function goCreateKind(k: string) { openCreate(); (document.querySelector(`input[name=kind][value=${k}]`) as HTMLInputElement).checked = true; setCreateKind(k); }
+function goCreateKind(k: string) { if (k === 'special') return; openCreate(); (document.querySelector(`input[name=kind][value=${k}]`) as HTMLInputElement).checked = true; setCreateKind(k); }
 function openProjectForm(id = '', name = '', branchId = '') {
   if (!isManager(currentUser)) return;
   const p = id ? projects.find(x => x.id === id) : null;
@@ -4972,7 +4972,9 @@ function pickCreateTech(el) {
 /* งานพิเศษ (ช่าง/แอดมินบันทึกเอง): ชื่องาน + อธิบายการทำงาน + รูปหลักฐาน + ค่างาน (ใส่เอง) · วันที่และสถานที่ไม่บังคับ · บันทึกแล้วปิดงานทันที ไม่ต้องเซ็นรับ */
 function openSpecialForm(subj = '') {
   clearPending('create');
+  const kp = (v, i, l, on = false) => `<label><input type="radio" name="kind" value="${v}"${on ? ' checked' : ''} onchange="goCreateKind('${v}')"><span>${ic(i, 18)}${l}</span></label>`;
   openModal(`<div class="mh"><h3>บันทึกงานพิเศษ</h3>${xbtn()}</div>
+    <div class="fl">ชนิดงาน <em>*</em><div class="catpick kindpick">${kp('service', 'tool', 'งานช่าง/บริการ')}${kp('special', 'star', 'งานพิเศษ', true)}${kp('ma', 'clock', MA_NAME())}${kp('project', 'folder', 'โปรเจกต์')}</div></div>
     <label class="fl">ชื่องาน <em>*</em><input id="spSubj" maxlength="120" placeholder="เช่น ย้ายห้องเซิร์ฟเวอร์ให้ลูกค้า" value="${esc(subj)}"></label>
     <div id="fDescBox"><label class="fl" for="fDesc">อธิบายการทำงาน <em>*</em></label>
     ${voiceBox('fDesc', 'rows="4" maxlength="2000" placeholder="ทำอะไรบ้าง อย่างไร ผลเป็นอย่างไร"')}
