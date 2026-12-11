@@ -1777,7 +1777,7 @@ function techMonthCard(id, showOt = true) {
 const dayOf = (d: any) => new Date(d).toLocaleDateString('sv');
 let payFrom = '', payTo = '';
 const todayS = () => new Date().toLocaleDateString('sv');
-const payBounds = (): [string, string] => { const tdy = todayS(); return [payFrom || tdy.slice(0, 7) + '-01', payTo || tdy]; };
+const payBounds = (): [string, string] => { const tdy = todayS(); return [payFrom || tdy.slice(0, 7) + '-01', payTo || lastDayOf(tdy.slice(0, 7))]; };   // ค่าเริ่มต้น = ทั้งเดือนนี้ (รวมงานที่ลงวันล่วงหน้า)
 const lastDayOf = (ym: string) => { const [y, m] = ym.split('-').map(Number); return `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`; };
 /* เลือกช่วงวันที่จากปฏิทินย่อ: แตะวันเริ่มต้น แล้วแตะวันสิ้นสุด (แตะวันเดียว = วันเดียว) · ประเภทงานที่นับ ติ๊กเลือกได้ */
 let payTypes = { ma: true, pj: true, sv: true }, payCal = '', payPick: 'start' | 'end' = 'start', payCalOpen = (() => { try { return localStorage.getItem('payCalOpen') === '1'; } catch { return false; } })();
@@ -1795,7 +1795,7 @@ function payDay(d: string) {
   ensureOtRange(true); renderAll();
 }
 function payMonthGo(n: number) { const [y, m] = (payCal || payBounds()[0].slice(0, 7)).split('-').map(Number), d = new Date(y, m - 1 + n, 1), ym = d.toLocaleDateString('sv').slice(0, 7); if (ym > todayS().slice(0, 7)) return; payCal = ym; renderAll(); }
-function payWholeMonth() { const ym = payCal || payBounds()[0].slice(0, 7), e = lastDayOf(ym); payFrom = ym + '-01'; payTo = e > todayS() ? todayS() : e; payPick = 'start'; ensureOtRange(true); renderAll(); }
+function payWholeMonth() { const ym = payCal || payBounds()[0].slice(0, 7), e = lastDayOf(ym); payFrom = ym + '-01'; payTo = e; payPick = 'start'; ensureOtRange(true); renderAll(); }
 function payType(k: 'ma' | 'pj' | 'sv') { payTypes[k] = !payTypes[k]; if (!payTypes.ma && !payTypes.pj && !payTypes.sv) payTypes[k] = true; renderAll(); }
 const typeOK = (t: any) => (isMAJob(t) ? payTypes.ma : payTypes.sv);
 /* OT ตามช่วงวันที่: API ให้ทีละเดือน → ดึงทุกเดือนในช่วง (สูงสุด 24 เดือน) แล้วกรองตามวันที่ */
@@ -2043,7 +2043,7 @@ async function openRangeReport(id: string) {
 }
 async function openMonthReport(id) {
   await ensureOts();
-  const ym = payYm || curYm(); payFrom = ym + '-01'; payTo = lastDayOf(ym) > todayS() ? todayS() : lastDayOf(ym); await ensureOtRange(true);
+  const ym = payYm || curYm(); payFrom = ym + '-01'; payTo = lastDayOf(ym); await ensureOtRange(true);
   openDoc(`รายงานประจำเดือน ${monthLabel(ym)} · ${nameOf(id)}`, monthReportHtml(id, ym));
 }
 const skillTags = u => (u.skills || []).map(k => `<span class="tag">${ic(CATEGORIES[k]?.icon || 'help', 13, 2)}${CATEGORIES[k]?.label || k}</span>`).join('');
