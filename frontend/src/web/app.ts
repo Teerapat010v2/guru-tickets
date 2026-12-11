@@ -1926,7 +1926,7 @@ function workReportHtml(id: string, f: string, e: string, title: string, en: str
     ${h('สรุปยอดเงินแยกประเภทงาน')}
     <table class="p-table wr-sum"><colgroup><col><col style="width:26%"><col style="width:24%"></colgroup><thead><tr><th>ประเภท</th><th class="c">จำนวน</th><th class="c">ยอดเงิน (บาท)</th></tr></thead><tbody>
       ${payTypes.ma ? `<tr><td>งาน MA</td><td class="c">${m.ma.jobs.length} งาน</td><td class="c">${num(m.ma.fee)}</td></tr>` : ''}
-      ${payTypes.pj ? `<tr><td>งานโปรเจกต์ (ค่าเดินทาง)</td><td class="c">${m.pjDays} วัน</td><td class="c">${num(m.pj.total)}</td></tr>` : ''}
+      ${payTypes.pj ? `<tr><td>งานโปรเจกต์</td><td class="c">${m.pjDays} วัน</td><td class="c">${num(m.pj.total)}</td></tr>` : ''}
       ${payTypes.sv ? m.svk.map(x => `<tr><td>${x.label}</td><td class="c">${x.jobs.length} งาน</td><td class="c">${num(x.fee)}</td></tr>`).join('') : ''}
       <tr><td>OT ที่อนุมัติ</td><td class="c">${ot ? `${ot.n} ครั้ง` : '-'}</td><td class="c">${ot ? num(ot.amt) : '-'}</td></tr>
       <tr class="tot"><td>รวมเป็นเงินทั้งสิ้น</td><td class="c"></td><td class="c"><mark>${num(m.total)}</mark></td></tr></tbody></table>
