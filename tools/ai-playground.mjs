@@ -5,7 +5,7 @@
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { humanizePrompt, humanizeOk, intakeCat, intakeStep, draftPrompt, safeReply, isSkipReply, modePerms, replyPlan, AI_MODE_RULE, AI_GREET, AI_SECURITY, SECURITY_RE, OUT_OF_SCOPE_RE } from '../backend/src/modules/line/line.flow.ts';
+import { NOT_FIXED_RE, HANDOFF_MSG, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, draftPrompt, safeReply, isSkipReply, modePerms, replyPlan, AI_MODE_RULE, AI_GREET, AI_SECURITY, SECURITY_RE, OUT_OF_SCOPE_RE } from '../backend/src/modules/line/line.flow.ts';
 
 const env = {};
 try { for (const l of readFileSync(fileURLToPath(new URL('../backend/.env', import.meta.url)), 'utf8').split(/\r?\n/)) { const m = l.match(/^\s*(OLLAMA_\w+)\s*=\s*(.*?)\s*$/); if (m) env[m[1]] = m[2]; } } catch { /* ไม่มี .env: กรอกในหน้าเว็บ */ }
@@ -37,6 +37,10 @@ async function decide0({ msgs, mode, url, model, extra }) {
   const intake = () => { const talk = msgs.map(m => m.text).join('\n'), q = intakeStep(intakeCat(msgs.filter(m => m.who === 'customer').map(m => m.text).join(' ')), asked, talk); return q ? { reply: q, intake: true, why: `โหมดปกติ: ถามเก็บข้อมูลข้อ ${asked + 1}` } : { reply: null, why: 'เก็บข้อมูลครบแล้ว — เงียบ รอช่าง' }; };
   if (mode === 'normal' && (oos || asked > 0)) return intake();
   if (oos) return { reply: null, why: 'นอกขอบเขตเอไอ (ตรงรายการคำ) — เงียบ รอช่าง' };
+  const prevAi = msgs.filter(m => m.who === 'ai' && !m.intake).map(m => m.text);
+  const handoff = why => ({ reply: HANDOFF_MSG, handoff: true, why: `ส่งต่อช่าง: ${why} (ระบบจริงจะแจ้งเตือนช่างให้เข้าไปทำ/รีโมททันที)` });
+  if (st.allowSolve && prevAi.length && msgs.some(m => m.handoff)) return { reply: null, why: 'ส่งต่อช่างไปแล้ว — เอไอหยุดตอบงานนี้' };
+  if (st.allowSolve && prevAi.length && NOT_FIXED_RE.test(text)) return handoff('ลูกค้าลองแล้วไม่หาย');
   if (plan === 'greet') return { reply: AI_GREET, why: 'โหมดตอบรับ: ส่งข้อความรับเรื่องตายตัว' };
   if (SECURITY_RE.test(text)) return { reply: AI_SECURITY, why: 'เรื่องความปลอดภัย: ข้อความตายตัว ไม่ใช้เอไอ' };
   const talk = msgs.map(m => `${m.who === 'customer' ? 'ลูกค้า' : 'ช่าง'}: ${String(m.text).replace(/\s+/g, ' ').slice(0, 500)}`).join('\n');
@@ -49,6 +53,7 @@ async function decide0({ msgs, mode, url, model, extra }) {
     if (!r.ok) return { reply: null, why: `Ollama ตอบ HTTP ${r.status}`, error: true };
     raw = String((await r.json()).response ?? '').trim().replace(/^ช่าง\s*:\s*/, '').replace(/^["“]+|["”]+$/g, '').slice(0, 1000);
   } catch (e) { return { reply: null, why: `เรียก Ollama ไม่ได้: ${e.message}`, error: true }; }
+  if (st.allowSolve && prevAi.length && (isSkipReply(raw) || isRepeat(raw, prevAi))) return { ...handoff('เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม'), raw };
   if (isSkipReply(raw)) return mode === 'normal' ? { ...intake(), raw } : { reply: null, why: 'เอไอเลือกไม่ตอบ (SKIP) — นอกขอบเขต', raw };
   if (!safeReply(raw)) return { reply: sent ? null : AI_GREET, why: sent ? 'คำตอบไม่ผ่านด่านตรวจ — เงียบ' : 'คำตอบไม่ผ่านด่านตรวจ — ใช้ข้อความรับเรื่องแทน', raw };
   return { reply: raw, why: 'ผ่านด่านตรวจ', raw };
@@ -94,7 +99,7 @@ $('f').onsubmit=async e=>{e.preventDefault();const text=$('t').value.trim();if(!
  add('c',text);msgs.push({who:'customer',text});const w=note('เอไอกำลังคิด…');const t0=Date.now();
  try{const r=await(await fetch('/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({msgs,mode:$('mode').value,url:$('url').value,model:$('model').value,extra:$('extra').value})})).json();
   w.remove();const s=((Date.now()-t0)/1000).toFixed(1);
-  if(r.reply){add('a',r.reply);msgs.push({who:'ai',text:r.reply,intake:!!r.intake})}
+  if(r.reply){add('a',r.reply);msgs.push({who:'ai',text:r.reply,intake:!!r.intake,handoff:!!r.handoff})}
   note('('+r.why+' · '+s+' วินาที'+(r.raw&&r.raw!==r.reply?' · เอไอพิมพ์ว่า: '+r.raw:'')+')',r.error);
  }catch(x){w.remove();note('ผิดพลาด: '+x.message,1)}};
 </script>`.replace('__DEF__', JSON.stringify(DEF).replace(/</g, '\\u003c'));

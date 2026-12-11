@@ -12,7 +12,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, NOT_FIXED_RE, HANDOFF_MSG, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -356,6 +356,22 @@ export async function sendCloseReminders({ dry = false, force = false } = {}) {
 }
 /* งาน LINE ที่ไม่มีใครรับ/ตอบเกิน LINE_ALERT_MIN นาที (ค่าเริ่ม 10) → แจ้งเตือนช่างทุกคน + กลุ่มทีม ครั้งเดียวต่องาน
    ในเวลาทำการเท่านั้น (งานด่วนแจ้งทุกเวลา) · นอกเวลา = รอเช้าวันทำการ */
+const staffIds = async () => (await pool.query("select id from users where role in ('technician', 'team_leader', 'admin') and removed = false")).rows.map(r => r.id as string);
+/* แจ้งเตือนช่างทุกคนในเว็บ + กลุ่ม LINE ทีม (ถ้าตั้งไว้) */
+async function alertTeam(ticketId: string, title: string, body: string, groupText: string, to?: string[]) {
+  await notify(pool, to ?? await staffIds(), title, body.slice(0, 200), ticketId);
+  for (const g of teamGroups()) await pushMessages(g, [{ type: 'text', text: groupText }]);
+}
+/* เอไอช่วยแก้ไม่สำเร็จ (ลูกค้าบอกไม่หาย หรือไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม): บอกลูกค้าว่าส่งต่อช่าง + แจ้งเตือนช่างให้เข้าไปทำ/รีโมททันที · ครั้งเดียวต่องาน แล้วเอไอหยุดตอบงานนี้ */
+async function handoffToTeam(caseId: string, e: any, s: any, why: string) {
+  const { rowCount } = await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || '{\"handoff\": true, \"alerted\": true}'::jsonb where id = $1 and not coalesce(ai ? 'handoff', false)", [caseId]);
+  if (!rowCount) return;   // ส่งต่อไปแล้ว
+  const say = await humanize(HANDOFF_MSG);
+  if (await replyMessages(e.replyToken, [{ type: 'text', text: say }])) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, say]);
+  await alertTeam(s.ticket_id, 'ลูกค้าลองแก้เองแล้วไม่หาย — ต้องมีช่างเข้าไปทำหรือรีโมท', `${s.subject} · ${why}`, `ต้องมีช่างเข้าไปทำ/รีโมท ${s.ticket_id}\n${String(s.subject).slice(0, 80)}\n${why}\nใครว่างกดรับในเว็บได้เลยครับ`);
+  console.log(`line ai: ${s.ticket_id} ส่งต่อช่าง (${why})`);
+  bumpRev();
+}
 export async function alertUnclaimed() {
   const mins = Math.max(1, Number(process.env.LINE_ALERT_MIN) || 10), open = officeHours().open;
   const { rows } = await pool.query(`select lc.id as cid, t.id, t.subject, t.priority, (extract(epoch from now() - t.created_at) / 60)::int as waited
@@ -366,11 +382,10 @@ export async function alertUnclaimed() {
     order by t.created_at limit 20`, [mins, BOT.id, AI_USER]);
   const due = rows.filter(r => open || r.priority === 'urgent');
   if (!due.length) return 0;
-  const to = (await pool.query("select id from users where role in ('technician', 'team_leader', 'admin') and removed = false")).rows.map(r => r.id);
+  const to = await staffIds();
   for (const r of due) {
     await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || '{\"alerted\": true}'::jsonb where id = $1", [r.cid]);
-    await notify(pool, to, 'งาน LINE ยังไม่มีคนรับ', `${r.subject} · รอมา ${r.waited} นาที`.slice(0, 200), r.id);
-    for (const g of teamGroups()) await pushMessages(g, [{ type: 'text', text: `งาน LINE ยังไม่มีคนรับ ${r.id}\n${String(r.subject).slice(0, 80)}\nรอมา ${r.waited} นาที — ใครว่างกดรับในเว็บได้เลยครับ` }]);
+    await alertTeam(r.id, 'งาน LINE ยังไม่มีคนรับ', `${r.subject} · รอมา ${r.waited} นาที`, `งาน LINE ยังไม่มีคนรับ ${r.id}\n${String(r.subject).slice(0, 80)}\nรอมา ${r.waited} นาที — ใครว่างกดรับในเว็บได้เลยครับ`, to);
   }
   console.log(`line alert: เตือนงานไม่มีคนรับ ${due.length} งาน`);
   bumpRev();
@@ -785,8 +800,13 @@ async function autoReply(caseId: string, e: any) {
   let out: string | null = null;
   if (first.do === 'ai' && SECURITY_RE.test(text)) out = AI_SECURITY;
   else if (first.do === 'ai') {
+    if (st.allowSolve && first.s.sent > 0) {   // เอไอเคยแนะนำไปแล้ว: ถ้าลูกค้าบอกไม่หาย ไม่ฝืนแก้ต่อ ส่งต่อช่าง
+      if ((await pool.query("select 1 from line_cases where id = $1 and ai ? 'handoff'", [caseId])).rowCount) return;
+      if (NOT_FIXED_RE.test(text)) return void await handoffToTeam(caseId, e, first.s, 'ลูกค้าลองตามที่เอไอแนะนำแล้วไม่หาย');
+    }
     const talk = await transcriptOf({ ticket_id: first.s.ticket_id });
     out = await aiDraft(talk, st.allowSolve ? await learnedFor(first.s.ticket_id, talk) : '', AI_MODE_RULE[st.mode]);
+    if (st.allowSolve && first.s.sent > 0 && out && (isSkipReply(out) || isRepeat(out, (await pool.query('select text from comments where ticket_id = $1 and by_user = $2', [first.s.ticket_id, AI_USER])).rows.map(r => r.text)))) return void await handoffToTeam(caseId, e, first.s, 'เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม');
     if (isSkipReply(out)) { console.log(`line ai: ${first.s.ticket_id} เอไอเลือกไม่ตอบ (นอกขอบเขต) — ${st.mode === 'normal' ? 'ถามเก็บข้อมูลแทน' : 'รอช่าง'}`); if (st.mode === 'normal') await intakeReply(caseId, e, true); return; }
     if (!safeReply(out)) { console.log(`line ai: ${first.s.ticket_id} คำตอบไม่ผ่านด่านตรวจหรือเอไอไม่ตอบ`); out = null; }
   }

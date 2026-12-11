@@ -202,3 +202,13 @@ test('humanize: คงตัวเลข/ID/อีเมล ไม่ยอม�
   assert.equal(humanizeOk(o, null), false);
   assert.equal(humanizeOk(o, o + ' ' + o + ' ' + o), false);
 });
+
+test('ลองแล้วไม่หาย → ส่งต่อช่าง · ไม่ส่งคำตอบซ้ำ', async () => {
+  const { NOT_FIXED_RE, isRepeat, HANDOFF_MSG, safeReply } = await import('./line.flow.ts');
+  for (const t of ['ลองแล้วยังไม่ได้ครับ', 'ยังเหมือนเดิมค่ะ', 'ไม่หายเลย', 'ก็ยังปริ้นไม่ออก']) assert.ok(NOT_FIXED_RE.test(t), t);
+  for (const t of ['ได้แล้วครับขอบคุณ', 'เครื่องช้ามาก', 'ปริ้นเตอร์ปริ้นไม่ออก']) assert.ok(!NOT_FIXED_RE.test(t), t);
+  const prev = ['ลองปิดเปิดเครื่องพิมพ์ แล้วลบงานค้างในคิวดูก่อนนะครับ'];
+  assert.ok(isRepeat('ลองปิดเปิดเครื่องพิมพ์แล้วลบงานค้างในคิวดูนะครับ', prev));
+  assert.ok(!isRepeat('ลองเช็กสายแลนที่หลังเครื่องว่าแน่นไหมครับ', prev));
+  assert.ok(safeReply(HANDOFF_MSG));
+});
