@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, urgentMenuMessage, isDayOff, TOPICS, topicReply, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { safeReply, AI_BASICS, liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, urgentMenuMessage, isDayOff, TOPICS, topicReply, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 // เวลาไทย = UTC+7 → สร้าง Date จากเวลาไทย
 const bkk = (s: string) => new Date(`${s}+07:00`);
@@ -162,4 +162,11 @@ test('เมนูวันหยุด: เสาร์-อาทิตย์/�
 test('เมนูวันหยุดเรียกดูได้ด้วยคำว่า เมนูวันหยุด', () => {
   assert.deepEqual(parseCommand('เมนูวันหยุด'), { act: 'menu', holiday: true });
   assert.deepEqual(parseCommand('เมนู'), { act: 'menu' });
+});
+
+test('คำตอบเอไอ: ไม่อ้างว่าเปลี่ยนรหัสผ่านให้ · ยังตอบวิธีแก้เบื้องต้นได้', () => {
+  assert.equal(safeReply('ผมเปลี่ยนรหัสผ่านให้แล้วครับ'), false);
+  assert.equal(safeReply('เดี๋ยวผมรีโมทเข้าไปแก้เมลให้ครับ'), false);
+  assert.equal(safeReply('ลองปิดเปิดเราเตอร์ดูก่อนนะครับ'), true);
+  assert.ok(AI_BASICS.includes('รีเซ็ตรหัสผ่านทุกระบบ'));
 });
