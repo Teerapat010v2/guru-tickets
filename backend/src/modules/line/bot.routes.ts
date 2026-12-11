@@ -841,8 +841,9 @@ async function dailyMenu(e: any) {
   const src = e?.source ?? {}, m = e?.message ?? {}, gid = src.type === 'group' ? src.groupId : src.type === 'room' ? src.roomId : null;
   if (e?.type !== 'message' || m.type !== 'text' || !src.userId || (gid && teamGroups().includes(gid))) return;
   const text = String(m.text ?? '').trim();
-  if (parseCommand(text) || !wantsHelp(e, text)) return;
   const key = convKey(src.userId, gid), day = new Date().toLocaleDateString('sv', { timeZone: 'Asia/Bangkok' });
+  if (parseCommand(text)) { menuDay.set(key, day); return; }   // ลูกค้าพิมพ์ "เมนู"/กดปุ่มในภาพเมนูแล้ว = เห็นเมนูแล้ว วันนี้ไม่ส่งซ้ำ
+  if (!wantsHelp(e, text)) return;
   /* เปิดเมนูวันหยุด: ข้อความไหนก็ตามขึ้นปุ่มแจ้งเหตุด่วนพร้อมข้อความ · ครั้งเดียวต่อวันต่อบทสนทนา (พิมพ์ "เมนู" เรียกซ้ำได้) */
   const stamp = day;
   if (menuDay.get(key) === stamp) return;
