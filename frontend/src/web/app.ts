@@ -561,7 +561,7 @@ function actionsFor(u, tk) {
   if (u.role === 'customer' && isOpen(tk)) acts.push({ label: 'ขอเลื่อนนัด', short: 'เลื่อนนัด', fn: `openReschedule('${tk.id}')`, primary: false, icon: 'clock' });
   if (isManager(u) && tk.status !== 'closed') acts.push({ label: tk.plan ? 'แก้ไขวันและเวลา' : 'วางแผนวันและเวลา', short: 'วางแผน', fn: `openPlan('${tk.id}')`, primary: false, icon: 'clock', manage: true });
   if (canAssign(u, tk)) acts.push({ label: tk.assignee ? 'ย้ายผู้รับผิดชอบ' : 'มอบหมายช่าง', short: 'มอบหมาย', fn: `openAssign('${tk.id}')`, primary: !tk.assignee, icon: 'user', manage: true });
-  if (isStaff(u) && tk.status !== 'closed' && tk.jobKind !== 'tech' && (isManager(u) || tk.assignee === u.id)) {   // งานช่าง: ไม่มีรีโมท
+  if (isStaff(u) && tk.status !== 'closed' && !isTj(tk) && (isManager(u) || tk.assignee === u.id)) {   // งานช่าง: ไม่มีรีโมท
     const to = tk.mode === 'remote' ? 'ลงพื้นที่' : 'รีโมท';
     acts.push({ label: `เปลี่ยนเป็น${to}`, short: `เปลี่ยนเป็น${to}`, fn: `setMode('${tk.id}', '${tk.mode === 'remote' ? 'onsite' : 'remote'}')`, primary: false, icon: tk.mode === 'remote' ? 'car' : 'globe', manage: isManager(u) });
   }
@@ -576,7 +576,7 @@ function actionsFor(u, tk) {
   // แผนที่ไปหน้างาน: งานที่ยังไม่เสร็จ ลงพื้นที่ และสถานที่มีที่อยู่/ลิงก์แผนที่ (ไม่ต้องไปเปิดดูในหน้าบริษัท)
   if (isStaff(u) && isOpen(tk) && tk.mode !== 'remote' && tkMapUrl(tk)) acts.push({ label: 'เปิดแผนที่ไปหน้างาน', short: 'แผนที่', fn: `openTkMap('${tk.id}')`, primary: false, icon: 'pin' });
   if (u.role === 'technician' && techsOf(tk).includes(u.id)) acts.push({ label: 'แนบสลิปค่าเดินทาง/ค่าน้ำมัน', short: 'แนบสลิป', fn: `openClaimForm('${tk.id}')`, primary: false, icon: 'camera' });
-  if (isStaff(u) && tk.status !== 'closed' && tk.jobKind !== 'tech' && (isManager(u) || techsOf(tk).includes(u.id) || tk.assignee === u.id)) acts.push({ label: 'เพิ่มอุปกรณ์ของลูกค้า', short: 'เพิ่มอุปกรณ์', fn: `openAssetFromTicket('${tk.id}')`, primary: false, icon: 'devices' });
+  if (isStaff(u) && tk.status !== 'closed' && !isTj(tk) && (isManager(u) || techsOf(tk).includes(u.id) || tk.assignee === u.id)) acts.push({ label: 'เพิ่มอุปกรณ์ของลูกค้า', short: 'เพิ่มอุปกรณ์', fn: `openAssetFromTicket('${tk.id}')`, primary: false, icon: 'devices' });
   if (isManager(u)) acts.push({ label: 'ลบงาน', short: 'ลบ', fn: `openTicketDelete('${tk.id}')`, primary: false, icon: 'trash', danger: true });   // ปุ่มลบแสดงตรงๆ ไม่ซ่อนในเมนู (ย้ายเข้าถังขยะ กู้คืนได้ 30 วัน)
   return acts;
 }
@@ -694,7 +694,8 @@ const sourceOf = tk => (tk.line ? 'line' : tk.source && TK_SOURCES[tk.source] ? 
 const openedAt = tk => new Date(tk.line?.at || tk.history[0].at);
 const sourceTag = tk => { const k = sourceOf(tk); return k ? `<span class="tag src src-${k}">${ic(TK_SOURCES[k].icon, 13, 2)}${TK_SOURCES[k].label}</span>` : ''; };
 /* หน้า งานช่าง/บริการ: ทีมงานเห็นทันทีว่าแต่ละงานเป็น "งานช่าง" (ช่างบันทึกเอง · ไม่ต้องเซ็น) หรือ "งานบริการ" (เจ้าของสั่ง 1 ธ.ค. 2026) */
-const jobKindTag = (tk, u) => !isStaff(u) || typeGroup(tk) !== 'service' ? '' : tk.jobKind === 'tech' ? '<span class="jk jk-tech">งานช่าง</span>' : '<span class="jk jk-svc">งานบริการ</span>';
+const isTj = tk => tk?.jobKind === 'tech' || tk?.jobKind === 'special';   // งานช่าง/งานพิเศษ: ไม่ต้องเซ็นรับ ไม่มีรีโมท
+const jobKindTag = (tk, u) => !isStaff(u) || typeGroup(tk) !== 'service' ? '' : tk.jobKind === 'special' ? '<span class="jk jk-tech">งานพิเศษ</span>' : tk.jobKind === 'tech' ? '<span class="jk jk-tech">งานช่าง</span>' : '<span class="jk jk-svc">งานบริการ</span>';
 /* การ์ดงานแบบเดียวใช้ทุกรายการ: หัว (ชื่อ + สถานะ) · กลาง (บริษัท + วันเวลา) · ท้าย (ประเภท + ช่าง + เลขงาน) · เรียงแถวละ 2 (CSS .jc) */
 function jobCard(tk, sign = false) {
   const u = currentUser, cust = u.role === 'customer', st = cust ? custStatus(tk).t : STATUS_LABEL[tk.status];
@@ -759,10 +760,10 @@ function homeCustomer(u) {
 const isMAJob = tk => /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(tk.subject) || !!tk.report?.checklist;
 /* งานที่มาจาก LINE = "ทิกเก็ต" แยกจาก "แจ้งเหตุ" (งานที่ลูกค้า/ทีมเปิดเองในระบบ) ทั้งชิปหน้างาน ตัวกรอง กราฟ และรายงาน */
 /* งานบริการ = งานที่ทีมสั่งให้ช่างไปทำ (รวมงานที่ไปทำให้ลูกค้าแล้ว) · แจ้งเหตุ = เรื่องจาก LINE ที่เอไอคิดว่าต้องไปหน้างาน และยังไม่มีช่างรับ · ทิกเก็ต = เรื่องจาก LINE ที่แก้รีโมท */
-const typeOf = tk => tk.jobKind === 'tech' ? 'service' : tk.type === 'complaint' ? 'complaint' : isMAJob(tk) ? 'ma' : tk.line ? 'line' : (b => b && isStaff(b) ? 'service' : 'incident')(users[tk.history?.[0]?.by]);   // ลูกค้าแจ้งเอง = แจ้งเหตุ · ทีมงานสร้าง = งานบริการ (กติกาเดียวกับหน้า ทิกเก็ต: tkCatOf)   // ทุกงานจาก LINE = ทิกเก็ต (รีโมทหรือลงพื้นที่ก็อยู่หมวดเดียวกัน ตัวเลขตรงกับหน้า ทิกเก็ต) · ลงพื้นที่มีป้าย "ลงพื้นที่" บอก
+const typeOf = tk => isTj(tk) ? 'service' : tk.type === 'complaint' ? 'complaint' : isMAJob(tk) ? 'ma' : tk.line ? 'line' : (b => b && isStaff(b) ? 'service' : 'incident')(users[tk.history?.[0]?.by]);   // ลูกค้าแจ้งเอง = แจ้งเหตุ · ทีมงานสร้าง = งานบริการ (กติกาเดียวกับหน้า ทิกเก็ต: tkCatOf)   // ทุกงานจาก LINE = ทิกเก็ต (รีโมทหรือลงพื้นที่ก็อยู่หมวดเดียวกัน ตัวเลขตรงกับหน้า ทิกเก็ต) · ลงพื้นที่มีป้าย "ลงพื้นที่" บอก
 /* ป้ายประเภทงานให้ทีมงานแยกออกทันที: MA (น้ำเงินเข้ม) · แจ้งเหตุ (เทา) · ทิกเก็ต (จาก LINE) · ร้องเรียนมีป้ายของตัวเอง */
 /* ป้ายประเภทงานใช้ typeOf เดียวกับทุกหน้า: ทิกเก็ต (ทุกงานจาก LINE) · แจ้งเหตุ · MA · ร้องเรียนมีป้ายของตัวเอง */
-const typeTag = tk => { const k = typeOf(tk); return tk.jobKind === 'tech' ? '<span class="tag jk-tech" title="งานช่าง: ไม่ต้องให้ลูกค้าเซ็น · ปิดงานต้องมีรูป ≥ 2">งานช่าง</span>' : k === 'complaint' ? '' : k === 'ma' ? '<span class="tag ma" title="MA = Maintenance Agreement (สัญญาบำรุงรักษา)">MA</span>' : k === 'line' ? '<span class="tag" title="งานจาก LINE">ทิกเก็ต</span>' : '<span class="tag" title="งานที่ต้องลงพื้นที่">แจ้งเหตุ</span>'; };
+const typeTag = tk => { const k = typeOf(tk); return tk.jobKind === 'special' ? '<span class="tag jk-tech" title="งานพิเศษ: ช่าง/แอดมินบันทึกเอง ไม่ต้องเซ็นรับ">งานพิเศษ</span>' : tk.jobKind === 'tech' ? '<span class="tag jk-tech" title="งานช่าง: ไม่ต้องให้ลูกค้าเซ็น · ปิดงานต้องมีรูป ≥ 2">งานช่าง</span>' : k === 'complaint' ? '' : k === 'ma' ? '<span class="tag ma" title="MA = Maintenance Agreement (สัญญาบำรุงรักษา)">MA</span>' : k === 'line' ? '<span class="tag" title="งานจาก LINE">ทิกเก็ต</span>' : '<span class="tag" title="งานที่ต้องลงพื้นที่">แจ้งเหตุ</span>'; };
 /* แจ้งเหตุ + ร้องเรียน อยู่ปุ่ม/หน้าเดียวกัน (กลุ่ม 'incident') */
 const typeGroup = tk => { const k = typeOf(tk); return k === 'complaint' ? 'incident' : k; };
 /* หน้า งาน: ช่างเห็นทิกเก็ต LINE ทุกงาน (รวมที่ยังไม่มีคนรับ = กดรับได้) — ตรงกับหน้า ทิกเก็ต · หมวดอื่นยังเป็นงานของตัวเอง */
@@ -1887,7 +1888,7 @@ function payRangeCard(id: string) {
 }
 /* ประวัติการทำงานโปรเจกต์ (แยกจากงานแจ้งเหตุ/MA) ตามช่วงวันที่เดียวกัน */
 /* งานช่างของช่างคนนี้ในช่วงวันที่ที่เลือก (หน้า ฉัน › โปรเจกต์ · เจ้าของสั่ง 1 ธ.ค. 2026): วันที่ = วันปิดงาน (ยังไม่เสร็จ = วันที่บันทึก) */
-const techJobsOf = (id: string, f: string, e: string) => tickets.filter(t => t.jobKind === 'tech' && (t.assignee === id || t.techs?.includes(id)))
+const techJobsOf = (id: string, f: string, e: string) => tickets.filter(t => isTj(t) && (t.assignee === id || t.techs?.includes(id)))
   .map(t => ({ t, d: t.report?.at ? new Date(t.report.at) : openedAt(t) })).filter(x => { const s = x.d.toLocaleDateString('sv'); return s >= f && s <= e; })
   .sort((a, b) => +b.d - +a.d);
 function techJobsHtml(id: string, f: string, e: string) {
@@ -4211,12 +4212,12 @@ function ticketSheet(id) {
     <div class="badges">${typeTag(tk)}<span class="pill p-${tk.status}">${STATUS_LABEL[tk.status]}</span>${['urgent', 'high'].includes(tk.priority) ? `<span class="prio prio-${tk.priority}">${PRIORITY_LABEL[tk.priority]}</span>` : ''}<span class="sp"></span><span class="hint">${cat.label}</span></div>
     <h3 class="tk-title">${esc(tk.subject)}</h3>
     <dl class="facts">
-      ${tk.jobKind === 'tech' && tk.branch ? `<dt>สาขา</dt><dd>${esc(branches.find(b => b.id === tk.branch)?.name || '-')}</dd>` : ''}${tk.jobKind === 'tech' && !tk.customer ? '' : `<dt>ลูกค้า</dt><dd>${canSeeCompany(u, tk.customer) ? `<a class="lnk" onclick="openPartner('${tk.customer}')">${esc(custName(tk.customer))}</a>` : esc(custName(tk.customer))}</dd>`}
+      ${isTj(tk) && tk.branch ? `<dt>สาขา</dt><dd>${esc(branches.find(b => b.id === tk.branch)?.name || '-')}</dd>` : ''}${isTj(tk) && !tk.customer ? '' : `<dt>ลูกค้า</dt><dd>${canSeeCompany(u, tk.customer) ? `<a class="lnk" onclick="openPartner('${tk.customer}')">${esc(custName(tk.customer))}</a>` : esc(custName(tk.customer))}</dd>`}
       <dt>ผู้รับผิดชอบ</dt><dd>${techsOf(tk).length > 1 ? techsOf(tk).map(x => esc(nameOf(x))).join(', ') : tk.assignee ? (isManager(u) && users[tk.assignee]?.role === 'technician' ? `<a class="lnk" onclick="openTech('${tk.assignee}')">${esc(nameOf(tk.assignee))}</a>` : esc(nameOf(tk.assignee))) : '<span class="prio-urgent">ยังไม่มอบหมาย</span>'}</dd>
       ${isStaff(u) && !(tk.line && tk.mode === 'remote') ? `<dt>เบี้ยเลี้ยง</dt><dd>${tk.mode === 'remote' ? 'รีโมท — ไม่มีเบี้ยเลี้ยง On-site' : jobFee(tk) ? `<b>${num(jobFee(tk))} บาท</b>${techsOf(tk).length > 1 ? ' ต่อช่าง 1 คน' : ''}` : isMAJob(tk) ? '<span class="hint">ยังไม่ได้ตั้งค่า On-site ของบริษัทนี้</span>' : '<span class="hint">ไม่มี</span>'}${isManager(u) && !isMAJob(tk) && tk.status !== 'closed' ? ` <a class="lnk" onclick="openFeeEdit('${tk.id}')">${jobFee(tk) ? 'แก้' : 'ระบุ'}</a>` : ''}</dd>` : ''}
       ${tk.line && !tk.plan ? '' : `<dt>วันและเวลา</dt><dd>${tk.plan ? `${thDate(tk.plan.date)} · ${tk.plan.from}–${tk.plan.to}${lang === 'en' ? '' : ' น.'}` : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>`}
     </dl>
-    ${tk.jobKind === 'tech' ? resolutionBox(tk, u) : ''}
+    ${isTj(tk) ? resolutionBox(tk, u) : ''}
     ${acts.length ? `<div class="row sq">${acts.map(a => `<button class="btn sqb ${a.primary ? 'primary' : ''} ${a.danger ? 'ghost-red' : ''}" onclick="${a.fn}" title="${esc(a.label)}" aria-label="${esc(a.label)}">${ic(a.icon, 22, 1.8)}<span>${esc(a.short || a.label)}</span></button>`).join('')}</div>`
       : `<div class="locked" style="margin-top:12px">${ic('info', 18)}<div>${whyNoAction(u, tk)}</div></div>`}
   </div>`;
@@ -4251,14 +4252,14 @@ const REASON_FOR = {
 /* กล่อง "การแก้ไขปัญหา" ของงาน LINE (กฎ 29 พ.ย. 2026): IT Helpdesk อัปเดตระหว่างทำงานจนจบ · ต้องมีก่อนปิดงาน · ลูกค้าไม่เห็น */
 const canEditResolution = (u, tk) => tk.status !== 'closed' && (u.role === 'technician' || isManager(u));
 function resolutionBox(tk, u) {
-  const tj = tk.jobKind === 'tech';   // งานช่าง: กล่อง "รายละเอียดการทำงาน" เขียนระหว่างทำงาน (ใช้เป็นข้อความตั้งต้นตอนปิดงาน)
+  const tj = isTj(tk);   // งานช่าง: กล่อง "รายละเอียดการทำงาน" เขียนระหว่างทำงาน (ใช้เป็นข้อความตั้งต้นตอนปิดงาน)
   if ((!tk.line && !tj) || !isStaff(u)) return '';
   const edit = canEditResolution(u, tk) ? `<button class="btn sm" onclick="openResolution('${tk.id}')">${ic('pen', 14, 2)}${tk.resolution ? 'แก้ไข' : 'บันทึก'}</button>` : '';
   return `<div class="lc2-x"><small>${tj ? 'รายละเอียดการทำงาน' : 'การแก้ไขปัญหา'}</small>${tk.resolution ? `<p data-notr style="white-space:pre-wrap">${esc(tk.resolution)}</p>` : (tj ? '<p><em>ยังไม่ได้เขียน — เขียนว่าทำอะไรบ้างระหว่างทำงาน (ใช้เป็นสรุปตอนกดทำเสร็จ)</em></p>' : '<p><em>ยังไม่ได้บันทึก — บันทึกวิธีแก้ระหว่างทำงานจนจบ (ต้องมีก่อนกดทำเสร็จ)</em></p>')}${edit}</div>`;
 }
 function openResolution(id, thenClose = false) {
   const tk = tickets.find(x => x.id === id); if (!tk) return;
-  openModal(`<div class="mh"><h3>${thenClose ? 'ทำเสร็จ — ' : ''}${tk.jobKind === 'tech' ? 'รายละเอียดการทำงาน' : 'การแก้ไขปัญหา'} · ${tk.id}</h3>${xbtn()}</div>
+  openModal(`<div class="mh"><h3>${thenClose ? 'ทำเสร็จ — ' : ''}${isTj(tk) ? 'รายละเอียดการทำงาน' : 'การแก้ไขปัญหา'} · ${tk.id}</h3>${xbtn()}</div>
     <label class="fl">สาเหตุ / สิ่งที่ทำ / ผลลัพธ์ <em>*</em><textarea id="resText" rows="6" maxlength="8000" placeholder="เช่น ลูกค้าพิมพ์ไม่ได้ → ล้างคิวงานพิมพ์ รีสตาร์ต Print Spooler ทดสอบพิมพ์ผ่าน ลูกค้ายืนยันใช้งานได้">${esc(tk.resolution || '')}</textarea></label>
     <div class="err" id="resErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveResolution('${id}', ${thenClose})">${thenClose ? 'บันทึกและปิดงาน' : 'บันทึก'}</button></div>`);
@@ -4384,7 +4385,7 @@ const rdOut = () => Object.entries(rdSel).map(([id, v]) => ({ id, acts: v.acts, 
 function openResolve(id) {
   const tk = tickets.find(x => x.id === id), u = currentUser;
   if (!canResolveWithReport(u, tk)) return;
-  const onsite = u.role === 'technician', tj = tk.jobKind === 'tech';   // งานช่าง: ไม่ต้องเซ็นรับ · ต้องเขียนงานที่ทำ + รูป ≥ 2
+  const onsite = u.role === 'technician', tj = isTj(tk);   // งานช่าง: ไม่ต้องเซ็นรับ · ต้องเขียนงานที่ทำ + รูป ≥ 2
   clearPending('report');
   openModal(`<div class="mh"><h3>${tj ? 'ทำเสร็จ — งานช่าง' : 'ทำเสร็จ — ออกใบรายงาน'}</h3>${xbtn()}</div>
     <div class="rs-grid"><div class="rs-a">
@@ -4410,7 +4411,7 @@ function openResolve(id) {
 }
 const defReportSum = tk => `IT Maintenance Service - ${enCust(tk.customer)}`;
 async function submitResolve(id) {
-  const tk = tickets.find(x => x.id === id), u = currentUser, tj = tk?.jobKind === 'tech', summary = $('rSum').value.trim() || (tj ? '' : defReportSum(tk));
+  const tk = tickets.find(x => x.id === id), u = currentUser, tj = isTj(tk), summary = $('rSum').value.trim() || (tj ? '' : defReportSum(tk));
   if (!canResolveWithReport(u, tk)) return;
   // งานช่าง: ต้องเขียนงานที่ทำ (ไม่ใช้ข้อความอัตโนมัติ) และมีรูป ≥ 2 · server ตรวจซ้ำ
   if (tj && summary.length < 10) { $('rErr').textContent = 'เขียนว่าทำอะไรบ้าง (อย่างน้อย 10 ตัวอักษร)'; $('rSum').focus(); return; }
@@ -4889,6 +4890,7 @@ function openCreate(mode = '', cat = '', date = '') {
   openModal(`<div class="mh"><h3>${selfTech ? 'บันทึกงาน' : 'สร้างงานใหม่'}</h3>${xbtn()}</div>
     <div class="fl">ชนิดงาน <em>*</em><div class="catpick kindpick"><label><input type="radio" name="kind" value="service" ${defMA ? '' : 'checked'} onchange="setCreateKind('service')"><span>${ic('tool', 18)}${selfTech ? 'งานบริการ' : 'งานช่าง/บริการ'}</span></label>
       ${selfTech ? `<label><input type="radio" name="kind" value="tech" onchange="setCreateKind('tech')"><span>${ic('gear', 18)}งานช่าง</span></label>` : ''}
+      ${u.role === 'technician' || u.role === 'admin' ? `<label><input type="radio" name="kind" value="special" onchange="setCreateKind('special')"><span>${ic('star', 18)}งานพิเศษ</span></label>` : ''}
       <label ${selfTech ? 'hidden' : ''}><input type="radio" name="kind" value="ma" ${defMA ? 'checked' : ''} onchange="setCreateKind('ma')"><span>${ic('clock', 18)}${MA_NAME()}</span></label>
       <label ${selfTech ? 'hidden' : ''}><input type="radio" name="kind" value="project" onchange="setCreateKind('project')"><span>${ic('folder', 18)}โปรเจกต์</span></label></div></div>
     <div class="create-grid${selfTech ? ' cg-tight' : ''}"><div class="cg-col">
@@ -4930,6 +4932,7 @@ function updTechSum() {
 /* งานช่าง: ช่างเลือกปุ่ม งานช่าง · หัวหน้าทีม/แอดมินเลือก งานช่าง/บริการ แล้วเลือก งานช่าง */
 const isTechPick = () => { const k = document.querySelector<HTMLInputElement>('input[name=kind]:checked')?.value; return k === 'tech' || (k === 'service' && document.querySelector<HTMLInputElement>('input[name=subkind]:checked')?.value === 'tech'); };
 function setCreateKind(k) {
+  if (k === 'special') return openSpecialForm($('fSubj')?.value.trim() || '');   // งานพิเศษใช้ฟอร์มสั้นของตัวเอง
   if (k === 'project') return openProjectForm('', $('fSubj')?.value.trim() || '');   // โปรเจกต์ใช้ฟอร์มโปรเจกต์ (ช่างหลายคน · สถานที่อื่นได้ · ประเภทไม่บังคับ)
   const ma = k === 'ma', pj = false, tk = isTechPick();   // tk = งานช่าง (ช่างเลือกเอง หรือหัวหน้าทีม/แอดมินเลือก งานช่าง ใต้งานช่าง/บริการ)
   if ($('fSubKindBox')) $('fSubKindBox').hidden = k !== 'service';
@@ -4958,6 +4961,30 @@ function setCreateKind(k) {
 }
 function pickCreateTech(el) {
   updTechSum();   // งาน MA และงานบริการ เลือกช่างได้หลายคน
+}
+/* งานพิเศษ (ช่าง/แอดมินบันทึกเอง): ชื่องาน + อธิบายการทำงาน + รูปหลักฐาน + ค่างาน (ใส่เอง) · วันที่และสถานที่ไม่บังคับ · บันทึกแล้วปิดงานทันที ไม่ต้องเซ็นรับ */
+function openSpecialForm(subj = '') {
+  clearPending('create');
+  openModal(`<div class="mh"><h3>บันทึกงานพิเศษ</h3>${xbtn()}</div>
+    <label class="fl">ชื่องาน <em>*</em><input id="spSubj" maxlength="120" placeholder="เช่น ย้ายห้องเซิร์ฟเวอร์ให้ลูกค้า" value="${esc(subj)}"></label>
+    <div id="fDescBox"><label class="fl" for="fDesc">อธิบายการทำงาน <em>*</em></label>
+    ${voiceBox('fDesc', 'rows="4" maxlength="2000" placeholder="ทำอะไรบ้าง อย่างไร ผลเป็นอย่างไร"')}
+    <div class="tools">${voiceBtn('fDesc', 'พูด')}${photoBtn('create', 'แนบรูปหลักฐาน')}</div>
+    ${thumbsBox('create')}<p class="hint">แนบรูปหลักฐานอย่างน้อย 1 รูป <em>*</em></p></div>
+    <div class="two"><label class="fl">ค่างาน (บาท) <em>*</em><input id="spFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="เช่น 500"></label>
+    <label class="fl">วันที่ทำงาน <small>ไม่บังคับ — ว่าง = วันนี้</small><span class="dpick"><input id="fDate" type="text" inputmode="numeric" placeholder="วว/ดด/ปปปป" maxlength="10" autocomplete="off" oninput="maskDate(this)"><button type="button" class="btn sm" onclick="pickDateNative()">เลือกวัน</button><input id="fDateN" type="date" tabindex="-1" aria-hidden="true" onchange="dateFromNative(this)"></span></label></div>
+    <label class="fl">สถานที่ <small>ไม่บังคับ</small><input id="spLoc" maxlength="100" placeholder="เช่น ออฟฟิศลูกค้า / ไซต์งาน"></label>
+    <div class="err" id="fErr" role="alert"></div>
+    <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" id="fGo" onclick="submitSpecial()">บันทึกงานพิเศษ</button></div>`);
+}
+async function submitSpecial() {
+  const subject = $('spSubj').value.trim(), desc = $('fDesc').value.trim(), feeV = $('spFee').value.trim(), raw = $('fDate').value.trim(), date = dmyToIso(raw);
+  const err = !subject ? 'กรุณากรอกชื่องาน' : !desc ? 'กรุณาอธิบายการทำงาน' : !pending.create.length ? 'กรุณาแนบรูปหลักฐานอย่างน้อย 1 รูป' : feeV === '' || !(Number(feeV) >= 0 && Number(feeV) <= 1000000) ? 'กรุณาใส่ค่างาน (0–1,000,000 บาท)' : raw && !date ? 'วันที่ไม่ถูกต้อง (พิมพ์เป็น วว/ดด/ปปปป)' : date > todayS() ? 'วันที่ทำงานต้องไม่เกินวันนี้' : '';
+  if (err) { $('fErr').textContent = err; return; }
+  stopVoice();
+  const d = await call('/tickets', { special: true, subject, desc, fee: Math.round(Number(feeV)), date, location: $('spLoc').value.trim(), photos: pending.create.map(p => PHOTOS[p]) }, 'fErr');
+  if (!d) return;
+  clearPending('create'); closeModal(); toast(`บันทึกงานพิเศษ ${d.id} แล้ว`); renderAll(); openTicket(d.id);
 }
 async function submitCreate() {
   const u = currentUser, kind = createKind(), cat = document.querySelector<HTMLInputElement>('input[name=cat]:checked')?.value;
@@ -6288,7 +6315,7 @@ function downloadPayCsv(detail) {
   const head = detail ? ['วันที่', 'เลขงาน', 'ประเภท', 'บริษัท / โปรเจกต์', 'ช่าง', 'ไปหน้างาน', 'ยอดเงิน(บาท)', 'ระยะทาง(กม.)']
     : ['ช่าง', 'งาน MA', 'MA(บาท)', 'โปรเจกต์(วัน)', 'โปรเจกต์(บาท)', 'งานช่าง/บริการ', 'งานช่าง/บริการ(บาท)', 'OT(ครั้ง)', 'OT(บาท)', 'รวม(บาท)', 'ระยะทาง(กม.)', 'ใบเบิกที่อนุมัติ/จ่ายแล้ว(บาท)'];
   const rows = detail
-    ? [...rows0.flatMap(x => x.jobs.map(t => [new Date(t.report.at).toLocaleDateString('sv'), t.id, isMAJob(t) ? 'MA' : t.jobKind === 'tech' ? 'งานช่าง' : 'งานบริการ', custName(t.customer), x.name, t.mode === 'remote' ? 'ไม่ใช่ (รีโมท)' : 'ใช่', jobFee(t) || 0, t.report.km || 0])),
+    ? [...rows0.flatMap(x => x.jobs.map(t => [new Date(t.report.at).toLocaleDateString('sv'), t.id, isMAJob(t) ? 'MA' : t.jobKind === 'special' ? 'งานพิเศษ' : t.jobKind === 'tech' ? 'งานช่าง' : 'งานบริการ', custName(t.customer), x.name, t.mode === 'remote' ? 'ไม่ใช่ (รีโมท)' : 'ใช่', jobFee(t) || 0, t.report.km || 0])),
       ...rows0.flatMap(x => x.pw.map(w => [w.days.join(' '), '', 'โปรเจกต์', w.p.name, x.name, `${w.days.length} วัน`, pjFee(w.p, x.id) > 0 ? w.days.length * pjFee(w.p, x.id) : 0, ''])),
       ...(otsYm === ym ? ots.filter(o => o.status === 'approved').map(o => [o.date, o.ticketId || '', 'OT', o.ticketId ? custName(tickets.find(t => t.id === o.ticketId)?.customer) : '', nameOf(o.user), '', o.amount, '']) : [])]
     : rows0.map(x => [x.name, x.ma.jobs.length, x.ma.fee, x.pjDays, x.pj.total, x.sv.jobs.length, x.sv.fee, x.ot?.n || 0, x.ot?.amt || 0, x.total, Math.round(x.km * 10) / 10, claimSum(x.id, ['approved', 'paid'])]);

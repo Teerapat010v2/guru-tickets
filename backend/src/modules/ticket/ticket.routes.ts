@@ -47,6 +47,31 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
     const photos = parsePhotos(b.photos);
     if (desc.length > 2000) return send(res, 400, { error: 'invalid_text' });
     if (!photos) return send(res, 400, { error: 'invalid_photo' });
+    /* งานพิเศษ (migration 054): ช่าง/แอดมินบันทึกเอง — ชื่องาน + อธิบายการทำงาน + รูปหลักฐาน ≥ 1 + ค่างาน (ใส่เอง) · วันที่/สถานที่ไม่บังคับ
+       ปิดงานทันที (ไม่ต้องเซ็นรับ) มอบให้ผู้บันทึกเอง · วันที่ทำงาน = วันที่ของใบรายงาน (ใช้นับยอดเงิน) */
+    if (b.special === true) {
+      if (me.role !== 'technician' && me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+      if (!(await schemaHas('tickets', 'job_kind')) || !(await schemaHas('tickets', 'fee'))) return send(res, 400, { error: 'migration_needed' });
+      const subject = String(b.subject ?? '').trim(), fee = Math.round(Number(b.fee)), date = String(b.date ?? '');
+      if (!subject || subject.length > 120) return send(res, 400, { error: 'invalid_subject' });
+      if (!desc) return send(res, 400, { error: 'invalid_text' });
+      if (!photos.length) return send(res, 400, { error: 'special_photos' });
+      if (b.fee === '' || b.fee == null || !Number.isFinite(fee) || fee < 0 || fee > 1_000_000) return send(res, 400, { error: 'invalid_amount' });
+      const day = date && /^\d{4}-\d\d-\d\d$/.test(date) && !Number.isNaN(Date.parse(date)) && date <= new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10) ? date : '';
+      if (date && !day) return send(res, 400, { error: 'invalid_date' });
+      const id = await openTicketTx(me, { type: 'service', customerId: null, siteId: null, location: String(b.location ?? '').trim().slice(0, 100) || null, category: 'other', subject, priority: 'medium' }, desc, photos, undefined, true);
+      if (!id) return send(res, 400, { error: 'invalid_site' });
+      await inTx(async c => {
+        await c.query("update tickets set job_kind = 'special', fee = $2, assignee_id = $3, status = 'closed', version = version + 1 where id = $1", [id, fee, me.id]);
+        await setTechs(c, id, [me.id]);
+        await c.query(`insert into reports (ticket_id, no, summary, parts, hours, by_user, at)
+                       values ($1, 'SR-' || extract(year from now())::int || '-' || lpad(nextval('report_seq')::text, 4, '0'), $2, '', 0, $3, coalesce($4::date + time '12:00', now()))`, [id, desc.slice(0, 2000), me.id, day || null]);
+        await c.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1, 'new', 'closed', $2, $3)", [id, me.id, `บันทึกงานพิเศษ (ไม่ต้องเซ็นรับ): ${desc}`.slice(0, 500)]);
+        await audit(c, me, `งานพิเศษ ${id}`, `${subject} · ${fee} บาท`);
+        await notify(c, (await dispatchers(c)).filter(u => u !== me.id), 'มีการบันทึกงานพิเศษ', `${subject} · ${fee} บาท · ${me.name}`, id);
+      });
+      return send(res, 200, { id });
+    }
     let t, techs: any[] = [], techBranch = '', techJob = false;
     if (me.role === 'customer') {
       // ลูกค้าเล่าปัญหาช่องเดียว: บรรทัดแรกเป็นหัวข้อ ทีมงานแก้หมวดทีหลังได้ · ร้องเรียนให้ความสำคัญสูงเสมอ
