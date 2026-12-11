@@ -465,7 +465,7 @@ function tabsFor(u) {
 }
 function tabsForAll(u) {
   if (u.role === 'customer') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งานของฉัน', icon: 'list' }];
-  const projectsTab = { id: 'projects', label: 'โปรเจกต์', icon: 'flagline' };
+  const projectsTab = { id: 'projects', label: 'พิเศษ/โปรเจกต์', icon: 'flagline' };
   if (u.role === 'technician') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'ทิกเก็ต', icon: 'ticket' }, { id: 'mission', label: 'ภารกิจ', icon: 'pin' }, projectsTab];
   return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'ทิกเก็ต', icon: 'ticket' }, projectsTab, { id: 'team', label: 'ทีมช่าง', icon: 'team' }];
 }
@@ -2390,11 +2390,17 @@ function delBranch(id: string) {
 let pjFilter = 'active';
 function setPjFilter(k) { pjFilter = k; renderAll(); }
 function renderProjects() {
-  const u = currentUser, vis = projects.filter(p => canSeeProject(u, p));
+  const u = currentUser, vis = projects.filter(p => canSeeProject(u, p)), staff = isStaff(u);
+  const specials = staff ? visibleTickets(u).filter(t => t.jobKind === 'special' && t.report).sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)) : [];
+  if (pjFilter === 'special' && !staff) pjFilter = 'active';
   const arr = vis.filter(p => (pjFilter === 'done') === (pct(p) === 100)).sort((a, b) => a.due - b.due);
-  return pageHead('โปรเจกต์', u.role === 'customer' ? custName(u.customer) : 'งานติดตั้งและทีมช่าง', isManager(u) ? ibtn('plus', 'สร้างโปรเจกต์', 'openProjectForm()') : '')
-  + `<div class="tbar">${textTabs([['active', 'กำลังทำ', vis.filter(p => pct(p) < 100).length], ['done', 'เสร็จแล้ว', vis.filter(p => pct(p) === 100).length]], pjFilter, 'setPjFilter')}</div>`
-  + (arr.length ? `<div class="list">${arr.map(projCard).join('')}</div>` : empty('ไม่มีโปรเจกต์', 'folder'));
+  const acts = (isManager(u) ? ibtn('plus', 'สร้างโปรเจกต์', 'openProjectForm()') : '') + (u.role === 'technician' || u.role === 'admin' ? ibtn('plus', 'บันทึกงานพิเศษ', 'openSpecialForm()') : '');
+  const spHtml = specials.length
+    ? `<p class="hint" style="margin:0 0 8px">${specials.length} งาน · รวมค่างาน ฿${num(specials.reduce((a, t) => a + (t.fee || 0), 0))}${isManager(u) ? ' · เห็นทุกคน' : ''}</p><div class="list">${specials.map(t => jobCard(t)).join('')}</div>`
+    : empty('ยังไม่มีงานพิเศษ', 'folder');
+  return pageHead(staff ? 'งานพิเศษ/โปรเจกต์' : 'โปรเจกต์', u.role === 'customer' ? custName(u.customer) : 'งานพิเศษ งานติดตั้ง และทีมช่าง', acts)
+  + `<div class="tbar">${textTabs([['active', 'กำลังทำ', vis.filter(p => pct(p) < 100).length], ['done', 'เสร็จแล้ว', vis.filter(p => pct(p) === 100).length], ...(staff ? [['special', 'งานพิเศษ', specials.length] as [string, string, number]] : [])], pjFilter, 'setPjFilter')}</div>`
+  + (pjFilter === 'special' ? spHtml : arr.length ? `<div class="list">${arr.map(projCard).join('')}</div>` : empty('ไม่มีโปรเจกต์', 'folder'));
 }
 function openProject(id) { pushSheet({ t: 'project', id }); }
 function projectSheet(id) {
@@ -4215,7 +4221,7 @@ function ticketSheet(id) {
       ${isTj(tk) && tk.branch ? `<dt>สาขา</dt><dd>${esc(branches.find(b => b.id === tk.branch)?.name || '-')}</dd>` : ''}${isTj(tk) && !tk.customer ? '' : `<dt>ลูกค้า</dt><dd>${canSeeCompany(u, tk.customer) ? `<a class="lnk" onclick="openPartner('${tk.customer}')">${esc(custName(tk.customer))}</a>` : esc(custName(tk.customer))}</dd>`}
       <dt>ผู้รับผิดชอบ</dt><dd>${techsOf(tk).length > 1 ? techsOf(tk).map(x => esc(nameOf(x))).join(', ') : tk.assignee ? (isManager(u) && users[tk.assignee]?.role === 'technician' ? `<a class="lnk" onclick="openTech('${tk.assignee}')">${esc(nameOf(tk.assignee))}</a>` : esc(nameOf(tk.assignee))) : '<span class="prio-urgent">ยังไม่มอบหมาย</span>'}</dd>
       ${isStaff(u) && !(tk.line && tk.mode === 'remote') ? `<dt>เบี้ยเลี้ยง</dt><dd>${tk.mode === 'remote' ? 'รีโมท — ไม่มีเบี้ยเลี้ยง On-site' : jobFee(tk) ? `<b>${num(jobFee(tk))} บาท</b>${techsOf(tk).length > 1 ? ' ต่อช่าง 1 คน' : ''}` : isMAJob(tk) ? '<span class="hint">ยังไม่ได้ตั้งค่า On-site ของบริษัทนี้</span>' : '<span class="hint">ไม่มี</span>'}${isManager(u) && !isMAJob(tk) && tk.status !== 'closed' ? ` <a class="lnk" onclick="openFeeEdit('${tk.id}')">${jobFee(tk) ? 'แก้' : 'ระบุ'}</a>` : ''}</dd>` : ''}
-      ${tk.line && !tk.plan ? '' : `<dt>วันและเวลา</dt><dd>${tk.plan ? `${thDate(tk.plan.date)} · ${tk.plan.from}–${tk.plan.to}${lang === 'en' ? '' : ' น.'}` : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>`}
+      ${tk.jobKind === 'special' ? `<dt>วันที่ทำงาน</dt><dd>${thDate(dayOf(tk.report?.at ?? openedAt(tk)))}</dd>` : ''}${tk.jobKind === 'special' || (tk.line && !tk.plan) ? '' : `<dt>วันและเวลา</dt><dd>${tk.plan ? `${thDate(tk.plan.date)} · ${tk.plan.from}–${tk.plan.to}${lang === 'en' ? '' : ' น.'}` : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>`}
     </dl>
     ${isTj(tk) ? resolutionBox(tk, u) : ''}
     ${acts.length ? `<div class="row sq">${acts.map(a => `<button class="btn sqb ${a.primary ? 'primary' : ''} ${a.danger ? 'ghost-red' : ''}" onclick="${a.fn}" title="${esc(a.label)}" aria-label="${esc(a.label)}">${ic(a.icon, 22, 1.8)}<span>${esc(a.short || a.label)}</span></button>`).join('')}</div>`
