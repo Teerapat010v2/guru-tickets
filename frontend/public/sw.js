@@ -7,7 +7,7 @@ self.addEventListener('push', e => {
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
   const chat = /^ข้อความ/.test(d.title || '');   // ข้อความจากลูกค้า/แชทส่วนตัว: แต่ละข้อความเป็นแจ้งเตือนแยก ค้างบนหน้าจอล็อกจนกว่าจะอ่าน
   e.waitUntil(self.registration.showNotification(d.title || 'Guru IT Service Desk', {
-    body: d.body || '', icon: 'img/icon-192.png', badge: 'img/icon-192.png',
+    body: d.body || '', icon: 'img/icon-192.png?v=2', badge: 'img/icon-192.png?v=2',
     vibrate: chat ? [250, 120, 250, 120, 250] : [200, 100, 200, 100, 200],   // มือถือสั่นให้รู้แม้ปิดเสียง
     requireInteraction: chat,                   // คอม: ค้างบนจอจนกว่าจะกด ไม่หายเองใน 5 วินาที
     timestamp: Date.now(),
