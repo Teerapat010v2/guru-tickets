@@ -3315,8 +3315,8 @@ async function aiLoad(force = false) {
   try { aiSet = await api('/line-bot/settings'); aiErr = ''; } catch (e) { aiErr = e.message; } finally { aiBusy = false; renderAll(); }
 }
 const aiKeepGreet = () => { const g = $('aiGreet') as any; if (aiSet && g) aiSet.greetText = g.value; };   // ไม่ให้ข้อความที่พิมพ์ค้างหายตอนสลับโหมด
-const aiPick = k => { if (aiSet) { aiKeepGreet(); aiSet._mode = k; renderAll(); } };
-const aiToggle = () => { if (aiSet) { aiKeepGreet(); aiSet._en = !(aiSet._en ?? aiSet.enabled); renderAll(); } };
+const aiPick = k => { if (aiSet) { aiKeepAll(); aiSet._mode = k; renderAll(); } };
+const aiToggle = () => { if (aiSet) { aiKeepAll(); aiSet._en = !(aiSet._en ?? aiSet.enabled); renderAll(); } };
 async function aiSave() {
   const mode = aiSet._mode ?? aiSet.mode, enabled = aiSet._en ?? aiSet.enabled, greetText = ($('aiGreet') as any)?.value?.trim() ?? aiSet.greetText;
   try { aiSet = await api('/line-bot/settings', { mode, enabled, greetText }); toast('บันทึกการตั้งค่าเอไอแล้ว'); aiLoad(true); } catch (e) { toast(e.message); }
@@ -3335,9 +3335,23 @@ async function aiMenu(k: 'rich' | 'imagemap' | 'holiday') {
   aiMenuBusy = false; renderAll();
 }
 /* ปุ่มบันทึกปุ่มเดียวท้ายหน้า: เก็บค่าจากทุกช่องก่อน แล้วค่อยส่งทีละส่วน (aiSave โหลดหน้าใหม่ จึงต้องอ่านทุกอย่างให้ครบก่อน) */
-/* แท็บในหน้าตั้งค่าเอไอ: วาดทีละแท็บ จึงเก็บค่าที่พิมพ์ค้างไว้ใน aiSet ก่อนสลับ (ไม่งั้นช่องที่ถูกซ่อนจะหาย) */
-let aiTab = 'main';
-function aiGo(t: string) { if (aiSet) { aiKeepGreet(); if (aiSet.menu) aiSet.menu.holidayText = ($('aiHol') as any)?.value ?? aiSet.menu.holidayText; if (aiSet.topics) aiSet.topics = aiTopicsRead(); aiSet.msgs = aiMsgsRead0(); aiSet._st = { claim: aiSet.msgs.claim.sticker, done: aiSet.msgs.done.sticker }; } aiTab = t; renderAll(); }
+/* เก็บค่าที่พิมพ์ค้างไว้ใน aiSet ก่อนวาดหน้าใหม่ (สวิตช์/โหมดวาดหน้าใหม่ทั้งหน้า) */
+const aiKeepAll = () => { if (!aiSet) return; aiKeepGreet(); if (aiSet.menu) aiSet.menu.holidayText = ($('aiHol') as any)?.value ?? aiSet.menu.holidayText; if (aiSet.topics) aiSet.topics = aiTopicsRead(); aiSet.msgs = aiMsgsRead0(); aiSet._st = { claim: aiSet.msgs.claim.sticker, done: aiSet.msgs.done.sticker }; };
+/* ช่องไอคอน: กด "ตั้งค่า" เปิดแผงใต้ช่อง (ทุกแผงอยู่ในหน้าตลอด ซ่อนด้วย hidden จึงไม่ต้องวาดใหม่ และค่าที่พิมพ์ค้างไม่หาย) */
+let aiOpen = '';
+function aiOpenPanel(k: string) {
+  aiOpen = aiOpen === k ? '' : k;
+  document.querySelectorAll('.ai-p .ai-pn').forEach((el: any) => { el.hidden = el.dataset.pn !== aiOpen; });
+  document.querySelectorAll('.ai-p .ai-tile').forEach((el: any) => { const on = !!aiOpen && el.dataset.panel === aiOpen; el.classList.toggle('open', on); el.querySelector('.ai-cfg')?.setAttribute('aria-expanded', String(on)); });
+  if (aiOpen) (document.querySelector(`.ai-p .ai-pn[data-pn="${aiOpen}"]`) as any)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function aiTile(k, icon, title, desc, sw, panel, canEdit) {
+  const on = sw ? !!aiSet.menu?.[sw] : null;
+  return `<div class="ai-tile${on ? ' on' : ''}${aiOpen && aiOpen === panel ? ' open' : ''}" data-panel="${panel}"><i class="ai-ti">${ic(icon, 22, 1.9)}</i>
+    <div class="ai-tt"><b>${title}</b><small>${esc(desc)}</small></div>
+    <div class="ai-ta">${sw ? `<button class="ai-sw ${on ? 'on' : ''}" onclick="aiMenu('${sw}')" ${canEdit && aiSet.menu && !aiMenuBusy ? '' : 'disabled'} role="switch" aria-checked="${on}" aria-label="${title}"><i></i></button>` : ''}
+      ${panel ? `<button type="button" class="btn sm ai-cfg" onclick="aiOpenPanel('${panel}')" aria-expanded="${aiOpen === panel}">ตั้งค่า</button>` : ''}</div></div>`;
+}
 async function aiSaveAll() {
   const body = { mode: aiSet._mode ?? aiSet.mode, enabled: aiSet._en ?? aiSet.enabled, greetText: ($('aiGreet') as any)?.value?.trim() ?? aiSet.greetText };
   const topics = aiSet.topics ? aiTopicsRead() : null, msgs = aiMsgsRead();
@@ -3386,25 +3400,24 @@ function aiPanelHtml() {
   const mainH = `
     <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en && canEdit ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
-  `, swH = `
-    <div class="card ai-menus">${[['rich', 'แถบเมนูใต้ช่องพิมพ์ (Rich menu)', 'ลูกค้าแตะแล้วขึ้นภาพ 4 ปุ่ม'], ['imagemap', 'ภาพเมนู 4 ปุ่ม', 'ขอรีโมท · เหตุด่วน/ออนไซต์ · ปัญหาทั่วไป · ติดต่อเจ้าหน้าที่ · ลูกค้าพิมพ์ "เมนู" ก็ได้'], ['holiday', 'เมนูวันหยุด (แจ้งเหตุด่วน)', 'เปิดอยู่ = ทุกวันขึ้นภาพ "แจ้งเหตุด่วน" ปุ่มเดียวแทนภาพ 4 ปุ่ม · เปิดตอนวันหยุด ปิดเมื่อกลับมาทำการ']].map(([k, l, d]) => `<div class="ai-mrow"><div><b>${l}</b><small>${d}</small></div>
-      <button class="ai-sw ${aiSet.menu?.[k] ? 'on' : ''}" onclick="aiMenu('${k}')" ${canEdit && aiSet.menu && !aiMenuBusy ? '' : 'disabled'} role="switch" aria-checked="${!!aiSet.menu?.[k]}" aria-label="${l}"><i></i></button></div>`).join('')}</div>`, holH = aiSet.menu?.holidayText != null ? `<div class="card"><label class="fl">ข้อความที่ขึ้นพร้อมปุ่มแจ้งเหตุด่วน (วันหยุด ลูกค้าพิมพ์มาหรือกดเมนู)<textarea id="aiHol" rows="2" maxlength="300" ${canEdit ? '' : 'disabled'}>${esc(aiSet.menu.holidayText)}</textarea></label></div>` : '', tpH = aiSet.topics ? `<div class="card ai-tps"><div class="ai-tpg">${Object.entries(aiSet.topics).map(([k, t]) => aiTopicCard(k, t, canEdit)).join('')}</div>
+  `, holH = aiSet.menu?.holidayText != null ? `<div class="card"><label class="fl">ข้อความที่ขึ้นพร้อมปุ่มแจ้งเหตุด่วน (วันหยุด ลูกค้าพิมพ์มาหรือกดเมนู)<textarea id="aiHol" rows="2" maxlength="300" ${canEdit ? '' : 'disabled'}>${esc(aiSet.menu.holidayText)}</textarea></label></div>` : '', tpH = aiSet.topics ? `<div class="card ai-tps"><div class="ai-tpg">${Object.entries(aiSet.topics).map(([k, t]) => aiTopicCard(k, t, canEdit)).join('')}</div>
       <p class="hint">ทิกเกตที่เปิดอยู่แล้วจะไม่ถูกเปลี่ยนความเร่งด่วน/ประเภทงาน</p></div>` : '', msgsH = `
     <div class="card ai-msgs">${aiMsgRow('claim', 'กดรับงาน', canEdit)}${aiMsgRow('done', 'กดเสร็จงาน', canEdit)}
       ${canEdit ? `<div class="ai-up"><label class="btn sm">${ic('plus', 15, 2)}อัปโหลดสติกเกอร์<input type="file" accept="image/png" hidden onchange="aiUploadSticker(this)"></label>${(aiSet.stickers || []).filter(id => /^u/.test(id)).map(id => `<span class="ai-ux"><img src="${aiStkUrl(id)}" alt="สติกเกอร์ของทีม"><button type="button" onclick="aiRemoveSticker('${id}')" aria-label="ลบสติกเกอร์">${ic('x', 12, 2.8)}</button></span>`).join('')}</div>` : ''}
       <p class="hint">ข้อความว่าง = ครับผม · กดสติกเกอร์ที่เลือกซ้ำ = ไม่ส่งสติกเกอร์ · อัปโหลดเป็น PNG</p></div>
   `;
+  const aiTiles: any[] = [
+    ['mode', 'bot', 'โหมดการตอบลูกค้า', AI_MODES.find(m => m[0] === mode)?.[1] ?? '', null, 'mode'],
+    ['rich', 'list', 'แถบเมนู', 'แถบใต้ช่องพิมพ์ใน LINE', 'rich', ''],
+    ['imagemap', 'grip', 'ภาพเมนู 4 ปุ่ม', 'ลูกค้ากดเลือกเรื่องที่แจ้ง', 'imagemap', tpH ? 'tp' : ''],
+    ['holiday', 'siren', 'เมนูวันหยุด', 'ขึ้นเฉพาะปุ่มเหตุด่วน', 'holiday', holH ? 'hol' : ''],
+    ['msgs', 'chat', 'ข้อความอัตโนมัติ', 'ตอนช่างกดรับงาน / เสร็จงาน', null, 'msgs']];
   return `<div class="ai-p">${canEdit ? '' : '<div class="ai-note" role="alert">ดูได้อย่างเดียว เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ</div>'}
     <div class="ai-head card"><div class="ai-dot ${en && !aiSet.hold ? 'on' : ''}"></div><div class="ai-ht"><b>เอไอ LINE ${aiSet.hold ? 'ถูกพักไว้' : en ? 'กำลังทำงาน' : 'ปิดอยู่'}</b><small>${aiSet.lastAt ? `เรื่องล่าสุด ${esc(fmt(new Date(aiSet.lastAt)))} · 24 ชม. ล่าสุด ${aiSet.today} เรื่อง` : 'ยังไม่มีเรื่องเข้ามา'}</small></div>
       <button class="ai-sw ${en ? 'on' : ''}" onclick="aiToggle()" ${canEdit ? '' : 'disabled'} role="switch" aria-checked="${en}" aria-label="เปิด/ปิดเอไอ"><i></i></button></div>
     ${aiSet.hold ? `<div class="ai-note ai-hold" role="alert">${ic('info', 16, 2)}<div><b>ล็อกพักเอไอเปิดอยู่ เอไอจะไม่ตอบลูกค้า</b><br>เลือกโหมดและบันทึกได้ แต่จะมีผลเมื่อเจ้าของสั่งปลดล็อกบนเซิร์ฟเวอร์</div></div>` : ''}
-    <div class="ai-tabs" role="tablist">${[['main', 'ทั่วไป'], ['menu', 'เมนู LINE'], ['msgs', 'ข้อความอัตโนมัติ']].map(([k, l]) => `<button role="tab" aria-selected="${aiTab === k}" class="${aiTab === k ? 'on' : ''}" onclick="aiGo('${k}')">${l}</button>`).join('')}</div>
-    ${aiTab === 'main' ? fold('ai-modes', 'โหมดการตอบลูกค้า', mainH, { open: true, extra: `<span class="ai-ss">${esc(AI_MODES.find(m => m[0] === mode)?.[1] ?? '')}</span>` })
-        + fold('ai-info', 'การทำงานของเอไอ', '<p class="hint">ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</p>', { start: 'closed' })
-      : aiTab === 'menu' ? fold('ai-sw', 'เมนูใน LINE', swH, { open: true, extra: `<span class="ai-ss">${['rich', 'imagemap', 'holiday'].filter(k => aiSet.menu?.[k]).map(k => ({ rich: 'แถบเมนู', imagemap: '4 ปุ่ม', holiday: 'เหตุด่วน' }[k])).map(x => `<span>${x}</span>`).join(' · ') || '<span>ปิดทั้งหมด</span>'}</span>` })
-        + (holH ? fold('ai-hol', 'ข้อความเมนูวันหยุด', holH, { start: 'closed', extra: `<span class="ai-ss">${esc(String(aiSet.menu.holidayText).slice(0, 36))}</span>` }) : '')
-        + (tpH ? fold('ai-tp', 'ปุ่มในภาพเมนู', tpH, { start: 'closed', extra: '<span class="ai-ss">4 ปุ่ม</span>' }) : '')
-      : fold('ai-msgs', 'ข้อความตอนกดรับงาน / เสร็จงาน', msgsH, { open: true })}
+    <div class="ai-tiles">${aiTiles.map(([k, icon, t, d, sw, panel]) => aiTile(k, icon, t, d, sw, panel, canEdit)).join('')}</div>
+    ${[['mode', 'โหมดการตอบลูกค้า', mainH + '<p class="hint">ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</p>'], ['hol', 'ข้อความเมนูวันหยุด', holH], ['tp', 'ปุ่มในภาพเมนู', tpH], ['msgs', 'ข้อความอัตโนมัติ', msgsH]].filter(x => x[2]).map(([k, t, body]) => `<section class="ai-pn card" data-pn="${k}" ${aiOpen === k ? '' : 'hidden'}><div class="ai-pnh"><b>${t}</b><button type="button" class="btn sm" onclick="aiOpenPanel('')">ปิด</button></div>${body}</section>`).join('')}
     <div class="ai-bar"><span class="hint">${aiSet.updatedAt ? `แก้ล่าสุด ${esc(fmt(new Date(aiSet.updatedAt)))}${aiSet.updatedBy ? ' โดย ' + esc(nameOf(aiSet.updatedBy)) : ''}` : ''}</span><button class="btn primary" onclick="aiSaveAll()" ${canEdit ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึกทั้งหมด</button></div>
   </div>`;
 }
