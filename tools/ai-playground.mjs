@@ -5,14 +5,30 @@
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { intakeCat, intakeStep, draftPrompt, safeReply, isSkipReply, modePerms, replyPlan, AI_MODE_RULE, AI_GREET, AI_SECURITY, SECURITY_RE, OUT_OF_SCOPE_RE } from '../backend/src/modules/line/line.flow.ts';
+import { humanizePrompt, humanizeOk, intakeCat, intakeStep, draftPrompt, safeReply, isSkipReply, modePerms, replyPlan, AI_MODE_RULE, AI_GREET, AI_SECURITY, SECURITY_RE, OUT_OF_SCOPE_RE } from '../backend/src/modules/line/line.flow.ts';
 
 const env = {};
 try { for (const l of readFileSync(fileURLToPath(new URL('../backend/.env', import.meta.url)), 'utf8').split(/\r?\n/)) { const m = l.match(/^\s*(OLLAMA_\w+)\s*=\s*(.*?)\s*$/); if (m) env[m[1]] = m[2]; } } catch { /* ไม่มี .env: กรอกในหน้าเว็บ */ }
 const DEF = { url: process.env.OLLAMA_URL || env.OLLAMA_URL || 'http://localhost:11434', model: process.env.OLLAMA_REPLY_MODEL || env.OLLAMA_REPLY_MODEL || process.env.OLLAMA_MODEL || env.OLLAMA_MODEL || 'gemma4:12b-it-qat' };
 
+/* ขั้นสุดท้ายเหมือนระบบจริง: ทุกคำตอบผ่านกฎ humanizer (ไม่ผ่านด่าน = ใช้ข้อความเดิม) */
+async function humanize(text, url, model) {
+  try {
+    const r = await fetch(`${url.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model, prompt: humanizePrompt(text), stream: false, think: false, options: { temperature: 0.3, num_predict: 200 } }), signal: AbortSignal.timeout(20000) });
+    if (!r.ok) return { text, note: `humanize: Ollama HTTP ${r.status} ใช้ข้อความเดิม` };
+    const out = String((await r.json()).response ?? '').trim().replace(/^ข้อความใหม่\s*:\s*/, '').replace(/^["“]+|["”]+$/g, '');
+    return humanizeOk(text, out) ? { text: out, note: out === text ? 'humanize: เหมือนเดิม' : `humanize: ปรับจาก "${text}"` } : { text, note: `humanize: ไม่ผ่านด่าน ใช้ข้อความเดิม (โมเดลเขียนว่า "${out.slice(0, 80)}")` };
+  } catch (e) { return { text, note: `humanize: เรียกไม่ได้ (${e.message}) ใช้ข้อความเดิม` }; }
+}
+async function decide(args) {
+  const r = await decide0(args);
+  if (!r.reply) return r;
+  const h = await humanize(r.reply, args.url, args.model);
+  return { ...r, reply: h.text, why: `${r.why} · ${h.note}` };
+}
 /* เหมือน autoReply ในระบบจริง: คืน { reply, why, raw } — reply = null คือเงียบ */
-async function decide({ msgs, mode, url, model, extra }) {
+async function decide0({ msgs, mode, url, model, extra }) {
   const last = [...msgs].reverse().find(m => m.who === 'customer'), text = String(last?.text ?? '').trim();
   const sent = msgs.filter(m => m.who === 'ai').length, st = modePerms({ enabled: true, mode, greetText: null });
   const plan = replyPlan({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: true, staffIn: false, sent, isText: !!text });

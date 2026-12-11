@@ -12,7 +12,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -745,6 +745,19 @@ async function replyState(caseId: string) {
       (select count(*)::int from comments m where m.ticket_id = t.id and m.by_user = $3) as sent
     from line_cases lc join tickets t on t.id = lc.ticket_id where lc.id = $1`, [caseId, BOT.id, AI_USER])).rows[0];
 }
+/* ทุกข้อความที่เอไอส่งหาลูกค้าต้องผ่านขั้นนี้ (กฎ humanizer) — ล้มเหลว/ไม่ผ่านด่าน = ใช้ข้อความเดิม */
+async function humanize(text: string): Promise<string> {
+  const base = process.env.OLLAMA_URL; if (!base || !text) return text;
+  try {
+    const r = await fetch(`${base.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: process.env.OLLAMA_REPLY_MODEL || process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', prompt: humanizePrompt(text), stream: false, think: false, options: { temperature: 0.3, num_predict: 200 } }), signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return text;
+    const out = String(((await r.json()) as any).response ?? '').trim().replace(/^ข้อความใหม่\s*:\s*/, '').replace(/^["“]+|["”]+$/g, '');
+    if (humanizeOk(text, out)) { if (out !== text) console.log(`line ai: humanize "${text.slice(0, 40)}" → "${out.slice(0, 40)}"`); return out; }
+    console.log('line ai: humanize ไม่ผ่านด่าน ใช้ข้อความเดิม');
+  } catch { /* เอไอไม่ตอบ: ใช้ข้อความเดิม */ }
+  return text;
+}
 /* โหมดตอบปกติ + งานที่เอไอทำเองไม่ได้: ถามเก็บข้อมูลให้ช่างทีละข้อ (3 ข้อ + ปิดท้าย) · จำจำนวนข้อที่ถามไว้ใน line_cases.ai.intake */
 async function intakeReply(caseId: string, e: any, first: boolean) {
   const s = await replyState(caseId); if (!s || !s.open || s.staff_in || s.sent >= AI_MAX_REPLIES) return;
@@ -752,8 +765,9 @@ async function intakeReply(caseId: string, e: any, first: boolean) {
   if (!first && !(lc?.n > 0)) return;   // ยังไม่เคยเริ่มถามเก็บข้อมูล และข้อความนี้ไม่ใช่เรื่องนอกขอบเขต
   const talk = await transcriptOf({ ticket_id: s.ticket_id }), n = lc?.n ?? 0;
   const cat = (lc?.cat as any) ?? intakeCat(talk), q = intakeStep(cat, n, talk); if (!q) return;
-  if (!await replyMessages(e.replyToken, [{ type: 'text', text: q }])) { console.log(`line ai: ${s.ticket_id} ส่งคำถามเก็บข้อมูลไม่สำเร็จ`); return; }
-  await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, q]);
+  const say = await humanize(q);
+  if (!await replyMessages(e.replyToken, [{ type: 'text', text: say }])) { console.log(`line ai: ${s.ticket_id} ส่งคำถามเก็บข้อมูลไม่สำเร็จ`); return; }
+  await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, say]);
   await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('intake', $2::int, 'intakeCat', $3::text) where id = $1", [caseId, n + 1, cat]);
   console.log(`line ai: ${s.ticket_id} ถามเก็บข้อมูลข้อ ${n + 1} (หมวด ${cat})`);
   bumpRev();
@@ -778,6 +792,7 @@ async function autoReply(caseId: string, e: any) {
   }
   const { s, do: now } = await plan(); if (now === 'none') return;   // ระหว่างรอเอไอ ช่างอาจรับงาน/ตอบไปแล้ว
   if (!out) { if (s.sent) return; out = (st.mode === 'greet' && set.greetText) || AI_GREET; }
+  if (!(st.mode === 'greet' && set.greetText && out === set.greetText)) out = await humanize(out);   // ข้อความที่ทีมเขียนเองไม่แตะ
   if (!s.sent && s.customer_id === 'C-LINE-UNKNOWN') out += '\nรบกวนแจ้งชื่อบริษัทด้วยครับ';
   if (!await replyMessages(e.replyToken, [{ type: 'text', text: out }])) { console.log(`line ai: ${s.ticket_id} ส่งเข้า LINE ไม่สำเร็จ`); return; }
   await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, out]);
