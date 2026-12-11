@@ -3367,10 +3367,10 @@ async function aiSaveTopics() {
   try { const d = await api('/line-bot/topics', { topics: aiTopicsRead() }); aiSet.topics = d.topics; toast('บันทึกปุ่มเมนูแล้ว'); renderAll(); } catch (e) { toast(e.message, 8000); }
 }
 const TOPIC_ICON = { remote: 'globe', urgent: 'alert', general: 'chat', contact: 'user' };
-const aiTopicCard = (k: string, t: any, canEdit: boolean) => `<div class="ai-tp"><div class="ai-tph"><i>${ic(TOPIC_ICON[k] || 'chat', 18, 2)}</i><b>${esc(t.text)}</b><small>ข้อความที่ลูกค้าส่งเมื่อกดปุ่มนี้</small></div>
-  <label class="fl">ข้อความตอบกลับ (ถามข้อมูลต่อ)<textarea id="aiTa-${k}" rows="2" maxlength="500" ${canEdit ? '' : 'disabled'}>${esc(t.ask)}</textarea></label>
-  <div class="ai-tpr"><label class="fl">ความเร่งด่วน<select id="aiTp-${k}" ${canEdit ? '' : 'disabled'}>${[['urgent', 'ด่วนมาก'], ['high', 'สูง'], ['medium', 'ปานกลาง'], ['low', 'ต่ำ']].map(([v, l]) => `<option value="${v}" ${t.priority === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label class="fl">ประเภทงาน<select id="aiTm-${k}" ${canEdit ? '' : 'disabled'}><option value="remote" ${t.mode === 'remote' ? 'selected' : ''}>รีโมท</option><option value="onsite" ${t.mode === 'onsite' ? 'selected' : ''}>ลงพื้นที่ (ออนไซต์)</option></select></label></div></div>`;
+const aiTopicCard = (k: string, t: any, canEdit: boolean) => `<div class="ai-tp ai-tr"><span class="ai-tn"><i>${ic(TOPIC_ICON[k] || 'chat', 18, 2)}</i><b>${esc(t.text)}</b></span>
+  <textarea id="aiTa-${k}" rows="2" maxlength="500" aria-label="ข้อความตอบกลับ (ถามข้อมูลต่อ)" ${canEdit ? '' : 'disabled'}>${esc(t.ask)}</textarea>
+  <select id="aiTp-${k}" aria-label="ความเร่งด่วน" ${canEdit ? '' : 'disabled'}>${[['urgent', 'ด่วนมาก'], ['high', 'สูง'], ['medium', 'ปานกลาง'], ['low', 'ต่ำ']].map(([v, l]) => `<option value="${v}" ${t.priority === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+  <select id="aiTm-${k}" aria-label="ประเภทงาน" ${canEdit ? '' : 'disabled'}><option value="remote" ${t.mode === 'remote' ? 'selected' : ''}>รีโมท</option><option value="onsite" ${t.mode === 'onsite' ? 'selected' : ''}>ลงพื้นที่ (ออนไซต์)</option></select></div>`;
 async function aiSaveMsgs() {
   try { const d = await api('/line-bot/messages', aiMsgsRead()); aiSet.msgs = d; aiSet._st = null; toast('บันทึกข้อความแล้ว'); renderAll(); } catch (e) { toast(e.message); }
 }
@@ -3400,7 +3400,7 @@ function aiPanelHtml() {
   const mainH = `
     <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en && canEdit ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
-  `, holH = aiSet.menu?.holidayText != null ? `<div class="card"><label class="fl">ข้อความที่ขึ้นพร้อมปุ่มแจ้งเหตุด่วน (วันหยุด ลูกค้าพิมพ์มาหรือกดเมนู)<textarea id="aiHol" rows="2" maxlength="300" ${canEdit ? '' : 'disabled'}>${esc(aiSet.menu.holidayText)}</textarea></label></div>` : '', tpH = aiSet.topics ? `<div class="card ai-tps"><div class="ai-tpg">${Object.entries(aiSet.topics).map(([k, t]) => aiTopicCard(k, t, canEdit)).join('')}</div>
+  `, holH = aiSet.menu?.holidayText != null ? `<div class="card"><label class="fl">ข้อความที่ขึ้นพร้อมปุ่มแจ้งเหตุด่วน (วันหยุด ลูกค้าพิมพ์มาหรือกดเมนู)<textarea id="aiHol" rows="2" maxlength="300" ${canEdit ? '' : 'disabled'}>${esc(aiSet.menu.holidayText)}</textarea></label></div>` : '', tpH = aiSet.topics ? `<div class="card ai-tps"><div class="ai-trh"><span>ปุ่ม</span><span>ข้อความตอบกลับ (ถามข้อมูลต่อ)</span><span>ความเร่งด่วน</span><span>ประเภทงาน</span></div><div class="ai-tpg">${Object.entries(aiSet.topics).map(([k, t]) => aiTopicCard(k, t, canEdit)).join('')}</div>
       <p class="hint">ทิกเกตที่เปิดอยู่แล้วจะไม่ถูกเปลี่ยนความเร่งด่วน/ประเภทงาน</p></div>` : '', msgsH = `
     <div class="card ai-msgs">${aiMsgRow('claim', 'กดรับงาน', canEdit)}${aiMsgRow('done', 'กดเสร็จงาน', canEdit)}
       ${canEdit ? `<div class="ai-up"><label class="btn sm">${ic('plus', 15, 2)}อัปโหลดสติกเกอร์<input type="file" accept="image/png" hidden onchange="aiUploadSticker(this)"></label>${(aiSet.stickers || []).filter(id => /^u/.test(id)).map(id => `<span class="ai-ux"><img src="${aiStkUrl(id)}" alt="สติกเกอร์ของทีม"><button type="button" onclick="aiRemoveSticker('${id}')" aria-label="ลบสติกเกอร์">${ic('x', 12, 2.8)}</button></span>`).join('')}</div>` : ''}

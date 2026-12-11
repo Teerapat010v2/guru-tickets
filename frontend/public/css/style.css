@@ -6028,3 +6028,11 @@ html:root body .ai-p .ai-ta .ai-cfg{margin-left:auto}
 html:root body .ai-p .ai-pn{padding:14px 16px}
 html:root body .ai-p .ai-pn[hidden]{display:none}
 html:root body .ai-p .ai-pnh{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+html:root body .ai-p .ai-tps .ai-tpg{grid-template-columns:1fr;gap:0}
+html:root body .ai-p .ai-tps .ai-tp.ai-tr{display:grid;grid-template-columns:150px minmax(0,1fr) 118px 150px;gap:8px 10px;align-items:center;padding:10px 0;border:0;border-top:1px solid var(--line);border-radius:0}
+html:root body .ai-p .ai-trh{display:grid;grid-template-columns:150px minmax(0,1fr) 118px 150px;gap:10px;padding:0 0 6px;font-size:12px;color:var(--text-2)}
+html:root body .ai-p .ai-tn{display:flex;align-items:center;gap:8px;min-width:0}
+html:root body .ai-p .ai-tn i{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px;background:var(--bg);color:var(--primary)}
+html:root body .ai-p .ai-tn b{font-size:14px;overflow-wrap:anywhere}
+html:root body .ai-p .ai-tr textarea{min-height:0;height:52px;resize:vertical}
+@media(max-width:700px){html:root body .ai-p .ai-trh{display:none}html:root body .ai-p .ai-tps .ai-tp.ai-tr{grid-template-columns:1fr 1fr}html:root body .ai-p .ai-tr .ai-tn,html:root body .ai-p .ai-tr textarea{grid-column:1/-1}}

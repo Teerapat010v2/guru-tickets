@@ -435,6 +435,7 @@ const EN = {
   'อัปโหลดสติกเกอร์': 'Upload sticker', 'สติกเกอร์': 'Sticker', 'สติกเกอร์ของทีม': 'Team sticker', 'ลบสติกเกอร์': 'Delete sticker',
   'เมนูวันหยุด (แจ้งเหตุด่วน)': 'Holiday menu (urgent report)', 'เปิดอยู่ = ทุกวันขึ้นภาพ "แจ้งเหตุด่วน" ปุ่มเดียวแทนภาพ 4 ปุ่ม · เปิดตอนวันหยุด ปิดเมื่อกลับมาทำการ': 'While on, every day shows one "Report urgent issue" image instead of the 4-button image · turn on for holidays, off when back at work',
   'ข้อความเมนูวันหยุด': 'Holiday menu message', 'ข้อความที่ขึ้นพร้อมปุ่มแจ้งเหตุด่วน (วันหยุด ลูกค้าพิมพ์มาหรือกดเมนู)': 'Message shown with the urgent button (on holidays, when a customer writes or opens the menu)',
+  'ปุ่ม': 'Button',
   'เมนูวันหยุด': 'Holiday menu', 'แถบใต้ช่องพิมพ์ใน LINE': 'Bar under the LINE chat box', 'ลูกค้ากดเลือกเรื่องที่แจ้ง': 'Customer taps the issue type', 'ขึ้นเฉพาะปุ่มเหตุด่วน': 'Shows only the urgent button', 'ตอนช่างกดรับงาน / เสร็จงาน': 'When a tech accepts / finishes a job',
   'การทำงานของเอไอ': 'How the AI works', 'แถบเมนู': 'Bottom bar', 'เหตุด่วน': 'Urgent', 'ปิดทั้งหมด': 'All off', '4 ปุ่ม': '4 buttons',
   'ข้อความว่าง = ครับผม · กดสติกเกอร์ที่เลือกซ้ำ = ไม่ส่งสติกเกอร์ · อัปโหลดเป็น PNG': 'Empty = "ครับผม" · tap the selected sticker again to send none · upload PNG files',
