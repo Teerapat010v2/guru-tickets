@@ -13,9 +13,9 @@ cd "$(dirname "$0")/.."
 LASTF=.git/guru-last-deploy
 if [ "${FORCE:-0}" != 1 ]; then
   LAST=$(cat "$LASTF" 2>/dev/null) || { echo "ไม่รู้ว่า deploy ครั้งล่าสุดคือ commit ไหน — ตั้งด้วย: git rev-parse <commit> > $LASTF"; exit 1; }
-  paths=$(git ls-tree -r --name-only "$LAST" -- backend frontend/src frontend/public tools deploy | grep -vx 'frontend/public/index.html')
+  paths=$(git -c core.quotepath=off ls-tree -r --name-only "$LAST" -- backend frontend/src frontend/public tools deploy | grep -vx 'frontend/public/index.html')
   remote=$(printf '%s\n' "$paths" | "${SSH[@]}" "cd /opt/guru-service && while read p; do if [ -f \"\$p\" ]; then echo \"\$p\"; else echo /dev/null; fi; done | git -c safe.directory='*' hash-object --stdin-paths")
-  local_=$(git ls-tree -r "$LAST" -- $(printf '%s\n' "$paths") | awk '{print $3}')
+  local_=$(git -c core.quotepath=off ls-tree -r "$LAST" -- $(printf '%s\n' "$paths") | awk '{print $3}')
   changed=$(paste -d' ' <(printf '%s\n' "$paths") <(printf '%s\n' "$local_") <(printf '%s\n' "$remote") | awk '$2!=$3{print $1}')
   if [ -n "$changed" ]; then echo "หยุด: ไฟล์บนเซิร์ฟเวอร์ต่างจากที่ deploy ครั้งล่าสุด ($LAST) — ดึงมารวมก่อน:"; echo "$changed"; exit 2; fi
 fi
