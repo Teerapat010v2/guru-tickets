@@ -184,11 +184,14 @@ test('โหมดปกติ: งานนอกขอบเขตถามเ
   assert.equal(intakeCat('ช่วยตั้งค่าอีเมลใหม่'), 'mail');
   assert.equal(intakeCat('ขอใบเสนอราคาคอม'), 'quote');
   assert.equal(intakeCat('เซิร์ฟเวอร์ล่ม'), 'infra');
-  const q = [0, 1, 2, 3, 4].map(n => intakeStep('mail', n));
-  assert.ok(q[0] && q[1] && q[2]); assert.equal(q[3], INTAKE_DONE); assert.equal(q[4], null);
-  // ลูกค้าให้อีเมลมาแล้ว → ข้ามข้อถามอีเมล (เหลือ 2 ข้อ + ปิดท้าย)
-  assert.equal(intakeStep('mail', 2, 'ลูกค้า: a@b.co ตั้งค่าเมล'), INTAKE_DONE);
-  assert.notEqual(intakeStep('other', 0, 'ลูกค้า: a@b.co เรื่องอื่น'), intakeStep('other', 0));
+  const run = (cat: any, talks: string[]) => { const out: string[] = []; let idx = 0; for (const t of talks) { const st = intakeStep(cat, idx, t); if (!st) break; out.push(st.q); idx = st.next; } return out; };
+  const plain = run('mail', ['', '', '', '', '']);
+  assert.equal(plain.length, 4); assert.equal(plain[3], INTAKE_DONE);
+  // ลูกค้าให้อีเมลหลังถามข้อแรก: ต้องไม่ข้ามข้อสอง (ใช้เมลผ่านอะไร)
+  const mid = run('mail', ['ตั้งค่าเมล', 'บริษัท A a@b.co', 'ใช้ outlook', 'ok']);
+  assert.equal(mid[1], plain[1]); assert.equal(mid[2], plain[2]); assert.equal(mid[3], INTAKE_DONE);
+  // ให้อีเมลมาตั้งแต่ข้อความแรก: ข้ามข้อถามอีเมล
+  assert.notEqual(run('mail', ['a@b.co ตั้งค่าเมล', '', ''])[0], plain[0]);
 });
 
 test('humanize: คงตัวเลข/ID/อีเมล ไม่ยอมข้อความที่ยาวเกิน มี ** หรือขีดยาว', async () => {

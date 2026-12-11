@@ -187,11 +187,12 @@ export const INTAKE_QS: Record<IntakeCat, string[]> = {
   other: [Q_WHO, Q_SHOT, Q_PC],
 };
 export const INTAKE_DONE = 'ได้ข้อมูลครบแล้วครับ ส่งให้ช่างดูต่อให้แล้ว ช่างจะติดต่อกลับครับ';
-/** n = จำนวนคำถามที่ถามไปแล้ว · คืนคำถามถัดไป (ข้ามข้อที่ลูกค้าตอบไปแล้ว) · ข้อ 4 = ปิดท้าย · หลังจากนั้น null */
-export function intakeStep(cat: IntakeCat, n: number, talk = ''): string | null {
-  const qs = INTAKE_QS[cat].filter(q => !(q === Q_PC && remoteIdIn(talk)) && !(q === Q_WHO && /[\w.+-]+@[\w-]+\./.test(talk)));
-  if (n < qs.length) return qs[n];
-  return n === qs.length ? INTAKE_DONE : null;
+/** idx = ตำแหน่งถัดไปในรายการคำถามของหมวด (เริ่ม 0) · คืนคำถาม + ตำแหน่งถัดไป · ข้ามข้อที่ลูกค้าตอบมาแล้ว · หมดรายการ = ข้อความปิดท้าย · หลังจากนั้น null */
+export function intakeStep(cat: IntakeCat, idx: number, talk = ''): { q: string; next: number } | null {
+  const qs = INTAKE_QS[cat], skip = (q: string) => (q === Q_PC && !!remoteIdIn(talk)) || (q === Q_WHO && /[\w.+-]+@[\w-]+\./.test(talk));
+  let i = idx; while (i < qs.length && skip(qs[i])) i++;
+  if (i < qs.length) return { q: qs[i], next: i + 1 };
+  return idx <= qs.length ? { q: INTAKE_DONE, next: qs.length + 1 } : null;
 }
 /* ขั้นสุดท้ายของทุกข้อความที่เอไอส่งหาลูกค้า (เจ้าของสั่ง: สำคัญที่สุด): ผ่านกฎสกิล humanizer (D:\\skillAI\\humanizer-main · MIT) ปรับเป็นภาษาไทยแบบช่างพิมพ์ใน LINE
    โมเดลอาจเปลี่ยนความหมายหรือทำเลขหาย จึงมีด่าน humanizeOk — ไม่ผ่านใช้ข้อความเดิม */

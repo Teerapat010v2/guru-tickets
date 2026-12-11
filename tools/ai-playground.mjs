@@ -33,8 +33,8 @@ async function decide0({ msgs, mode, url, model, extra }) {
   const sent = msgs.filter(m => m.who === 'ai').length, st = modePerms({ enabled: true, mode, greetText: null });
   const plan = replyPlan({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: true, staffIn: false, sent, isText: !!text });
   if (plan === 'none') return { reply: null, why: mode === 'collect' ? 'โหมด "เก็บอย่างเดียว" — เอไอไม่ตอบ' : 'ถึงขีดจำกัดการตอบต่องาน หรือโหมดนี้ตอบแล้วครั้งเดียว — เงียบ' };
-  const oos = !SECURITY_RE.test(text) && OUT_OF_SCOPE_RE.test(text), asked = msgs.filter(m => m.intake).length;
-  const intake = () => { const talk = msgs.map(m => m.text).join('\n'), q = intakeStep(intakeCat(msgs.filter(m => m.who === 'customer').map(m => m.text).join(' ')), asked, talk); return q ? { reply: q, intake: true, why: `โหมดปกติ: ถามเก็บข้อมูลข้อ ${asked + 1}` } : { reply: null, why: 'เก็บข้อมูลครบแล้ว — เงียบ รอช่าง' }; };
+  const oos = !SECURITY_RE.test(text) && OUT_OF_SCOPE_RE.test(text), asked = msgs.filter(m => m.intake).length, idx = Math.max(0, ...msgs.filter(m => m.intake).map(m => m.next ?? 0));
+  const intake = () => { const talk = msgs.map(m => m.text).join('\n'); const step = intakeStep(intakeCat(msgs.filter(m => m.who === 'customer').map(m => m.text).join(' ')), idx, talk); return step ? { reply: step.q, intake: true, next: step.next, why: `โหมดปกติ: ถามเก็บข้อมูลข้อ ${asked + 1}` } : { reply: null, why: 'เก็บข้อมูลครบแล้ว — เงียบ รอช่าง' }; };
   if (mode === 'normal' && (oos || asked > 0)) return intake();
   if (oos) return { reply: null, why: 'นอกขอบเขตเอไอ (ตรงรายการคำ) — เงียบ รอช่าง' };
   const prevAi = msgs.filter(m => m.who === 'ai' && !m.intake).map(m => m.text);
@@ -99,7 +99,7 @@ $('f').onsubmit=async e=>{e.preventDefault();const text=$('t').value.trim();if(!
  add('c',text);msgs.push({who:'customer',text});const w=note('เอไอกำลังคิด…');const t0=Date.now();
  try{const r=await(await fetch('/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({msgs,mode:$('mode').value,url:$('url').value,model:$('model').value,extra:$('extra').value})})).json();
   w.remove();const s=((Date.now()-t0)/1000).toFixed(1);
-  if(r.reply){add('a',r.reply);msgs.push({who:'ai',text:r.reply,intake:!!r.intake,handoff:!!r.handoff})}
+  if(r.reply){add('a',r.reply);msgs.push({who:'ai',text:r.reply,intake:!!r.intake,next:r.next,handoff:!!r.handoff})}
   note('('+r.why+' · '+s+' วินาที'+(r.raw&&r.raw!==r.reply?' · เอไอพิมพ์ว่า: '+r.raw:'')+')',r.error);
  }catch(x){w.remove();note('ผิดพลาด: '+x.message,1)}};
 </script>`.replace('__DEF__', JSON.stringify(DEF).replace(/</g, '\\u003c'));

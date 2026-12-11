@@ -779,12 +779,13 @@ async function intakeReply(caseId: string, e: any, first: boolean) {
   const { rows: [lc] } = await pool.query("select (ai->>'intake')::int as n, ai->>'intakeCat' as cat from line_cases where id = $1", [caseId]);
   if (!first && !(lc?.n > 0)) return;   // ยังไม่เคยเริ่มถามเก็บข้อมูล และข้อความนี้ไม่ใช่เรื่องนอกขอบเขต
   const talk = await transcriptOf({ ticket_id: s.ticket_id }), n = lc?.n ?? 0;
-  const cat = (lc?.cat as any) ?? intakeCat(talk), q = intakeStep(cat, n, talk); if (!q) return;
+  const cat = (lc?.cat as any) ?? intakeCat(talk), step = intakeStep(cat, n, talk); if (!step) return;
+  const q = step.q;
   const say = await humanize(q);
   if (!await replyMessages(e.replyToken, [{ type: 'text', text: say }])) { console.log(`line ai: ${s.ticket_id} ส่งคำถามเก็บข้อมูลไม่สำเร็จ`); return; }
   await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, say]);
-  await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('intake', $2::int, 'intakeCat', $3::text) where id = $1", [caseId, n + 1, cat]);
-  console.log(`line ai: ${s.ticket_id} ถามเก็บข้อมูลข้อ ${n + 1} (หมวด ${cat})`);
+  await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('intake', $2::int, 'intakeCat', $3::text) where id = $1", [caseId, step.next, cat]);
+  console.log(`line ai: ${s.ticket_id} ถามเก็บข้อมูล ตำแหน่ง ${n}→${step.next} (หมวด ${cat})`);
   bumpRev();
 }
 async function autoReply(caseId: string, e: any) {
