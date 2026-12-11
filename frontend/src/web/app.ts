@@ -971,7 +971,8 @@ function homeDash(u, base) {
   const inR = (ms: number, a: string, b: string) => day(ms) >= a && day(ms) <= b;
   const kc = kinds.map(([k, l, c, icon]) => {
     if (k === 'other') {
-      const sp = spJobs.filter(t => inR(spMs(t), rg.from, rg.to)), pj = pjAll.filter(p => inR(pjMs(p), rg.from, rg.to));
+      const end = dashP === 'month' && rg.to >= today ? lastDayOf(rg.to.slice(0, 7)) : dashP === 'week' ? addDays(rg.from, 6) : rg.to;   // งานพิเศษที่ลงวันล่วงหน้าในเดือน/สัปดาห์นี้ต้องนับด้วย
+      const sp = spJobs.filter(t => inR(spMs(t), rg.from, end)), pj = pjAll.filter(p => inR(pjMs(p), rg.from, end));
       return { k, l, c, icon, n: pjAll.filter(p => pjP(p) < 100).length, hot: 0, i: sp.length + pj.length, np: pj.length, ns: sp.length,
         p: spJobs.filter(t => inR(spMs(t), rg.pf, rg.pt)).length + pjAll.filter(p => inR(pjMs(p), rg.pf, rg.pt)).length, d: sp.length + pj.filter(p => pjP(p) === 100).length };
     }
