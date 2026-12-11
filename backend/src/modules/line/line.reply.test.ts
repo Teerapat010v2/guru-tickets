@@ -8,7 +8,7 @@ test('เอไอตอบเอง: ทำตามโหมด และเ�
   assert.equal(replyPlan({ ...x, allowGreet: false, allowReply: false }), 'none');   // เก็บข้อมูลอย่างเดียว / ปิด / ล็อกพัก
   assert.equal(replyPlan({ ...x, allowReply: false }), 'greet');
   assert.equal(replyPlan({ ...x, allowReply: false, sent: 1 }), 'none');
-  assert.equal(replyPlan({ ...x, isText: false }), 'greet');
+  assert.equal(replyPlan({ ...x, isText: false }), 'none');
   for (const stop of [{ open: false }, { staffIn: true }, { sent: AI_MAX_REPLIES }]) assert.equal(replyPlan({ ...x, ...stop }), 'none');
 });
 

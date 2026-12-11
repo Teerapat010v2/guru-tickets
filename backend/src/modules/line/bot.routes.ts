@@ -685,7 +685,9 @@ async function runCommand(cmd: Cmd, uid: string, gid: string | null, srcType: st
       await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('topic', $2::text) where id = $1", [r.caseId, cmd.topic]);   // ให้ตอนลูกค้าตอบกลับรู้ว่ากำลังรอข้อมูลอะไร
     }
     bumpRev();
-    await send([cmd.act === 'topic' ? topicReply(r.ticketId, (await topicCfg())[cmd.topic!].ask, cmd.topic === 'urgent' ? { open: true, next: null } : undefined) : ticketOpenedText(r.ticketId, officeHours(), r.existing)]);
+    // ลูกค้าเล่าปัญหามาแล้ว = ไม่ถามซ้ำว่า "จะติดต่อเรื่องอะไร" (เหตุด่วนยังถามตามเดิม)
+    const told = cmd.act === 'topic' && cmd.topic !== 'urgent' && String((await pool.query('select detail from line_cases where id = $1', [r.caseId])).rows[0]?.detail ?? '').replace(/\[ส่ง[^\]]*\]/g, '').trim().length >= 6;
+    await send([cmd.act === 'topic' ? topicReply(r.ticketId, told ? '' : (await topicCfg())[cmd.topic!].ask, cmd.topic === 'urgent' ? { open: true, next: null } : undefined) : ticketOpenedText(r.ticketId, officeHours(), r.existing)]);
     return { act: cmd.act, ticketId: r.ticketId, caseId: r.caseId, existing: r.existing };
   }
   if (cmd.act === 'status') { await send([statusMessage(await ticketsOf(uid, gid), STATUS_TH)]); return { act: cmd.act }; }

@@ -235,7 +235,7 @@ export const AI_SECURITY = 'เรื่องนี้ส่งให้ที�
 export function replyPlan(x: { allowGreet: boolean; allowReply: boolean; open: boolean; staffIn: boolean; sent: number; isText: boolean }): 'none' | 'greet' | 'ai' {
   if (!x.allowGreet || !x.open || x.staffIn || x.sent >= AI_MAX_REPLIES) return 'none';
   if (!x.allowReply) return x.sent ? 'none' : 'greet';
-  return x.isText ? 'ai' : x.sent ? 'none' : 'greet';
+  return x.isText ? 'ai' : 'none';   // โหมดตอบปกติ: รูป/วิดีโอไม่ทักทายทันที (ให้ภาพเมนูขึ้นก่อน) รอข้อความตัวอักษรแล้วเอไอค่อยตอบ
 }
 /** ด่านสุดท้ายก่อนส่งโดยไม่มีคนตรวจ: ตัวอักษรต่างภาษา · ขอรหัสผ่าน/OTP · ให้ปิดระบบป้องกัน · สัญญารีโมท/โทร/เข้าไปหา */
 export function safeReply(t: string | null): t is string {
