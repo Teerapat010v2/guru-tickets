@@ -30,7 +30,7 @@ export async function visibleTicket(me, id) {
         and not exists (select 1 from customers c where c.id = t.customer_id and to_jsonb(c)->>'deleted_at' is not null)   -- งาน/บริษัทในถังขยะ = ไม่มีสิทธิ์เห็น
         and ($5::boolean or not exists (select 1 from line_cases lc where lc.ticket_id = t.id))   -- งานจาก LINE: เฉพาะบัญชีที่กำหนด (LINE_VIEWERS) เท่านั้น
         and (($2 = 'all')
-        or ($2 = 'technician' and (($5::boolean and exists (select 1 from line_cases lc where lc.ticket_id = t.id)) or t.assignee_id = $3 or ${isCo}))   -- ช่าง: เห็นทิกเก็ต LINE ทุกงาน (รวมที่เสร็จแล้ว = ประวัติครบ) · แก้ไข/ทำงานได้ตามสิทธิ์เดิม
+        or ($2 = 'technician')   -- ช่าง: เห็นทิกเก็ต LINE ทุกงาน (รวมที่เสร็จแล้ว = ประวัติครบ) · แก้ไข/ทำงานได้ตามสิทธิ์เดิม
         or ($2 = 'customer' and t.customer_id = $4))`, [id, scopeOf(me), me.id, me.customer_id, lineViewer(me)]);
   return t ?? null;
 }

@@ -17,6 +17,9 @@ import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLI
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
    ชื่อบริษัทที่ลูกค้าพิมพ์เป็นแค่คำบอกเล่า ไม่ถือว่ายืนยันตัวตน */
+/* เอไอ/ตั้งค่า LINE: ช่างทุกคน + ผู้ดูแลระบบแก้ได้ · หัวหน้าทีมดูได้ */
+const lineAdmin = (u: any) => u.role === 'admin' || u.role === 'technician';
+const lineStaff = (u: any) => lineAdmin(u) || isManager(u);
 const BOT = { id: 'ubot-line', name: 'LINE Bot', role: 'admin' };
 const AI_USER = 'ubot-ai';   // ข้อความที่เอไอส่งหาลูกค้า (แยกจากข้อความลูกค้าซึ่งเก็บในชื่อ BOT) · migration 052
 const sha = s => createHash('sha256').update(String(s)).digest();
@@ -1046,13 +1049,13 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
   if (url === '/api/line-bot/settings') {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
-    if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
+    if (!lineStaff(me)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET') {
       const { rows: [last] } = await pool.query('select max(created_at) as at, count(*) filter (where created_at > now() - interval \'1 day\')::int as day from line_cases');
       return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: (await lineMsgs()).stickers, menu: { rich: await richMenuState(), imagemap: await imagemapOn(), holiday: await holidayMenuOn(), holidayText: (await holidayCfg()).text }, topics: await topicCfg(), hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
     }
     if (req.method === 'PUT' || req.method === 'POST') {
-      if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });   // เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ
+      if (!lineAdmin(me)) return send(res, 403, { error: 'forbidden' });   // เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ
       const b = await readJson(req);
       if (!MODES.includes(b.mode)) return send(res, 400, { error: 'invalid_mode' });
       const enabled = b.enabled !== false, greet = clip(b.greetText, 500) || null;
@@ -1068,7 +1071,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
   if (url === '/api/line-bot/menu' && req.method === 'POST') {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
-    if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+    if (!lineAdmin(me)) return send(res, 403, { error: 'forbidden' });
     const b = await readJson(req);
     try {
       if (typeof b.rich === 'boolean') {
@@ -1093,7 +1096,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
   if (url === '/api/line-bot/topics' && req.method === 'POST') {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
-    if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+    if (!lineAdmin(me)) return send(res, 403, { error: 'forbidden' });
     const topics = cleanTopics((await readJson(req)).topics);
     try {
       await inTx(async c => {
@@ -1116,10 +1119,10 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
   if (url === '/api/line-bot/messages') {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
-    if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
+    if (!lineStaff(me)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET') return send(res, 200, await lineMsgs());
     if (req.method === 'PUT' || req.method === 'POST') {
-      if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+      if (!lineAdmin(me)) return send(res, 403, { error: 'forbidden' });
       const b = await readJson(req), ids = (await lineMsgs()).stickers, one = (m: any, d: { text: string; sticker: string }) => ({ text: clip(m?.text, 200) || '', sticker: m?.sticker === '' || ids.includes(m?.sticker) ? m.sticker : d.sticker }),
         msgs = { claim: one(b.claim, DEF_MSGS.claim), done: one(b.done, DEF_MSGS.done) };
       try {
@@ -1144,7 +1147,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
   if (url === '/api/line-bot/stickers' && req.method === 'POST') {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
-    if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+    if (!lineAdmin(me)) return send(res, 403, { error: 'forbidden' });
     const b = await readJson(req, 1_200_000);
     try {
       if (b.remove) {
@@ -1296,7 +1299,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
   if (req.method === 'POST' && url === '/api/line-bot/remind-close') {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
-    if (me.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+    if (!lineAdmin(me)) return send(res, 403, { error: 'forbidden' });
     const b = await readJson(req);
     return send(res, 200, await sendCloseReminders({ dry: b.dry !== false, force: true }));
   }
@@ -1305,7 +1308,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
   if (url === '/api/line-cases' || url.startsWith('/api/line-cases/')) {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
-    if (!isManager(me) || !lineViewer(me)) return send(res, 403, { error: 'forbidden' });
+    if (!lineStaff(me) || !lineViewer(me)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET' && url === '/api/line-cases') {
       const { rows } = await pool.query(`select ${CASE_COLS} from line_cases where status = 'pending' order by created_at`);
       return send(res, 200, rows);

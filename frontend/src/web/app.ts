@@ -3166,7 +3166,7 @@ setInterval(checkReminders, 30000);
 /* เรื่องจากบอท LINE ที่รอยืนยันบริษัท (หัวหน้าทีม/ผู้ดูแล): เลือกบริษัทให้ แล้วระบบเปิดงานและจำ LINE คนนี้ไว้ให้ครั้งต่อไป · ชื่อบริษัทที่ลูกค้าพิมพ์เป็นแค่คำบอกเล่า ต้องให้ทีมยืนยันเอง */
 let lineCases: any[] = [], lcAt = 0;
 function lcLoad() {
-  if (!currentUser || !isManager(currentUser) || !lineOk || Date.now() - lcAt < 20000) return;
+  if (!currentUser || !(isManager(currentUser) || currentUser.role === 'technician') || !lineOk || Date.now() - lcAt < 20000) return;
   lcAt = Date.now();
   api('/line-cases').then(r => { const ch = r.length !== lineCases.length; lineCases = r; if (ch && !modalOpen()) renderAll(); }).catch(() => {});
 }
@@ -3204,7 +3204,7 @@ const TK_CAT_IC = { incident: 'siren', line: 'ticket', service: 'tool' };
 /* ชิปหมวดหน้าตาเดียวกับชิปประเภทงานหน้าหลัก/หน้างาน (typeChips) — ระบบย้ายชิปชุดแรกของหน้าขึ้นไปแถวหัวให้เอง */
 const tkCatTabs = () => { const cur = curTkCat(); const on = k => (['sum', 'ai'].includes(k) ? lineView === k : !['sum', 'ai'].includes(lineView) && cur === k);
   const btn = (k, l, icon, n, fn) => `<button role="tab" aria-selected="${on(k)}" class="${on(k) ? 'on' : ''}" onclick="animSwap();${fn}">${ic(icon, 18, 1.9)}<span class="tc-l">${l}${n ? ` <b>${n}</b>` : ''}</span></button>`;
-  return `<div class="tchips tk-cat" role="tablist" aria-label="ประเภทงาน">${TK_CATS().map(([k, l]) => btn(k, l, TK_CAT_IC[k], tickets.filter(t => tkCatOf(t) === k && isOpen(t)).length, `setTkCat('${k}')`)).join('')}${btn('sum', 'ประวัติการทำงาน', 'chart', 0, "setLineView('sum')")}${currentUser.role === 'admin' ? `<button role="tab" aria-selected="${on('ai')}" class="tc-ic${on('ai') ? ' on' : ''}" onclick="animSwap();setLineView('ai')" title="ตั้งค่าเอไอ LINE" aria-label="ตั้งค่าเอไอ LINE">${ic('bot', 19, 1.9)}</button>` : ''}</div>`; };   // เอไอ = ปุ่มไอคอนหุ่นยนต์ข้าง สรุป (แอดมิน)
+  return `<div class="tchips tk-cat" role="tablist" aria-label="ประเภทงาน">${TK_CATS().map(([k, l]) => btn(k, l, TK_CAT_IC[k], tickets.filter(t => tkCatOf(t) === k && isOpen(t)).length, `setTkCat('${k}')`)).join('')}${btn('sum', 'ประวัติการทำงาน', 'chart', 0, "setLineView('sum')")}${canLineAdmin(currentUser) ? `<button role="tab" aria-selected="${on('ai')}" class="tc-ic${on('ai') ? ' on' : ''}" onclick="animSwap();setLineView('ai')" title="ตั้งค่าเอไอ LINE" aria-label="ตั้งค่าเอไอ LINE">${ic('bot', 19, 1.9)}</button>` : ''}</div>`; };   // เอไอ = ปุ่มไอคอนหุ่นยนต์ข้าง สรุป (แอดมิน)
 const lineBadge = () => lineCases.length + lineTickets().filter(t => t.status === 'new').length;
 const setLineView = k => { lineView = k; lineSumCo = ''; renderAll(); };
 const setLineFilter = k => { lineFilter = k; renderAll(); };
@@ -3256,7 +3256,7 @@ function renderLine() {
     : lineView === 'new' ? (lineCases.length ? lcCardsHtml() : empty('ไม่มีเรื่องรอยืนยัน — เมื่อบอทส่งเรื่องจากลูกค้าใหม่ จะขึ้นที่นี่', 'check'))
     : lineView === 'active' ? (act.length ? list(act.slice().sort((a, b) => Number(b.status === 'new') - Number(a.status === 'new') || byPriority(a, b)), { quick: true }) : empty('ไม่มีงานค้างจาก LINE', 'check'))
     : lineView === 'sum' ? lineSumHtml()
-    : lineView === 'ai' && currentUser.role === 'admin' ? aiPanelHtml()
+    : lineView === 'ai' && canLineAdmin(currentUser) ? aiPanelHtml()
     : (Object.keys(cos).length ? `<div class="card">${Object.values(cos).sort((a: any, b: any) => b.last - a.last).map((g: any) => `<button class="trow" onclick="openLineCo('${g.id}')"><div class="tr-m"><b>${esc(custName(g.id))}</b><small>${g.n} งาน · เสร็จแล้ว ${g.done}${g.last ? ' · ล่าสุด ' + esc(fmtD(new Date(g.last))) : ''}</small></div>${ic('doc', 18, 2)}</button>`).join('')}</div>` : empty('ยังไม่มีงานจาก LINE', 'inbox'));
   const isLine = curTkCat() === 'line';
   return pageHead('ทิกเก็ต', 'ทุกเรื่องที่เข้ามา แยกตามที่มา · ใครแจ้ง จากบริษัทไหน แก้อย่างไร') + tkCatTabs()
@@ -3382,7 +3382,7 @@ const aiMsgRow = (k: 'claim' | 'done', label: string, canEdit: boolean) => `<div
   <span class="ai-stk" role="radiogroup" aria-label="สติกเกอร์">${(aiSet.stickers || []).map(id => `<button type="button" role="radio" aria-checked="${aiSet.msgs[k].sticker === id}" class="${aiSet.msgs[k].sticker === id ? 'on' : ''}" onclick="aiSticker('${k}','${id}')" ${canEdit ? '' : 'disabled'}><img src="${aiStkUrl(id)}" alt="สติกเกอร์"></button>`).join('')}</span></div>`;
 function aiPanelHtml() {
   if (!aiSet) { aiLoad(); return aiErr ? `<p class="hint">${esc(aiErr)}</p>` : '<p class="hint">กำลังโหลด…</p>'; }
-  const mode = aiSet._mode ?? aiSet.mode, en = aiSet._en ?? aiSet.enabled, canEdit = currentUser.role === 'admin';
+  const mode = aiSet._mode ?? aiSet.mode, en = aiSet._en ?? aiSet.enabled, canEdit = canLineAdmin(currentUser);
   const mainH = `
     <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en && canEdit ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ">${esc(aiSet.greetText || '')}</textarea></label>` : ''}

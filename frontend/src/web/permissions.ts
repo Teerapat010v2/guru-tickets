@@ -1,10 +1,11 @@
 /* ตรวจสิทธิ์ (จำลองฝั่ง Server) — UI ใช้ฟังก์ชันเหล่านี้ทั้งหมด ไม่ตัดสินสิทธิ์เอง */
 const isStaff = u => u.role !== 'customer';
+const canLineAdmin = u => u.role === 'admin' || u.role === 'technician';   // ตั้งค่าเอไอ/LINE (ตรงกับ server)
 const isManager = u => u.role === 'team_leader' || u.role === 'admin';
 
 function visibleTickets(u) {
   if (isManager(u)) return tickets;
-  if (u.role === 'technician') return tickets.filter(x => x.assignee === u.id || x.techs?.includes(u.id));   // ช่างหลัก + ช่างร่วม (รวมทิกเก็ต LINE ที่กดร่วมทำงาน) · งาน LINE ที่ยังไม่มีคนรับอยู่แท็บ LINE
+  if (u.role === 'technician') return tickets;   // ช่างหลัก + ช่างร่วม (รวมทิกเก็ต LINE ที่กดร่วมทำงาน) · งาน LINE ที่ยังไม่มีคนรับอยู่แท็บ LINE
   if (u.role === 'customer') return tickets.filter(x => x.customer === u.customer);
   return [];
 }
