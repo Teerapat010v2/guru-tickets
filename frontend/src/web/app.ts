@@ -769,7 +769,7 @@ const typeGroup = tk => { const k = typeOf(tk); return k === 'complaint' ? 'inci
 /* หน้า งาน: ช่างเห็นทิกเก็ต LINE ทุกงาน (รวมที่ยังไม่มีคนรับ = กดรับได้) — ตรงกับหน้า ทิกเก็ต · หมวดอื่นยังเป็นงานของตัวเอง */
 const jobVis = u => u.role === 'technician' ? [...new Set([...visibleTickets(u), ...tickets.filter(t => t.line)])] : visibleTickets(u);
 const ofType = (u, arr) => isStaff(u) ? arr.filter(tk => typeGroup(tk) === jobType) : arr;
-function jobGo(k) { if (k === 'line') { lineView = 'all'; goTab('line'); } else { goTab('tickets'); setJobType(k); } }
+function jobGo(k) { if (k === 'other') goTab('projects'); else if (k === 'line') { lineView = 'all'; goTab('line'); } else { goTab('tickets'); setJobType(k); } }
 function setJobType(k) { jobType = k; maStat = 'all'; maView = 'co'; homeTab = null; filter = 'all'; renderAll(); }
 function typeChips(u) {
   const open = k => jobVis(u).filter(tk => typeGroup(tk) === k && isOpen(tk)).length;
@@ -952,7 +952,7 @@ function homeDash(u, base) {
   const kpi = (icon: string, label: string, val: string, sub: string, fn: string, hot = false) =>
     `<button class="dsh-kpi" onclick="${fn}"><i class="dsh-ki">${ic(icon, 22, 1.8)}</i><span><small>${label}</small><b>${val}</b><em class="${hot ? 'hot' : ''}">${sub}</em></span></button>`;
   // แถวบน = การ์ดประเภทงาน: ค้างอยู่ตอนนี้ + เข้า/เสร็จในช่วงที่เลือก (กดแล้วไปหน้างานของประเภทนั้น)
-  const kinds: [string, string, string, string][] = [['service', TYPE_LABEL.service, 'dsh-c1', 'tool'], ['incident', 'แจ้งเหตุ / ร้องเรียน', 'dsh-c2', 'siren'], ['line', TYPE_LABEL.line, 'dsh-c3', 'ticket'], ['ma', 'IT Maintenance Service', 'dsh-c4', 'ma']];
+  const kinds: [string, string, string, string][] = [['service', TYPE_LABEL.service, 'dsh-c1', 'tool'], ['other', 'งานอื่นๆ', 'dsh-c2', 'flagline'], ['line', TYPE_LABEL.line, 'dsh-c3', 'ticket'], ['ma', 'IT Maintenance Service', 'dsh-c4', 'ma']];   // งานอื่นๆ = โปรเจกต์ + งานพิเศษ (เจ้าของสั่งแทนการ์ดแจ้งเหตุ/ร้องเรียน 11 ธ.ค. 2026)
   // งานช่าง/MA นับวันที่ไปทำจริง: วันที่กดเริ่มงาน → วันที่เสร็จ → (ยังไม่ไป) วันนัด → วันเปิดงาน · ไม่นับวันที่จ่ายงาน
   const at = (t): number => {
     if (!['service', 'ma'].includes(typeGroup(t))) return t.history[0].at.getTime();
@@ -963,16 +963,28 @@ function homeDash(u, base) {
     return t.plan?.date ? new Date(`${t.plan.date}T${t.plan.from || '00:00'}`).getTime() : t.history[0].at.getTime();
   };
   const inRg = (ms: number) => day(ms) >= rg.from && day(ms) <= rg.to;
-  const kc = kinds.map(([k, l, c, icon]) => { const of = all.filter(t => typeGroup(t) === k); return { k, l, c, icon, n: of.filter(isOpen).length, hot: of.filter(t => t.priority === 'urgent' && inRg(at(t))).length,
+  // งานอื่นๆ = งานพิเศษ (วันที่ในใบรายงาน) + โปรเจกต์ (วันกำหนดเสร็จ) · งานพิเศษไม่นับซ้ำในการ์ดงานช่าง/บริการ
+  const spJobs = all.filter(t => t.jobKind === 'special' && t.report), pjAll = projects.filter(p => canSeeProject(u, p));
+  const spMs = (t): number => new Date(t.report.at).getTime(), pjMs = (p): number => new Date(p.due.toLocaleDateString('sv') + 'T12:00').getTime();
+  const grp = (t) => t.jobKind === 'special' ? 'other' : typeGroup(t);
+  const pjP = (p): number => p.tasks.length ? Math.round(p.tasks.filter(x => x.done).length / p.tasks.length * 100) : 0;   // ความคืบหน้าโปรเจกต์ (ชื่อ pct ในฟังก์ชันนี้ถูกใช้กับลูกศรเปอร์เซ็นต์)
+  const inR = (ms: number, a: string, b: string) => day(ms) >= a && day(ms) <= b;
+  const kc = kinds.map(([k, l, c, icon]) => {
+    if (k === 'other') {
+      const sp = spJobs.filter(t => inR(spMs(t), rg.from, rg.to)), pj = pjAll.filter(p => inR(pjMs(p), rg.from, rg.to));
+      return { k, l, c, icon, n: pjAll.filter(p => pjP(p) < 100).length, hot: 0, i: sp.length + pj.length, np: pj.length, ns: sp.length,
+        p: spJobs.filter(t => inR(spMs(t), rg.pf, rg.pt)).length + pjAll.filter(p => inR(pjMs(p), rg.pf, rg.pt)).length, d: sp.length + pj.filter(p => pjP(p) === 100).length };
+    }
+    const of = all.filter(t => grp(t) === k); return { k, l, c, icon, n: of.filter(isOpen).length, hot: of.filter(t => t.priority === 'urgent' && inRg(at(t))).length, np: 0, ns: 0,
     i: of.filter(t => inRg(at(t))).length, p: of.filter(t => { const x = day(at(t)); return x >= rg.pf && x <= rg.pt; }).length, d: of.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && inRg(tkDoneT(t))).length }; });
   const pct = (x) => x.p ? `<u class="dsh-pill ${x.i < x.p ? 'down' : ''}">${x.i >= x.p ? '↗' : '↘'} ${Math.round(Math.abs(x.i - x.p) / x.p * 100)}%</u>` : '';
-  const kpis = `<div class="dsh-kpis">${kc.map(x => `<button class="dsh-kpi dsh-kc" onclick="jobGo('${x.k}')"><span class="dsh-kt"><i class="dsh-ki" style="--k:var(--${x.c.slice(4)})">${ic(x.icon, 22, 1.8)}</i><small>${esc(x.l)}</small></span><span class="dsh-kv"><b>${num(x.i)}</b>${pct(x)}<em>${rg.prevLabel} ${x.p}</em></span><em class="${x.hot ? 'hot' : ''}">${x.hot ? `ด่วนมาก ${x.hot} · ` : ''}เสร็จ ${x.d} · ค้างอยู่ ${x.n}</em></button>`).join('')}</div>`;
+  const kpis = `<div class="dsh-kpis">${kc.map(x => `<button class="dsh-kpi dsh-kc" onclick="jobGo('${x.k}')"><span class="dsh-kt"><i class="dsh-ki" style="--k:var(--${x.c.slice(4)})">${ic(x.icon, 22, 1.8)}</i><small>${esc(x.l)}</small></span><span class="dsh-kv"><b>${num(x.i)}</b>${pct(x)}<em>${rg.prevLabel} ${x.p}</em></span><em class="${x.hot ? 'hot' : ''}">${x.k === 'other' ? `โปรเจกต์ ${x.np} · งานพิเศษ ${x.ns} · ค้างอยู่ ${x.n}` : `${x.hot ? `ด่วนมาก ${x.hot} · ` : ''}เสร็จ ${x.d} · ค้างอยู่ ${x.n}`}</em></button>`).join('')}</div>`;
   // กราฟแท่งคู่: งานเข้า (เปิดใหม่) กับ งานเสร็จ ต่อวัน 7 วันล่าสุด
   // วันในกราฟ: ตามช่วงที่เลือก (ยาวเกิน 31 วันแสดง 31 วันสุดท้าย) · วันเดียวแสดง 7 วันจนถึงวันนั้นเพื่อให้เห็นแนวโน้ม
   const hourly = rg.n === 1, nd = hourly ? 24 : Math.min(rg.n, 31);   // วันเดียว = รายชั่วโมง
   const days = hourly ? Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0')) : Array.from({ length: nd }, (_, i) => addDays(rg.to, -(nd - 1) + i));
   const keyOf = (ms: number) => hourly ? (day(ms) === rg.from ? String(new Date(ms).getHours()).padStart(2, '0') : '') : day(ms);
-  const perK = kc.map(x => days.map(d => all.filter(t => typeGroup(t) === x.k && keyOf(at(t)) === d).length));   // งานที่เปิดในแต่ละช่วง แยกตามประเภท
+  const perK = kc.map(x => days.map(d => x.k === 'other' ? spJobs.filter(t => keyOf(spMs(t)) === d).length + pjAll.filter(p => keyOf(pjMs(p)) === d).length : all.filter(t => grp(t) === x.k && keyOf(at(t)) === d).length));   // งานที่เปิดในแต่ละช่วง แยกตามประเภท
   const tots = days.map((_, i) => perK.reduce((a, r) => a + r[i], 0));
   const max = Math.max(4, ...tots), wide = window.innerWidth >= 960, W = wide ? 960 : 560, H = wide ? 220 : 240, L = 28, B = 26, T = 22, cw = (W - L) / nd, bw = Math.min(wide ? 46 : 30, cw / 1.6);   // คอม: กราฟแบนกว้าง (ไม่สูงเกินจอ)
   const y = (v: number) => T + (H - T - B) * (1 - v / max), step = Math.max(1, Math.ceil(max / 4));
