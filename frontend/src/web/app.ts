@@ -2397,12 +2397,15 @@ function delBranch(id: string) {
     closeModal(); toast('ลบสาขาแล้ว'); if (sheetStack.at(-1)?.id === id) backSheet(); renderAll(); renderNav();
   });
 }
-let pjFilter = 'active';
+let pjFilter = 'active', opPer = 'all', opFrom = '', opTo = '';   // กรองวันที่ของหน้า งานอื่นๆ (เริ่ม = ทั้งหมด จะไม่ซ่อนงานโดยไม่รู้ตัว)
+function setOpPer(k: string) { opPer = k; if (k === 'custom' && !opFrom) { opTo = todayS(); opFrom = addDays(opTo, -29); } renderAll(); }
+function setOpRange() { opFrom = ($('opFrom') as HTMLInputElement).value; opTo = ($('opTo') as HTMLInputElement).value; renderAll(); }
+const opOk = (d: string) => opPer === 'all' || (!!d && (opPer === 'custom' ? (!opFrom || d >= opFrom) && (!opTo || d <= opTo) : inPer(d, opPer)));   // d = YYYY-MM-DD (งานพิเศษ = วันที่ในใบรายงาน · โปรเจกต์ = วันกำหนดเสร็จ)
 function setPjFilter(k) { pjFilter = k; renderAll(); }
 function setPjKind(k) { pjFilter = k === 'special' ? 'special' : (pjFilter === 'done' ? 'done' : 'active'); renderAll(); }
 function renderProjects() {
-  const u = currentUser, vis = projects.filter(p => canSeeProject(u, p)), staff = isStaff(u);
-  const specials = staff ? visibleTickets(u).filter(t => t.jobKind === 'special' && t.report).sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)) : [];
+  const u = currentUser, vis = projects.filter(p => canSeeProject(u, p) && opOk(p.due.toLocaleDateString('sv'))), staff = isStaff(u);
+  const specials = staff ? visibleTickets(u).filter(t => t.jobKind === 'special' && t.report && opOk(dayOf(t.report.at))).sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)) : [];
   if (pjFilter === 'special' && !staff) pjFilter = 'active';
   const arr = vis.filter(p => (pjFilter === 'done') === (pct(p) === 100)).sort((a, b) => a.due - b.due);
   const chip = (k, l, icon, n) => `<button role="tab" aria-selected="${(pjFilter === 'special') === (k === 'special')}" class="${(pjFilter === 'special') === (k === 'special') ? 'on' : ''}" onclick="animSwap();setPjKind('${k}')">${ic(icon, 18, 1.9)}<span class="tc-l">${l} <b>${n}</b></span></button>`;
@@ -2411,7 +2414,8 @@ function renderProjects() {
     ? `<p class="hint" style="margin:0 0 8px">${specials.length} งาน · รวมค่างาน ฿${num(specials.reduce((a, t) => a + (t.fee || 0), 0))}${isManager(u) ? ' · เห็นทุกคน' : ''}</p><div class="list">${specials.map(t => jobCard(t)).join('')}</div>`
     : empty('ยังไม่มีงานพิเศษ', 'folder');
   return pageHead(staff ? 'งานอื่นๆ' : 'โปรเจกต์', u.role === 'customer' ? custName(u.customer) : 'งานพิเศษและโปรเจกต์', '', { mid })
-  + (pjFilter === 'special' ? '' : `<div class="tbar">${textTabs([['active', 'กำลังทำ', vis.filter(p => pct(p) < 100).length], ['done', 'เสร็จแล้ว', vis.filter(p => pct(p) === 100).length]], pjFilter, 'setPjFilter')}</div>`)
+  + `<div class="tbar">${pjFilter === 'special' ? '' : textTabs([['active', 'กำลังทำ', vis.filter(p => pct(p) < 100).length], ['done', 'เสร็จแล้ว', vis.filter(p => pct(p) === 100).length]], pjFilter, 'setPjFilter')}<span class="per-w">${opPer !== 'all' && opPer !== 'custom' ? `<span class="per-d">${esc(jobPerText(opPer))}</span>` : ''}<label class="perpick ${opPer !== 'all' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setOpPer(this.value)">${PER_SEG.map(([k, l]) => `<option value="${k}" ${opPer === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></span></div>`
+  + (opPer === 'custom' ? `<div class="dsh-rg" style="margin:-4px 0 10px"><input type="date" id="opFrom" value="${opFrom}" onchange="setOpRange()" aria-label="ตั้งแต่วันที่"><span>–</span><input type="date" id="opTo" value="${opTo}" onchange="setOpRange()" aria-label="ถึงวันที่"></div>` : '')
   + (pjFilter === 'special' ? spHtml : arr.length ? `<div class="list">${arr.map(projCard).join('')}</div>` : empty('ไม่มีโปรเจกต์', 'folder'));
 }
 function openProject(id) { pushSheet({ t: 'project', id }); }
