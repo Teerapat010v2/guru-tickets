@@ -4986,7 +4986,7 @@ function openSpecialForm(subj = '') {
     ${thumbsBox('create')}<p class="hint">แนบรูปหลักฐานอย่างน้อย 1 รูป <em>*</em></p></div>
     </div><div class="cg-col">
     <div class="two"><label class="fl">ค่างาน (บาท) <em>*</em><input id="spFee" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="เช่น 500"></label>
-    <label class="fl">วันที่ทำงาน <small>ไม่บังคับ — ว่าง = วันนี้</small><span class="dpick"><input id="fDate" type="text" inputmode="numeric" placeholder="วว/ดด/ปปปป" maxlength="10" autocomplete="off" oninput="maskDate(this)"><button type="button" class="btn sm" onclick="pickDateNative()">เลือกวัน</button><input id="fDateN" type="date" tabindex="-1" aria-hidden="true" onchange="dateFromNative(this)"></span></label></div>
+    <label class="fl">วันที่ทำงาน <small>ไม่บังคับ — ว่าง = วันนี้</small><span class="dpick"><input id="fDate" type="text" inputmode="numeric" placeholder="วว/ดด/ปปปป" maxlength="10" autocomplete="off" oninput="maskDate(this)"><button type="button" class="btn sm" onclick="pickDateNative()">เลือกวัน</button><input id="fDateN" type="date" max="${todayS()}" tabindex="-1" aria-hidden="true" onchange="dateFromNative(this)"></span></label></div>
     <label class="fl">สถานที่ <small>ไม่บังคับ</small><input id="spLoc" maxlength="100" placeholder="เช่น ออฟฟิศลูกค้า / ไซต์งาน"></label>
     <div class="err" id="fErr" role="alert"></div>
     </div></div>
@@ -4994,7 +4994,7 @@ function openSpecialForm(subj = '') {
 }
 async function submitSpecial() {
   const subject = $('spSubj').value.trim(), desc = $('fDesc').value.trim(), feeV = $('spFee').value.trim(), raw = $('fDate').value.trim(), date = dmyToIso(raw);
-  const err = !subject ? 'กรุณากรอกชื่องาน' : !desc ? 'กรุณาอธิบายการทำงาน' : !pending.create.length ? 'กรุณาแนบรูปหลักฐานอย่างน้อย 1 รูป' : feeV === '' || !(Number(feeV) >= 0 && Number(feeV) <= 1000000) ? 'กรุณาใส่ค่างาน (0–1,000,000 บาท)' : raw && !date ? 'วันที่ไม่ถูกต้อง (พิมพ์เป็น วว/ดด/ปปปป)' : date > todayS() ? 'วันที่ทำงานต้องไม่เกินวันนี้' : '';
+  const err = !subject ? 'กรุณากรอกชื่องาน' : !desc ? 'กรุณาอธิบายการทำงาน' : !pending.create.length ? 'กรุณาแนบรูปหลักฐานอย่างน้อย 1 รูป' : feeV === '' || !(Number(feeV) >= 0 && Number(feeV) <= 1000000) ? 'กรุณาใส่ค่างาน (0–1,000,000 บาท)' : raw && !date ? 'วันที่ไม่ถูกต้อง (พิมพ์เป็น วว/ดด/ปปปป)' : date > todayS() ? 'วันที่ทำงานเลือกได้ถึงวันนี้เท่านั้น (บันทึกงานที่ทำเสร็จแล้ว)' : '';
   if (err) { $('fErr').textContent = err; return; }
   stopVoice();
   const d = await call('/tickets', { special: true, subject, desc, fee: Math.round(Number(feeV)), date, location: $('spLoc').value.trim(), photos: pending.create.map(p => PHOTOS[p]) }, 'fErr');
