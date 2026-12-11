@@ -465,7 +465,7 @@ function tabsFor(u) {
 }
 function tabsForAll(u) {
   if (u.role === 'customer') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งานของฉัน', icon: 'list' }];
-  const projectsTab = { id: 'projects', label: 'พิเศษ/โปรเจกต์', icon: 'flagline' };
+  const projectsTab = { id: 'projects', label: 'งานพิเศษ', icon: 'flagline' };
   if (u.role === 'technician') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'ทิกเก็ต', icon: 'ticket' }, { id: 'mission', label: 'ภารกิจ', icon: 'pin' }, projectsTab];
   return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'ทิกเก็ต', icon: 'ticket' }, projectsTab, { id: 'team', label: 'ทีมช่าง', icon: 'team' }];
 }
@@ -1840,7 +1840,7 @@ function techPay(id: string, f: string, e: string, types = payTypes, otOverride:
   const sum = (l: any[]) => l.reduce((a, t) => a + (jobFee(t) || 0), 0);
   const pw = types.pj ? projWork(id, f, e) : [], pj = types.pj ? projFee(id, f, e) : { rows: [], total: 0 };
   const ot = otOverride ? { list: [], ...otOverride } : otReady(f, e) ? otIn(id, f, e) : null;
-  const kind = (k: string) => sv.filter(t => (t.jobKind || 'svc') === k), svk = [['svc', 'งานบริการ (แจ้งเหตุ / ทิกเก็ต)'], ['tech', 'งานช่าง'], ['special', 'งานพิเศษ']].map(([k, label]) => ({ k, label, jobs: kind(k), fee: sum(kind(k)) }));   // แยกชนิดงานในรายงาน (ยอดรวม sv เท่าเดิม)
+  const kind = (k: string) => sv.filter(t => (t.jobKind || (t.line ? 'line' : 'svc')) === k), svk = [['svc', 'งานบริการ (แจ้งเหตุ)'], ['line', 'ทิกเก็ต (LINE)'], ['tech', 'งานช่าง'], ['special', 'งานพิเศษ']].map(([k, label]) => ({ k, label, jobs: kind(k), fee: sum(kind(k)) }));   // แยกชนิดงานในรายงาน (ยอดรวม sv เท่าเดิม)
   return { ...m, ma: { jobs: ma, fee: sum(ma) }, sv: { jobs: sv, fee: sum(sv) }, svk, pw, pj, pjDays: pw.reduce((a, x) => a + x.days.length, 0), ot, total: sum(ma) + sum(sv) + pj.total + (ot ? ot.amt : 0) };
 }
 const rngLabel = (f: string, e: string) => f === e ? fmtD(new Date(f + 'T00:00')) : `${fmtD(new Date(f + 'T00:00'))} – ${fmtD(new Date(e + 'T00:00'))}`;
