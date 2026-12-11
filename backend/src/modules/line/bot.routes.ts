@@ -798,7 +798,7 @@ async function intakeReply(caseId: string, e: any, first: boolean) {
   }
   const q = step.q;
   const say = await humanize(q);
-  if (!await replyMessages(e.replyToken, [{ type: 'text', text: say }])) { console.log(`line ai: ${s.ticket_id} ส่งคำถามเก็บข้อมูลไม่สำเร็จ`); return; }
+  if (!await answer(e, say)) { console.log(`line ai: ${s.ticket_id} ส่งคำถามเก็บข้อมูลไม่สำเร็จ`); return; }
   await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, say]);
   await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('intake', $2::int, 'intakeCat', $3::text) where id = $1", [caseId, step.next, cat]);
   console.log(`line ai: ${s.ticket_id} ถามเก็บข้อมูล ตำแหน่ง ${n}→${step.next} (หมวด ${cat})`);
@@ -836,7 +836,7 @@ async function autoReply(caseId: string, e: any) {
   if (!out) { if (s.sent) return; out = (st.mode === 'greet' && set.greetText) || AI_GREET; }
   if (!(st.mode === 'greet' && set.greetText && out === set.greetText)) out = await humanize(out);   // ข้อความที่ทีมเขียนเองไม่แตะ
   if (!s.sent && s.customer_id === 'C-LINE-UNKNOWN') out += '\nรบกวนแจ้งชื่อบริษัทด้วยครับ';
-  if (!await replyMessages(e.replyToken, [{ type: 'text', text: out }])) { console.log(`line ai: ${s.ticket_id} ส่งเข้า LINE ไม่สำเร็จ`); return; }
+  if (!await answer(e, out)) { console.log(`line ai: ${s.ticket_id} ส่งเข้า LINE ไม่สำเร็จ`); return; }
   await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, out]);
   console.log(`line ai: ${s.ticket_id} ตอบลูกค้าแล้ว (โหมด ${st.mode})`);
   if (sec) await handoffToTeam(caseId, s, 'ลูกค้าแจ้งเรื่องไวรัส/แฮก (ด่วน)');
@@ -844,10 +844,22 @@ async function autoReply(caseId: string, e: any) {
 }
 /* ลูกค้ามักพิมพ์หลายข้อความติดกัน: รอเงียบแล้วตอบครั้งเดียวด้วย replyToken ล่าสุด */
 const replyTimers = new Map<string, ReturnType<typeof setTimeout>>();
-/* โหมดตอบปกติรอ 30 วินาที (ลูกค้าอาจพิมพ์เพิ่ม · replyToken ใช้ได้ ~1 นาที) โหมดอื่น 6 วินาที */
+/* โหมดตอบปกติรอตามที่ตั้งในหน้าตั้งค่าเอไอ (ค่าเริ่ม 60 วินาที · ลูกค้าอาจพิมพ์เพิ่ม) โหมดอื่น 6 วินาที
+   replyToken ใช้ได้ ~1 นาที: รอนานเกิน 40 วินาทีไม่ลอง reply ส่งแบบ push เลย; reply ไม่สำเร็จก็ push แทน */
+const DELAY_DEF = 60;
+async function replyDelayMs() {
+  const { rows: [r] } = await pool.query("select msgs->'ai'->>'delay' as v from bot_settings where id = 1").catch(() => ({ rows: [] as any[] }));
+  const n = Number(r?.v);
+  return 1000 * (Number.isFinite(n) && r?.v != null && r.v !== '' ? Math.min(300, Math.max(5, Math.round(n))) : DELAY_DEF);
+}
+async function answer(e: any, text: string) {
+  const src = e?.source ?? {}, to = src.type === 'group' ? src.groupId : src.type === 'room' ? src.roomId : src.userId, msgs = [{ type: 'text', text }];
+  if (e.replyToken && Date.now() - (Number(e.timestamp) || Date.now()) < 40000 && await replyMessages(e.replyToken, msgs)) return true;
+  return await pushMessages(to, msgs);
+}
 async function queueReply(caseId: string, e: any) {
   clearTimeout(replyTimers.get(caseId));
-  const wait = (await botSettings()).mode === 'normal' ? 30000 : 6000;
+  const wait = (await botSettings()).mode === 'normal' ? await replyDelayMs() : 6000;
   clearTimeout(replyTimers.get(caseId));
   replyTimers.set(caseId, setTimeout(() => { replyTimers.delete(caseId); autoReply(caseId, e).catch(err => console.error('line ai reply:', (err as Error).message)); }, wait));
 }
@@ -1123,7 +1135,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (!lineStaff(me)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET') {
       const { rows: [last] } = await pool.query('select max(created_at) as at, count(*) filter (where created_at > now() - interval \'1 day\')::int as day from line_cases');
-      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: (await lineMsgs()).stickers, menu: { rich: await richMenuState(), imagemap: await imagemapOn(), holiday: await holidayMenuOn(), holidayText: (await holidayCfg()).text }, topics: await topicCfg(), hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
+      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: (await lineMsgs()).stickers, menu: { rich: await richMenuState(), imagemap: await imagemapOn(), holiday: await holidayMenuOn(), holidayText: (await holidayCfg()).text }, topics: await topicCfg(), delay: (await replyDelayMs()) / 1000, hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
     }
     if (req.method === 'PUT' || req.method === 'POST') {
       if (!lineAdmin(me)) return send(res, 403, { error: 'forbidden' });   // เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ
@@ -1132,9 +1144,11 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       const enabled = b.enabled !== false, greet = clip(b.greetText, 500) || null;
       await inTx(async c => {
         await c.query("insert into bot_settings (id, enabled, mode, greet_text, updated_by, updated_at) values (1,$1,$2,$3,$4,now()) on conflict (id) do update set enabled = excluded.enabled, mode = excluded.mode, greet_text = excluded.greet_text, updated_by = excluded.updated_by, updated_at = now()", [enabled, b.mode, greet, me.id]);
+        if (b.delay != null && b.delay !== '' && Number.isFinite(Number(b.delay)))
+          await c.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{ai}', coalesce(msgs->'ai', '{}'::jsonb) || jsonb_build_object('delay', $1::int), true) where id = 1", [Math.min(300, Math.max(5, Math.round(Number(b.delay))))]);
         await audit(c, me, 'ตั้งค่าเอไอ LINE', `${enabled ? 'เปิด' : 'ปิด'} · โหมด ${b.mode}`);
       });
-      return send(res, 200, { ...(await botSettings()), hold: aiHold() });
+      return send(res, 200, { ...(await botSettings()), delay: (await replyDelayMs()) / 1000, hold: aiHold() });
     }
     return send(res, 405, { error: 'method' });
   }

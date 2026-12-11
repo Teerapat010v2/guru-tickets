@@ -3313,12 +3313,12 @@ async function aiLoad(force = false) {
   if (aiBusy || (aiSet && !force)) return; aiBusy = true;
   try { aiSet = await api('/line-bot/settings'); aiErr = ''; } catch (e) { aiErr = e.message; } finally { aiBusy = false; renderAll(); }
 }
-const aiKeepGreet = () => { const g = $('aiGreet') as any; if (aiSet && g) aiSet.greetText = g.value; };   // ไม่ให้ข้อความที่พิมพ์ค้างหายตอนสลับโหมด
+const aiKeepGreet = () => { const g = $('aiGreet') as any, d = $('aiDelay') as any; if (aiSet && g) aiSet.greetText = g.value; if (aiSet && d) aiSet.delay = d.value; };   // ไม่ให้ข้อความที่พิมพ์ค้างหายตอนสลับโหมด
 const aiPick = k => { if (aiSet) { aiKeepAll(); aiSet._mode = k; renderAll(); } };
 const aiToggle = () => { if (aiSet) { aiKeepAll(); aiSet._en = !(aiSet._en ?? aiSet.enabled); renderAll(); } };
 async function aiSave() {
   const mode = aiSet._mode ?? aiSet.mode, enabled = aiSet._en ?? aiSet.enabled, greetText = ($('aiGreet') as any)?.value?.trim() ?? aiSet.greetText;
-  try { aiSet = await api('/line-bot/settings', { mode, enabled, greetText }); toast('บันทึกการตั้งค่าเอไอแล้ว'); aiLoad(true); } catch (e) { toast(e.message); }
+  try { aiSet = await api('/line-bot/settings', { mode, enabled, greetText, delay: ($('aiDelay') as any)?.value ?? aiSet.delay }); toast('บันทึกการตั้งค่าเอไอแล้ว'); aiLoad(true); } catch (e) { toast(e.message); }
 }
 /* ข้อความ + สติกเกอร์ตอนกดรับงาน/เสร็จงาน: แก้ในช่องแล้วกดบันทึก · สติกเกอร์เลือกด้วยรูปเล็ก (กดซ้ำ = ไม่ส่ง) */
 /* ปุ่มในภาพเมนู: อ่านค่าจากช่องบนจอ (ยังไม่กดบันทึกก็ไม่หาย เมื่อหน้าวาดใหม่) */
@@ -3352,7 +3352,7 @@ function aiTile(k, icon, title, desc, sw, panel, canEdit) {
       ${panel ? `<button type="button" class="btn sm ai-cfg" onclick="aiOpenPanel('${panel}')" aria-expanded="${aiOpen === panel}">ตั้งค่า</button>` : ''}</div></div>`;
 }
 async function aiSaveAll() {
-  const body = { mode: aiSet._mode ?? aiSet.mode, enabled: aiSet._en ?? aiSet.enabled, greetText: ($('aiGreet') as any)?.value?.trim() ?? aiSet.greetText };
+  const body = { mode: aiSet._mode ?? aiSet.mode, enabled: aiSet._en ?? aiSet.enabled, greetText: ($('aiGreet') as any)?.value?.trim() ?? aiSet.greetText, delay: ($('aiDelay') as any)?.value ?? aiSet.delay };
   const topics = aiSet.topics ? aiTopicsRead() : null, msgs = aiMsgsRead();
   try {
     await api('/line-bot/settings', body);
@@ -3398,6 +3398,7 @@ function aiPanelHtml() {
   const mode = (aiSet._mode ?? aiSet.mode) === 'full' ? 'normal' : (aiSet._mode ?? aiSet.mode), en = aiSet._en ?? aiSet.enabled, canEdit = canLineAdmin(currentUser);
   const mainH = `
     <div class="ai-modes">${AI_MODES.map(([k, l, d, i]) => `<button class="ai-m ${mode === k ? 'on' : ''}" onclick="aiPick('${k}')" ${en && canEdit ? '' : 'disabled'}><i>${ic(i, 20, 2)}</i><div><b>${l}</b><small>${d}</small></div><span class="ai-r"></span></button>`).join('')}</div>
+    ${mode === 'normal' && aiSet.delay != null ? `<label class="fl">รอลูกค้าเงียบกี่วินาทีก่อนเอไอตอบ (5–300 · ลูกค้าพิมพ์เพิ่มระหว่างรอ = เริ่มนับใหม่)<input id="aiDelay" type="number" min="5" max="300" step="5" value="${esc(String(aiSet.delay))}" ${canEdit ? '' : 'disabled'} style="max-width:120px"></label>` : ''}
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
   `, holH = aiSet.menu?.holidayText != null ? `<div class="card"><label class="fl">ข้อความที่ขึ้นพร้อมปุ่มแจ้งเหตุด่วน (วันหยุด ลูกค้าพิมพ์มาหรือกดเมนู)<textarea id="aiHol" rows="2" maxlength="300" ${canEdit ? '' : 'disabled'}>${esc(aiSet.menu.holidayText)}</textarea></label></div>` : '', tpH = aiSet.topics ? `<div class="card ai-tps"><div class="ai-trh"><span>ปุ่ม</span><span>ข้อความตอบกลับ (ถามข้อมูลต่อ)</span><span>ความเร่งด่วน</span><span>ประเภทงาน</span></div><div class="ai-tpg">${Object.entries(aiSet.topics).map(([k, t]) => aiTopicCard(k, t, canEdit)).join('')}</div>
       <p class="hint">ทิกเกตที่เปิดอยู่แล้วจะไม่ถูกเปลี่ยนความเร่งด่วน/ประเภทงาน</p></div>` : '', msgsH = `
