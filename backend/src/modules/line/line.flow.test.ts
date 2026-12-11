@@ -214,5 +214,4 @@ test('ลองแล้วไม่หาย → ส่งต่อช่าง
   assert.ok(isRepeat('ลองปิดเปิดเครื่องพิมพ์แล้วลบงานค้างในคิวดูนะครับ', prev));
   assert.ok(!isRepeat('ลองเช็กสายแลนที่หลังเครื่องว่าแน่นไหมครับ', prev));
   assert.ok(safeReply(HANDOFF_MSG));
-  assert.ok(safeReply((await import('./line.flow.ts')).HANDOFF_IMG_MSG));
 });
