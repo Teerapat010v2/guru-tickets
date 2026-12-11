@@ -236,7 +236,7 @@ async function analyze(caseId: string) {
   if (!c?.detail || (c.ticket_id && ['resolved', 'closed'].includes(c.status))) return;
   const a = await aiAnalyze(await transcriptOf(c)); if (!a) return;
   // เก็บ botTitle ไว้ (สรุปตอนจบบทสนทนาจากบอท .60) ไม่ให้การวิเคราะห์รอบใหม่ลบทิ้ง
-  await pool.query("update line_cases set ai = $2::jsonb || jsonb_strip_nulls(jsonb_build_object('botTitle', ai->>'botTitle', 'customerDone', ai->'customerDone', 'bot', ai->'bot', 'botAt', ai->'botAt')), ai_at = now(), ai_note = $3 where id = $1", [c.id, JSON.stringify(a), a.summary || null]);
+  await pool.query("update line_cases set ai = $2::jsonb || jsonb_strip_nulls(jsonb_build_object('botTitle', ai->>'botTitle', 'customerDone', ai->'customerDone', 'bot', ai->'bot', 'botAt', ai->'botAt', 'menu', ai->'menu', 'intake', ai->'intake', 'intakeCat', ai->'intakeCat', 'handoff', ai->'handoff', 'alerted', ai->'alerted', 'topic', ai->'topic')), ai_at = now(), ai_note = $3 where id = $1", [c.id, JSON.stringify(a), a.summary || null]);
   if (c.ticket_id) {
     if (a.title && !c.bot_title && c.tsubj === c.subject && a.title !== c.subject) {   // หัวข้อยังเป็นของระบบ และบอทยังไม่ได้สรุปตอนจบบทสนทนา = ตั้งใหม่ได้
       await pool.query('update tickets set subject = $2 where id = $1 and subject = $3', [c.ticket_id, a.title, c.tsubj]);
