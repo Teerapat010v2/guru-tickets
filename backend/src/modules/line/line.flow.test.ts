@@ -196,12 +196,12 @@ test('โหมดปกติ: งานนอกขอบเขตถามเ
 
 test('humanize: คงตัวเลข/ID/อีเมล ไม่ยอมข้อความที่ยาวเกิน มี ** หรือขีดยาว', async () => {
   const { humanizeOk, humanizePrompt } = await import('./line.flow.ts');
-  const o = 'ขอเลข RustDesk ID หน่อยครับ เลขงาน T-12';
+  const o = 'ขอเลขเครื่อง หน่อยครับ เลขงาน T-12';
   assert.ok(humanizePrompt(o).includes(o));
-  assert.equal(humanizeOk(o, 'ขอเลข RustDesk ID ด้วยนะครับ T-12'), true);
-  assert.equal(humanizeOk(o, 'ขอเลข RustDesk ID ด้วยนะครับ'), false);   // เลข T-12 หาย
+  assert.equal(humanizeOk(o, 'ขอเลขเครื่อง ด้วยนะครับ T-12'), true);
+  assert.equal(humanizeOk(o, 'ขอเลขเครื่อง ด้วยนะครับ'), false);   // เลข T-12 หาย
   assert.equal(humanizeOk(o, '**ขอเลข** RustDesk ID ด้วยครับ T-12'), false);
-  assert.equal(humanizeOk(o, 'ขอเลข RustDesk ID ด้วยครับ — T-12'), false);
+  assert.equal(humanizeOk(o, 'ขอเลขเครื่อง ด้วยครับ — T-12'), false);
   assert.equal(humanizeOk(o, null), false);
   assert.equal(humanizeOk(o, o + ' ' + o + ' ' + o), false);
 });
