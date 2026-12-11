@@ -57,7 +57,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       if (!desc) return send(res, 400, { error: 'invalid_text' });
       if (!photos.length) return send(res, 400, { error: 'special_photos' });
       if (b.fee === '' || b.fee == null || !Number.isFinite(fee) || fee < 0 || fee > 1_000_000) return send(res, 400, { error: 'invalid_amount' });
-      const day = date && /^\d{4}-\d\d-\d\d$/.test(date) && !Number.isNaN(Date.parse(date)) && date <= new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10) ? date : '';
+      const day = date && /^\d{4}-\d\d-\d\d$/.test(date) && !Number.isNaN(Date.parse(date)) && new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) === date && date >= '2000-01-01' && date <= '2100-12-31' ? date : '';
       if (date && !day) return send(res, 400, { error: 'invalid_date' });
       const id = await openTicketTx(me, { type: 'service', customerId: null, siteId: null, location: String(b.location ?? '').trim().slice(0, 100) || null, category: 'other', subject, priority: 'medium' }, desc, photos, undefined, true);
       if (!id) return send(res, 400, { error: 'invalid_site' });
