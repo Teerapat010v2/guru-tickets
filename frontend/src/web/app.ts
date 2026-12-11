@@ -2396,12 +2396,11 @@ function renderProjects() {
   const specials = staff ? visibleTickets(u).filter(t => t.jobKind === 'special' && t.report).sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)) : [];
   if (pjFilter === 'special' && !staff) pjFilter = 'active';
   const arr = vis.filter(p => (pjFilter === 'done') === (pct(p) === 100)).sort((a, b) => a.due - b.due);
-  const acts = '';   // สร้างงานพิเศษ/โปรเจกต์ผ่านปุ่ม สร้างงาน ด้านบน (เลือกชนิดงาน)
+  const acts = staff ? ibtn('folder', 'โปรเจกต์', "setPjKind('active')", pjFilter !== 'special') + ibtn('star', 'งานพิเศษ', "setPjKind('special')", pjFilter === 'special') : '';
   const spHtml = specials.length
     ? `<p class="hint" style="margin:0 0 8px">${specials.length} งาน · รวมค่างาน ฿${num(specials.reduce((a, t) => a + (t.fee || 0), 0))}${isManager(u) ? ' · เห็นทุกคน' : ''}</p><div class="list">${specials.map(t => jobCard(t)).join('')}</div>`
     : empty('ยังไม่มีงานพิเศษ', 'folder');
-  return pageHead(staff ? 'งานอื่นๆ' : 'โปรเจกต์', u.role === 'customer' ? custName(u.customer) : 'งานพิเศษ งานติดตั้ง และทีมช่าง', acts)
-  + (staff ? `<div class="tbar">${textTabs([['active', 'โปรเจกต์', vis.length], ['special', 'งานพิเศษ', specials.length]], pjFilter === 'special' ? 'special' : 'active', 'setPjKind')}</div>` : '')
+  return pageHead(staff ? 'งานอื่นๆ' : 'โปรเจกต์', u.role === 'customer' ? custName(u.customer) : `โปรเจกต์ ${vis.length} · งานพิเศษ ${specials.length}`, acts)
   + (pjFilter === 'special' ? '' : `<div class="tbar">${textTabs([['active', 'กำลังทำ', vis.filter(p => pct(p) < 100).length], ['done', 'เสร็จแล้ว', vis.filter(p => pct(p) === 100).length]], pjFilter, 'setPjFilter')}</div>`)
   + (pjFilter === 'special' ? spHtml : arr.length ? `<div class="list">${arr.map(projCard).join('')}</div>` : empty('ไม่มีโปรเจกต์', 'folder'));
 }
