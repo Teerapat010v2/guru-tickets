@@ -1781,6 +1781,11 @@ const payBounds = (): [string, string] => { const tdy = todayS(); return [payFro
 const lastDayOf = (ym: string) => { const [y, m] = ym.split('-').map(Number); return `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`; };
 /* เลือกช่วงวันที่จากปฏิทินย่อ: แตะวันเริ่มต้น แล้วแตะวันสิ้นสุด (แตะวันเดียว = วันเดียว) · ประเภทงานที่นับ ติ๊กเลือกได้ */
 let payTypes = { ma: true, pj: true, sv: true }, payCal = '', payPick: 'start' | 'end' = 'start', payCalOpen = (() => { try { return localStorage.getItem('payCalOpen') === '1'; } catch { return false; } })();
+function payShowAll(id: string) {   // ขยายช่วงให้ครอบคลุมทุกงานพิเศษของช่างคนนี้
+  const d = tickets.filter(t => t.report && t.jobKind === 'special' && workOf(t, id)).map(t => dayOf(t.report.at)).sort(), [f, e] = payBounds();
+  if (d.length) { payFrom = [f, d[0]].sort()[0]; payTo = [e, d.at(-1)].sort().at(-1); payPick = 'start'; }
+  renderAll();
+}
 function togglePayCal() { payCalOpen = !payCalOpen; try { localStorage.setItem('payCalOpen', payCalOpen ? '1' : '0'); } catch { /* ไม่จำก็ได้ */ } renderAll(); }
 function payDay(d: string) {
   if (d > todayS()) return;
@@ -1874,6 +1879,9 @@ function payRangeCard(id: string) {
   const tb = (k: 'ma' | 'pj' | 'sv', l: string) => `<button type="button" class="pt-chk${payTypes[k] ? ' on' : ''}" role="checkbox" aria-checked="${payTypes[k]}" onclick="payType('${k}')"><i>${payTypes[k] ? ic('check', 13, 3) : ''}</i>${l}</button>`;
   const cell = (on: boolean, v: number, l: string) => `<div${on ? '' : ' class="off"'}><b>${num(v)}</b><span>${l}</span></div>`;
   const list = payGroups(id, m);
+  // งานที่ออกใบรายงานแล้วแต่วันที่อยู่นอกช่วงที่เลือก (เช่น งานพิเศษที่ใส่วันย้อนหลัง/ล่วงหน้า) — บอกให้เห็น จะได้ไม่ตกหล่น
+  const outR = tickets.filter(t => t.report && workOf(t, id) && (dayOf(t.report.at) < f || dayOf(t.report.at) > e)), outSp = outR.filter(t => t.jobKind === 'special');
+  const outHint = outSp.length ? `<button type="button" class="btn link sm" style="display:block;margin:8px auto 0" onclick="payShowAll('${id}')">มีงานพิเศษนอกช่วงนี้อีก ${outSp.length} งาน (฿${num(outSp.reduce((a, t) => a + (jobFee(t) || 0), 0))}) — กดเพื่อดูทั้งหมด</button>` : '';
   return `<div class="card paycard prc">
     <div class="rc-top"><div class="rc-sum"><small>${payPick === 'end' ? 'แตะวันสิ้นสุดในปฏิทิน' : 'ช่วงที่เลือก'}</small><b>${esc(rngLabel(f, e))}</b></div>
       <button type="button" class="btn sm rc-tg" aria-expanded="${payCalOpen}" onclick="togglePayCal()">${ic('calendar', 15, 2)}${payCalOpen ? 'ย่อปฏิทิน' : 'เลือกวัน'}${ic('chev', 14, 2)}</button></div>
@@ -1883,7 +1891,7 @@ function payRangeCard(id: string) {
     <div class="pt-row"><small>นับงานประเภท</small>${tb('ma', 'MA')}${tb('pj', 'โปรเจกต์')}${tb('sv', 'บริการ/ช่าง/พิเศษ')}</div>
     <div class="paysum pay4">${cell(payTypes.ma, m.ma.fee, `MA · ${m.ma.jobs.length} งาน`)}${cell(payTypes.pj, m.pj.total, `โปรเจกต์ · ${m.pjDays} วัน`)}${cell(payTypes.sv, m.sv.fee, `ช่าง/บริการ · ${m.sv.jobs.length} งาน`)}${cell(true, m.ot ? m.ot.amt : 0, `OT${m.ot?.n ? ` · ${m.ot.n}` : ''}`)}</div>
     <div class="pay-tot"><span>รวมทั้งหมด</span><b>${m.ot ? '' : '… '}฿${num(m.total)}</b></div>
-    ${list ? `<div class="paylist-box">${list}</div>` : '<p class="hint" style="margin:8px 0 0;text-align:center">ไม่มีงานในช่วงนี้</p>'}
+    ${list ? `<div class="paylist-box">${list}</div>` : '<p class="hint" style="margin:8px 0 0;text-align:center">ไม่มีงานในช่วงนี้</p>'}${outHint}
     <div class="row sq" style="margin-top:12px"><button class="btn" style="flex:1" onclick="openRangeReport('${id}')">${ic('doc', 16, 2)}ดูรายงาน</button><button class="btn" style="flex:1" onclick="downloadRangePdf('${id}')">${ic('download', 16, 2)}PDF</button></div>
     ${paySignBlock(id, f, e, m.total)}</div>`;
 }
