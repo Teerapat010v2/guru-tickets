@@ -3725,7 +3725,7 @@ function meMoneyFolds(u) {
     + meFold('me-claim', claimCard(), pend ? `รออนุมัติ ฿${num(pend)}` : '');
 }
 /* ยอดรวมเดือนนี้ = ทุกงาน: MA + โปรเจกต์ + งานบริการ + OT ที่อนุมัติ (ตัวคำนวณเดียวกับการ์ดยอดเงินและหน้าแอดมิน) */
-const monthAll = u => techPay(u.id, curYm() + '-01', todayS(), ALL_TYPES, { n: 0, amt: myOt.uid === u.id && myOt.ym === curYm() ? myOt.amt : 0 });
+const monthAll = u => techPay(u.id, curYm() + '-01', lastDayOf(curYm()), ALL_TYPES, { n: 0, amt: myOt.uid === u.id && myOt.ym === curYm() ? myOt.amt : 0 });
 function monthTotalChip(u) {
   ensureMyOt();
   const m = monthAll(u), ot = m.ot ? m.ot.amt : 0;
