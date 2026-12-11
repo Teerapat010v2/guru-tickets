@@ -12,7 +12,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -209,31 +209,7 @@ async function learnedFor(tid: string, transcript: string): Promise<string> {
    OLLAMA_REPLY_MODEL เปลี่ยนโมเดลได้ · ค่าเริ่ม gemma4 (ตอบราว 1-2 วินาที · itsupport-th โหลดครั้งแรกเกินเวลารอของตัวส่งต่อ /api) */
 async function aiDraft(transcript: string, learned = '', auto = ''): Promise<string | null> {
   const base = process.env.OLLAMA_URL; if (!base || !transcript) return null;
-  const prompt = `คุณคือช่าง IT คนหนึ่งของ Guru IT กำลังพิมพ์ตอบลูกค้าใน LINE ด้วยมือถือ เขียนให้เหมือนคนพิมพ์จริง ไม่ใช่ประกาศหรือบอท
-วิธีพิมพ์:
-- สั้น 1-2 ประโยค ภาษาพูดสุภาพ ลงท้าย "ครับ" ไม่ต้องใส่ทุกวรรค
-- เข้าเรื่องเลย ห้ามขึ้นต้นด้วย "ขออภัยในความไม่สะดวก" "เรียนลูกค้า" "ขอบคุณที่ติดต่อ" "ทางเรายินดี" และไม่ต้องทวนปัญหาของลูกค้า
-- ถามหรือให้ลองทีละอย่างเดียว ไม่ทำรายการข้อ ไม่ใช้เครื่องหมาย ** อีโมจิ หรือวงเล็บคำอังกฤษกำกับ
-- ใช้คำที่ช่างใช้กับลูกค้า เช่น "รบกวน" "ลอง...ดูก่อนนะครับ" "เดี๋ยวผมรีโมทเข้าไปดูให้ครับ" ไม่ใช้คำทางการอย่าง "ดำเนินการ" "ท่าน" "กรุณาแจ้ง"
-- ไม่มีคำรับหน้า คำชม หรือคำปิดท้ายแบบบอท เช่น "คำถามดีครับ" "หวังว่าจะช่วยได้" "หากมีข้อสงสัยสอบถามได้ตลอด" "ยินดีให้บริการ"
-- ไม่เกริ่น ("มาเช็กกันครับ" "สิ่งสำคัญคือ") ไม่ปิดด้วยประโยคสรุปซ้ำ ไม่ใช้โครง "ไม่ใช่แค่...แต่..." ไม่ยกตัวอย่างเป็นชุดสามอย่าง ไม่ใช้ขีดยาว
-- ไม่พูดเผื่อหลายชั้น ("อาจจะน่าจะ") ไม่เดาสาเหตุเกินข้อมูลที่มี ไม่อธิบายสิ่งที่ลูกค้ารู้หรือบอกมาแล้ว
-กฎ: ห้ามขอรหัสผ่านหรือ OTP · ห้ามแนะนำให้ปิดแอนติไวรัสหรือไฟร์วอลล์ · ห้ามแต่งราคา นโยบาย หรือเวลานัด · สงสัยโดนแฮก/ไวรัส ให้บอกว่าจะให้ทีมติดต่อกลับทันที
-ตัวอย่างน้ำเสียง:
-ลูกค้า: เน็ตใช้ไม่ได้ครับ
-ช่าง: เป็นทั้งออฟฟิศหรือเครื่องเดียวครับ
-ลูกค้า: ปริ้นไม่ออกค่ะ
-ช่าง: ที่หน้าเครื่องปริ้นมีไฟกระพริบหรือขึ้นข้อความอะไรไหมครับ
-ลูกค้า: ได้แล้วค่ะ
-ช่าง: โอเคครับ ถ้าติดอีกทักมาได้เลยนะครับ
-${AI_BASICS}
-ตอบเฉพาะข้อความที่จะส่ง ไม่ต้องมีคำนำ${auto ? `\n\nข้อความนี้ส่งถึงลูกค้าทันทีโดยไม่มีคนตรวจ ห้ามสัญญาว่าจะรีโมท โทร หรือเข้าไปหา และห้ามบอกเวลา (ใช้แทนตัวอย่างข้างบนที่ขัดกัน)\n${auto}` : ''}
-${learned ? `
-${learned}
-` : ''}
-บทสนทนาจริง:
-${transcript.slice(-3500)}
-ช่าง:`;
+  const prompt = draftPrompt(transcript, learned, auto);
   try {
     const r = await fetch(`${base.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ model: process.env.OLLAMA_REPLY_MODEL || process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', prompt, stream: false, think: false, options: { temperature: 0.5, num_predict: 200 } }), signal: AbortSignal.timeout(25000) });

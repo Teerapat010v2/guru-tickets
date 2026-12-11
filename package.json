@@ -13,7 +13,8 @@
     "docker:up": "docker compose -f infrastructure/docker-compose.yml up -d --build",
     "docker:down": "docker compose -f infrastructure/docker-compose.yml down",
     "docker:logs": "docker compose -f infrastructure/docker-compose.yml logs -f",
-    "migrate": "npm --prefix backend run migrate"
+    "migrate": "npm --prefix backend run migrate",
+    "ai:play": "node tools/ai-playground.mjs"
   },
   "license": "UNLICENSED"
 }
