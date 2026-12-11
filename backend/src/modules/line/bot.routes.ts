@@ -12,7 +12,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, NOT_FIXED_RE, HANDOFF_MSG, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, NOT_FIXED_RE, INTAKE_DONE, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -362,14 +362,12 @@ async function alertTeam(ticketId: string, title: string, body: string, groupTex
   await notify(pool, to ?? await staffIds(), title, body.slice(0, 200), ticketId);
   for (const g of teamGroups()) await pushMessages(g, [{ type: 'text', text: groupText }]);
 }
-/* เอไอช่วยแก้ไม่สำเร็จ (ลูกค้าบอกไม่หาย หรือไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม): บอกลูกค้าว่าส่งต่อช่าง + แจ้งเตือนช่างให้เข้าไปทำ/รีโมททันที · ครั้งเดียวต่องาน แล้วเอไอหยุดตอบงานนี้ */
-async function handoffToTeam(caseId: string, e: any, s: any, why: string) {
+/* เอไอทำเองไม่ได้ (ลูกค้าบอกไม่หาย · ไม่มีวิธีใหม่ · ถามเก็บข้อมูลครบ · เรื่องไวรัส): เงียบ ไม่บอกลูกค้าว่าส่งต่อใคร · แจ้งเตือนช่างให้เข้ามาตอบในทิกเกตทันที · ครั้งเดียวต่องาน แล้วเอไอหยุดตอบงานนี้ */
+async function handoffToTeam(caseId: string, s: any, why: string) {
   const { rowCount } = await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || '{\"handoff\": true, \"alerted\": true}'::jsonb where id = $1 and not coalesce(ai ? 'handoff', false)", [caseId]);
-  if (!rowCount) return;   // ส่งต่อไปแล้ว
-  const say = await humanize(HANDOFF_MSG);
-  if (await replyMessages(e.replyToken, [{ type: 'text', text: say }])) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, say]);
-  await alertTeam(s.ticket_id, 'ลูกค้าลองแก้เองแล้วไม่หาย — ต้องมีช่างเข้าไปทำหรือรีโมท', `${s.subject} · ${why}`, `ต้องมีช่างเข้าไปทำ/รีโมท ${s.ticket_id}\n${String(s.subject).slice(0, 80)}\n${why}\nใครว่างกดรับในเว็บได้เลยครับ`);
-  console.log(`line ai: ${s.ticket_id} ส่งต่อช่าง (${why})`);
+  if (!rowCount) return;   // แจ้งไปแล้ว
+  await alertTeam(s.ticket_id, 'ลูกค้ารอช่างตอบ — เอไอทำต่อไม่ได้', `${s.subject} · ${why}`, `ต้องมีช่างเข้าไปตอบ ${s.ticket_id}\n${String(s.subject).slice(0, 80)}\n${why}\nใครว่างกดรับในเว็บได้เลยครับ`);
+  console.log(`line ai: ${s.ticket_id} เงียบ+แจ้งเตือนช่าง (${why})`);
   bumpRev();
 }
 export async function alertUnclaimed() {
@@ -786,6 +784,10 @@ async function intakeReply(caseId: string, e: any, first: boolean) {
   if (!first && !(lc?.n > 0)) return;   // ยังไม่เคยเริ่มถามเก็บข้อมูล และข้อความนี้ไม่ใช่เรื่องนอกขอบเขต
   const talk = await transcriptOf({ ticket_id: s.ticket_id }), n = lc?.n ?? 0;
   const cat = (lc?.cat as any) ?? intakeCat(talk), step = intakeStep(cat, n, talk); if (!step) return;
+  if (step.q === INTAKE_DONE) {   // ถามครบแล้ว: ไม่พูดอะไรกับลูกค้า แจ้งเตือนช่างให้เข้ามาตอบ
+    await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('intake', $2::int, 'intakeCat', $3::text) where id = $1", [caseId, step.next, cat]);
+    return void await handoffToTeam(caseId, s, 'ลูกค้าตอบคำถามเก็บข้อมูลครบแล้ว');
+  }
   const q = step.q;
   const say = await humanize(q);
   if (!await replyMessages(e.replyToken, [{ type: 'text', text: say }])) { console.log(`line ai: ${s.ticket_id} ส่งคำถามเก็บข้อมูลไม่สำเร็จ`); return; }
@@ -804,16 +806,16 @@ async function autoReply(caseId: string, e: any) {
   if (oos) { console.log(`line ai: ${caseId} นอกขอบเขตเอไอ — ไม่ตอบ รอช่าง`); return; }
   const plan = async () => { const s = await replyState(caseId); return { s, do: s ? replyPlan({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: s.open, staffIn: s.staff_in, sent: s.sent, isText: !!text }) : 'none' }; };
   const first = await plan(); if (first.do === 'none') return;
-  let out: string | null = null;
-  if (first.do === 'ai' && SECURITY_RE.test(text)) out = AI_SECURITY;
+  let out: string | null = null, sec = false;
+  if (first.do === 'ai' && SECURITY_RE.test(text)) { out = AI_SECURITY; sec = true; }
   else if (first.do === 'ai') {
     if (st.allowSolve && first.s.sent > 0) {   // เอไอเคยแนะนำไปแล้ว: ถ้าลูกค้าบอกไม่หาย ไม่ฝืนแก้ต่อ ส่งต่อช่าง
       if ((await pool.query("select 1 from line_cases where id = $1 and ai ? 'handoff'", [caseId])).rowCount) return;
-      if (NOT_FIXED_RE.test(text)) return void await handoffToTeam(caseId, e, first.s, 'ลูกค้าลองตามที่เอไอแนะนำแล้วไม่หาย');
+      if (NOT_FIXED_RE.test(text)) return void await handoffToTeam(caseId, first.s, 'ลูกค้าลองตามที่เอไอแนะนำแล้วไม่หาย');
     }
     const talk = await transcriptOf({ ticket_id: first.s.ticket_id });
     out = await aiDraft(talk, st.allowSolve ? await learnedFor(first.s.ticket_id, talk) : '', AI_MODE_RULE[st.mode]);
-    if (st.allowSolve && first.s.sent > 0 && out && (isSkipReply(out) || isRepeat(out, (await pool.query('select text from comments where ticket_id = $1 and by_user = $2', [first.s.ticket_id, AI_USER])).rows.map(r => r.text)))) return void await handoffToTeam(caseId, e, first.s, 'เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม');
+    if (st.allowSolve && first.s.sent > 0 && out && (isSkipReply(out) || isRepeat(out, (await pool.query('select text from comments where ticket_id = $1 and by_user = $2', [first.s.ticket_id, AI_USER])).rows.map(r => r.text)))) return void await handoffToTeam(caseId, first.s, 'เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม');
     if (isSkipReply(out)) { console.log(`line ai: ${first.s.ticket_id} เอไอเลือกไม่ตอบ (นอกขอบเขต) — ${st.mode === 'normal' ? 'ถามเก็บข้อมูลแทน' : 'รอช่าง'}`); if (st.mode === 'normal') await intakeReply(caseId, e, true); return; }
     if (!safeReply(out)) { console.log(`line ai: ${first.s.ticket_id} คำตอบไม่ผ่านด่านตรวจหรือเอไอไม่ตอบ`); out = null; }
   }
@@ -824,6 +826,7 @@ async function autoReply(caseId: string, e: any) {
   if (!await replyMessages(e.replyToken, [{ type: 'text', text: out }])) { console.log(`line ai: ${s.ticket_id} ส่งเข้า LINE ไม่สำเร็จ`); return; }
   await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, out]);
   console.log(`line ai: ${s.ticket_id} ตอบลูกค้าแล้ว (โหมด ${st.mode})`);
+  if (sec) await handoffToTeam(caseId, s, 'ลูกค้าแจ้งเรื่องไวรัส/แฮก (ด่วน)');
   bumpRev();
 }
 /* ลูกค้ามักพิมพ์หลายข้อความติดกัน: รอเงียบแล้วตอบครั้งเดียวด้วย replyToken ล่าสุด */

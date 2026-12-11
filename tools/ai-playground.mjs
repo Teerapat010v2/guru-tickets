@@ -5,7 +5,7 @@
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { NOT_FIXED_RE, HANDOFF_MSG, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, draftPrompt, safeReply, isSkipReply, modePerms, replyPlan, AI_MODE_RULE, AI_GREET, AI_SECURITY, SECURITY_RE, OUT_OF_SCOPE_RE } from '../backend/src/modules/line/line.flow.ts';
+import { NOT_FIXED_RE, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, INTAKE_DONE, draftPrompt, safeReply, isSkipReply, modePerms, replyPlan, AI_MODE_RULE, AI_GREET, AI_SECURITY, SECURITY_RE, OUT_OF_SCOPE_RE } from '../backend/src/modules/line/line.flow.ts';
 
 const env = {};
 try { for (const l of readFileSync(fileURLToPath(new URL('../backend/.env', import.meta.url)), 'utf8').split(/\r?\n/)) { const m = l.match(/^\s*(OLLAMA_\w+)\s*=\s*(.*?)\s*$/); if (m) env[m[1]] = m[2]; } } catch { /* ไม่มี .env: กรอกในหน้าเว็บ */ }
@@ -34,11 +34,11 @@ async function decide0({ msgs, mode, url, model, extra }) {
   const plan = replyPlan({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: true, staffIn: false, sent, isText: !!text });
   if (plan === 'none') return { reply: null, why: mode === 'collect' ? 'โหมด "เก็บอย่างเดียว" — เอไอไม่ตอบ' : 'ถึงขีดจำกัดการตอบต่องาน หรือโหมดนี้ตอบแล้วครั้งเดียว — เงียบ' };
   const oos = !SECURITY_RE.test(text) && OUT_OF_SCOPE_RE.test(text), asked = msgs.filter(m => m.intake).length, idx = Math.max(0, ...msgs.filter(m => m.intake).map(m => m.next ?? 0));
-  const intake = () => { const talk = msgs.map(m => m.text).join('\n'); const step = intakeStep(intakeCat(msgs.filter(m => m.who === 'customer').map(m => m.text).join(' ')), idx, talk); return step ? { reply: step.q, intake: true, next: step.next, why: `โหมดปกติ: ถามเก็บข้อมูลข้อ ${asked + 1}` } : { reply: null, why: 'เก็บข้อมูลครบแล้ว — เงียบ รอช่าง' }; };
+  const intake = () => { const talk = msgs.map(m => m.text).join('\n'); const step = intakeStep(intakeCat(msgs.filter(m => m.who === 'customer').map(m => m.text).join(' ')), idx, talk); return step && step.q === INTAKE_DONE ? { reply: null, handoff: true, why: 'ถามครบแล้ว — เงียบ + แจ้งเตือนช่างให้เข้ามาตอบ' } : step ? { reply: step.q, intake: true, next: step.next, why: `โหมดปกติ: ถามเก็บข้อมูลข้อ ${asked + 1}` } : { reply: null, why: 'เก็บข้อมูลครบแล้ว — เงียบ รอช่าง' }; };
   if (mode === 'normal' && (oos || asked > 0)) return intake();
   if (oos) return { reply: null, why: 'นอกขอบเขตเอไอ (ตรงรายการคำ) — เงียบ รอช่าง' };
   const prevAi = msgs.filter(m => m.who === 'ai' && !m.intake).map(m => m.text);
-  const handoff = why => ({ reply: HANDOFF_MSG, handoff: true, why: `ส่งต่อช่าง: ${why} (ระบบจริงจะแจ้งเตือนช่างให้เข้าไปทำ/รีโมททันที)` });
+  const handoff = why => ({ reply: null, handoff: true, why: `เงียบ + แจ้งเตือนช่างให้เข้ามาตอบ: ${why}` });
   if (st.allowSolve && prevAi.length && msgs.some(m => m.handoff)) return { reply: null, why: 'ส่งต่อช่างไปแล้ว — เอไอหยุดตอบงานนี้' };
   if (st.allowSolve && prevAi.length && NOT_FIXED_RE.test(text)) return handoff('ลูกค้าลองแล้วไม่หาย');
   if (plan === 'greet') return { reply: AI_GREET, why: 'โหมดตอบรับ: ส่งข้อความรับเรื่องตายตัว' };
