@@ -214,3 +214,11 @@ test('ลองแล้วไม่หาย → ส่งต่อช่าง
   assert.ok(isRepeat('ลองปิดเปิดเครื่องพิมพ์แล้วลบงานค้างในคิวดูนะครับ', prev));
   assert.ok(!isRepeat('ลองเช็กสายแลนที่หลังเครื่องว่าแน่นไหมครับ', prev));
 });
+
+test('ความรู้จากไฟล์ md: หยิบหัวข้อที่ตรงกับปัญหา', async () => {
+  const { pickKnowledge } = await import('./line.flow.ts');
+  const files = [{ name: 'a.md', text: '## จอฟ้า Blue Screen คอมรีสตาร์ทเอง\nถอดอุปกรณ์ USB แล้วเปิดใหม่\n\n## ปริ้นเตอร์ปริ้นไม่ออก งานค้างคิว\nลบงานค้างในคิวพิมพ์' }];
+  const r = pickKnowledge('ลูกค้า: คอมจอฟ้าครับ', files);
+  assert.ok(r.includes('ถอดอุปกรณ์ USB') && !r.includes('ลบงานค้าง'));
+  assert.equal(pickKnowledge('ลูกค้า: ขอใบเสนอราคา', files), '');
+});

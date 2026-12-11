@@ -155,6 +155,17 @@ export function similarCases<T extends { subject?: string; resolution?: string }
     .filter(x => x.hit >= 3).sort((a, b) => b.score - a.score).slice(0, n).map(x => x.c);
 }
 
+/** ความรู้จากไฟล์ .md ของทีม: แยกเป็นหัวข้อ (## ...) แล้วหยิบ n หัวข้อที่ตรงกับบทสนทนามากสุด (รวมไม่เกิน limit ตัวอักษร) */
+export function pickKnowledge(query: string, files: { name: string; text: string }[], n = 2, limit = 1200): string {
+  const chunks = files.flatMap(f => String(f.text).split(/^(?=## )/m).map(t => t.trim()).filter(t => t.length > 10).map(t => ({ t })));
+  const q = grams(query);
+  const hits = chunks.map(c => { const g = grams(c.t); let hit = 0; for (const x of g) if (q.has(x)) hit++; return { c, hit, score: hit / Math.sqrt(g.size || 1) }; })
+    .filter(x => x.hit >= 4).sort((a, b) => b.score - a.score).slice(0, n);
+  let out = '', left = limit;
+  for (const h of hits) { const t = h.c.t.slice(0, left); out += t + '\n'; left -= t.length; if (left < 50) break; }
+  return out ? `ความรู้จากทีมของเรา (ใช้เป็นแนวทางถ้าตรงกับปัญหา ห้ามคัดลอกทั้งก้อน):\n${out.trim()}` : '';
+}
+
 /* ---------- เอไอตอบลูกค้าเองจากเว็บเซิร์ฟเวอร์ ตามโหมดในแผงตั้งค่าเอไอ (เจ้าของสั่ง 5 ธ.ค. 2026 · แทนบอทเครื่อง .60) ---------- */
 export const AI_MAX_REPLIES = 6;   // ต่อ 1 งาน · เกินนี้ให้คนรับช่วง
 export const AI_GREET = 'รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ';

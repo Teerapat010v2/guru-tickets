@@ -1,5 +1,5 @@
 import type http from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { pool, audit, inTx } from '../../database/pool.ts';
 import { send, readJson, PHOTO_BODY, clientIp } from '../../common/http.ts';
@@ -12,7 +12,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, NOT_FIXED_RE, INTAKE_DONE, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, NOT_FIXED_RE, INTAKE_DONE, pickKnowledge, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -192,6 +192,14 @@ async function transcriptOf(c) {
   return String(c.detail ?? '').split('\n').filter(Boolean).map(x => `ลูกค้า: ${x}`).join('\n');
 }
 /* ตัวอย่างจากงานจริงสำหรับร่างคำตอบ: งานที่ปิดแล้วและช่างบันทึก "การแก้ไขปัญหา" ไว้ + ข้อความที่ทีมงานตอบลูกค้าล่าสุด */
+/* ไฟล์ความรู้ .md ของทีม (backend/knowledge) · อ่านสดทุกครั้ง ไฟล์น้อยจึงพอ · เสียหรือไม่มีโฟลเดอร์ = ไม่ใช้ */
+function knowledgeFor(talk: string): string {
+  try {
+    const dir = new URL('../../../knowledge/', import.meta.url);
+    const files = readdirSync(dir).filter(f => f.endsWith('.md') && !f.startsWith('_') && f !== 'README.md').map(f => ({ name: f, text: readFileSync(new URL(f, dir), 'utf8') }));
+    return pickKnowledge(talk, files);
+  } catch { return ''; }
+}
 async function learnedFor(tid: string, transcript: string): Promise<string> {
   const none = { rows: [] as any[] };
   const { rows: past } = await pool.query(`select t.subject, to_jsonb(t)->>'resolution' as resolution from tickets t
@@ -814,7 +822,7 @@ async function autoReply(caseId: string, e: any) {
       if (NOT_FIXED_RE.test(text)) return void await handoffToTeam(caseId, first.s, 'ลูกค้าลองตามที่เอไอแนะนำแล้วไม่หาย');
     }
     const talk = await transcriptOf({ ticket_id: first.s.ticket_id });
-    out = await aiDraft(talk, st.allowSolve ? await learnedFor(first.s.ticket_id, talk) : '', AI_MODE_RULE[st.mode]);
+    out = await aiDraft(talk, st.allowSolve ? [knowledgeFor(talk), await learnedFor(first.s.ticket_id, talk)].filter(Boolean).join('\n\n') : '', AI_MODE_RULE[st.mode]);
     if (st.allowSolve && first.s.sent > 0 && out && (isSkipReply(out) || isRepeat(out, (await pool.query('select text from comments where ticket_id = $1 and by_user = $2', [first.s.ticket_id, AI_USER])).rows.map(r => r.text)))) return void await handoffToTeam(caseId, first.s, 'เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม');
     if (isSkipReply(out)) { console.log(`line ai: ${first.s.ticket_id} เอไอเลือกไม่ตอบ (นอกขอบเขต) — ${st.mode === 'normal' ? 'ถามเก็บข้อมูลแทน' : 'รอช่าง'}`); if (st.mode === 'normal') await intakeReply(caseId, e, true); return; }
     if (!safeReply(out)) { console.log(`line ai: ${first.s.ticket_id} คำตอบไม่ผ่านด่านตรวจหรือเอไอไม่ตอบ`); out = null; }
