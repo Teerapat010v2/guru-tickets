@@ -2390,6 +2390,7 @@ function delBranch(id: string) {
 }
 let pjFilter = 'active';
 function setPjFilter(k) { pjFilter = k; renderAll(); }
+function setPjKind(k) { pjFilter = k === 'special' ? 'special' : (pjFilter === 'done' ? 'done' : 'active'); renderAll(); }
 function renderProjects() {
   const u = currentUser, vis = projects.filter(p => canSeeProject(u, p)), staff = isStaff(u);
   const specials = staff ? visibleTickets(u).filter(t => t.jobKind === 'special' && t.report).sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)) : [];
@@ -2400,7 +2401,8 @@ function renderProjects() {
     ? `<p class="hint" style="margin:0 0 8px">${specials.length} งาน · รวมค่างาน ฿${num(specials.reduce((a, t) => a + (t.fee || 0), 0))}${isManager(u) ? ' · เห็นทุกคน' : ''}</p><div class="list">${specials.map(t => jobCard(t)).join('')}</div>`
     : empty('ยังไม่มีงานพิเศษ', 'folder');
   return pageHead(staff ? 'งานพิเศษ/โปรเจกต์' : 'โปรเจกต์', u.role === 'customer' ? custName(u.customer) : 'งานพิเศษ งานติดตั้ง และทีมช่าง', acts)
-  + `<div class="tbar">${textTabs([['active', 'กำลังทำ', vis.filter(p => pct(p) < 100).length], ['done', 'เสร็จแล้ว', vis.filter(p => pct(p) === 100).length], ...(staff ? [['special', 'งานพิเศษ', specials.length] as [string, string, number]] : [])], pjFilter, 'setPjFilter')}</div>`
+  + (staff ? `<div class="tbar">${textTabs([['active', 'โปรเจกต์', vis.length], ['special', 'งานพิเศษ', specials.length]], pjFilter === 'special' ? 'special' : 'active', 'setPjKind')}</div>` : '')
+  + (pjFilter === 'special' ? '' : `<div class="tbar">${textTabs([['active', 'กำลังทำ', vis.filter(p => pct(p) < 100).length], ['done', 'เสร็จแล้ว', vis.filter(p => pct(p) === 100).length]], pjFilter, 'setPjFilter')}</div>`)
   + (pjFilter === 'special' ? spHtml : arr.length ? `<div class="list">${arr.map(projCard).join('')}</div>` : empty('ไม่มีโปรเจกต์', 'folder'));
 }
 function openProject(id) { pushSheet({ t: 'project', id }); }
