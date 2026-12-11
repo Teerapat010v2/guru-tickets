@@ -1840,7 +1840,8 @@ function techPay(id: string, f: string, e: string, types = payTypes, otOverride:
   const sum = (l: any[]) => l.reduce((a, t) => a + (jobFee(t) || 0), 0);
   const pw = types.pj ? projWork(id, f, e) : [], pj = types.pj ? projFee(id, f, e) : { rows: [], total: 0 };
   const ot = otOverride ? { list: [], ...otOverride } : otReady(f, e) ? otIn(id, f, e) : null;
-  return { ...m, ma: { jobs: ma, fee: sum(ma) }, sv: { jobs: sv, fee: sum(sv) }, pw, pj, pjDays: pw.reduce((a, x) => a + x.days.length, 0), ot, total: sum(ma) + sum(sv) + pj.total + (ot ? ot.amt : 0) };
+  const kind = (k: string) => sv.filter(t => (t.jobKind || 'svc') === k), svk = [['svc', 'งานบริการ (แจ้งเหตุ / ทิกเก็ต)'], ['tech', 'งานช่าง'], ['special', 'งานพิเศษ']].map(([k, label]) => ({ k, label, jobs: kind(k), fee: sum(kind(k)) }));   // แยกชนิดงานในรายงาน (ยอดรวม sv เท่าเดิม)
+  return { ...m, ma: { jobs: ma, fee: sum(ma) }, sv: { jobs: sv, fee: sum(sv) }, svk, pw, pj, pjDays: pw.reduce((a, x) => a + x.days.length, 0), ot, total: sum(ma) + sum(sv) + pj.total + (ot ? ot.amt : 0) };
 }
 const rngLabel = (f: string, e: string) => f === e ? fmtD(new Date(f + 'T00:00')) : `${fmtD(new Date(f + 'T00:00'))} – ${fmtD(new Date(e + 'T00:00'))}`;
 /* แอดมิน: เอางานที่เสร็จแล้วออกจากประวัติ/ยอดเงินของช่างคนนี้ (งานยังอยู่ ช่างคนอื่นในงานไม่กระทบ) · on=false คืนกลับ */
@@ -1859,7 +1860,7 @@ function payGroups(id: string, m: ReturnType<typeof techPay>) {
   const desc = (l: any[]) => l.slice().sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)).slice(0, 60);
   return [payTypes.ma ? g('งาน MA', `${m.ma.jobs.length} งาน`, m.ma.fee, desc(m.ma.jobs).map(t => payJobRow(t, id)).join('')) : '',
     payTypes.pj ? g('โปรเจกต์', `${m.pjDays} วัน`, m.pj.total, m.pw.map(x => `<button class="paylist" onclick="openProject('${x.p.id}')"><span><b>${esc(x.p.name)}</b><small>${x.days.length} วัน${pjFee(x.p, id) > 0 ? ` × ${num(pjFee(x.p, id))} บาท` : ' · ไม่มีค่าเดินทาง'}</small></span><span class="paynum">${pjFee(x.p, id) > 0 ? num(x.days.length * pjFee(x.p, id)) + ' ฿' : '–'}</span></button>`).join('')) : '',
-    payTypes.sv ? g('งานช่าง/บริการ', `${m.sv.jobs.length} งาน`, m.sv.fee, desc(m.sv.jobs).map(t => payJobRow(t, id)).join('')) : '',
+    ...(payTypes.sv ? m.svk.map(x => g(x.label.replace(/ \(.*$/, ''), `${x.jobs.length} งาน`, x.fee, desc(x.jobs).map(t => payJobRow(t, id)).join(''))) : []),
     m.ot?.n ? g('OT', `${m.ot.n} ครั้ง`, m.ot.amt, (m.ot.list || []).map(o => `<div class="paylist"><span><b>${otDay(o.date)}${o.subject ? ' · ' + esc(o.subject) : ''}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><span class="paynum">${num(o.amount)} ฿</span></div>`).join('')) : ''].join('');
 }
 function payRangeCard(id: string) {
@@ -1879,7 +1880,7 @@ function payRangeCard(id: string) {
     <div class="rc"${payCalOpen ? '' : ' hidden'}><div class="rc-h"><button class="ibtn" onclick="payMonthGo(-1)" aria-label="เดือนก่อน">${ic('back', 18, 2)}</button><b>${new Date(y, mo - 1, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><button class="ibtn" onclick="payMonthGo(1)" aria-label="เดือนถัดไป" ${ym >= tdy.slice(0, 7) ? 'disabled' : ''}>${ic('right', 18, 2)}</button></div>
       <div class="rc-g">${(lang === 'en' ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']).map(w => `<span>${w}</span>`).join('')}${cells.join('')}</div>
       <div class="rc-f"><small>แตะวันเริ่มต้น แล้วแตะวันสิ้นสุด · จุด = วันที่มีงาน</small><button class="btn link sm" onclick="payWholeMonth()">ทั้งเดือน</button></div></div>
-    <div class="pt-row"><small>นับงานประเภท</small>${tb('ma', 'MA')}${tb('pj', 'โปรเจกต์')}${tb('sv', 'ช่าง/บริการ')}</div>
+    <div class="pt-row"><small>นับงานประเภท</small>${tb('ma', 'MA')}${tb('pj', 'โปรเจกต์')}${tb('sv', 'บริการ/ช่าง/พิเศษ')}</div>
     <div class="paysum pay4">${cell(payTypes.ma, m.ma.fee, `MA · ${m.ma.jobs.length} งาน`)}${cell(payTypes.pj, m.pj.total, `โปรเจกต์ · ${m.pjDays} วัน`)}${cell(payTypes.sv, m.sv.fee, `ช่าง/บริการ · ${m.sv.jobs.length} งาน`)}${cell(true, m.ot ? m.ot.amt : 0, `OT${m.ot?.n ? ` · ${m.ot.n}` : ''}`)}</div>
     <div class="pay-tot"><span>รวมทั้งหมด</span><b>${m.ot ? '' : '… '}฿${num(m.total)}</b></div>
     ${list ? `<div class="paylist-box">${list}</div>` : '<p class="hint" style="margin:8px 0 0;text-align:center">ไม่มีงานในช่วงนี้</p>'}
@@ -1921,12 +1922,12 @@ function workReportHtml(id: string, f: string, e: string, title: string, en: str
   const sigBox = (src: string | undefined) => `<div class="p-sigbox">${src ? `<img src="${src}" alt="ลายเซ็น">` : ''}</div>`;
   let n = 0; const h = (s: string) => `<h2>${++n}. ${s}</h2>`;
   return `${paperHead(title, en, `<div class="p-no p-period"><b>ช่วงวันที่</b> <mark>${esc(thRange(f, e))}</mark></div>`)}
-    <table class="p-grid"><tr><th>ชื่อพนักงาน</th><td>${esc(nameOf(id))}</td></tr><tr><th>ประเภทงานที่นับ</th><td>${[payTypes.ma && 'งาน MA', payTypes.pj && 'งานโปรเจกต์', payTypes.sv && 'งานช่าง/บริการ (แจ้งเหตุ/ทิกเก็ต)'].filter(Boolean).join(' · ')}</td></tr></table>
+    <table class="p-grid"><tr><th>ชื่อพนักงาน</th><td>${esc(nameOf(id))}</td></tr><tr><th>ประเภทงานที่นับ</th><td>${[payTypes.ma && 'งาน MA', payTypes.pj && 'งานโปรเจกต์', payTypes.sv && 'งานบริการ · งานช่าง · งานพิเศษ'].filter(Boolean).join(' · ')}</td></tr></table>
     ${h('สรุปยอดเงินแยกประเภทงาน')}
     <table class="p-table wr-sum"><colgroup><col><col style="width:26%"><col style="width:24%"></colgroup><thead><tr><th>ประเภท</th><th class="c">จำนวน</th><th class="c">ยอดเงิน (บาท)</th></tr></thead><tbody>
       ${payTypes.ma ? `<tr><td>งาน MA</td><td class="c">${m.ma.jobs.length} งาน</td><td class="c">${num(m.ma.fee)}</td></tr>` : ''}
       ${payTypes.pj ? `<tr><td>งานโปรเจกต์ (ค่าเดินทาง)</td><td class="c">${m.pjDays} วัน</td><td class="c">${num(m.pj.total)}</td></tr>` : ''}
-      ${payTypes.sv ? `<tr><td>งานช่าง/บริการ (แจ้งเหตุ / ทิกเก็ต)</td><td class="c">${m.sv.jobs.length} งาน</td><td class="c">${num(m.sv.fee)}</td></tr>` : ''}
+      ${payTypes.sv ? m.svk.map(x => `<tr><td>${x.label}</td><td class="c">${x.jobs.length} งาน</td><td class="c">${num(x.fee)}</td></tr>`).join('') : ''}
       <tr><td>OT ที่อนุมัติ</td><td class="c">${ot ? `${ot.n} ครั้ง` : '-'}</td><td class="c">${ot ? num(ot.amt) : '-'}</td></tr>
       <tr class="tot"><td>รวมเป็นเงินทั้งสิ้น</td><td class="c"></td><td class="c"><mark>${num(m.total)}</mark></td></tr></tbody></table>
     <p class="p-note" style="margin-top:4px">งานทั้งหมด ${m.jobs.length} งาน (หน้างาน ${m.visits} · รีโมท ${nRemote}) · ชั่วโมงรวม ${num(sumH)} ชม.${pw.length ? ` · โปรเจกต์ที่ร่วมทำ ${pw.length} โปรเจกต์` : ''}</p>
@@ -1934,7 +1935,7 @@ function workReportHtml(id: string, f: string, e: string, title: string, en: str
     ${payTypes.pj ? `${h('งานโปรเจกต์')}<table class="p-table mr-jobs"><colgroup><col style="width:30%"><col><col style="width:13%"></colgroup><thead><tr><th>โปรเจกต์</th><th>วันที่ไปทำงาน / สิ่งที่ปฏิบัติ</th><th class="c">บาท</th></tr></thead><tbody>
       ${pw.map(x => `<tr><td>${esc(x.p.name)}${x.p.customer ? `<br><small>${esc(custName(x.p.customer))}</small>` : ''}</td><td>${x.days.map(d => esc(d2(d + 'T12:00'))).join(', ')}${x.steps.length ? `<br><small>ขั้นตอนที่เสร็จ: ${x.steps.map(s => esc(s.text)).join(' · ')}</small>` : ''}</td><td class="c">${pjFee(x.p, id) > 0 ? `${x.days.length} × ${num(pjFee(x.p, id))}<br><b>${num(x.days.length * pjFee(x.p, id))}</b>` : '-'}</td></tr>`).join('') || '<tr><td colspan="3" class="c">ไม่มีงานโปรเจกต์ในช่วงนี้</td></tr>'}
       ${pw.length ? `<tr class="sub"><td colspan="2" class="r">รวม</td><td class="c"><b>${num(m.pj.total)}</b></td></tr>` : ''}</tbody></table>` : ''}
-    ${payTypes.sv ? h('งานช่าง/บริการ (แจ้งเหตุ / ทิกเก็ต)') + jobTable(m.sv.jobs, 'ไม่มีงานช่าง/บริการในช่วงนี้') : ''}
+    ${payTypes.sv ? m.svk.map(x => h(x.label) + jobTable(x.jobs, `ไม่มี${x.label.replace(/ \(.*$/, '')}ในช่วงนี้`)).join('') : ''}
     ${ot?.n ? `${h('OT ที่อนุมัติ')}<table class="p-table mr-jobs"><colgroup><col style="width:16%"><col><col style="width:13%"></colgroup><thead><tr><th>วันที่</th><th>งาน / เหตุผล</th><th class="c">บาท</th></tr></thead><tbody>
       ${(ot.list || []).map(o => `<tr><td class="nw">${esc(d2(o.date + 'T12:00'))}</td><td>${esc([o.subject, o.note].filter(Boolean).join(' · ') || '-')}</td><td class="c">${num(o.amount)}</td></tr>`).join('')}</tbody></table>` : ''}
     <p class="p-note">หมายเหตุ: นับเฉพาะงานที่ออกใบรายงานแล้ว (งาน MA ตามอัตรา On-site ของบริษัท เฉพาะที่ไปหน้างาน · งานช่าง/บริการตามยอดที่หัวหน้าทีมระบุ) · โปรเจกต์คิดวันละครั้งตามวันที่ไปทำงาน (ลงชื่อมาทำงาน ติ๊กขั้นตอน หรือเขียนรายงานประจำวัน)</p>
@@ -6750,7 +6751,7 @@ function maReportView(u) {
 function ticketView(u) {
   const { all, period, open, fresh, finished, today } = rptScope(u), DAY_MS = 86400000, now = Date.now(), kp = (v, l, w = false) => `<div class="kpi"${w ? ' style="color:var(--danger,#c0392b)"' : ''}><b>${v}</b><span>${l}</span></div>`;
   const cnt = (arr, f) => { const m: Record<string, number> = {}; arr.forEach(x => { const k = f(x); m[k] = (m[k] || 0) + 1; }); return m; };
-  const st = cnt(period, x => x.status), ty = cnt(fresh, typeOf), pr = cnt(open, x => x.priority), cat = cnt(fresh.filter(x => typeOf(x) === 'service'), x => CATEGORIES[x.category] ? x.category : 'other');
+  const st = cnt(period, x => x.status), ty = cnt(fresh, x => x.jobKind === 'special' ? 'special' : x.jobKind === 'tech' ? 'tech' : typeOf(x)), pr = cnt(open, x => x.priority), cat = cnt(fresh.filter(x => typeOf(x) === 'service'), x => CATEGORIES[x.category] ? x.category : 'other');
   const ages = ([['0–2 วัน', 0, 2], ['3–7 วัน', 3, 7], ['8–14 วัน', 8, 14], ['มากกว่า 14 วัน', 15, Infinity]] as [string, number, number][]).map(([l, a, b]): [string, number] => [l, open.filter(x => { const d = Math.floor((now - x.history[0].at) / DAY_MS); return d >= a && d <= b; }).length]);
   const oldest = [...open].sort((a, b) => a.history[0].at - b.history[0].at).slice(0, 8), low = finished.filter(x => x.rating && x.rating.score <= 2).slice(0, 5);
   const li = (k, why) => `<div class="rrow"><div class="rr-main" role="button" tabindex="0" onclick="openTicket('${k.id}')"><div class="rr-top"><span class="mono">${k.id}</span><span>${esc(why)}</span></div><b>${esc(k.subject)}</b><small>${esc(custName(k.customer))} · ${esc(techsOf(k).map(nameOf).join(', ') || 'รอมอบหมาย')}</small></div></div>`;
@@ -6760,7 +6761,7 @@ function ticketView(u) {
   <h3 style="margin:14px 0 6px">สถานะของงานในช่วงนี้</h3>${barList(Object.keys(STATUS_LABEL).map(k => [STATUS_LABEL[k], st[k] || 0] as [string, number]))}
   <div class="ovr-2"><div><h3 style="margin:6px 0">งานที่ค้างแยกตามความเร่งด่วน</h3>${barList(Object.keys(PRIORITY_LABEL).map(k => [PRIORITY_LABEL[k], pr[k] || 0] as [string, number]))}</div>
   <div><h3 style="margin:6px 0">อายุงานที่ยังค้าง</h3>${barList(ages)}</div>
-  <div><h3 style="margin:6px 0">ประเภทงานที่เปิดใหม่</h3>${barList(Object.keys(TYPE_LABEL).map(k => [TYPE_LABEL[k], ty[k] || 0] as [string, number]))}</div>
+  <div><h3 style="margin:6px 0">ประเภทงานที่เปิดใหม่</h3>${barList([...Object.keys(TYPE_LABEL).map(k => [k === 'service' ? 'งานบริการ' : TYPE_LABEL[k], ty[k] || 0] as [string, number]), ['งานช่าง', ty.tech || 0], ['งานพิเศษ', ty.special || 0]])}</div>
   <div><h3 style="margin:6px 0">หมวดปัญหา (งานแจ้งเหตุ)</h3>${barList(Object.entries(cat).sort((a, b) => b[1] - a[1]).map(([k, n]) => [CATEGORIES[k].label, n] as [string, number]))}</div></div>
   <section class="pd-panel" style="margin-top:12px"><div class="pd-ph"><h3>งานค้างนานที่สุด</h3></div>${oldest.length ? oldest.map(k => li(k, `เปิด ${fmt(k.history[0].at)} · อายุ ${Math.floor((now - k.history[0].at) / DAY_MS)} วัน`)).join('') : '<div class="hint">ไม่มีงานค้าง</div>'}</section>
   <section class="pd-panel" style="margin-top:12px"><div class="pd-ph"><h3>ลูกค้าให้คะแนนต่ำ (≤ 2 ดาว)</h3></div>${low.length ? low.map(k => li(k, `★ ${k.rating.score}`)).join('') : '<div class="hint">ไม่มีในช่วงนี้</div>'}</section>`;
