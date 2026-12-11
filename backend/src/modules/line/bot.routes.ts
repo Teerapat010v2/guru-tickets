@@ -12,7 +12,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -745,12 +745,27 @@ async function replyState(caseId: string) {
       (select count(*)::int from comments m where m.ticket_id = t.id and m.by_user = $3) as sent
     from line_cases lc join tickets t on t.id = lc.ticket_id where lc.id = $1`, [caseId, BOT.id, AI_USER])).rows[0];
 }
+/* โหมดตอบปกติ + งานที่เอไอทำเองไม่ได้: ถามเก็บข้อมูลให้ช่างทีละข้อ (3 ข้อ + ปิดท้าย) · จำจำนวนข้อที่ถามไว้ใน line_cases.ai.intake */
+async function intakeReply(caseId: string, e: any, first: boolean) {
+  const s = await replyState(caseId); if (!s || !s.open || s.staff_in || s.sent >= AI_MAX_REPLIES) return;
+  const { rows: [lc] } = await pool.query("select (ai->>'intake')::int as n, ai->>'intakeCat' as cat from line_cases where id = $1", [caseId]);
+  if (!first && !(lc?.n > 0)) return;   // ยังไม่เคยเริ่มถามเก็บข้อมูล และข้อความนี้ไม่ใช่เรื่องนอกขอบเขต
+  const talk = await transcriptOf({ ticket_id: s.ticket_id }), n = lc?.n ?? 0;
+  const cat = (lc?.cat as any) ?? intakeCat(talk), q = intakeStep(cat, n, talk); if (!q) return;
+  if (!await replyMessages(e.replyToken, [{ type: 'text', text: q }])) { console.log(`line ai: ${s.ticket_id} ส่งคำถามเก็บข้อมูลไม่สำเร็จ`); return; }
+  await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, q]);
+  await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('intake', $2::int, 'intakeCat', $3::text) where id = $1", [caseId, n + 1, cat]);
+  console.log(`line ai: ${s.ticket_id} ถามเก็บข้อมูลข้อ ${n + 1} (หมวด ${cat})`);
+  bumpRev();
+}
 async function autoReply(caseId: string, e: any) {
   const set = await botSettings(), st = forBot(set); if (!st.allowGreet) return;
   const text = e.message?.type === 'text' ? String(e.message.text ?? '').trim() : '';
   const inGroup = e.source?.type === 'group' || e.source?.type === 'room';
   if (SKIP_TEXT.test(text) || (inGroup && !wantsHelp(e, text))) return;
-  if (!SECURITY_RE.test(text) && OUT_OF_SCOPE_RE.test(text)) { console.log(`line ai: ${caseId} นอกขอบเขตเอไอ — ไม่ตอบ รอช่าง`); return; }
+  const oos = !SECURITY_RE.test(text) && OUT_OF_SCOPE_RE.test(text);
+  if (st.mode === 'normal' && (oos || (await pool.query("select 1 from line_cases where id = $1 and (ai->>'intake')::int > 0", [caseId])).rowCount)) return void await intakeReply(caseId, e, oos);
+  if (oos) { console.log(`line ai: ${caseId} นอกขอบเขตเอไอ — ไม่ตอบ รอช่าง`); return; }
   const plan = async () => { const s = await replyState(caseId); return { s, do: s ? replyPlan({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: s.open, staffIn: s.staff_in, sent: s.sent, isText: !!text }) : 'none' }; };
   const first = await plan(); if (first.do === 'none') return;
   let out: string | null = null;
@@ -758,7 +773,7 @@ async function autoReply(caseId: string, e: any) {
   else if (first.do === 'ai') {
     const talk = await transcriptOf({ ticket_id: first.s.ticket_id });
     out = await aiDraft(talk, st.allowSolve ? await learnedFor(first.s.ticket_id, talk) : '', AI_MODE_RULE[st.mode]);
-    if (isSkipReply(out)) { console.log(`line ai: ${first.s.ticket_id} เอไอเลือกไม่ตอบ (นอกขอบเขต) — รอช่าง`); return; }
+    if (isSkipReply(out)) { console.log(`line ai: ${first.s.ticket_id} เอไอเลือกไม่ตอบ (นอกขอบเขต) — ${st.mode === 'normal' ? 'ถามเก็บข้อมูลแทน' : 'รอช่าง'}`); if (st.mode === 'normal') await intakeReply(caseId, e, true); return; }
     if (!safeReply(out)) { console.log(`line ai: ${first.s.ticket_id} คำตอบไม่ผ่านด่านตรวจหรือเอไอไม่ตอบ`); out = null; }
   }
   const { s, do: now } = await plan(); if (now === 'none') return;   // ระหว่างรอเอไอ ช่างอาจรับงาน/ตอบไปแล้ว

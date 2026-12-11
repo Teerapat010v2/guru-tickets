@@ -803,7 +803,7 @@ Object.assign(EN, {
   'เอไอ LINE กำลังทำงาน': 'LINE AI is on', 'เอไอ LINE ปิดอยู่': 'LINE AI is off', 'ยังไม่มีเรื่องเข้ามา': 'No requests yet', 'โหมดการตอบลูกค้า': 'How the AI replies to customers',
   'เก็บข้อมูลอย่างเดียว': 'Collect only', 'ดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ต ไม่ตอบลูกค้าเลย': 'Turns the sender, company and message into a ticket. Never replies to the customer',
   'ตอบแค่ทักทาย / รับเรื่อง': 'Greeting / acknowledge only', 'ตอบสั้น ๆ ว่า "รับเรื่องแล้ว กำลังดำเนินการให้" ไม่ให้คำแนะนำ': 'Replies briefly "We got your request, our team will contact you". No advice',
-  'ตอบปกติ': 'Normal replies', 'ตอบคำถามทั่วไปได้ แต่ไม่แก้ปัญหาเอง ทุกเรื่องส่งให้ทีม': 'Answers general questions but does not solve problems. Everything goes to the team',
+  'ตอบปกติ': 'Normal replies', 'ตอบคำถามทั่วไปได้ เรื่องที่เอไอทำเองไม่ได้จะถามเก็บข้อมูลให้ช่าง 3 ข้อ': 'Answers general questions; for jobs the AI cannot do, it asks 3 questions to collect details for the team',
   'จัดการได้ทุกอย่าง': 'Full control', 'แนะนำวิธีแก้เบื้องต้นได้ ทีมช่างเป็นคนปิดงาน': 'Can suggest basic fixes; technicians close the job',
   'แนะนำตอนนี้': 'Recommended now', 'ข้อความตอบรับ': 'Acknowledgement message', 'รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ': 'We got your request and are working on it',
   'ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง': 'In every mode the AI still turns the sender, company and message into a ticket that admins and technicians can see and take · The AI stops replying once a technician takes the job or replies, and never closes it',

@@ -177,3 +177,16 @@ test('นอกขอบเขตเอไอ: ไม่ตอบ (รหัส�
   for (const t of ['ปริ้นเตอร์ปริ้นไม่ออก', 'เน็ตหลุดครับ', 'เครื่องช้ามาก']) assert.ok(!OUT_OF_SCOPE_RE.test(t), t);
   assert.ok(isSkipReply('SKIP') && isSkipReply(' skip\n') && !isSkipReply('ลองรีสตาร์ทดูครับ'));
 });
+
+test('โหมดปกติ: งานนอกขอบเขตถามเก็บข้อมูล 3 ข้อ แล้วปิดท้าย ไม่ถามซ้ำสิ่งที่บอกแล้ว', async () => {
+  const { intakeCat, intakeStep, INTAKE_DONE } = await import('./line.flow.ts');
+  assert.equal(intakeCat('ลืมรหัสผ่านเมล'), 'account');
+  assert.equal(intakeCat('ช่วยตั้งค่าอีเมลใหม่'), 'mail');
+  assert.equal(intakeCat('ขอใบเสนอราคาคอม'), 'quote');
+  assert.equal(intakeCat('เซิร์ฟเวอร์ล่ม'), 'infra');
+  const q = [0, 1, 2, 3, 4].map(n => intakeStep('mail', n));
+  assert.ok(q[0] && q[1] && q[2]); assert.equal(q[3], INTAKE_DONE); assert.equal(q[4], null);
+  // ลูกค้าให้อีเมลมาแล้ว → ข้ามข้อถามอีเมล (เหลือ 2 ข้อ + ปิดท้าย)
+  assert.equal(intakeStep('mail', 2, 'ลูกค้า: a@b.co ตั้งค่าเมล'), INTAKE_DONE);
+  assert.notEqual(intakeStep('other', 0, 'ลูกค้า: a@b.co เรื่องอื่น'), intakeStep('other', 0));
+});
