@@ -466,8 +466,8 @@ function tabsFor(u) {
 function tabsForAll(u) {
   if (u.role === 'customer') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งานของฉัน', icon: 'list' }];
   const projectsTab = { id: 'projects', label: u.role === 'customer' ? 'โปรเจกต์' : 'งานอื่นๆ', icon: 'flagline' };
-  if (u.role === 'technician') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'ทิกเก็ต', icon: 'ticket' }, { id: 'mission', label: 'ภารกิจ', icon: 'pin' }, projectsTab];
-  return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งาน', icon: 'list' }, { id: 'line', label: 'ทิกเก็ต', icon: 'ticket' }, projectsTab, { id: 'team', label: 'ทีมช่าง', icon: 'team' }];
+  if (u.role === 'technician') return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งานออนไซต์', icon: 'list' }, { id: 'line', label: 'ทิกเก็ต', icon: 'ticket' }, { id: 'mission', label: 'ภารกิจ', icon: 'pin' }, projectsTab];
+  return [{ id: 'home', label: 'หน้าหลัก', icon: 'home' }, { id: 'tickets', label: 'งานออนไซต์', icon: 'list' }, { id: 'line', label: 'ทิกเก็ต', icon: 'ticket' }, projectsTab, { id: 'team', label: 'ทีมช่าง', icon: 'team' }];
 }
 /* หน้าที่เข้าถึงได้แต่ไม่อยู่ในเมนูหลัก (เปิดจากทางลัดหน้าหลัก / หน้า "ฉัน") */
 function screensFor(u) {
