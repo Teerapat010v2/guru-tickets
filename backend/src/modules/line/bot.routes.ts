@@ -672,10 +672,11 @@ async function onPostback(e, uid: string, gid: string | null) {
 /* คำสั่งจากปุ่ม: เปิด Ticket · ดูสถานะ · แก้ไขแล้ว (แจ้งเจ้าหน้าที่ ไม่ปิดเอง) — ผู้เรียกถือ withLock ของบทสนทนาแล้ว */
 async function runCommand(cmd: Cmd, uid: string, gid: string | null, srcType: string, send: Send) {
   const say = (text: string) => send([{ type: 'text', text }]);
-  if (cmd.act === 'menu') { const m = await menuNow(!!cmd.holiday); if (m) await send(m); return { act: cmd.act }; }
+  if (cmd.act === 'menu') { const m = await menuNow(!!cmd.holiday); if (m) await send(m); const rc = await recentCase(uid, gid); if (rc) await markMenu(rc.id); return { act: cmd.act }; }
   if (cmd.act === 'open' || cmd.act === 'topic') {
     const r = await openFromLine(uid, gid, srcType, cmd.act === 'topic');   // กดปุ่มหัวข้อ = เปิดทิกเกตให้คนที่กด (แม้ในกลุ่ม)
     if (!r?.ticketId) { await say('ขออภัยครับ เปิด Ticket ไม่สำเร็จ กรุณากดอีกครั้ง หรือโทรหาทีมงาน'); return { act: cmd.act }; }
+    await markMenu(r.caseId);
     if (!r.existing) { retitle(r.caseId); console.log(`line: ลูกค้ากดเปิด Ticket ${r.ticketId}`); }
     if (cmd.act === 'topic') {   // หัวข้อจากภาพเมนู: ตั้งความเร่งด่วน/ประเภทงาน (ทิกเก็ตเดิม = แค่บันทึกว่าลูกค้าเลือกหัวข้อนี้ ไม่แก้ค่าที่ทีมตั้งแล้ว)
       const tp = (await topicCfg())[cmd.topic!];
@@ -835,22 +836,16 @@ async function queueReply(caseId: string, e: any) {
   replyTimers.set(caseId, setTimeout(() => { replyTimers.delete(caseId); autoReply(caseId, e).catch(err => console.error('line ai reply:', (err as Error).message)); }, wait));
 }
 
-/* ภาพเมนู 4 ปุ่มส่งเองวันละครั้งต่อบทสนทนา (ลูกค้าทักมาครั้งแรกของวัน) · จำในหน่วยความจำ: เซิร์ฟเวอร์รีสตาร์ตแล้วอาจส่งซ้ำอีกครั้งในวันนั้น · กลุ่ม: เฉพาะข้อความที่ดูเป็นเรื่องขอความช่วยเหลือ */
-const menuDay = new Map<string, string>();
-async function dailyMenu(e: any) {
+/* ภาพเมนู 4 ปุ่ม: ส่งหนึ่งครั้งต่อ Ticket (ข้อความแรกของงาน ทั้งข้อความ/รูป/วิดีโอ) · งานยังไม่จบ = ไม่ส่งซ้ำ · งานจบแล้วลูกค้าทักมาใหม่ = งานใหม่ ส่งอีกครั้ง
+   ลูกค้าพิมพ์ "เมนู" หรือกดปุ่มแล้ว = ถือว่าเห็นเมนูแล้ว (จดไว้ที่งานนั้น) */
+const markMenu = (caseId: string) => pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || '{\"menu\": true}'::jsonb where id = $1", [caseId]);
+async function menuOnce(caseId: string, e: any) {
   const src = e?.source ?? {}, m = e?.message ?? {}, gid = src.type === 'group' ? src.groupId : src.type === 'room' ? src.roomId : null;
-  if (e?.type !== 'message' || m.type !== 'text' || !src.userId || (gid && teamGroups().includes(gid))) return;
-  const text = String(m.text ?? '').trim();
-  const key = convKey(src.userId, gid), day = new Date().toLocaleDateString('sv', { timeZone: 'Asia/Bangkok' });
-  if (parseCommand(text)) { menuDay.set(key, day); return; }   // ลูกค้าพิมพ์ "เมนู"/กดปุ่มในภาพเมนูแล้ว = เห็นเมนูแล้ว วันนี้ไม่ส่งซ้ำ
-  if (!wantsHelp(e, text)) return;
-  /* เปิดเมนูวันหยุด: ข้อความไหนก็ตามขึ้นปุ่มแจ้งเหตุด่วนพร้อมข้อความ · ครั้งเดียวต่อวันต่อบทสนทนา (พิมพ์ "เมนู" เรียกซ้ำได้) */
-  const stamp = day;
-  if (menuDay.get(key) === stamp) return;
-  const menu = await menuNow(); if (!menu) return;
-  menuDay.set(key, stamp);
-  if (menuDay.size > 5000) menuDay.clear();
-  await pushMessages(gid || src.userId, menu);
+  if (e?.type !== 'message' || m.type === 'sticker' || !src.userId || (gid && teamGroups().includes(gid))) return;
+  if (!wantsHelp(e, m.type === 'text' ? String(m.text ?? '').trim() : '')) return;
+  const { rowCount } = await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || '{\"menu\": true}'::jsonb where id = $1 and not coalesce(ai ? 'menu', false)", [caseId]);
+  if (!rowCount) return;
+  const menu = await menuNow(); if (menu) await pushMessages(gid || src.userId, menu);
 }
 const captureLater = (raw: Buffer, canReply = false) => {
   if (process.env.LINE_CAPTURE === '0') return;
@@ -858,8 +853,7 @@ const captureLater = (raw: Buffer, canReply = false) => {
   // เก็บทันที (เรียลไทม์) · เรียงคิวต่อบทสนทนา · เสร็จแล้วเพิ่มเลขแก้ไขให้หน้าเว็บที่เปิดอยู่โหลดแชทใหม่ภายในไม่กี่วินาที
   for (const e of evs) {
     const src = e.source ?? {}, key = convKey(src.userId, src.groupId ?? src.roomId ?? null);
-    dailyMenu(e).catch(err => console.error('line menu:', (err as Error).message));
-    withLock(key, () => captureEvent(e, canReply)).then(async caseId => { bumpRev(); if (caseId && canReply && e.replyToken && !(await holidayMenuOn())) queueReply(caseId, e); }, err => console.error('line capture:', (err as Error).message));
+    withLock(key, () => captureEvent(e, canReply)).then(async caseId => { bumpRev(); if (caseId) menuOnce(caseId, e).catch(err => console.error('line menu:', (err as Error).message)); if (caseId && canReply && e.replyToken && !(await holidayMenuOn())) queueReply(caseId, e); }, err => console.error('line capture:', (err as Error).message));
   }
 };
 
