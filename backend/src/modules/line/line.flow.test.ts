@@ -170,3 +170,10 @@ test('คำตอบเอไอ: ไม่อ้างว่าเปลี่
   assert.equal(safeReply('ลองปิดเปิดเราเตอร์ดูก่อนนะครับ'), true);
   assert.ok(AI_BASICS.includes('รีเซ็ตรหัสผ่านทุกระบบ'));
 });
+
+test('นอกขอบเขตเอไอ: ไม่ตอบ (รหัสผ่าน/ตั้งค่าเมล/รีโมท/ราคา) แต่เรื่องพื้นฐานยังตอบ', async () => {
+  const { OUT_OF_SCOPE_RE, isSkipReply } = await import('./line.flow.ts');
+  for (const t of ['ลืมรหัสผ่านเมลครับ', 'ช่วยตั้งค่าอีเมลให้หน่อย', 'รีโมทเข้ามาดูหน่อย', 'ขอใบเสนอราคา']) assert.ok(OUT_OF_SCOPE_RE.test(t), t);
+  for (const t of ['ปริ้นเตอร์ปริ้นไม่ออก', 'เน็ตหลุดครับ', 'เครื่องช้ามาก']) assert.ok(!OUT_OF_SCOPE_RE.test(t), t);
+  assert.ok(isSkipReply('SKIP') && isSkipReply(' skip\n') && !isSkipReply('ลองรีสตาร์ทดูครับ'));
+});

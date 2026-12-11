@@ -12,7 +12,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -378,6 +378,29 @@ export async function sendCloseReminders({ dry = false, force = false } = {}) {
   bumpRev();
   return { day, count: done.length, toGroup: sent };
 }
+/* งาน LINE ที่ไม่มีใครรับ/ตอบเกิน LINE_ALERT_MIN นาที (ค่าเริ่ม 10) → แจ้งเตือนช่างทุกคน + กลุ่มทีม ครั้งเดียวต่องาน
+   ในเวลาทำการเท่านั้น (งานด่วนแจ้งทุกเวลา) · นอกเวลา = รอเช้าวันทำการ */
+export async function alertUnclaimed() {
+  const mins = Math.max(1, Number(process.env.LINE_ALERT_MIN) || 10), open = officeHours().open;
+  const { rows } = await pool.query(`select lc.id as cid, t.id, t.subject, t.priority, (extract(epoch from now() - t.created_at) / 60)::int as waited
+    from line_cases lc join tickets t on t.id = lc.ticket_id
+    where t.status = 'new' and t.assignee_id is null and to_jsonb(t)->>'deleted_at' is null and t.created_at < now() - make_interval(mins => $1)
+      and not coalesce(lc.ai ? 'alerted', false)
+      and not exists (select 1 from comments m where m.ticket_id = t.id and m.vis = 'public' and m.by_user not in ($2, $3))
+    order by t.created_at limit 20`, [mins, BOT.id, AI_USER]);
+  const due = rows.filter(r => open || r.priority === 'urgent');
+  if (!due.length) return 0;
+  const to = (await pool.query("select id from users where role in ('technician', 'team_leader', 'admin') and removed = false")).rows.map(r => r.id);
+  for (const r of due) {
+    await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || '{\"alerted\": true}'::jsonb where id = $1", [r.cid]);
+    await notify(pool, to, 'งาน LINE ยังไม่มีคนรับ', `${r.subject} · รอมา ${r.waited} นาที`.slice(0, 200), r.id);
+    for (const g of teamGroups()) await pushMessages(g, [{ type: 'text', text: `งาน LINE ยังไม่มีคนรับ ${r.id}\n${String(r.subject).slice(0, 80)}\nรอมา ${r.waited} นาที — ใครว่างกดรับในเว็บได้เลยครับ` }]);
+  }
+  console.log(`line alert: เตือนงานไม่มีคนรับ ${due.length} งาน`);
+  bumpRev();
+  return due.length;
+}
+setInterval(() => { alertUnclaimed().catch(err => console.error('line alert:', (err as Error).message)); }, 2 * 60 * 1000);
 setInterval(() => { if (reminderDue()) sendCloseReminders().catch(err => console.error('line remind:', (err as Error).message)); }, 5 * 60 * 1000);
 
 /* กดรับงาน / กดเสร็จงาน = บอกลูกค้าทาง LINE ด้วยข้อความ + สติกเกอร์ Guru IT · บันทึกลงแชทงานเฉพาะเมื่อส่งถึง (กันช่างเข้าใจว่าลูกค้าได้รับแล้ว)
@@ -751,6 +774,7 @@ async function autoReply(caseId: string, e: any) {
   const text = e.message?.type === 'text' ? String(e.message.text ?? '').trim() : '';
   const inGroup = e.source?.type === 'group' || e.source?.type === 'room';
   if (SKIP_TEXT.test(text) || (inGroup && !wantsHelp(e, text))) return;
+  if (!SECURITY_RE.test(text) && OUT_OF_SCOPE_RE.test(text)) { console.log(`line ai: ${caseId} นอกขอบเขตเอไอ — ไม่ตอบ รอช่าง`); return; }
   const plan = async () => { const s = await replyState(caseId); return { s, do: s ? replyPlan({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: s.open, staffIn: s.staff_in, sent: s.sent, isText: !!text }) : 'none' }; };
   const first = await plan(); if (first.do === 'none') return;
   let out: string | null = null;
@@ -758,6 +782,7 @@ async function autoReply(caseId: string, e: any) {
   else if (first.do === 'ai') {
     const talk = await transcriptOf({ ticket_id: first.s.ticket_id });
     out = await aiDraft(talk, st.allowSolve ? await learnedFor(first.s.ticket_id, talk) : '', AI_MODE_RULE[st.mode]);
+    if (isSkipReply(out)) { console.log(`line ai: ${first.s.ticket_id} เอไอเลือกไม่ตอบ (นอกขอบเขต) — รอช่าง`); return; }
     if (!safeReply(out)) { console.log(`line ai: ${first.s.ticket_id} คำตอบไม่ผ่านด่านตรวจหรือเอไอไม่ตอบ`); out = null; }
   }
   const { s, do: now } = await plan(); if (now === 'none') return;   // ระหว่างรอเอไอ ช่างอาจรับงาน/ตอบไปแล้ว
