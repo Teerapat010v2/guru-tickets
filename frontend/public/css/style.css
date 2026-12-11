@@ -6040,8 +6040,3 @@ html:root body .ai-p .ai-tr textarea{min-height:0;height:52px;resize:vertical}
 .ai-dl{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:12px}
 .ai-dl>div{flex:1 1 260px;min-width:0}.ai-dl b{display:block;font-size:14px}.ai-dl small{display:block;margin-top:3px;color:var(--text-2);line-height:1.5}
 .ai-dn{display:flex;align-items:center;gap:8px;white-space:nowrap}.ai-dn input{width:84px;text-align:center;font-size:16px;font-weight:600}.ai-dn span{color:var(--text-2);font-size:14px}
-
-/* ปุ่มชนิดงาน: แถวเดียว ตัวอักษรกะทัดรัด (มือถือแคบ = 2 คอลัมน์) */
-.kindpick{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
-.kindpick label span{padding:9px 6px;font-size:.9rem;white-space:nowrap;justify-content:center;gap:5px}
-@media (max-width:640px){.kindpick{grid-auto-flow:row;grid-template-columns:repeat(2,1fr)}.kindpick label span{white-space:normal}}

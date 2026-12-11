@@ -2837,7 +2837,7 @@ function delProject(id) {
   });
 }
 /* แท็บชนิดงานในฟอร์มโปรเจกต์: สลับไปฟอร์มงานช่าง/บริการ หรือ MA (หน้าต่างขนาดเดียวกัน) */
-function goCreateKind(k: string) { if (k === 'special') return; openCreate(); (document.querySelector(`input[name=kind][value=${k}]`) as HTMLInputElement).checked = true; setCreateKind(k); }
+function goCreateKind(k: string) { if (k === 'special') return openSpecialForm(); openCreate(); (document.querySelector(`input[name=kind][value=${k}]`) as HTMLInputElement).checked = true; setCreateKind(k); }
 function openProjectForm(id = '', name = '', branchId = '') {
   if (!isManager(currentUser)) return;
   const p = id ? projects.find(x => x.id === id) : null;
@@ -2849,6 +2849,7 @@ function openProjectForm(id = '', name = '', branchId = '') {
   const due = p ? p.due.toLocaleDateString('sv') : new Date(Date.now() + 7 * DAY * 1000).toLocaleDateString('sv');
   openModal(`<div class="mh"><h3>${p ? 'แก้ไขโปรเจกต์' : 'สร้างโปรเจกต์'}</h3>${xbtn()}</div>
     <div class="fl">ชนิดงาน <em>*</em><div class="catpick kindpick"><label><input type="radio" name="kind" value="service" onchange="goCreateKind('service')"><span>${ic('tool', 18)}งานช่าง/บริการ</span></label>
+      ${currentUser.role === 'admin' ? `<label><input type="radio" name="kind" value="special" onchange="goCreateKind('special')"><span>${ic('star', 18)}งานพิเศษ</span></label>` : ''}
       <label><input type="radio" name="kind" value="ma" onchange="goCreateKind('ma')"><span>${ic('clock', 18)}${MA_NAME()}</span></label>
       <label><input type="radio" name="kind" value="project" checked><span>${ic('folder', 18)}โปรเจกต์</span></label></div></div>
     <div class="create-grid"><div class="cg-col">
