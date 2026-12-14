@@ -194,6 +194,13 @@ test('โหมดปกติ: งานนอกขอบเขตถามเ
   assert.notEqual(run('mail', ['a@b.co ตั้งค่าเมล', '', ''])[0], plain[0]);
 });
 
+test('intakeStep: ลูกค้าเล่ารายละเอียดยาวมาแล้ว ไม่ถามซ้ำ ส่งต่อช่างทันที', async () => {
+  const { intakeStep, INTAKE_DONE } = await import('./line.flow.ts');
+  const long = 'ลูกค้า: ซื้อ user MS Team ใหม่ จำนวน 3 ตัว hr6@a.com hr7@a.com hr9@a.com และยกเลิกต่ออายุอีก 2 ตัว ขอใบเสนอราคา';
+  assert.equal(intakeStep('quote', 0, long)?.q, INTAKE_DONE);
+  assert.notEqual(intakeStep('quote', 0, 'ลูกค้า: ขอใบเสนอราคา')?.q, INTAKE_DONE);
+});
+
 test('humanize: คงตัวเลข/ID/อีเมล ไม่ยอมข้อความที่ยาวเกิน มี ** หรือขีดยาว', async () => {
   const { humanizeOk, humanizePrompt } = await import('./line.flow.ts');
   const o = 'ขอเลขเครื่อง หน่อยครับ เลขงาน T-12';
@@ -227,4 +234,10 @@ test('REMOTE_ASK_RE จับคำขอรีโมท', async () => {
   const { REMOTE_ASK_RE } = await import('./line.flow.ts');
   for (const t of ['ไม่ได้เลยค่ะ รีโมทมาดูให้หน่อยค่ะ', 'ขอ remote หน่อย', 'ขอเข้าเครื่องได้ไหม']) assert.ok(REMOTE_ASK_RE.test(t), t);
   for (const t of ['เวิร์ดมีปัญหาค่ะ', 'ปริ้นไม่ออก']) assert.ok(!REMOTE_ASK_RE.test(t), t);
+});
+
+test('MONEY_RE จับเรื่องเงิน/ใบแจ้งหนี้ และไม่จับปัญหาไอทีทั่วไป', async () => {
+  const { MONEY_RE } = await import('./line.flow.ts');
+  for (const t of ['ขอใบแจ้งหนี้เดือนนี้ค่ะ', 'โอนเงินแล้วนะครับ', 'ขอ invoice หน่อย']) assert.ok(MONEY_RE.test(t), t);
+  for (const t of ['คอมค้างครับ', 'ปริ้นเตอร์ไม่ออก', 'เน็ตหลุดบ่อย']) assert.ok(!MONEY_RE.test(t), t);
 });

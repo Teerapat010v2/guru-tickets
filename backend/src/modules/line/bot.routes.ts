@@ -12,7 +12,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, NOT_FIXED_RE, REMOTE_ASK_RE, INTAKE_DONE, pickKnowledge, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, NOT_FIXED_RE, REMOTE_ASK_RE, INTAKE_DONE, pickKnowledge, MONEY_RE, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -809,6 +809,11 @@ async function autoReply(caseId: string, e: any) {
   const text = e.message?.type === 'text' ? String(e.message.text ?? '').trim() : '';
   const inGroup = e.source?.type === 'group' || e.source?.type === 'room';
   if (SKIP_TEXT.test(text) || (inGroup && !wantsHelp(e, text))) return;
+  if (MONEY_RE.test(text)) {   // เรื่องเงิน/ใบแจ้งหนี้: เอไอเงียบทุกโหมด แจ้งเตือนทีม
+    const s = await replyState(caseId);
+    if (s && s.open && !s.staff_in) await handoffToTeam(caseId, s, 'ลูกค้าถามเรื่องเงิน/ใบแจ้งหนี้');
+    return;
+  }
   if (st.allowSolve && REMOTE_ASK_RE.test(text)) {   // ลูกค้าขอรีโมท: เอไอเงียบ ไม่ถามต่อ แจ้งเตือนให้ช่างมาตอบเอง
     const s = await replyState(caseId);
     if (s && s.open && !s.staff_in) await handoffToTeam(caseId, s, 'ลูกค้าขอให้รีโมทเข้าเครื่อง');
@@ -835,7 +840,6 @@ async function autoReply(caseId: string, e: any) {
   const { s, do: now } = await plan(); if (now === 'none') return;   // ระหว่างรอเอไอ ช่างอาจรับงาน/ตอบไปแล้ว
   if (!out) { if (s.sent) return; out = (st.mode === 'greet' && set.greetText) || AI_GREET; }
   if (!(st.mode === 'greet' && set.greetText && out === set.greetText)) out = await humanize(out);   // ข้อความที่ทีมเขียนเองไม่แตะ
-  if (!s.sent && s.customer_id === 'C-LINE-UNKNOWN') out += '\nรบกวนแจ้งชื่อบริษัทด้วยครับ';
   if (!await answer(e, out)) { console.log(`line ai: ${s.ticket_id} ส่งเข้า LINE ไม่สำเร็จ`); return; }
   await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, out]);
   console.log(`line ai: ${s.ticket_id} ตอบลูกค้าแล้ว (โหมด ${st.mode})`);
@@ -1302,7 +1306,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     const out = await inTx(async c => {
       const { rows: [prev] } = await c.query('select status from tickets where id = $1', [cl[1]]);
       const r = await c.query(`update tickets t set assignee_id = $2, status = 'in_progress', version = version + 1
-        where t.id = $1 and t.status in ('new', 'assigned', 'in_progress') and t.assignee_id is null and to_jsonb(t)->>'deleted_at' is null and exists (select 1 from line_cases lc where lc.ticket_id = t.id) returning subject`, [cl[1], me.id]);
+        where t.id = $1 and t.status in ('new', 'assigned', 'in_progress') and t.assignee_id is null and to_jsonb(t)->>'deleted_at' is null and exists (select 1 from line_cases lc where lc.ticket_id = t.id) returning subject, customer_id`, [cl[1], me.id]);
       if (!r.rowCount) {
         // มีคนรับแล้ว: ช่างคนอื่นกด "ร่วมทำงาน" ได้ (เป็นช่างร่วม ทำงาน/ปิดงานได้เหมือนช่างหลัก)
         const { rows: [t] } = await c.query(`select t.id, t.status, t.assignee_id, t.subject from tickets t where t.id = $1 and t.status not in ('resolved', 'closed') and t.assignee_id is not null
@@ -1319,6 +1323,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       await c.query("insert into ticket_history (ticket_id, from_status, to_status, by_user, reason) values ($1,$2,'in_progress',$3,$4)", [cl[1], prev?.status ?? 'new', me.id, `${me.name} รับงานเอง (LINE)`]);   // รับแล้วเป็น "กำลังทำ" ทันที ไม่ต้องกดเริ่มงานอีกขั้น
       await audit(c, me, `รับงาน LINE ${cl[1]}`, r.rows[0].subject);
       await notify(c, (await dispatchers(c)).filter(x => x !== me.id), `${me.name} รับงานจาก LINE แล้ว`, r.rows[0].subject, cl[1]);
+      if (r.rows[0].customer_id === 'C-LINE-UNKNOWN') await notify(c, [me.id], 'ยังไม่ทราบบริษัทลูกค้า', `${r.rows[0].subject} · ลูกค้ายังไม่ได้บอกบริษัท กรุณาระบุบริษัทในงานนี้`.slice(0, 200), cl[1]);   // เอไอไม่ถามบริษัทแล้ว ให้ช่างที่รับงานใส่เอง
       return 'claimed';
     });
     if (out === 'claimed') await tellClaimed(cl[1], me).catch(e => console.log(`line claim: ${cl[1]} ${e.message}`));   // ร่วมทำงานไม่ส่งซ้ำ
