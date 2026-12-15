@@ -240,9 +240,11 @@ export const MONEY_RE = /ใบแจ้งหนี้|ใบวางบิล
    shortcut: ช่วงข้ามเที่ยงคืน (เช่น 22:00-06:00) ตรวจวันตามวันปัจจุบัน ไม่ใช่วันที่เริ่ม · ถ้าต้องแม่นกว่านี้ค่อยแยกเป็นสองช่วง */
 export type MenuSched = { on: boolean; days: number[]; from: string; to: string; start: string; end: string };
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/, YMD = /^\d{4}-\d{2}-\d{2}$/;
-export const cleanSched = (x: any): MenuSched => {
+/* ค่าเริ่มต้นเมนูวันหยุด: เสาร์–อาทิตย์ทั้งวัน (เวลาเปิด = เวลาปิด = เปิดทั้งวัน) */
+export const HOLIDAY_SCHED_DEF = { days: [6, 0], from: '00:00', to: '00:00' };
+export const cleanSched = (x: any, def: { days: number[]; from: string; to: string } = { days: [1, 2, 3, 4, 5], from: '08:30', to: '17:30' }): MenuSched => {
   const days = [...new Set((Array.isArray(x?.days) ? x.days : []).map(Number).filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() as number[];
-  return { on: x?.on === true, days: days.length ? days : [1, 2, 3, 4, 5], from: HM.test(x?.from) ? x.from : '08:30', to: HM.test(x?.to) ? x.to : '17:30',
+  return { on: x?.on === true, days: days.length ? days : def.days, from: HM.test(x?.from) ? x.from : def.from, to: HM.test(x?.to) ? x.to : def.to,
     start: YMD.test(x?.start) ? x.start : '', end: YMD.test(x?.end) ? x.end : '' };
 };
 export function schedOpen(s: MenuSched, now = new Date()): boolean {

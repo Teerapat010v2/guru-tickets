@@ -3383,10 +3383,10 @@ function aiOpenPanel(k: string) {
 /* ตั้งเวลาเปิด-ปิดแถบเมนู/ภาพเมนู: ค่าเก็บใน aiSet.menu.schedule.{rich,imagemap} · อ่านจากช่องบนจอตอนบันทึก (aiSchedRead) · server สั่งเปิด/ปิดใน LINE เองตามเวลาไทย */
 const SCH_DAYS: [number, string][] = [[1, 'จ'], [2, 'อ'], [3, 'พ'], [4, 'พฤ'], [5, 'ศ'], [6, 'ส'], [0, 'อา']];
 const SCH_MENUS: [string, string, string][] = [['rich', 'list', 'แถบเมนู'], ['imagemap', 'grip', 'ภาพเมนู 4 ปุ่ม'], ['holiday', 'siren', 'เมนูวันหยุด']];
-const schDef = () => ({ on: false, days: [1, 2, 3, 4, 5], from: '08:30', to: '17:30', start: '', end: '' });
-const aiSched = (): any => aiSet.menu.schedule ??= { rich: schDef(), imagemap: schDef(), holiday: schDef() };
+const schDef = (k = '') => k === 'holiday' ? { on: false, days: [6, 0], from: '00:00', to: '00:00', start: '', end: '' } : { on: false, days: [1, 2, 3, 4, 5], from: '08:30', to: '17:30', start: '', end: '' };   // เมนูวันหยุด: เสาร์–อาทิตย์ทั้งวัน
+const aiSched = (): any => aiSet.menu.schedule ??= { rich: schDef(), imagemap: schDef(), holiday: schDef('holiday') };
 const aiSchedRead = () => Object.fromEntries(SCH_MENUS.map(([k]) => {
-  const d = aiSet?.menu?.schedule?.[k] ?? schDef(), v = (id: string, f: string) => ($(`aiS${id}-${k}`) as any)?.value ?? f;
+  const d = aiSet?.menu?.schedule?.[k] ?? schDef(k), v = (id: string, f: string) => ($(`aiS${id}-${k}`) as any)?.value ?? f;
   return [k, { on: d.on, days: $(`aiSd-${k}`) ? SCH_DAYS.filter(([n]) => ($(`aiSd-${k}-${n}`) as any)?.checked).map(([n]) => n) : d.days, from: v('f', d.from), to: v('t', d.to), start: v('a', d.start), end: v('e', d.end) }];
 }));
 const schPct = (hm: string) => { const [h, m] = hm.split(':').map(Number); return +((h * 60 + m) / 14.4).toFixed(1); };

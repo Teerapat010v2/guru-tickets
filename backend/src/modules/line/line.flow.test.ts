@@ -246,6 +246,11 @@ test('schedOpen: วัน/เวลา/ช่วงวันที่ ตาม
   assert.equal(at('2027-01-04T09:00:00+07:00'), false);   // พ้นช่วงวันที่
   assert.deepEqual(cleanSched({ days: [9, 'x'], from: '25:00' }), { on: false, days: [1, 2, 3, 4, 5], from: '08:30', to: '17:30', start: '', end: '' });
   assert.equal(schedOpen(cleanSched({ days: [0, 1, 2, 3, 4, 5, 6], from: '22:00', to: '06:00' }), new Date('2026-12-14T23:00:00+07:00')), true);   // ข้ามเที่ยงคืน
+  const { HOLIDAY_SCHED_DEF } = await import('./line.flow.ts');
+  const h = cleanSched({ on: true }, HOLIDAY_SCHED_DEF);   // เมนูวันหยุดเริ่มต้น = เสาร์–อาทิตย์ทั้งวัน
+  assert.equal(schedOpen(h, new Date('2026-12-12T00:10:00+07:00')), true);    // เสาร์ ตี 0:10
+  assert.equal(schedOpen(h, new Date('2026-12-13T23:59:00+07:00')), true);    // อาทิตย์ 23:59
+  assert.equal(schedOpen(h, new Date('2026-12-15T12:00:00+07:00')), false);   // อังคาร
 });
 
 test('MONEY_RE จับเรื่องเงิน/ใบแจ้งหนี้ และไม่จับปัญหาไอทีทั่วไป', async () => {

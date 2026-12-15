@@ -12,7 +12,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, NOT_FIXED_RE, REMOTE_ASK_RE, INTAKE_DONE, pickKnowledge, MONEY_RE, schedOpen, cleanSched, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, NOT_FIXED_RE, REMOTE_ASK_RE, INTAKE_DONE, pickKnowledge, MONEY_RE, schedOpen, cleanSched, HOLIDAY_SCHED_DEF, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -426,7 +426,7 @@ const holidayMenuOn = async () => (await holidayCfg()).on;
 const SCHED_KEYS = ['rich', 'imagemap', 'holiday'] as const;
 async function schedCfg(): Promise<Record<(typeof SCHED_KEYS)[number], MenuSched>> {
   const { rows: [r] } = await pool.query("select msgs->'menu'->'schedule' as s from bot_settings where id = 1").catch(() => ({ rows: [] as any[] }));
-  return { rich: cleanSched(r?.s?.rich), imagemap: cleanSched(r?.s?.imagemap), holiday: cleanSched(r?.s?.holiday) };
+  return { rich: cleanSched(r?.s?.rich), imagemap: cleanSched(r?.s?.imagemap), holiday: cleanSched(r?.s?.holiday, HOLIDAY_SCHED_DEF) };
 }
 const schedLast = new Map<string, boolean>();   // รอบก่อนอยู่ในช่วงเวลาหรือไม่ · เริ่มโปรแกรมใหม่/บันทึกตารางใหม่ = ใช้ค่าตามตารางทันที
 async function schedTick() {
@@ -1194,7 +1194,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
         await audit(pool, me, 'แก้ข้อความเมนูวันหยุด LINE', '');
       }
       if (b.schedule && typeof b.schedule === 'object') {
-        const cur = await schedCfg(), next = Object.fromEntries(SCHED_KEYS.map(k => [k, b.schedule[k] ? cleanSched(b.schedule[k]) : cur[k]]));
+        const cur = await schedCfg(), next = Object.fromEntries(SCHED_KEYS.map(k => [k, b.schedule[k] ? cleanSched(b.schedule[k], k === 'holiday' ? HOLIDAY_SCHED_DEF : undefined) : cur[k]]));
         await pool.query("insert into bot_settings (id) values (1) on conflict (id) do nothing");
         await pool.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{menu}', coalesce(msgs->'menu', '{}'::jsonb) || jsonb_build_object('schedule', $1::jsonb), true) where id = 1", [JSON.stringify(next)]);
         schedLast.clear();
