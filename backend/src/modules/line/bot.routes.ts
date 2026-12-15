@@ -5,7 +5,7 @@ import { pool, audit, inTx } from '../../database/pool.ts';
 import { send, readJson, PHOTO_BODY, clientIp } from '../../common/http.ts';
 import { currentUser, visibleTicket } from '../../common/session.ts';
 import { lineViewer } from '../../config.ts';
-import { isManager } from '../../common/rules.ts';
+import { isManager, isStaff } from '../../common/rules.ts';
 import { parsePhotos, savePhotos } from '../photo/photo.service.ts';
 import { openTicketTx } from '../ticket/ticket.service.ts';
 import { notify, dispatchers } from '../notification/notification.service.ts';
@@ -469,8 +469,8 @@ const tellClaimed = (tid: string, me) => tell('claim', tid, me);
 const tellDone = (tid: string, me) => tell('done', tid, me);
 /* ทีมงานตอบลูกค้าจากทิกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" · งานที่ยังไม่มีเจ้าของ คนตอบเป็นผู้รับงาน (ไม่ส่งข้อความ "รับเรื่องแล้ว" เพิ่ม) + วิเคราะห์ใหม่
    ส่ง LINE ได้เมื่อมี LINE_CHANNEL_TOKEN เท่านั้น (นับโควต้าข้อความของ OA) · ไม่มี = บันทึกในทิกเก็ตอย่างเดียว */
-export async function lineStaffReply(tid: string, me, text: string, photoIds: string[] = [], recordOnly = false): Promise<'sent' | 'failed' | 'not_configured' | 'recorded' | null> {   // recordOnly = ช่างตอบในแอป LINE OA เองแล้ว (ไม่นับโควต้า) · บันทึกในทิกเก็ตและขึ้นสถานะเหมือนเดิม แต่ไม่ส่งซ้ำ
-  const { rows: [lc] } = await pool.query('select id, line_user_id, group_id from line_cases where ticket_id = $1 order by created_at desc limit 1', [tid]);
+export async function lineStaffReply(tid: string, me, text: string, photoIds: string[] = [], recordOnly = false): Promise<'sent' | 'queued' | 'not_configured' | 'recorded' | null> {   // recordOnly = ช่างตอบในแอป LINE OA เองแล้ว (ไม่นับโควต้า) · บันทึกในทิกเก็ตและขึ้นสถานะเหมือนเดิม แต่ไม่ส่งซ้ำ
+  const { rows: [lc] } = await pool.query('select id, line_user_id, group_id, ai from line_cases where ticket_id = $1 order by created_at desc limit 1', [tid]);
   if (!lc) return null;
   await inTx(async c => {
     const { rows: [t] } = await c.query('select status, assignee_id from tickets where id = $1 for update', [tid]);
@@ -485,11 +485,34 @@ export async function lineStaffReply(tid: string, me, text: string, photoIds: st
   if (!text && !photoIds.length) return null;
   if (recordOnly) return 'recorded';
   if (!process.env.LINE_CHANNEL_TOKEN) return 'not_configured';
-  // รูปที่แนบ: LINE โหลดจากลิงก์สาธารณะที่มีลายเซ็น (ข้อความ 1 + รูปไม่เกิน 4 = 5 ข้อความต่อครั้งตามข้อจำกัดของ LINE)
+  /* ประหยัดโควต้า OA: ไม่ push ทันที · เก็บเป็น "รอส่ง" แล้วส่งด้วย reply (ฟรี) ถ้าลูกค้าเพิ่งพิมพ์มาไม่เกิน 40 วินาที
+     ไม่งั้นรอส่งฟรีตอนลูกค้าพิมพ์มาข้อความถัดไป หรือช่างกด "ส่งทันที" (push · นับโควต้า) */
+  await pool.query("update line_cases set ai = jsonb_set(coalesce(ai, '{}'::jsonb), '{pending}', coalesce(ai->'pending', '[]'::jsonb) || $2::jsonb) where id = $1", [lc.id, JSON.stringify([{ text, photos: photoIds.slice(0, 4), at: Date.now() }])]);
+  bumpRev();
+  const rt = lc.ai?.rt;
+  if (rt?.t && Date.now() - Number(rt.at) < 40000 && (await flushPending(lc.id, rt.t)) === 'sent') return 'sent';
+  return 'queued';
+}
+/* รูปที่แนบ: LINE โหลดจากลิงก์สาธารณะที่มีลายเซ็น (ข้อความ 1 + รูปไม่เกิน 4 = 5 ข้อความต่อครั้งตามข้อจำกัดของ LINE) */
+function lineMsgsOf(text: string, photoIds: string[]) {
   const base = (process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '');
   const imgs = photoIds.slice(0, 4).map(p => { const u = `${base}/api/line-img/${encodeURIComponent(p)}/${lineImgSig(p)}`; return { type: 'image', originalContentUrl: u, previewImageUrl: u }; });
-  const msgs = [...(text ? [{ type: 'text', text: text.slice(0, 4900) }] : []), ...imgs];
-  return (await pushMessages(lc.group_id || lc.line_user_id, msgs).catch(() => false)) ? 'sent' : 'failed';
+  return [...(text ? [{ type: 'text', text: text.slice(0, 4900) }] : []), ...imgs];
+}
+/* ส่งข้อความช่างที่ "รอส่ง" ของเคสนี้: มี replyToken = reply (ฟรี) · ไม่มี = push (นับโควต้า) · ส่งครั้งละไม่เกิน 5 ข้อความ ที่เหลือรอรอบถัดไป */
+async function flushPending(caseId: string, token?: string): Promise<'sent' | 'failed' | 'none'> {
+  return inTx(async c => {
+    const { rows: [lc] } = await c.query("select line_user_id, group_id, ai->'pending' as p from line_cases where id = $1 for update", [caseId]);
+    const list: { text: string; photos: string[] }[] = Array.isArray(lc?.p) ? lc.p : [];
+    if (!list.length) return 'none';
+    let n = 0, k = 0;
+    for (const x of list) { const m = lineMsgsOf(x.text, x.photos ?? []).length; if (k && n + m > 5) break; n += m; k++; }
+    const batch = list.slice(0, k).flatMap(x => lineMsgsOf(x.text, x.photos ?? []));
+    const ok = token ? await replyMessages(token, batch) : await pushMessages(lc.group_id || lc.line_user_id, batch).catch(() => false);
+    if (!ok) return 'failed';
+    await c.query("update line_cases set ai = jsonb_set(coalesce(ai, '{}'::jsonb), '{pending}', $2::jsonb) - case when $3::boolean then 'rt' else '' end where id = $1", [caseId, JSON.stringify(list.slice(k)), !!token]);
+    return 'sent';
+  });
 }
 
 /* เรียงคิวงานของลูกค้าคนเดียวกัน (ข้อความจาก .20 กับเรื่องจากบอทมาพร้อมกัน) กันเปิดงานซ้ำ */
@@ -874,7 +897,7 @@ async function autoReply(caseId: string, e: any) {
 const replyTimers = new Map<string, ReturnType<typeof setTimeout>>();
 /* โหมดตอบปกติรอตามที่ตั้งในหน้าตั้งค่าเอไอ (ค่าเริ่ม 60 วินาที · ลูกค้าอาจพิมพ์เพิ่ม) โหมดอื่น 6 วินาที
    replyToken ใช้ได้ ~1 นาที: รอนานเกิน 40 วินาทีไม่ลอง reply ส่งแบบ push เลย; reply ไม่สำเร็จก็ push แทน */
-const DELAY_DEF = 60;
+const DELAY_DEF = 15;   // ต้องน้อยกว่า 40 วินาทีเพื่อให้ตอบด้วย reply (ฟรี) ได้ · ค่าที่ตั้งไว้ในหน้าตั้งค่าเอไอยังใช้ตามนั้น
 async function replyDelayMs() {
   const { rows: [r] } = await pool.query("select msgs->'ai'->>'delay' as v from bot_settings where id = 1").catch(() => ({ rows: [] as any[] }));
   const n = Number(r?.v);
@@ -909,7 +932,16 @@ const captureLater = (raw: Buffer, canReply = false) => {
   // เก็บทันที (เรียลไทม์) · เรียงคิวต่อบทสนทนา · เสร็จแล้วเพิ่มเลขแก้ไขให้หน้าเว็บที่เปิดอยู่โหลดแชทใหม่ภายในไม่กี่วินาที
   for (const e of evs) {
     const src = e.source ?? {}, key = convKey(src.userId, src.groupId ?? src.roomId ?? null);
-    withLock(key, () => captureEvent(e, canReply)).then(async caseId => { bumpRev(); if (caseId) menuOnce(caseId, e).catch(err => console.error('line menu:', (err as Error).message)); if (caseId && canReply && e.replyToken && !(await holidayMenuOn())) queueReply(caseId, e); }, err => console.error('line capture:', (err as Error).message));
+    withLock(key, () => captureEvent(e, canReply)).then(async caseId => {
+      bumpRev(); if (caseId) menuOnce(caseId, e).catch(err => console.error('line menu:', (err as Error).message));
+      let flushed = false;
+      if (caseId && canReply && e.replyToken && (e.type === 'message' || e.type === 'postback')) {
+        // เก็บโทเค็น reply ล่าสุดไว้ให้ช่างตอบฟรีได้ถ้าทันใน 40 วินาที · ข้อความช่างที่ "รอส่ง" ส่งออกฟรีตอนนี้เลย (ลูกค้าเพิ่งพิมพ์มา)
+        await pool.query("update line_cases set ai = jsonb_set(coalesce(ai, '{}'::jsonb), '{rt}', $2::jsonb) where id = $1", [caseId, JSON.stringify({ t: e.replyToken, at: Number(e.timestamp) || Date.now() })]).catch(err => console.error('line rt:', (err as Error).message));
+        flushed = (await flushPending(caseId, e.replyToken).catch(() => 'failed')) === 'sent';
+      }
+      if (caseId && canReply && e.replyToken && !flushed && !(await holidayMenuOn())) queueReply(caseId, e);
+    }, err => console.error('line capture:', (err as Error).message));
   }
 };
 
@@ -1400,6 +1432,20 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     return text ? send(res, 200, { text }) : send(res, 503, { error: 'ai_unavailable' });
   }
 
+  /* ส่งข้อความช่างที่ "รอส่ง" ถึงลูกค้าทันที (push · นับโควต้า) */
+  const sp = /^\/api\/line-tickets\/(T-\d+)\/send-pending$/.exec(url);
+  if (req.method === 'POST' && sp) {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (!isStaff(me)) return send(res, 403, { error: 'forbidden' });
+    if (!(await visibleTicket(me, sp[1]))) return send(res, 404, { error: 'not_found' });
+    const { rows: [lc] } = await pool.query('select id from line_cases where ticket_id = $1 order by created_at desc limit 1', [sp[1]]);
+    if (!lc) return send(res, 404, { error: 'not_found' });
+    let r: 'sent' | 'failed' | 'none' = 'none';
+    for (let i = 0; i < 5; i++) { const x = await flushPending(lc.id); if (x === 'none') break; r = x; if (x === 'failed') break; }
+    bumpRev();
+    return send(res, 200, { line: r });
+  }
   /* กล่อง "การแก้ไขปัญหา" ของงาน LINE: ทีมงานที่เห็นงานนี้ (ช่างในงาน / หัวหน้าทีม / ผู้ดูแล) อัปเดตได้ตลอดจนปิดงาน · ลูกค้าไม่เห็น */
   const rs = /^\/api\/line-tickets\/(T-\d+)\/resolution$/.exec(url);
   if ((req.method === 'POST' || req.method === 'PUT') && rs) {

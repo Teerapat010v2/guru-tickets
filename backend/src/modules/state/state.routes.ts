@@ -87,7 +87,8 @@ export async function stateRoutes(req: http.IncomingMessage, res: http.ServerRes
       const hasSum = r.ai_json && r.ai_json.summary;
       LN[r.ticket_id] = { name: p?.name ?? r.display_name, uid: p?.uid ?? r.line_user_id, gid: p?.gid ?? r.group_id, chat: p?.chat ?? r.chat_url, group: p?.group ?? r.group_name, claimed: r.company_text ?? p?.claimed ?? null,
         byBot: !!(p?.byBot || r.by_bot), solution: r.solution ?? p?.solution ?? null, msg: [p?.msg, r.detail].filter(Boolean).join('\n') || null,
-        ai: hasSum ? r.ai_note : p?.ai ?? r.ai_note, analysis: hasSum ? r.ai_json : p?.analysis ?? r.ai_json ?? null, at: p?.at ?? r.created_at };
+        ai: hasSum ? r.ai_note : p?.ai ?? r.ai_note, analysis: hasSum ? r.ai_json : p?.analysis ?? r.ai_json ?? null, at: p?.at ?? r.created_at,
+        pending: Array.isArray(r.ai_json?.pending) ? r.ai_json.pending.length : 0 };   // ข้อความช่างที่รอส่งถึงลูกค้า (เคสล่าสุด)
     }
     if (await coP) for (const r of (await pool.query('select ticket_id, user_id from ticket_techs where ticket_id = any($1) order by user_id', [ids])).rows) (TT[r.ticket_id] ??= []).push(r.user_id);
     // งานที่แอดมินเอาออกจากประวัติ/ยอดเงินของช่างบางคน (migration 044) — ทีมงานเท่านั้น

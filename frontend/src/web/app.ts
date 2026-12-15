@@ -3979,6 +3979,7 @@ function composerHtml(tk) {
   return `<div class="composer ${cust ? 'public' : cmtVis}">
     ${isStaff(u) ? `<div class="seg" role="tablist"><button role="tab" aria-selected="${cmtVis === 'public'}" class="${cmtVis === 'public' ? 'on' : ''}" onclick="setCmtVis('public')">${ic('chat', 14, 2)}ตอบลูกค้า</button><button role="tab" aria-selected="${cmtVis === 'internal'}" class="${cmtVis === 'internal' ? 'on' : ''}" onclick="setCmtVis('internal')">${ic('lock', 14, 2)}บันทึกภายใน</button></div>
     <div class="vis-hint">${cmtVis === 'public' ? (tk.line ? 'ส่งเข้า LINE ของลูกค้า · งานเป็น "กำลังทำ" อัตโนมัติ' : 'ลูกค้าจะเห็นข้อความนี้') : 'เห็นเฉพาะทีมงาน — ลูกค้าไม่เห็น'}</div>
+    ${tk.line?.pending ? `<div class="vis-hint" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>${tk.line.pending} ข้อความรอส่งถึงลูกค้า — จะส่งฟรีเมื่อลูกค้าพิมพ์มาอีกครั้ง</span><button class="btn sm" onclick="lineSendNow('${tk.id}')">ส่งทันที (ใช้โควต้า)</button></div>` : ''}
     ${cmtVis === 'public' && tk.line ? `<label class="vis-hint" style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" ${lineSkip ? 'checked' : ''} onchange="lineSkip=this.checked"> ตอบในแอป LINE OA แล้ว — บันทึกในทิกเก็ตอย่างเดียว ไม่ส่งซ้ำ (ไม่ใช้โควต้า)</label>` : ''}` : ''}
     ${voiceBox('newCmt', `rows="2" oninput="cmtDraft=this.value" placeholder="${cust ? 'พิมพ์ข้อความถึงทีมงาน…' : cmtVis === 'public' ? 'พิมพ์ข้อความถึงลูกค้า…' : 'บันทึกสำหรับทีมงาน…'}" aria-label="ข้อความ" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();addComment('${tk.id}')}"`, cmtDraft)}
     ${thumbsBox('cmt')}
@@ -4151,7 +4152,11 @@ async function lineQuick(id, i) {
   try { await sendChat(id, q[1], 'public', []); } finally { quickBusy = false; }
 }
 let lineSkip = false;   // ช่างตอบในแอป LINE OA เองแล้ว (ไม่นับโควต้า) — บันทึกในทิกเก็ตอย่างเดียว ไม่ส่งซ้ำ
-const lineSentMsg = d => ({ recorded: 'บันทึกในทิกเก็ตแล้ว (ตอบทางแอป LINE OA — ไม่ส่งซ้ำ)', sent: 'ส่งเข้า LINE ของลูกค้าแล้ว', failed: 'บันทึกแล้ว แต่ส่งเข้า LINE ไม่สำเร็จ — ตอบในแชท LINE แทน', not_configured: 'บันทึกในทิกเก็ตแล้ว · ยังส่งเข้า LINE ไม่ได้ (ยังไม่ได้ตั้งค่า LINE_CHANNEL_TOKEN) — ตอบในแชท LINE แทน' }[d.line]);
+async function lineSendNow(id: string) {
+  try { const d = await api(`/line-tickets/${id}/send-pending`, {}); toast(d.line === 'failed' ? 'ส่งเข้า LINE ไม่สำเร็จ (โควต้าข้อความของ LINE OA อาจเต็ม) — ข้อความยังรอส่งอยู่' : 'ส่งเข้า LINE ของลูกค้าแล้ว', d.line === 'failed' ? 8000 : undefined); await loadState(); renderAll(); }
+  catch (e) { toast(e.message); }
+}
+const lineSentMsg = d => ({ queued: 'บันทึกแล้ว · รอส่งถึงลูกค้า — ส่งฟรีเมื่อลูกค้าพิมพ์มาอีกครั้ง หรือกด "ส่งทันที" (ใช้โควต้า)', recorded: 'บันทึกในทิกเก็ตแล้ว (ตอบทางแอป LINE OA — ไม่ส่งซ้ำ)', sent: 'ส่งเข้า LINE ของลูกค้าแล้ว', failed: 'บันทึกแล้ว แต่ส่งเข้า LINE ไม่สำเร็จ — ตอบในแชท LINE แทน', not_configured: 'บันทึกในทิกเก็ตแล้ว · ยังส่งเข้า LINE ไม่ได้ (ยังไม่ได้ตั้งค่า LINE_CHANNEL_TOKEN) — ตอบในแชท LINE แทน' }[d.line]);
 /* ผลวิเคราะห์ของเอไอ (ทีมงานเห็นเท่านั้น): สรุปปัญหา · อุปกรณ์ ความเร่งด่วน รีโมท/หน้างาน · สิ่งที่ช่างควรทำ */
 function aiBox(a) {
   if (!a || !a.summary) return '';
