@@ -236,6 +236,20 @@ export function humanizeOk(orig: string, out: string | null): out is string {
 /* ลูกค้าลองตามที่เอไอบอกแล้วไม่หาย → ไม่ฝืนแก้ต่อ ไม่ส่งคำตอบเดิมซ้ำ ส่งต่อช่างทันที + แจ้งเตือนช่างให้เข้าไปทำ/รีโมท */
 /* เรื่องเงิน/ใบแจ้งหนี้: เอไอห้ามตอบเด็ดขาด เงียบแล้วแจ้งช่าง/ผู้ดูแล (ไม่ถามเก็บข้อมูล) */
 export const MONEY_RE = /ใบแจ้งหนี้|ใบวางบิล|วางบิล|ใบเสร็จ|ใบกำกับภาษี|ใบหัก ณ ที่จ่าย|invoice|receipt|บิล|ค้างชำระ|ชำระ|จ่ายเงิน|โอนเงิน|ค่าบริการ|ค่าใช้จ่าย|เงิน|หนี้/i;
+/* ตั้งเวลาเปิด-ปิดเมนู LINE (แถบเมนู/ภาพเมนู): วันในสัปดาห์ (0=อาทิตย์) ช่วงเวลา และช่วงวันที่ (ไม่ใส่ = ไม่จำกัด) · เวลาไทย
+   shortcut: ช่วงข้ามเที่ยงคืน (เช่น 22:00-06:00) ตรวจวันตามวันปัจจุบัน ไม่ใช่วันที่เริ่ม · ถ้าต้องแม่นกว่านี้ค่อยแยกเป็นสองช่วง */
+export type MenuSched = { on: boolean; days: number[]; from: string; to: string; start: string; end: string };
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/, YMD = /^\d{4}-\d{2}-\d{2}$/;
+export const cleanSched = (x: any): MenuSched => {
+  const days = [...new Set((Array.isArray(x?.days) ? x.days : []).map(Number).filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() as number[];
+  return { on: x?.on === true, days: days.length ? days : [1, 2, 3, 4, 5], from: HM.test(x?.from) ? x.from : '08:30', to: HM.test(x?.to) ? x.to : '17:30',
+    start: YMD.test(x?.start) ? x.start : '', end: YMD.test(x?.end) ? x.end : '' };
+};
+export function schedOpen(s: MenuSched, now = new Date()): boolean {
+  const t = new Date(now.getTime() + 7 * 3600_000), iso = t.toISOString(), date = iso.slice(0, 10), hm = iso.slice(11, 16);
+  if (!s.days.includes(t.getUTCDay()) || (s.start && date < s.start) || (s.end && date > s.end)) return false;
+  return s.from === s.to ? true : s.from < s.to ? hm >= s.from && hm < s.to : hm >= s.from || hm < s.to;
+}
 export const REMOTE_ASK_RE = /รีโมท|remote|rustdesk|anydesk|teamviewer|ultraviewer|ขอเข้าเครื่อง/i;
 export const NOT_FIXED_RE = /ยังไม่(ได้|หาย|ดีขึ้น|ปกติ)|ยังเหมือนเดิม|เหมือนเดิม|ไม่ได้ผล|ไม่หาย|ยัง(เป็น|ขึ้น|ใช้ไม่ได้|ไม่ติด|ปริ้นไม่ออก|ไม่ออก)|ลอง(แล้ว|ทำแล้ว)[^\n]{0,15}(ไม่|ยัง)|ก็ยังไม่/;
 const normRp = (t: string) => String(t).replace(/[\s\p{P}]+/gu, '').toLowerCase();

@@ -3366,13 +3366,13 @@ function aiSticker(k: 'claim' | 'done', id: string) { const m = aiMsgsRead(); ai
 /* เปิด/ปิด Rich menu (แถบใต้ช่องพิมพ์ใน LINE) และภาพเมนู 4 ปุ่ม: สลับแล้วสั่งเซิร์ฟเวอร์ทันที (Rich menu ต้องเรียก LINE ใช้เวลาสองสามวินาที) */
 let aiMenuBusy = false;
 async function aiMenu(k: 'rich' | 'imagemap' | 'holiday') {
-  if (aiMenuBusy || !aiSet?.menu) return; aiMenuBusy = true; const keep = aiMsgsRead(), ht = ($('aiHol') as any)?.value ?? aiSet.menu.holidayText; renderAll();
-  try { aiSet.menu = { ...(await api('/line-bot/menu', { [k]: !aiSet.menu[k] })), holidayText: ht }; aiSet.msgs = keep; toast(aiSet.menu[k] ? 'เปิดแล้ว' : 'ปิดแล้ว'); } catch (e) { toast(e.message, 8000); }
+  if (aiMenuBusy || !aiSet?.menu) return; aiMenuBusy = true; const keep = aiMsgsRead(), ht = ($('aiHol') as any)?.value ?? aiSet.menu.holidayText, sc = aiSchedRead(); renderAll();
+  try { aiSet.menu = { ...(await api('/line-bot/menu', { [k]: !aiSet.menu[k] })), holidayText: ht, schedule: sc }; aiSet.msgs = keep; toast(aiSet.menu[k] ? 'เปิดแล้ว' : 'ปิดแล้ว'); } catch (e) { toast(e.message, 8000); }
   aiMenuBusy = false; renderAll();
 }
 /* ปุ่มบันทึกปุ่มเดียวท้ายหน้า: เก็บค่าจากทุกช่องก่อน แล้วค่อยส่งทีละส่วน (aiSave โหลดหน้าใหม่ จึงต้องอ่านทุกอย่างให้ครบก่อน) */
 /* เก็บค่าที่พิมพ์ค้างไว้ใน aiSet ก่อนวาดหน้าใหม่ (สวิตช์/โหมดวาดหน้าใหม่ทั้งหน้า) */
-const aiKeepAll = () => { if (!aiSet) return; aiKeepGreet(); if (aiSet.menu) aiSet.menu.holidayText = ($('aiHol') as any)?.value ?? aiSet.menu.holidayText; if (aiSet.topics) aiSet.topics = aiTopicsRead(); aiSet.msgs = aiMsgsRead0(); aiSet._st = { claim: aiSet.msgs.claim.sticker, done: aiSet.msgs.done.sticker }; };
+const aiKeepAll = () => { if (!aiSet) return; aiKeepGreet(); if (aiSet.menu) { aiSet.menu.holidayText = ($('aiHol') as any)?.value ?? aiSet.menu.holidayText; aiSet.menu.schedule = aiSchedRead(); } if (aiSet.topics) aiSet.topics = aiTopicsRead(); aiSet.msgs = aiMsgsRead0(); aiSet._st = { claim: aiSet.msgs.claim.sticker, done: aiSet.msgs.done.sticker }; };
 /* ช่องไอคอน: กด "ตั้งค่า" เปิดแผงใต้ช่อง (ทุกแผงอยู่ในหน้าตลอด ซ่อนด้วย hidden จึงไม่ต้องวาดใหม่ และค่าที่พิมพ์ค้างไม่หาย) */
 let aiOpen = '';
 function aiOpenPanel(k: string) {
@@ -3381,11 +3381,34 @@ function aiOpenPanel(k: string) {
   document.querySelectorAll('.ai-p .ai-tile').forEach((el: any) => { const on = !!aiOpen && el.dataset.panel === aiOpen; el.classList.toggle('open', on); el.querySelector('.ai-cfg')?.setAttribute('aria-expanded', String(on)); });
   if (aiOpen) (document.querySelector(`.ai-p .ai-pn[data-pn="${aiOpen}"]`) as any)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
+/* ตั้งเวลาเปิด-ปิดแถบเมนู/ภาพเมนู: ค่าเก็บใน aiSet.menu.schedule.{rich,imagemap} · อ่านจากช่องบนจอตอนบันทึก (aiSchedRead) · server สั่งเปิด/ปิดใน LINE เองตามเวลาไทย */
+const SCH_DAYS: [number, string][] = [[1, 'จ'], [2, 'อ'], [3, 'พ'], [4, 'พฤ'], [5, 'ศ'], [6, 'ส'], [0, 'อา']];
+const SCH_MENUS: [string, string, string][] = [['rich', 'list', 'แถบเมนู'], ['imagemap', 'grip', 'ภาพเมนู 4 ปุ่ม']];
+const schDef = () => ({ on: false, days: [1, 2, 3, 4, 5], from: '08:30', to: '17:30', start: '', end: '' });
+const aiSched = (): any => aiSet.menu.schedule ??= { rich: schDef(), imagemap: schDef() };
+const aiSchedRead = () => Object.fromEntries(SCH_MENUS.map(([k]) => {
+  const d = aiSet?.menu?.schedule?.[k] ?? schDef(), v = (id: string, f: string) => ($(`aiS${id}-${k}`) as any)?.value ?? f;
+  return [k, { on: d.on, days: $(`aiSd-${k}`) ? SCH_DAYS.filter(([n]) => ($(`aiSd-${k}-${n}`) as any)?.checked).map(([n]) => n) : d.days, from: v('f', d.from), to: v('t', d.to), start: v('a', d.start), end: v('e', d.end) }];
+}));
+const schPct = (hm: string) => { const [h, m] = hm.split(':').map(Number); return +((h * 60 + m) / 14.4).toFixed(1); };
+const schGrad = (f: string, t: string) => { const a = schPct(f), b = schPct(t); return f === t ? 'var(--primary)' : a < b ? `linear-gradient(90deg,var(--line) ${a}%,var(--primary) ${a}% ${b}%,var(--line) ${b}%)` : `linear-gradient(90deg,var(--primary) ${b}%,var(--line) ${b}% ${a}%,var(--primary) ${a}%)`; };
+const schDate = (iso: string) => iso ? `${+iso.slice(8, 10)}/${+iso.slice(5, 7)}/${+iso.slice(0, 4) + 543}` : '';
+const schSum = (s: any, dates = true) => { const ds = [...s.days].sort((a: number, b: number) => (a || 7) - (b || 7)).join(), days = ds === '1,2,3,4,5' ? 'จ–ศ' : ds.split(',').length === 7 ? 'ทุกวัน' : SCH_DAYS.filter(([n]) => s.days.includes(n)).map(x => x[1]).join(' '), r = dates && (s.start || s.end) ? ` · ${schDate(s.start) || '…'} ถึง ${schDate(s.end) || '…'}` : ''; return `${days} ${s.from}–${s.to}${r}`; };
+function aiSchBar(k: string) { const f = ($(`aiSf-${k}`) as any)?.value, t = ($(`aiSt-${k}`) as any)?.value, bar = $(`aiSb-${k}`); if (bar && f && t) bar.style.background = schGrad(f, t); }
+function aiSchTog(k: string) { if (!aiSet?.menu) return; aiKeepAll(); aiSched()[k].on = !aiSched()[k].on; renderAll(); }
+const aiSchCard = (k: string, icon: string, title: string, canEdit: boolean) => { const s = aiSched()[k], dis = canEdit && s.on ? '' : 'disabled';
+  return `<div class="ai-sc${s.on ? ' on' : ''}"><div class="ai-sch"><i class="ai-ti">${ic(icon, 20, 1.9)}</i><div class="ai-tt"><b>${title}</b><small>${s.on ? esc(schSum(s)) : 'เปิด-ปิดตามสวิตช์ที่กดเอง'}</small></div>
+    <button type="button" class="ai-sw ${s.on ? 'on' : ''}" onclick="aiSchTog('${k}')" ${canEdit ? '' : 'disabled'} role="switch" aria-checked="${s.on}" aria-label="ตั้งเวลา${title}"><i></i></button></div>
+    <div class="ai-ds" id="aiSd-${k}" role="group" aria-label="วันที่ใช้งาน">${SCH_DAYS.map(([n, l]) => `<label class="ai-dy"><input type="checkbox" id="aiSd-${k}-${n}" ${s.days.includes(n) ? 'checked' : ''} ${dis}><span>${l}</span></label>`).join('')}</div>
+    <div class="ai-sr"><label>เปิดเมื่อ<input type="time" id="aiSf-${k}" value="${esc(s.from)}" ${dis} oninput="aiSchBar('${k}')"></label><label>ปิดเมื่อ<input type="time" id="aiSt-${k}" value="${esc(s.to)}" ${dis} oninput="aiSchBar('${k}')"></label></div>
+    <div class="ai-h24" id="aiSb-${k}" style="background:${schGrad(s.from, s.to)}" aria-hidden="true"></div><div class="ai-tk" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+    <div class="ai-sr"><label>ตั้งแต่วันที่<input type="date" id="aiSa-${k}" value="${esc(s.start)}" ${dis}></label><label>ถึงวันที่<input type="date" id="aiSe-${k}" value="${esc(s.end)}" ${dis}></label></div></div>`; };
 function aiTile(k, icon, title, desc, sw, panel, canEdit) {
-  const on = sw ? !!aiSet.menu?.[sw] : null;
+  const on = sw ? !!aiSet.menu?.[sw] : null, sch = aiSet.menu && (k === 'rich' || k === 'imagemap') ? aiSched()[k] : null;
+  if (sch?.on) desc = 'ตามเวลา ' + schSum(sch, false);
   return `<div class="ai-tile${on ? ' on' : ''}${aiOpen && aiOpen === panel ? ' open' : ''}" data-panel="${panel}"><i class="ai-ti">${ic(icon, 22, 1.9)}</i>
     <div class="ai-tt"><b>${title}</b><small>${esc(desc)}</small></div>
-    <div class="ai-ta">${sw ? `<button class="ai-sw ${on ? 'on' : ''}" onclick="aiMenu('${sw}')" ${canEdit && aiSet.menu && !aiMenuBusy ? '' : 'disabled'} role="switch" aria-checked="${on}" aria-label="${title}"><i></i></button>` : ''}
+    <div class="ai-ta">${sw ? `<button class="ai-sw ${on ? 'on' : ''}" onclick="aiMenu('${sw}')" ${canEdit && aiSet.menu && !aiMenuBusy ? '' : 'disabled'} role="switch" aria-checked="${on}" aria-label="${title}"><i></i></button>` : ''}${sch ? `<button type="button" class="ai-clk${sch.on ? ' on' : ''}" onclick="aiOpenPanel('sch')" title="ตั้งเวลาเปิด-ปิด" aria-label="ตั้งเวลาเปิด-ปิด${title}">${ic('clock', 16, 2)}</button>` : ''}
       ${panel ? `<button type="button" class="btn sm ai-cfg" onclick="aiOpenPanel('${panel}')" aria-expanded="${aiOpen === panel}">ตั้งค่า</button>` : ''}</div></div>`;
 }
 async function aiSaveAll() {
@@ -3394,7 +3417,7 @@ async function aiSaveAll() {
   try {
     await api('/line-bot/settings', body);
     if (topics) await api('/line-bot/topics', { topics });
-    if (aiSet.menu) await api('/line-bot/menu', { holidayText: ($('aiHol') as any)?.value ?? aiSet.menu.holidayText });
+    if (aiSet.menu) await api('/line-bot/menu', { holidayText: ($('aiHol') as any)?.value ?? aiSet.menu.holidayText, schedule: aiSchedRead() });
     await api('/line-bot/messages', msgs);
     toast('บันทึกแล้ว'); aiSet = null; aiLoad(true);
   } catch (e) { toast(e.message, 8000); }
@@ -3443,6 +3466,7 @@ function aiPanelHtml() {
       ${canEdit ? `<div class="ai-up"><label class="btn sm">${ic('plus', 15, 2)}อัปโหลดสติกเกอร์<input type="file" accept="image/png" hidden onchange="aiUploadSticker(this)"></label>${(aiSet.stickers || []).filter(id => /^u/.test(id)).map(id => `<span class="ai-ux"><img src="${aiStkUrl(id)}" alt="สติกเกอร์ของทีม"><button type="button" onclick="aiRemoveSticker('${id}')" aria-label="ลบสติกเกอร์">${ic('x', 12, 2.8)}</button></span>`).join('')}</div>` : ''}
       <p class="hint">ข้อความว่าง = ไม่ส่งข้อความ ส่งแต่สติกเกอร์ · กดสติกเกอร์ที่เลือกซ้ำ = ไม่ส่งสติกเกอร์ · อัปโหลดเป็น PNG</p></div>
   `;
+  const schH = aiSet.menu ? `<div class="ai-schg">${SCH_MENUS.map(([k, i, t]) => aiSchCard(k, i, t, canEdit)).join('')}</div><p class="hint">ถึงเวลา ระบบเปิดหรือปิดเมนูใน LINE ให้เอง (เวลาไทย) · เปิดในช่วงที่ตั้ง ปิดนอกช่วง · เว้นวันที่ว่าง = ไม่จำกัด · กด "บันทึกทั้งหมด" เพื่อใช้ค่า</p>` : '';
   const aiTiles: any[] = [
     ['mode', 'bot', 'โหมดการตอบลูกค้า', AI_MODES.find(m => m[0] === mode)?.[1] ?? '', null, 'mode'],
     ['rich', 'list', 'แถบเมนู', 'แถบใต้ช่องพิมพ์ใน LINE', 'rich', ''],
@@ -3454,7 +3478,7 @@ function aiPanelHtml() {
       <button class="ai-sw ${en ? 'on' : ''}" onclick="aiToggle()" ${canEdit ? '' : 'disabled'} role="switch" aria-checked="${en}" aria-label="เปิด/ปิดเอไอ"><i></i></button></div>
     ${aiSet.hold ? `<div class="ai-note ai-hold" role="alert">${ic('info', 16, 2)}<div><b>ล็อกพักเอไอเปิดอยู่ เอไอจะไม่ตอบลูกค้า</b><br>เลือกโหมดและบันทึกได้ แต่จะมีผลเมื่อเจ้าของสั่งปลดล็อกบนเซิร์ฟเวอร์</div></div>` : ''}
     <div class="ai-tiles">${aiTiles.map(([k, icon, t, d, sw, panel]) => aiTile(k, icon, t, d, sw, panel, canEdit)).join('')}</div>
-    ${[['mode', 'โหมดการตอบลูกค้า', mainH + '<p class="hint">ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</p>'], ['hol', 'ข้อความเมนูวันหยุด', holH], ['tp', 'ปุ่มในภาพเมนู', tpH], ['msgs', 'ข้อความอัตโนมัติ', msgsH]].filter(x => x[2]).map(([k, t, body]) => `<section class="ai-pn card" data-pn="${k}" ${aiOpen === k ? '' : 'hidden'}><div class="ai-pnh"><b>${t}</b><button type="button" class="btn sm" onclick="aiOpenPanel('')">ปิด</button></div>${body}</section>`).join('')}
+    ${[['mode', 'โหมดการตอบลูกค้า', mainH + '<p class="hint">ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</p>'], ['sch', 'ตั้งเวลาเปิด-ปิดเมนู', schH], ['hol', 'ข้อความเมนูวันหยุด', holH], ['tp', 'ปุ่มในภาพเมนู', tpH], ['msgs', 'ข้อความอัตโนมัติ', msgsH]].filter(x => x[2]).map(([k, t, body]) => `<section class="ai-pn card" data-pn="${k}" ${aiOpen === k ? '' : 'hidden'}><div class="ai-pnh"><b>${t}</b><button type="button" class="btn sm" onclick="aiOpenPanel('')">ปิด</button></div>${body}</section>`).join('')}
     <div class="ai-bar"><span class="hint">${aiSet.updatedAt ? `แก้ล่าสุด ${esc(fmt(new Date(aiSet.updatedAt)))}${aiSet.updatedBy ? ' โดย ' + esc(nameOf(aiSet.updatedBy)) : ''}` : ''}</span><button class="btn primary" onclick="aiSaveAll()" ${canEdit ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึกทั้งหมด</button></div>
   </div>`;
 }

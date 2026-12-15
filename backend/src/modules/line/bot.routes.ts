@@ -12,7 +12,7 @@ import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, NOT_FIXED_RE, REMOTE_ASK_RE, INTAKE_DONE, pickKnowledge, MONEY_RE, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, NOT_FIXED_RE, REMOTE_ASK_RE, INTAKE_DONE, pickKnowledge, MONEY_RE, schedOpen, cleanSched, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -422,6 +422,27 @@ async function topicCfg() { const { rows: [r] } = await pool.query("select msgs-
 /* เมนูวันหยุด (ภาพ "แจ้งเหตุด่วน" ปุ่มเดียว): เปิด/ปิดที่ตั้งค่าเอไอ · เก็บ msgs.menu.holiday · ไม่มีค่า = ปิด */
 async function holidayCfg() { const { rows: [r] } = await pool.query("select msgs->'menu'->>'holiday' as v, msgs->'menu'->>'holidayText' as t from bot_settings where id = 1").catch(() => ({ rows: [] as any[] })); return { on: r?.v === 'true', text: clip(r?.t, 300) || HOLIDAY_TEXT }; }
 const holidayMenuOn = async () => (await holidayCfg()).on;
+/* ตั้งเวลาเปิด-ปิดแถบเมนู/ภาพเมนู: เก็บ msgs.menu.schedule.{rich,imagemap} · ถึงเวลาเปลี่ยนสถานะ ระบบสั่งเปิด/ปิดเอง (สวิตช์มือยังกดทับได้จนกว่าจะถึงรอบถัดไป) */
+const SCHED_KEYS = ['rich', 'imagemap'] as const;
+async function schedCfg(): Promise<Record<(typeof SCHED_KEYS)[number], MenuSched>> {
+  const { rows: [r] } = await pool.query("select msgs->'menu'->'schedule' as s from bot_settings where id = 1").catch(() => ({ rows: [] as any[] }));
+  return { rich: cleanSched(r?.s?.rich), imagemap: cleanSched(r?.s?.imagemap) };
+}
+const schedLast = new Map<string, boolean>();   // รอบก่อนอยู่ในช่วงเวลาหรือไม่ · เริ่มโปรแกรมใหม่/บันทึกตารางใหม่ = ใช้ค่าตามตารางทันที
+async function schedTick() {
+  const cfg = await schedCfg(), now = new Date();
+  for (const k of SCHED_KEYS) {
+    if (!cfg[k].on) { schedLast.delete(k); continue; }
+    const open = schedOpen(cfg[k], now); if (schedLast.get(k) === open) continue;
+    schedLast.set(k, open);
+    try {
+      if (k === 'rich') await setRichMenu(open, readFileSync(new URL('../../../assets/line-menu/rich.jpg', import.meta.url)));
+      else await pool.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{menu}', coalesce(msgs->'menu', '{}'::jsonb) || jsonb_build_object('imagemap', $1::boolean), true) where id = 1", [open]);
+      console.log(`line menu: ตั้งเวลา ${k} → ${open ? 'เปิด' : 'ปิด'}`);
+    } catch (err) { schedLast.delete(k); console.error('line menu schedule:', (err as Error).message); }
+  }
+}
+setInterval(() => { schedTick().catch(err => console.error('line menu schedule:', (err as Error).message)); }, 60 * 1000);
 /* ภาพเมนูที่จะส่งตอนนี้: วันหยุด (และเปิดสวิตช์) = ปุ่มแจ้งเหตุด่วนปุ่มเดียว · นอกนั้น = 4 ปุ่ม */
 /* สวิตช์แยกกัน: "เมนูวันหยุด" เปิด = ทุกวันขึ้นปุ่มแจ้งเหตุด่วนปุ่มเดียว (ไม่ผูกกับวันในปฏิทิน ผู้ดูแลเปิด/ปิดเอง) · ปิด = ภาพ 4 ปุ่มถ้าเปิดอยู่ · ปิดทั้งคู่ = ไม่ส่งอะไร (null) */
 async function menuNow(forceHoliday = false): Promise<unknown[] | null> {
@@ -1139,7 +1160,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (!lineStaff(me)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET') {
       const { rows: [last] } = await pool.query('select max(created_at) as at, count(*) filter (where created_at > now() - interval \'1 day\')::int as day from line_cases');
-      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: (await lineMsgs()).stickers, menu: { rich: await richMenuState(), imagemap: await imagemapOn(), holiday: await holidayMenuOn(), holidayText: (await holidayCfg()).text }, topics: await topicCfg(), delay: (await replyDelayMs()) / 1000, hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
+      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: (await lineMsgs()).stickers, menu: { rich: await richMenuState(), imagemap: await imagemapOn(), holiday: await holidayMenuOn(), holidayText: (await holidayCfg()).text, schedule: await schedCfg() }, topics: await topicCfg(), delay: (await replyDelayMs()) / 1000, hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
     }
     if (req.method === 'PUT' || req.method === 'POST') {
       if (!lineAdmin(me)) return send(res, 403, { error: 'forbidden' });   // เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ
@@ -1172,6 +1193,13 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
         await pool.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{menu}', coalesce(msgs->'menu', '{}'::jsonb) || jsonb_build_object('holidayText', $1::text), true) where id = 1", [clip(b.holidayText, 300)]);
         await audit(pool, me, 'แก้ข้อความเมนูวันหยุด LINE', '');
       }
+      if (b.schedule && typeof b.schedule === 'object') {
+        const cur = await schedCfg(), next = Object.fromEntries(SCHED_KEYS.map(k => [k, b.schedule[k] ? cleanSched(b.schedule[k]) : cur[k]]));
+        await pool.query("insert into bot_settings (id) values (1) on conflict (id) do nothing");
+        await pool.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{menu}', coalesce(msgs->'menu', '{}'::jsonb) || jsonb_build_object('schedule', $1::jsonb), true) where id = 1", [JSON.stringify(next)]);
+        schedLast.clear();
+        await audit(pool, me, 'ตั้งเวลาเปิด-ปิดเมนู LINE', SCHED_KEYS.map(k => `${k}: ${next[k].on ? `${next[k].from}-${next[k].to}` : 'ปิด'}`).join(' · '));
+      }
       for (const [k, label] of [['imagemap', 'ภาพเมนู 4 ปุ่ม LINE'], ['holiday', 'เมนูวันหยุด (แจ้งเหตุด่วน) LINE']] as const) {
         if (typeof b[k] !== 'boolean') continue;
         await pool.query("insert into bot_settings (id) values (1) on conflict (id) do nothing");
@@ -1179,7 +1207,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
         await audit(pool, me, `${b[k] ? 'เปิด' : 'ปิด'} ${label}`, '');
       }
     } catch (e) { return send(res, 502, { error: String((e as Error).message).includes('msgs') ? 'ยังบันทึกไม่ได้: ต้องรัน migration 053 ที่เซิร์ฟเวอร์ก่อน' : (e as Error).message }); }
-    return send(res, 200, { rich: await richMenuState(), imagemap: await imagemapOn(), holiday: await holidayMenuOn(), holidayText: (await holidayCfg()).text });
+    return send(res, 200, { rich: await richMenuState(), imagemap: await imagemapOn(), holiday: await holidayMenuOn(), holidayText: (await holidayCfg()).text, schedule: await schedCfg() });
   }
   // ตั้งค่ารายปุ่มของภาพเมนู 4 ปุ่ม (ผู้ดูแล) · ส่ง { remote: { ask, priority, mode }, urgent: {...}, ... }
   if (url === '/api/line-bot/topics' && req.method === 'POST') {
