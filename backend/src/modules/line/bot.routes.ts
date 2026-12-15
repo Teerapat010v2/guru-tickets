@@ -268,12 +268,12 @@ async function analyze(caseId: string) {
   } else if (a.title) await pool.query('update line_cases set subject = $2 where id = $1', [c.id, a.title]);
   bumpRev();
 }
-/* วิเคราะห์ใหม่หลังข้อความเงียบไป 15 วินาที (ลูกค้ามักส่งหลายข้อความติดกัน) · ทำทีละเรื่อง ไม่ทำให้การเก็บข้อความช้า */
+/* วิเคราะห์ใหม่หลังข้อความเงียบไป 1 นาที (ลูกค้ามักส่งหลายข้อความติดกัน) · ทำทีละเรื่อง ไม่ทำให้การเก็บข้อความช้า */
 const aiTimers = new Map<string, ReturnType<typeof setTimeout>>(), aiBusy = new Set<string>(), aiAgain = new Set<string>();
-const aiSeen = new Set<string>();
+const aiSeen = new Set<string>(), ANALYZE_WAIT = 60_000;
 export function scheduleAnalyze(caseId: string, delay?: number) {
   if (!process.env.OLLAMA_URL || !caseId) return;
-  delay ??= aiSeen.has(caseId) ? 15000 : 4000;   // งานใหม่: วิเคราะห์เต็มหลังข้อความแรกแค่ 4 วินาที · รอบต่อไปรอข้อความเงียบ 15 วินาที
+  delay ??= ANALYZE_WAIT;   // เก็บข้อมูลรอข้อความเงียบ 1 นาทีแล้วค่อยวิเคราะห์ (ชื่อเรื่องตั้งเร็วแยกด้วย quickTitle · การตอบลูกค้าแยกอีกตัว ใช้เวลารอ ≤ 20 วินาที)
   aiSeen.add(caseId); if (aiSeen.size > 3000) aiSeen.clear();
   clearTimeout(aiTimers.get(caseId));
   aiTimers.set(caseId, setTimeout(async () => {
