@@ -6047,10 +6047,6 @@ html:root body .dsh-tb td.ma>button{display:inline-block;margin:2px 14px 2px 0;w
 html:root body .dsh-tb td.ma>button:last-child{margin-right:0}
 
 /* ตั้งเวลาเปิด-ปิดเมนู LINE (ตั้งค่าเอไอ) */
-html:root body .ai-p .ai-clk{flex:none;width:30px;height:30px;display:grid;place-items:center;padding:0;margin-left:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text-2);cursor:pointer}
-html:root body .ai-p .ai-clk:hover{border-color:var(--primary);color:var(--primary)}
-html:root body .ai-p .ai-clk.on{border-color:var(--primary);background:var(--primary-s);color:var(--primary)}
-html:root body .ai-p .ai-schg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px}
 html:root body .ai-p .ai-sc{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
 html:root body .ai-p .ai-sc.on{border-color:var(--primary)}
 html:root body .ai-p .ai-sch{display:flex;align-items:center;gap:12px}
@@ -6069,3 +6065,32 @@ html:root body .ai-p .ai-sr label{display:flex;flex-direction:column;gap:4px;min
 html:root body .ai-p .ai-sr input{height:38px;padding:0 10px;font-size:14px;min-width:0}
 html:root body .ai-p .ai-h24{height:8px;border-radius:99px}
 html:root body .ai-p .ai-tk{display:flex;justify-content:space-between;margin-top:-6px;font-size:11px;color:var(--text-3)}
+
+/* หน้าตั้งค่าเอไอแบบ LINE OA Manager: เมนูหัวข้อซ้าย เนื้อหาขวา */
+html:root body .ai-p .ai-wrap{display:grid;grid-template-columns:272px minmax(0,1fr);gap:14px;align-items:start}
+html:root body .ai-p .ai-nav{display:flex;flex-direction:column;gap:2px;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+html:root body .ai-p .ai-nv{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+html:root body .ai-p .ai-nv:hover{background:var(--card-2)}
+html:root body .ai-p .ai-nv.on{background:var(--primary-s)}
+html:root body .ai-p .ai-nv:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+html:root body .ai-p .ai-nv i{flex:none;display:grid;place-items:center;color:var(--text-2)}
+html:root body .ai-p .ai-nv.on i{color:var(--primary)}
+html:root body .ai-p .ai-nt{flex:1;min-width:0;display:flex;flex-direction:column}
+html:root body .ai-p .ai-nt b{font-size:14.5px}
+html:root body .ai-p .ai-nt small{color:var(--text-2);font-size:12px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root body .ai-p .ai-st{flex:none;font-style:normal;font-size:12px;font-weight:600;color:var(--text-3)}
+html:root body .ai-p .ai-st.on{color:var(--lg)}
+html:root body .ai-p .ai-ct{min-width:0}
+html:root body .ai-p .ai-wrap .ai-pn{display:flex;flex-direction:column;gap:14px;padding:18px}
+html:root body .ai-p .ai-wrap .ai-pn[hidden]{display:none}
+html:root body .ai-p .ai-wrap .ai-pn .card{padding:0;border:0;box-shadow:none;background:none}
+html:root body .ai-p .ai-ph{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+html:root body .ai-p .ai-ph .ai-tt{flex:1}
+html:root body .ai-p .ai-ph .ai-tt b{font-size:16px}
+@media(max-width:760px){
+  html:root body .ai-p .ai-wrap{grid-template-columns:1fr}
+  html:root body .ai-p .ai-nav{flex-direction:row;overflow-x:auto;padding:6px}
+  html:root body .ai-p .ai-nv{flex:none;width:auto;padding:8px 12px}
+  html:root body .ai-p .ai-nt small,html:root body .ai-p .ai-st{display:none}
+  html:root body .ai-p .ai-wrap .ai-pn{padding:14px}
+}
