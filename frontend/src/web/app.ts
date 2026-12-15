@@ -4275,7 +4275,7 @@ function ticketSheet(id) {
       ${isTj(tk) && tk.branch ? `<dt>สาขา</dt><dd>${esc(branches.find(b => b.id === tk.branch)?.name || '-')}</dd>` : ''}${isTj(tk) && !tk.customer ? '' : `<dt>ลูกค้า</dt><dd>${canSeeCompany(u, tk.customer) ? `<a class="lnk" onclick="openPartner('${tk.customer}')">${esc(custName(tk.customer))}</a>` : esc(custName(tk.customer))}</dd>`}
       <dt>ผู้รับผิดชอบ</dt><dd>${techsOf(tk).length > 1 ? techsOf(tk).map(x => esc(nameOf(x))).join(', ') : tk.assignee ? (isManager(u) && users[tk.assignee]?.role === 'technician' ? `<a class="lnk" onclick="openTech('${tk.assignee}')">${esc(nameOf(tk.assignee))}</a>` : esc(nameOf(tk.assignee))) : '<span class="prio-urgent">ยังไม่มอบหมาย</span>'}</dd>
       ${isStaff(u) && !(tk.line && tk.mode === 'remote') ? `<dt>เบี้ยเลี้ยง</dt><dd>${tk.mode === 'remote' ? 'รีโมท — ไม่มีเบี้ยเลี้ยง On-site' : jobFee(tk) ? `<b>${num(jobFee(tk))} บาท</b>${techsOf(tk).length > 1 ? ' ต่อช่าง 1 คน' : ''}` : isMAJob(tk) ? '<span class="hint">ยังไม่ได้ตั้งค่า On-site ของบริษัทนี้</span>' : '<span class="hint">ไม่มี</span>'}${isManager(u) && !isMAJob(tk) && tk.status !== 'closed' ? ` <a class="lnk" onclick="openFeeEdit('${tk.id}')">${jobFee(tk) ? 'แก้' : 'ระบุ'}</a>` : ''}</dd>` : ''}
-      ${tk.jobKind === 'special' ? `<dt>วันที่ทำงาน</dt><dd>${thDate(dayOf(tk.report?.at ?? openedAt(tk)))}</dd>` : ''}${tk.jobKind === 'special' || (tk.line && !tk.plan) ? '' : `<dt>วันและเวลา</dt><dd>${tk.plan ? `${thDate(tk.plan.date)} · ${tk.plan.from}–${tk.plan.to}${lang === 'en' ? '' : ' น.'}` : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>`}
+      ${tk.jobKind === 'special' ? `<dt>วันที่ทำงาน</dt><dd>${thDate(specialDay(tk))}</dd>` : ''}${tk.jobKind === 'special' || (tk.line && !tk.plan) ? '' : `<dt>วันและเวลา</dt><dd>${tk.plan ? `${thDate(tk.plan.date)} · ${tk.plan.from}–${tk.plan.to}${lang === 'en' ? '' : ' น.'}` : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>`}
     </dl>
     ${isTj(tk) ? resolutionBox(tk, u) : ''}
     ${acts.length ? `<div class="row sq">${acts.map(a => `<button class="btn sqb ${a.primary ? 'primary' : ''} ${a.danger ? 'ghost-red' : ''}" onclick="${a.fn}" title="${esc(a.label)}" aria-label="${esc(a.label)}">${ic(a.icon, 22, 1.8)}<span>${esc(a.short || a.label)}</span></button>`).join('')}</div>`
@@ -4310,12 +4310,15 @@ const REASON_FOR = {
   nosign: ['ปิดงานโดยไม่มีลายเซ็นลูกค้า', 'เหตุผล (จะแสดงในใบรายงาน)', 'เช่น ลูกค้ายืนยันทางโทรศัพท์ / ติดต่อลูกค้าไม่ได้เกิน 7 วัน'],
 };
 /* กล่อง "การแก้ไขปัญหา" ของงาน LINE (กฎ 29 พ.ย. 2026): IT Helpdesk อัปเดตระหว่างทำงานจนจบ · ต้องมีก่อนปิดงาน · ลูกค้าไม่เห็น */
+/* วันที่ทำงานของงานพิเศษ = วันของใบรายงาน · ถ้าค่าอ่านไม่ได้ ใช้เวลาปิดงาน แล้วเวลาเปิดงาน แทนที่จะขึ้น Invalid Date */
+const specialDay = tk => { for (const x of [tk.report?.at, tk.history.findLast(h => h.to === 'closed')?.at, tk.history[0]?.at]) { const d = new Date(x); if (x && !isNaN(+d)) return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; } const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
 const canEditResolution = (u, tk) => tk.status !== 'closed' && (u.role === 'technician' || isManager(u));
 function resolutionBox(tk, u) {
   const tj = isTj(tk);   // งานช่าง: กล่อง "รายละเอียดการทำงาน" เขียนระหว่างทำงาน (ใช้เป็นข้อความตั้งต้นตอนปิดงาน)
   if ((!tk.line && !tj) || !isStaff(u)) return '';
   const edit = canEditResolution(u, tk) ? `<button class="btn sm" onclick="openResolution('${tk.id}')">${ic('pen', 14, 2)}${tk.resolution ? 'แก้ไข' : 'บันทึก'}</button>` : '';
-  return `<div class="lc2-x"><small>${tj ? 'รายละเอียดการทำงาน' : 'การแก้ไขปัญหา'}</small>${tk.resolution ? `<p data-notr style="white-space:pre-wrap">${esc(tk.resolution)}</p>` : (tj ? '<p><em>ยังไม่ได้เขียน — เขียนว่าทำอะไรบ้างระหว่างทำงาน (ใช้เป็นสรุปตอนกดทำเสร็จ)</em></p>' : '<p><em>ยังไม่ได้บันทึก — บันทึกวิธีแก้ระหว่างทำงานจนจบ (ต้องมีก่อนกดทำเสร็จ)</em></p>')}${edit}</div>`;
+  const res = tk.resolution || (tk.jobKind === 'special' ? tk.report?.summary : '');   // งานพิเศษเก็บคำอธิบายไว้ในใบรายงาน (ไม่ได้ลงช่อง resolution)
+  return `<div class="lc2-x"><small>${tj ? 'รายละเอียดการทำงาน' : 'การแก้ไขปัญหา'}</small>${res ? `<p data-notr style="white-space:pre-wrap">${esc(res)}</p>` : (tj ? '<p><em>ยังไม่ได้เขียน — เขียนว่าทำอะไรบ้างระหว่างทำงาน (ใช้เป็นสรุปตอนกดทำเสร็จ)</em></p>' : '<p><em>ยังไม่ได้บันทึก — บันทึกวิธีแก้ระหว่างทำงานจนจบ (ต้องมีก่อนกดทำเสร็จ)</em></p>')}${edit}</div>`;
 }
 function openResolution(id, thenClose = false) {
   const tk = tickets.find(x => x.id === id); if (!tk) return;
