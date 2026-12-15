@@ -326,7 +326,9 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
     }
     if (action === 'schedule') {
       // วางแผนงานในปฏิทิน: หัวหน้าทีม/ผู้ดูแลเท่านั้น · ไม่ส่งวันที่ = ล้างแผน
-      if (!isManager(me) || t.status === 'closed') return send(res, 403, { error: 'forbidden' });
+      // ช่างวางนัดงานช่างของตัวเองได้ (งานที่ช่างสร้างเอง — ช่างอยู่ในงานนั้น) · งานอื่นหัวหน้าทีม/ผู้ดูแลเท่านั้น
+      const ownTechJob = me.role === 'technician' && (await pool.query("select to_jsonb(t) ->> 'job_kind' as k from tickets t where id = $1", [id])).rows[0]?.k === 'tech' && (await techsOfTicket(pool, id, t.assignee_id)).includes(me.id);
+      if (!(isManager(me) || ownTechJob) || t.status === 'closed') return send(res, 403, { error: 'forbidden' });
       const date = String(body.date ?? ''), from = String(body.from ?? ''), to = String(body.to ?? '');
       if (!date) {
         await pool.query('update tickets set planned_on = null, planned_from = null, planned_to = null where id = $1', [id]);

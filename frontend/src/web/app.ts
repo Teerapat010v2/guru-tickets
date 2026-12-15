@@ -5074,7 +5074,7 @@ async function submitCreate() {
   clearPending('create');
   notify(dispatchers().filter(x => x !== u.id), 'งานใหม่', `${subj} — ${custName(customer)}`, d.id);
   if (pDate) {   // วางนัดหมายในปฏิทินต่อทันที (งานสร้างแล้ว ถ้าตั้งนัดไม่สำเร็จให้แก้ในหน้างาน)
-    if (!await call(`/tickets/${d.id}/schedule`, { date: pDate, from: pFrom, to: pTo }, 'fErr')) { $('fErr').textContent = `สร้างงาน ${d.id} แล้ว แต่ตั้งนัดไม่สำเร็จ — แก้วันและเวลาได้ในหน้างาน`; return; }
+    if (!await call(`/tickets/${d.id}/schedule`, { date: pDate, from: pFrom, to: pTo }, 'fErr')) { const why = $('fErr').textContent; $('fErr').textContent = `สร้างงาน ${d.id} แล้ว แต่ตั้งนัดไม่สำเร็จ${why ? ` (${why})` : ''} — แก้วันและเวลาได้ในหน้างาน`; return; }
     calSel = pDate; calMonth = new Date(pDate.slice(0, 7) + '-01T00:00');
   }
   closeModal(); toast(`สร้างงาน ${d.id} แล้ว`);
