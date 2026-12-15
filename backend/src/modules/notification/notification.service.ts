@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { pushLine } from '../line/line.ts';
+import { pushLine, quotaLow } from '../line/line.ts';
 import { pushToUsers } from '../push/push.service.ts';
 import { LINE_VIEWERS } from '../../config.ts';
 
@@ -14,7 +14,7 @@ export async function notify(q, toIds, title, body, ticketId = null, go = null, 
     await q.query('insert into notifications (id, to_user, title, body, ticket_id, go) values ($1, $2, $3, $4, $5, $6)',
       [`N${randomBytes(6).toString('hex')}`, id, title.slice(0, 200), body.slice(0, 500), ticketId, go]);
     // ทีมงาน (ช่าง/หัวหน้าทีม/ผู้ดูแล) ใช้แจ้งเตือนในเว็บ+เข้าเครื่องแทน LINE (push นับโควต้า OA) · เปิดกลับด้วย LINE_STAFF_PUSH=1 · ลูกค้ายังได้ LINE
-    if (line && (role === 'customer' || process.env.LINE_STAFF_PUSH === '1')) pushLine(line, `${title}\n${body}\n${process.env.APP_URL || 'http://localhost:3000'}`).catch(err => console.error('line:', err.message));
+    if (line && (role === 'customer' || process.env.LINE_STAFF_PUSH === '1') && !(await quotaLow())) pushLine(line, `${title}\n${body}\n${process.env.APP_URL || 'http://localhost:3000'}`).catch(err => console.error('line:', err.message));
   }
   // แจ้งเตือนเข้าเครื่อง (Web Push) ถึงทุกเครื่องที่ผู้ใช้อนุญาต: หน่วงสั้นๆ ให้ธุรกรรมที่เรียกอยู่บันทึกเสร็จก่อน ไม่งั้นเปิดจากแจ้งเตือนแล้วยังไม่เห็นข้อมูล · ไม่รอผล ไม่ทำให้งานหลักล้ม
   const url = pushUrl ?? (ticketId ? `/?open=${encodeURIComponent(ticketId)}` : '/');

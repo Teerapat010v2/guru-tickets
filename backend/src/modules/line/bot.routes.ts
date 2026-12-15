@@ -11,7 +11,7 @@ import { openTicketTx } from '../ticket/ticket.service.ts';
 import { notify, dispatchers } from '../notification/notification.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
-import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk } from './line.ts';
+import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk, lineQuota, quotaLow } from './line.ts';
 import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, isSkipReply, draftPrompt, NOT_FIXED_RE, REMOTE_ASK_RE, INTAKE_DONE, pickKnowledge, MONEY_RE, schedOpen, cleanSched, HOLIDAY_SCHED_DEF, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, AI_BASICS, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
@@ -459,10 +459,12 @@ async function lineMsgs() {
   const { rows: [r] } = await pool.query('select msgs from bot_settings where id = 1').catch(() => ({ rows: [] as any[] }));
   const ids = [...STICKERS, ...((r?.msgs?.custom ?? []) as any[]).map(x => x.id)];
   const pick = (k: 'claim' | 'done') => { const m = r?.msgs?.[k], d = DEF_MSGS[k]; return { text: typeof m?.text === 'string' ? clip(m.text, 200) : d.text, sticker: typeof m?.sticker === 'string' && (m.sticker === '' || ids.includes(m.sticker)) ? m.sticker : d.sticker }; };
-  return { claim: pick('claim'), done: pick('done'), stickers: ids };
+  return { on: r?.msgs?.on === true, claim: pick('claim'), done: pick('done'), stickers: ids };   // on: ปิดเป็นค่าเริ่มต้น (ส่ง push ทุกครั้ง นับโควต้า)
 }
 const tell = async (k: 'claim' | 'done', tid: string, me) => {
-  const m = (await lineMsgs())[k], text = m.text || (m.sticker ? '' : DEF_MSGS[k].text);   // ว่างทั้งคู่ = ครับผม
+  const all = await lineMsgs();
+  if (!all.on || await quotaLow()) return;
+  const m = all[k], text = m.text || (m.sticker ? '' : DEF_MSGS[k].text);   // ว่างทั้งคู่ = ครับผม
   return tellCustomer(tid, me, [...(text ? [{ type: 'text', text }] : []), ...(m.sticker ? [sticker(m.sticker)] : [])], text || '[สติกเกอร์]');
 };
 const tellClaimed = (tid: string, me) => tell('claim', tid, me);
@@ -923,7 +925,7 @@ async function menuOnce(caseId: string, e: any) {
   if (!wantsHelp(e, m.type === 'text' ? String(m.text ?? '').trim() : '')) return;
   const { rowCount } = await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || '{\"menu\": true}'::jsonb where id = $1 and not coalesce(ai ? 'menu', false)", [caseId]);
   if (!rowCount) return;
-  const menu = await menuNow(); if (menu) await pushMessages(gid || src.userId, menu);
+  const menu = await menuNow(); if (menu && !(await quotaLow())) await pushMessages(gid || src.userId, menu);
 }
 const captureLater = (raw: Buffer, canReply = false) => {
   if (process.env.LINE_CAPTURE === '0') return;
@@ -1194,7 +1196,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (!lineStaff(me)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET') {
       const { rows: [last] } = await pool.query('select max(created_at) as at, count(*) filter (where created_at > now() - interval \'1 day\')::int as day from line_cases');
-      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: (await lineMsgs()).stickers, menu: { rich: await richMenuState(), imagemap: await imagemapOn(), holiday: await holidayMenuOn(), holidayText: (await holidayCfg()).text, schedule: await schedCfg() }, topics: await topicCfg(), delay: (await replyDelayMs()) / 1000, hold: aiHold(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
+      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: (await lineMsgs()).stickers, menu: { rich: await richMenuState(), imagemap: await imagemapOn(), holiday: await holidayMenuOn(), holidayText: (await holidayCfg()).text, schedule: await schedCfg() }, topics: await topicCfg(), delay: (await replyDelayMs()) / 1000, hold: aiHold(), quota: await lineQuota(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
     }
     if (req.method === 'PUT' || req.method === 'POST') {
       if (!lineAdmin(me)) return send(res, 403, { error: 'forbidden' });   // เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ
@@ -1275,7 +1277,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (req.method === 'PUT' || req.method === 'POST') {
       if (!lineAdmin(me)) return send(res, 403, { error: 'forbidden' });
       const b = await readJson(req), ids = (await lineMsgs()).stickers, one = (m: any, d: { text: string; sticker: string }) => ({ text: clip(m?.text, 200) || '', sticker: m?.sticker === '' || ids.includes(m?.sticker) ? m.sticker : d.sticker }),
-        msgs = { claim: one(b.claim, DEF_MSGS.claim), done: one(b.done, DEF_MSGS.done) };
+        msgs = { on: b.on === true, claim: one(b.claim, DEF_MSGS.claim), done: one(b.done, DEF_MSGS.done) };
       try {
         await inTx(async c => {
           await c.query('insert into bot_settings (id) values (1) on conflict (id) do nothing');

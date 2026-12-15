@@ -40,6 +40,23 @@ async function lineCall(path: string, body: unknown) {
 export const replyMessages = (replyToken: string, messages: unknown[]) => replyToken ? lineCall('reply', { replyToken, messages: messages.slice(0, 5) }) : Promise.resolve(false);
 export const pushMessages = (to: string, messages: unknown[]) => to ? lineCall('push', { to, messages: messages.slice(0, 5) }) : Promise.resolve(false);
 
+/* โควต้าข้อความของเดือนนี้ (LINE ตอบเลขจริง) · จำไว้ 5 นาที · limit null = ไม่จำกัด · ถามไม่ได้ = null (ปล่อยส่งตามปกติ) */
+let quotaMemo: { at: number; v: { limit: number | null; used: number } | null } = { at: 0, v: null };
+export async function lineQuota() {
+  if (!lineEnabled()) return null;
+  if (Date.now() - quotaMemo.at < 5 * 60 * 1000) return quotaMemo.v;
+  let v = null;
+  try {
+    const [q, u] = await Promise.all([lineJson('GET', 'https://api.line.me/v2/bot/message/quota'), lineJson('GET', 'https://api.line.me/v2/bot/message/quota/consumption')]);
+    v = { limit: q.type === 'limited' ? Number(q.value) : null, used: Number(u.totalUsage) || 0 };
+  } catch (err) { console.error('line quota:', (err as Error).message); }
+  quotaMemo = { at: Date.now(), v };
+  return v;
+}
+/* เหลือไม่ถึง 20% = ข้อความที่ไม่จำเป็น (รับงาน/เสร็จงาน เมนูอัตโนมัติ แจ้งเตือนลูกค้า) หยุดส่ง เก็บโควต้าไว้ให้เอไอและปุ่ม "ส่งทันที" */
+export const lowQuota = (q: { limit: number | null; used: number } | null) => !!q?.limit && (q.limit - q.used) / q.limit < 0.2;
+export const quotaLow = async () => lowQuota(await lineQuota());
+
 /* รูปที่ลูกค้าส่งใน LINE → dataURL (เก็บในตาราง photos แบบเดียวกับรูปที่แนบจากเว็บ)
    ไฟล์จริงใหญ่เกิน ~1 MB = ใช้รูปย่อ (preview) ของ LINE แทน · LINE เก็บไฟล์ไว้ไม่กี่วัน จึงต้องดึงทันทีที่ได้รับข้อความ */
 const IMG_MAX = 1_000_000;

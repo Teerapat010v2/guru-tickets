@@ -3361,7 +3361,7 @@ async function aiSave() {
 /* ปุ่มในภาพเมนู: อ่านค่าจากช่องบนจอ (ยังไม่กดบันทึกก็ไม่หาย เมื่อหน้าวาดใหม่) */
 const aiTopicsRead = () => Object.fromEntries(Object.entries(aiSet.topics || {}).map(([k, t]: [string, any]) => [k, { ...t, ask: ($('aiTa-' + k) as any)?.value.trim() ?? t.ask, priority: ($('aiTp-' + k) as any)?.value ?? t.priority, mode: ($('aiTm-' + k) as any)?.value ?? t.mode }]));
 const aiMsgsRead = () => { if (aiSet?.topics) aiSet.topics = aiTopicsRead(); return aiMsgsRead0(); };
-const aiMsgsRead0 = () => ({ claim: { text: ($('aiClaim') as any)?.value.trim() ?? aiSet.msgs.claim.text, sticker: aiSet._st?.claim ?? aiSet.msgs.claim.sticker }, done: { text: ($('aiDone') as any)?.value.trim() ?? aiSet.msgs.done.text, sticker: aiSet._st?.done ?? aiSet.msgs.done.sticker } });
+const aiMsgsRead0 = () => ({ on: ($('aiMsgOn') as any)?.checked ?? aiSet.msgs.on, claim: { text: ($('aiClaim') as any)?.value.trim() ?? aiSet.msgs.claim.text, sticker: aiSet._st?.claim ?? aiSet.msgs.claim.sticker }, done: { text: ($('aiDone') as any)?.value.trim() ?? aiSet.msgs.done.text, sticker: aiSet._st?.done ?? aiSet.msgs.done.sticker } });
 function aiSticker(k: 'claim' | 'done', id: string) { const m = aiMsgsRead(); aiSet.msgs = m; aiSet._st = { claim: m.claim.sticker, done: m.done.sticker }; aiSet._st[k] = aiSet._st[k] === id ? '' : id; aiSet.msgs[k].sticker = aiSet._st[k]; renderAll(); }
 /* เปิด/ปิด Rich menu (แถบใต้ช่องพิมพ์ใน LINE) และภาพเมนู 4 ปุ่ม: สลับแล้วสั่งเซิร์ฟเวอร์ทันที (Rich menu ต้องเรียก LINE ใช้เวลาสองสามวินาที) */
 let aiMenuBusy = false;
@@ -3447,6 +3447,13 @@ async function aiRemoveSticker(id: string) {
 const aiMsgRow = (k: 'claim' | 'done', label: string, canEdit: boolean) => `<div class="ai-msg"><b>${label}</b>
   <input id="${k === 'claim' ? 'aiClaim' : 'aiDone'}" maxlength="200" placeholder="ข้อความ" value="${esc(aiSet.msgs[k].text)}" ${canEdit ? '' : 'disabled'}>
   <span class="ai-stk" role="radiogroup" aria-label="สติกเกอร์">${(aiSet.stickers || []).map(id => `<button type="button" role="radio" aria-checked="${aiSet.msgs[k].sticker === id}" class="${aiSet.msgs[k].sticker === id ? 'on' : ''}" onclick="aiSticker('${k}','${id}')" ${canEdit ? '' : 'disabled'}><img src="${aiStkUrl(id)}" alt="สติกเกอร์"></button>`).join('')}</span></div>`;
+/* มิเตอร์โควต้าข้อความ LINE เดือนนี้ (เซิร์ฟเวอร์ถาม LINE) · เหลือไม่ถึง 20% = ระบบหยุดส่งข้อความที่ไม่จำเป็นเอง เหลือไว้ให้เอไอ */
+function aiQuotaHtml() {
+  const q = aiSet?.quota; if (!q) return '';
+  if (!q.limit) return `<small>โควต้า LINE: ใช้ไปแล้ว ${num(q.used)} ข้อความเดือนนี้ (ไม่จำกัด)</small>`;
+  const left = Math.max(0, q.limit - q.used), low = left / q.limit < 0.2;
+  return `<small ${low ? 'style="color:var(--danger,#c0392b);font-weight:600"' : ''}>โควต้า LINE เดือนนี้: ใช้แล้ว ${num(q.used)} / ${num(q.limit)} · เหลือ ${num(left)}${low ? ' — ใกล้หมด ระบบหยุดส่งข้อความที่ไม่จำเป็น เหลือไว้ให้เอไอ' : ''}</small>`;
+}
 function aiPanelHtml() {
   if (!aiSet) { aiLoad(); return aiErr ? `<p class="hint">${esc(aiErr)}</p>` : '<p class="hint">กำลังโหลด…</p>'; }
   const mode = (aiSet._mode ?? aiSet.mode) === 'full' ? 'normal' : (aiSet._mode ?? aiSet.mode), en = aiSet._en ?? aiSet.enabled, canEdit = canLineAdmin(currentUser);
@@ -3456,7 +3463,7 @@ function aiPanelHtml() {
     ${mode === 'greet' ? `<label class="fl">ข้อความตอบรับ<textarea id="aiGreet" rows="2" maxlength="500" placeholder="รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ">${esc(aiSet.greetText || '')}</textarea></label>` : ''}
   `, holH = aiSet.menu?.holidayText != null ? `<div class="card"><label class="fl">ข้อความที่ขึ้นพร้อมปุ่มแจ้งเหตุด่วน (วันหยุด ลูกค้าพิมพ์มาหรือกดเมนู)<textarea id="aiHol" rows="2" maxlength="300" ${canEdit ? '' : 'disabled'}>${esc(aiSet.menu.holidayText)}</textarea></label></div>` : '', tpH = aiSet.topics ? `<div class="card ai-tps"><div class="ai-trh"><span>ปุ่ม</span><span>ข้อความตอบกลับ (ถามข้อมูลต่อ)</span><span>ความเร่งด่วน</span><span>ประเภทงาน</span></div><div class="ai-tpg">${Object.entries(aiSet.topics).map(([k, t]) => aiTopicCard(k, t, canEdit)).join('')}</div>
       <p class="hint">ทิกเกตที่เปิดอยู่แล้วจะไม่ถูกเปลี่ยนความเร่งด่วน/ประเภทงาน</p></div>` : '', msgsH = `
-    <div class="card ai-msgs">${aiMsgRow('claim', 'กดรับงาน', canEdit)}${aiMsgRow('done', 'กดเสร็จงาน', canEdit)}
+    <div class="card ai-msgs"><label class="cf-chk" style="margin-top:0"><input type="checkbox" id="aiMsgOn" ${aiSet.msgs.on ? 'checked' : ''} ${canEdit ? '' : 'disabled'}><span>ส่งข้อความหาลูกค้าตอนช่างกดรับงาน / เสร็จงาน (ปิดไว้ = ไม่เสียโควต้า LINE · ส่งทุกครั้งนับโควต้า ~2 ข้อความ)</span></label>${aiMsgRow('claim', 'กดรับงาน', canEdit)}${aiMsgRow('done', 'กดเสร็จงาน', canEdit)}
       ${canEdit ? `<div class="ai-up"><label class="btn sm">${ic('plus', 15, 2)}อัปโหลดสติกเกอร์<input type="file" accept="image/png" hidden onchange="aiUploadSticker(this)"></label>${(aiSet.stickers || []).filter(id => /^u/.test(id)).map(id => `<span class="ai-ux"><img src="${aiStkUrl(id)}" alt="สติกเกอร์ของทีม"><button type="button" onclick="aiRemoveSticker('${id}')" aria-label="ลบสติกเกอร์">${ic('x', 12, 2.8)}</button></span>`).join('')}</div>` : ''}
       <p class="hint">ข้อความว่าง = ไม่ส่งข้อความ ส่งแต่สติกเกอร์ · กดสติกเกอร์ที่เลือกซ้ำ = ไม่ส่งสติกเกอร์ · อัปโหลดเป็น PNG</p></div>
   `;
@@ -3469,7 +3476,7 @@ function aiPanelHtml() {
     ['holiday', aiPaneHead('siren', 'เมนูวันหยุด', 'ขึ้นเฉพาะปุ่มเหตุด่วน', 'holiday', canEdit) + (aiSet.menu ? aiSchCard('holiday', canEdit) : '') + holH],
     ['msgs', aiPaneHead('chat', 'ข้อความอัตโนมัติ', 'ตอนช่างกดรับงาน / เสร็จงาน', null, canEdit) + msgsH]];
   return `<div class="ai-p">${canEdit ? '' : '<div class="ai-note" role="alert">ดูได้อย่างเดียว เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ</div>'}
-    <div class="ai-head card"><div class="ai-dot ${en && !aiSet.hold ? 'on' : ''}"></div><div class="ai-ht"><b>เอไอ LINE ${aiSet.hold ? 'ถูกพักไว้' : en ? 'กำลังทำงาน' : 'ปิดอยู่'}</b><small>${aiSet.lastAt ? `เรื่องล่าสุด ${esc(fmt(new Date(aiSet.lastAt)))} · 24 ชม. ล่าสุด ${aiSet.today} เรื่อง` : 'ยังไม่มีเรื่องเข้ามา'}</small></div>
+    <div class="ai-head card"><div class="ai-dot ${en && !aiSet.hold ? 'on' : ''}"></div><div class="ai-ht"><b>เอไอ LINE ${aiSet.hold ? 'ถูกพักไว้' : en ? 'กำลังทำงาน' : 'ปิดอยู่'}</b><small>${aiSet.lastAt ? `เรื่องล่าสุด ${esc(fmt(new Date(aiSet.lastAt)))} · 24 ชม. ล่าสุด ${aiSet.today} เรื่อง` : 'ยังไม่มีเรื่องเข้ามา'}</small>${aiQuotaHtml()}</div>
       <button class="ai-sw ${en ? 'on' : ''}" onclick="aiToggle()" ${canEdit ? '' : 'disabled'} role="switch" aria-checked="${en}" aria-label="เปิด/ปิดเอไอ"><i></i></button></div>
     ${aiSet.hold ? `<div class="ai-note ai-hold" role="alert">${ic('info', 16, 2)}<div><b>ล็อกพักเอไอเปิดอยู่ เอไอจะไม่ตอบลูกค้า</b><br>เลือกโหมดและบันทึกได้ แต่จะมีผลเมื่อเจ้าของสั่งปลดล็อกบนเซิร์ฟเวอร์</div></div>` : ''}
     <div class="ai-wrap"><nav class="ai-nav" aria-label="หัวข้อตั้งค่า">${[

@@ -1,7 +1,7 @@
 // node backend/line.test.js
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { validSignature } from './line.ts';
+import { validSignature, lowQuota } from './line.ts';
 
 const body = Buffer.from('{"events":[]}'), secret = 's3cret';
 const sig = createHmac('sha256', secret).update(body).digest('base64');
@@ -24,3 +24,9 @@ delete process.env.LINE_CHANNEL_SECRET; const tok = process.env.LINE_CHANNEL_TOK
 assert.equal(lineImgOk(pid, s1), false);
 if (tok) process.env.LINE_CHANNEL_TOKEN = tok;
 console.log('line img sig ok');
+
+// lowQuota: หยุดข้อความไม่จำเป็นเมื่อเหลือน้อยกว่า 20%
+assert.equal(lowQuota({ limit: 1000, used: 799 }), false);
+assert.equal(lowQuota({ limit: 1000, used: 801 }), true);
+assert.equal(lowQuota({ limit: null, used: 5000 }), false);   // ไม่จำกัด
+assert.equal(lowQuota(null), false);   // ถามโควต้าไม่ได้ = ปล่อยส่ง
