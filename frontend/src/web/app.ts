@@ -3382,9 +3382,9 @@ function aiOpenPanel(k: string) {
 }
 /* ตั้งเวลาเปิด-ปิดแถบเมนู/ภาพเมนู: ค่าเก็บใน aiSet.menu.schedule.{rich,imagemap} · อ่านจากช่องบนจอตอนบันทึก (aiSchedRead) · server สั่งเปิด/ปิดใน LINE เองตามเวลาไทย */
 const SCH_DAYS: [number, string][] = [[1, 'จ'], [2, 'อ'], [3, 'พ'], [4, 'พฤ'], [5, 'ศ'], [6, 'ส'], [0, 'อา']];
-const SCH_MENUS: [string, string, string][] = [['rich', 'list', 'แถบเมนู'], ['imagemap', 'grip', 'ภาพเมนู 4 ปุ่ม']];
+const SCH_MENUS: [string, string, string][] = [['rich', 'list', 'แถบเมนู'], ['imagemap', 'grip', 'ภาพเมนู 4 ปุ่ม'], ['holiday', 'siren', 'เมนูวันหยุด']];
 const schDef = () => ({ on: false, days: [1, 2, 3, 4, 5], from: '08:30', to: '17:30', start: '', end: '' });
-const aiSched = (): any => aiSet.menu.schedule ??= { rich: schDef(), imagemap: schDef() };
+const aiSched = (): any => aiSet.menu.schedule ??= { rich: schDef(), imagemap: schDef(), holiday: schDef() };
 const aiSchedRead = () => Object.fromEntries(SCH_MENUS.map(([k]) => {
   const d = aiSet?.menu?.schedule?.[k] ?? schDef(), v = (id: string, f: string) => ($(`aiS${id}-${k}`) as any)?.value ?? f;
   return [k, { on: d.on, days: $(`aiSd-${k}`) ? SCH_DAYS.filter(([n]) => ($(`aiSd-${k}-${n}`) as any)?.checked).map(([n]) => n) : d.days, from: v('f', d.from), to: v('t', d.to), start: v('a', d.start), end: v('e', d.end) }];
@@ -3466,7 +3466,7 @@ function aiPanelHtml() {
     ['mode', aiPaneHead('bot', 'โหมดการตอบลูกค้า', 'เอไอตอบลูกค้าใน LINE อย่างไร', null, canEdit) + mainH + '<p class="hint">ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</p>'],
     ['rich', aiPaneHead('list', 'แถบเมนู', 'แถบใต้ช่องพิมพ์ใน LINE ลูกค้าแตะแล้วขึ้นภาพ 4 ปุ่ม', 'rich', canEdit) + (aiSet.menu ? aiSchCard('rich', canEdit) : '')],
     ['imagemap', aiPaneHead('grip', 'ภาพเมนู 4 ปุ่ม', 'ลูกค้ากดเลือกเรื่องที่แจ้ง', 'imagemap', canEdit) + (aiSet.menu ? aiSchCard('imagemap', canEdit) : '') + tpH],
-    ['holiday', aiPaneHead('siren', 'เมนูวันหยุด', 'ขึ้นเฉพาะปุ่มเหตุด่วน', 'holiday', canEdit) + holH],
+    ['holiday', aiPaneHead('siren', 'เมนูวันหยุด', 'ขึ้นเฉพาะปุ่มเหตุด่วน', 'holiday', canEdit) + (aiSet.menu ? aiSchCard('holiday', canEdit) : '') + holH],
     ['msgs', aiPaneHead('chat', 'ข้อความอัตโนมัติ', 'ตอนช่างกดรับงาน / เสร็จงาน', null, canEdit) + msgsH]];
   return `<div class="ai-p">${canEdit ? '' : '<div class="ai-note" role="alert">ดูได้อย่างเดียว เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ</div>'}
     <div class="ai-head card"><div class="ai-dot ${en && !aiSet.hold ? 'on' : ''}"></div><div class="ai-ht"><b>เอไอ LINE ${aiSet.hold ? 'ถูกพักไว้' : en ? 'กำลังทำงาน' : 'ปิดอยู่'}</b><small>${aiSet.lastAt ? `เรื่องล่าสุด ${esc(fmt(new Date(aiSet.lastAt)))} · 24 ชม. ล่าสุด ${aiSet.today} เรื่อง` : 'ยังไม่มีเรื่องเข้ามา'}</small></div>
@@ -3476,7 +3476,7 @@ function aiPanelHtml() {
       aiNavItem('mode', 'bot', 'โหมดการตอบลูกค้า', AI_MODES.find(m => m[0] === mode)?.[1] ?? '', null),
       aiNavItem('rich', 'list', 'แถบเมนู', navSub('rich', 'แถบใต้ช่องพิมพ์ใน LINE'), sw('rich')),
       aiNavItem('imagemap', 'grip', 'ภาพเมนู 4 ปุ่ม', navSub('imagemap', 'ลูกค้ากดเลือกเรื่องที่แจ้ง'), sw('imagemap')),
-      aiNavItem('holiday', 'siren', 'เมนูวันหยุด', 'ขึ้นเฉพาะปุ่มเหตุด่วน', sw('holiday')),
+      aiNavItem('holiday', 'siren', 'เมนูวันหยุด', navSub('holiday', 'ขึ้นเฉพาะปุ่มเหตุด่วน'), sw('holiday')),
       aiNavItem('msgs', 'chat', 'ข้อความอัตโนมัติ', 'ตอนช่างกดรับงาน / เสร็จงาน', null)].join('')}</nav>
       <div class="ai-ct">${panes.map(([k, body]) => `<section class="ai-pn card" data-pn="${k}" ${aiOpen === k ? '' : 'hidden'}>${body}</section>`).join('')}</div></div>
     <div class="ai-bar"><span class="hint">${aiSet.updatedAt ? `แก้ล่าสุด ${esc(fmt(new Date(aiSet.updatedAt)))}${aiSet.updatedBy ? ' โดย ' + esc(nameOf(aiSet.updatedBy)) : ''}` : ''}</span><button class="btn primary" onclick="aiSaveAll()" ${canEdit ? '' : 'disabled'}>${ic('check', 16, 2)}บันทึกทั้งหมด</button></div>

@@ -423,10 +423,10 @@ async function topicCfg() { const { rows: [r] } = await pool.query("select msgs-
 async function holidayCfg() { const { rows: [r] } = await pool.query("select msgs->'menu'->>'holiday' as v, msgs->'menu'->>'holidayText' as t from bot_settings where id = 1").catch(() => ({ rows: [] as any[] })); return { on: r?.v === 'true', text: clip(r?.t, 300) || HOLIDAY_TEXT }; }
 const holidayMenuOn = async () => (await holidayCfg()).on;
 /* ตั้งเวลาเปิด-ปิดแถบเมนู/ภาพเมนู: เก็บ msgs.menu.schedule.{rich,imagemap} · ถึงเวลาเปลี่ยนสถานะ ระบบสั่งเปิด/ปิดเอง (สวิตช์มือยังกดทับได้จนกว่าจะถึงรอบถัดไป) */
-const SCHED_KEYS = ['rich', 'imagemap'] as const;
+const SCHED_KEYS = ['rich', 'imagemap', 'holiday'] as const;
 async function schedCfg(): Promise<Record<(typeof SCHED_KEYS)[number], MenuSched>> {
   const { rows: [r] } = await pool.query("select msgs->'menu'->'schedule' as s from bot_settings where id = 1").catch(() => ({ rows: [] as any[] }));
-  return { rich: cleanSched(r?.s?.rich), imagemap: cleanSched(r?.s?.imagemap) };
+  return { rich: cleanSched(r?.s?.rich), imagemap: cleanSched(r?.s?.imagemap), holiday: cleanSched(r?.s?.holiday) };
 }
 const schedLast = new Map<string, boolean>();   // รอบก่อนอยู่ในช่วงเวลาหรือไม่ · เริ่มโปรแกรมใหม่/บันทึกตารางใหม่ = ใช้ค่าตามตารางทันที
 async function schedTick() {
@@ -437,7 +437,7 @@ async function schedTick() {
     schedLast.set(k, open);
     try {
       if (k === 'rich') await setRichMenu(open, readFileSync(new URL('../../../assets/line-menu/rich.jpg', import.meta.url)));
-      else await pool.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{menu}', coalesce(msgs->'menu', '{}'::jsonb) || jsonb_build_object('imagemap', $1::boolean), true) where id = 1", [open]);
+      else await pool.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{menu}', coalesce(msgs->'menu', '{}'::jsonb) || jsonb_build_object($2::text, $1::boolean), true) where id = 1", [open, k]);
       console.log(`line menu: ตั้งเวลา ${k} → ${open ? 'เปิด' : 'ปิด'}`);
     } catch (err) { schedLast.delete(k); console.error('line menu schedule:', (err as Error).message); }
   }
