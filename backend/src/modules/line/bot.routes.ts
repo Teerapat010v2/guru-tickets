@@ -895,13 +895,13 @@ async function autoReply(caseId: string, e: any) {
 }
 /* ลูกค้ามักพิมพ์หลายข้อความติดกัน: รอเงียบแล้วตอบครั้งเดียวด้วย replyToken ล่าสุด */
 const replyTimers = new Map<string, ReturnType<typeof setTimeout>>();
-/* โหมดตอบปกติรอตามที่ตั้งในหน้าตั้งค่าเอไอ (ค่าเริ่ม 60 วินาที · ลูกค้าอาจพิมพ์เพิ่ม) โหมดอื่น 6 วินาที
+/* โหมดตอบปกติรอตามที่ตั้งในหน้าตั้งค่าเอไอ (ค่าเริ่ม 10 วินาที สูงสุด 20 · ลูกค้าอาจพิมพ์เพิ่ม) โหมดอื่น 6 วินาที
    replyToken ใช้ได้ ~1 นาที: รอนานเกิน 40 วินาทีไม่ลอง reply ส่งแบบ push เลย; reply ไม่สำเร็จก็ push แทน */
-const DELAY_DEF = 15;   // ต้องน้อยกว่า 40 วินาทีเพื่อให้ตอบด้วย reply (ฟรี) ได้ · ค่าที่ตั้งไว้ในหน้าตั้งค่าเอไอยังใช้ตามนั้น
+const DELAY_DEF = 10, DELAY_MAX = 20;   // รอ + เวลาเอไอคิดต้องไม่เกิน 40 วินาที จึงตอบด้วย reply (ฟรี) ได้ · เกินนั้นต้อง push (นับโควต้า)
 async function replyDelayMs() {
   const { rows: [r] } = await pool.query("select msgs->'ai'->>'delay' as v from bot_settings where id = 1").catch(() => ({ rows: [] as any[] }));
   const n = Number(r?.v);
-  return 1000 * (Number.isFinite(n) && r?.v != null && r.v !== '' ? Math.min(300, Math.max(5, Math.round(n))) : DELAY_DEF);
+  return 1000 * (Number.isFinite(n) && r?.v != null && r.v !== '' ? Math.min(DELAY_MAX, Math.max(5, Math.round(n))) : DELAY_DEF);   // ค่าเก่าที่ตั้งไว้เกิน 20 ถูกลดเหลือ 20 (ให้ทันตอบด้วย reply ฟรี)
 }
 async function answer(e: any, text: string) {
   const src = e?.source ?? {}, to = src.type === 'group' ? src.groupId : src.type === 'room' ? src.roomId : src.userId, msgs = [{ type: 'text', text }];
@@ -1205,7 +1205,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       await inTx(async c => {
         await c.query("insert into bot_settings (id, enabled, mode, greet_text, updated_by, updated_at) values (1,$1,$2,$3,$4,now()) on conflict (id) do update set enabled = excluded.enabled, mode = excluded.mode, greet_text = excluded.greet_text, updated_by = excluded.updated_by, updated_at = now()", [enabled, b.mode, greet, me.id]);
         if (b.delay != null && b.delay !== '' && Number.isFinite(Number(b.delay)))
-          await c.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{ai}', coalesce(msgs->'ai', '{}'::jsonb) || jsonb_build_object('delay', $1::int), true) where id = 1", [Math.min(300, Math.max(5, Math.round(Number(b.delay))))]);
+          await c.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{ai}', coalesce(msgs->'ai', '{}'::jsonb) || jsonb_build_object('delay', $1::int), true) where id = 1", [Math.min(DELAY_MAX, Math.max(5, Math.round(Number(b.delay))))]);
         await audit(c, me, 'ตั้งค่าเอไอ LINE', `${enabled ? 'เปิด' : 'ปิด'} · โหมด ${b.mode}`);
       });
       return send(res, 200, { ...(await botSettings()), delay: (await replyDelayMs()) / 1000, hold: aiHold() });
