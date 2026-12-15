@@ -895,14 +895,13 @@ async function autoReply(caseId: string, e: any) {
 }
 /* ลูกค้ามักพิมพ์หลายข้อความติดกัน: รอเงียบแล้วตอบครั้งเดียวด้วย replyToken ล่าสุด */
 const replyTimers = new Map<string, ReturnType<typeof setTimeout>>();
-/* โหมดตอบปกติรอตามที่ตั้งในหน้าตั้งค่าเอไอ (ค่าเริ่ม 10 วินาที สูงสุด 20 · ลูกค้าอาจพิมพ์เพิ่ม) โหมดอื่น 6 วินาที
+/* โหมดตอบปกติรอตามที่ตั้งในหน้าตั้งค่าเอไอ (ค่าเริ่ม 60 วินาที สูงสุด 300 · ลูกค้าอาจพิมพ์เพิ่ม) โหมดอื่น 6 วินาที
    replyToken ใช้ได้ ~1 นาที: รอนานเกิน 40 วินาทีไม่ลอง reply ส่งแบบ push เลย; reply ไม่สำเร็จก็ push แทน */
-const DELAY_DEF = 10, DELAY_MAX = 20;   // รอ + เวลาเอไอคิดต้องไม่เกิน 40 วินาที จึงตอบด้วย reply (ฟรี) ได้ · เกินนั้นต้อง push (นับโควต้า)
+const DELAY_DEF = 60, DELAY_MAX = 300;   // เอไออ่านแล้วรอ 1 นาที (ตั้งได้) แล้วค่อยตอบ · เกิน ~40 วินาที = ตอบด้วย push (นับโควต้า — โควต้าไว้ให้เอไอ ส่วนช่างตอบจากทิกเก็ตใช้คิวรอส่ง/reply ฟรี)
 async function replyDelayMs() {
   const { rows: [r] } = await pool.query("select msgs->'ai'->>'delay' as v from bot_settings where id = 1").catch(() => ({ rows: [] as any[] }));
   const n = Number(r?.v);
-  return 1000 * (Number.isFinite(n) && r?.v != null && r.v !== '' ? Math.min(DELAY_MAX, Math.max(5, Math.round(n))) : DELAY_DEF);   // ค่าเก่าที่ตั้งไว้เกิน 20 ถูกลดเหลือ 20 (ให้ทันตอบด้วย reply ฟรี)
-}
+  return 1000 * (Number.isFinite(n) && r?.v != null && r.v !== '' ? Math.min(DELAY_MAX, Math.max(5, Math.round(n))) : DELAY_DEF);   }
 async function answer(e: any, text: string) {
   const src = e?.source ?? {}, to = src.type === 'group' ? src.groupId : src.type === 'room' ? src.roomId : src.userId, msgs = [{ type: 'text', text }];
   if (e.replyToken && Date.now() - (Number(e.timestamp) || Date.now()) < 40000 && await replyMessages(e.replyToken, msgs)) return true;
