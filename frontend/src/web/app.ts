@@ -3978,7 +3978,8 @@ function composerHtml(tk) {
   const u = currentUser, cust = u.role === 'customer';
   return `<div class="composer ${cust ? 'public' : cmtVis}">
     ${isStaff(u) ? `<div class="seg" role="tablist"><button role="tab" aria-selected="${cmtVis === 'public'}" class="${cmtVis === 'public' ? 'on' : ''}" onclick="setCmtVis('public')">${ic('chat', 14, 2)}ตอบลูกค้า</button><button role="tab" aria-selected="${cmtVis === 'internal'}" class="${cmtVis === 'internal' ? 'on' : ''}" onclick="setCmtVis('internal')">${ic('lock', 14, 2)}บันทึกภายใน</button></div>
-    <div class="vis-hint">${cmtVis === 'public' ? (tk.line ? 'ส่งเข้า LINE ของลูกค้า · งานเป็น "กำลังทำ" อัตโนมัติ' : 'ลูกค้าจะเห็นข้อความนี้') : 'เห็นเฉพาะทีมงาน — ลูกค้าไม่เห็น'}</div>` : ''}
+    <div class="vis-hint">${cmtVis === 'public' ? (tk.line ? 'ส่งเข้า LINE ของลูกค้า · งานเป็น "กำลังทำ" อัตโนมัติ' : 'ลูกค้าจะเห็นข้อความนี้') : 'เห็นเฉพาะทีมงาน — ลูกค้าไม่เห็น'}</div>
+    ${cmtVis === 'public' && tk.line ? `<label class="vis-hint" style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" ${lineSkip ? 'checked' : ''} onchange="lineSkip=this.checked"> ตอบในแอป LINE OA แล้ว — บันทึกในทิกเก็ตอย่างเดียว ไม่ส่งซ้ำ (ไม่ใช้โควต้า)</label>` : ''}` : ''}
     ${voiceBox('newCmt', `rows="2" oninput="cmtDraft=this.value" placeholder="${cust ? 'พิมพ์ข้อความถึงทีมงาน…' : cmtVis === 'public' ? 'พิมพ์ข้อความถึงลูกค้า…' : 'บันทึกสำหรับทีมงาน…'}" aria-label="ข้อความ" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();addComment('${tk.id}')}"`, cmtDraft)}
     ${thumbsBox('cmt')}
     <div class="crow">${voiceBtn('newCmt')}${photoBtn('cmt')}${isStaff(currentUser) ? ocrBtn('newCmt', 'tool-btn ocr') : ''}<span class="sp"></span><button class="btn primary sm" onclick="addComment('${tk.id}')">${ic('send', 16, 2)}ส่ง</button></div></div>`;
@@ -4149,7 +4150,8 @@ async function lineQuick(id, i) {
   quickBusy = true;
   try { await sendChat(id, q[1], 'public', []); } finally { quickBusy = false; }
 }
-const lineSentMsg = d => ({ sent: 'ส่งเข้า LINE ของลูกค้าแล้ว', failed: 'บันทึกแล้ว แต่ส่งเข้า LINE ไม่สำเร็จ — ตอบในแชท LINE แทน', not_configured: 'บันทึกในทิกเก็ตแล้ว · ยังส่งเข้า LINE ไม่ได้ (ยังไม่ได้ตั้งค่า LINE_CHANNEL_TOKEN) — ตอบในแชท LINE แทน' }[d.line]);
+let lineSkip = false;   // ช่างตอบในแอป LINE OA เองแล้ว (ไม่นับโควต้า) — บันทึกในทิกเก็ตอย่างเดียว ไม่ส่งซ้ำ
+const lineSentMsg = d => ({ recorded: 'บันทึกในทิกเก็ตแล้ว (ตอบทางแอป LINE OA — ไม่ส่งซ้ำ)', sent: 'ส่งเข้า LINE ของลูกค้าแล้ว', failed: 'บันทึกแล้ว แต่ส่งเข้า LINE ไม่สำเร็จ — ตอบในแชท LINE แทน', not_configured: 'บันทึกในทิกเก็ตแล้ว · ยังส่งเข้า LINE ไม่ได้ (ยังไม่ได้ตั้งค่า LINE_CHANNEL_TOKEN) — ตอบในแชท LINE แทน' }[d.line]);
 /* ผลวิเคราะห์ของเอไอ (ทีมงานเห็นเท่านั้น): สรุปปัญหา · อุปกรณ์ ความเร่งด่วน รีโมท/หน้างาน · สิ่งที่ช่างควรทำ */
 function aiBox(a) {
   if (!a || !a.summary) return '';
@@ -5096,7 +5098,7 @@ addEventListener('beforeunload', e => { if (held.size) e.preventDefault(); });
 async function sendChat(id: string, text: string, vis: string, photoIds: string[]) {
   const tk = tickets.find(x => x.id === id);
   const tmp: any = { id: 'tmp-' + Date.now(), by: currentUser.id, vis, text, at: new Date(), photos: photoIds.slice(), sending: true };
-  const hold = !!tk?.line && vis === 'public' && isStaff(currentUser);
+  const hold = !!tk?.line && vis === 'public' && isStaff(currentUser) && !lineSkip;   // บันทึกอย่างเดียว = ไม่มีอะไรให้ยกเลิก
   pending.cmt = []; cmtDraft = '';   // ห้ามใช้ clearPending: ลบข้อมูลรูปทิ้งก่อนส่ง
   const scroll = () => { const box = $('thread') || document.querySelector('.thread'); if (box) box.scrollTop = box.scrollHeight; };
   if (hold) {
@@ -5107,7 +5109,8 @@ async function sendChat(id: string, text: string, vis: string, photoIds: string[
   }
   tk?.comments.push(tmp); renderAll(); scroll();
   try {
-    const d = await api(`/tickets/${id}/comments`, { text, vis, photos: photoIds.map(p => PHOTOS[p]) });
+    const skip = lineSkip && !!tk?.line && vis === 'public'; lineSkip = false;
+    const d = await api(`/tickets/${id}/comments`, { text, vis, photos: photoIds.map(p => PHOTOS[p]), ...(skip ? { lineSkip: true } : {}) });
     const lineMsg = lineSentMsg(d);
     toast(lineMsg || (vis === 'internal' ? 'บันทึกภายในแล้ว' : 'ส่งข้อความแล้ว'), d.line && d.line !== 'sent' ? 8000 : undefined);
     await loadState(); renderAll();

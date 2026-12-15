@@ -480,7 +480,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         if (me.role === 'customer' && ROUTES.includes(body.route)) await notify(c, await byRole(c, body.route), 'ลูกค้าขอเลื่อนนัด', `${x.subject} · ${text}`, id);
       });
       // งานจาก LINE: ทีมงานตอบลูกค้า = ส่งเข้า LINE ให้ + ขึ้นสถานะ "กำลังทำ" อัตโนมัติ
-      const line = vis === 'public' && isStaff(me) ? await lineStaffReply(id, me, text, pids) : null;
+      const line = vis === 'public' && isStaff(me) ? await lineStaffReply(id, me, text, pids, body.lineSkip === true) : null;
       return send(res, 200, line ? { ok: true, line } : { ok: true });
     }
     if (action === 'worklog') {

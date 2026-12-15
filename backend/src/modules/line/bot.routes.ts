@@ -469,7 +469,7 @@ const tellClaimed = (tid: string, me) => tell('claim', tid, me);
 const tellDone = (tid: string, me) => tell('done', tid, me);
 /* ทีมงานตอบลูกค้าจากทิกเก็ต (ความเห็นสาธารณะในงาน LINE): ส่งเข้า LINE ของลูกค้า + งานใหม่/มอบหมายแล้ว → "กำลังทำ" · งานที่ยังไม่มีเจ้าของ คนตอบเป็นผู้รับงาน (ไม่ส่งข้อความ "รับเรื่องแล้ว" เพิ่ม) + วิเคราะห์ใหม่
    ส่ง LINE ได้เมื่อมี LINE_CHANNEL_TOKEN เท่านั้น (นับโควต้าข้อความของ OA) · ไม่มี = บันทึกในทิกเก็ตอย่างเดียว */
-export async function lineStaffReply(tid: string, me, text: string, photoIds: string[] = []): Promise<'sent' | 'failed' | 'not_configured' | null> {
+export async function lineStaffReply(tid: string, me, text: string, photoIds: string[] = [], recordOnly = false): Promise<'sent' | 'failed' | 'not_configured' | 'recorded' | null> {   // recordOnly = ช่างตอบในแอป LINE OA เองแล้ว (ไม่นับโควต้า) · บันทึกในทิกเก็ตและขึ้นสถานะเหมือนเดิม แต่ไม่ส่งซ้ำ
   const { rows: [lc] } = await pool.query('select id, line_user_id, group_id from line_cases where ticket_id = $1 order by created_at desc limit 1', [tid]);
   if (!lc) return null;
   await inTx(async c => {
@@ -483,6 +483,7 @@ export async function lineStaffReply(tid: string, me, text: string, photoIds: st
   bumpRev();
   scheduleAnalyze(lc.id, 5000);
   if (!text && !photoIds.length) return null;
+  if (recordOnly) return 'recorded';
   if (!process.env.LINE_CHANNEL_TOKEN) return 'not_configured';
   // รูปที่แนบ: LINE โหลดจากลิงก์สาธารณะที่มีลายเซ็น (ข้อความ 1 + รูปไม่เกิน 4 = 5 ข้อความต่อครั้งตามข้อจำกัดของ LINE)
   const base = (process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '');
