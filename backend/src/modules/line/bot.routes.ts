@@ -349,7 +349,7 @@ export async function sendCloseReminders({ dry = false, force = false } = {}) {
     where t.status not in ('resolved', 'closed') and to_jsonb(t)->>'deleted_at' is null and exists (select 1 from line_cases lc where lc.ticket_id = t.id)
     order by u.name nulls last, t.id`);
   const done = rows.map(r => ({ ...r, why: [r.has_res && 'บันทึกการแก้ไขแล้ว', r.cust_done && 'ลูกค้ากดแก้ไขแล้ว', r.ai_done && 'AI อ่านแชทว่าจบแล้ว'].filter(Boolean) as string[] })).filter(r => r.why.length);
-  const text = reminderText(day, done, process.env.PUBLIC_URL || 'https://guru-tickets.com'), groups = teamGroups();
+  const text = reminderText(day, done, process.env.PUBLIC_URL || 'https://guru-tickets.com'), groups = teamPushGroups();
   if (dry) return { day, count: done.length, toGroup: groups.length > 0, text };
   let sent = false;
   if (done.length) {
@@ -368,7 +368,7 @@ const staffIds = async () => (await pool.query("select id from users where role 
 /* แจ้งเตือนช่างทุกคนในเว็บ + กลุ่ม LINE ทีม (ถ้าตั้งไว้) */
 async function alertTeam(ticketId: string, title: string, body: string, groupText: string, to?: string[]) {
   await notify(pool, to ?? await staffIds(), title, body.slice(0, 200), ticketId);
-  for (const g of teamGroups()) await pushMessages(g, [{ type: 'text', text: groupText }]);
+  for (const g of teamPushGroups()) await pushMessages(g, [{ type: 'text', text: groupText }]);
 }
 /* เอไอทำเองไม่ได้ (ลูกค้าบอกไม่หาย · ไม่มีวิธีใหม่ · ถามเก็บข้อมูลครบ · เรื่องไวรัส): เงียบ ไม่บอกลูกค้าว่าส่งต่อใคร · แจ้งเตือนช่างให้เข้ามาตอบในทิกเกตทันที · ครั้งเดียวต่องาน แล้วเอไอหยุดตอบงานนี้ */
 async function handoffToTeam(caseId: string, s: any, why: string) {
@@ -613,7 +613,7 @@ function intakeText(i, withPhone: boolean) {
 /* Ticket ใหม่จาก LINE → แจ้งทั้ง 2 ช่องทาง: กลุ่ม LINE ทีม (TEAM_LINE_GROUP_ID · push นับโควต้า) + แจ้งเตือนในเว็บ (openTicketTx แจ้งคนกระจายงานแล้ว)
    ปิดการแจ้งกลุ่มได้ด้วย LINE_TEAM_NEW_TICKET=0 */
 async function announceTicket(tid: string, caseId: string) {
-  const groups = teamGroups(); if (!groups.length || process.env.LINE_TEAM_NEW_TICKET === '0') return false;
+  const groups = teamPushGroups(); if (!groups.length || process.env.LINE_TEAM_NEW_TICKET === '0') return false;
   const { rows: [t] } = await pool.query(`select t.subject, c.name as company, lc.display_name, lc.group_name, lc.ai->'intake' as intake
     from tickets t join line_cases lc on lc.id = $2 left join customers c on c.id = t.customer_id where t.id = $1`, [tid, caseId]);
   if (!t) return false;
@@ -733,6 +733,8 @@ async function runCommand(cmd: Cmd, uid: string, gid: string | null, srcType: st
 }
 /* กลุ่ม LINE ของทีม (TEAM_LINE_GROUP_ID คั่นด้วย ,): ข้อความในกลุ่มนี้ไม่ใช่งานลูกค้า ไม่เก็บ · ใช้ส่งแจ้งเตือนปิด Ticket 17:00 */
 const teamGroups = () => String(process.env.TEAM_LINE_GROUP_ID ?? '').split(/[,\s]+/).filter(x => /^[CR][0-9a-f]{32}$/.test(x));
+/* กลุ่มทีมที่จะ "ส่งข้อความเข้า" (push นับโควต้า LINE ตามจำนวนสมาชิก) · ค่าเริ่มต้น = ไม่ส่ง ทีมใช้แจ้งเตือนในเว็บ/เข้าเครื่องแทน (ฟรี) · เปิดกลับด้วย LINE_TEAM_PUSH=1 · teamGroups() ใช้แค่กันไม่ให้นับข้อความในกลุ่มทีมเป็นงานลูกค้า */
+const teamPushGroups = () => process.env.LINE_TEAM_PUSH === '1' ? teamGroups() : [];
 
 /* .20 เก็บทุกข้อความ LINE เองจาก webhook (ไม่พึ่งว่าบอทจะส่งเรื่องหรือไม่)
    ความปลอดภัย: เก็บเฉพาะเมื่อบอทตอบ 200 = บอทตรวจลายเซ็นของ LINE ผ่านแล้ว (ข้อความมาจาก LINE จริง) · ปิดได้ด้วย LINE_CAPTURE=0
