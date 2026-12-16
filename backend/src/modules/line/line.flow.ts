@@ -177,8 +177,19 @@ export const AI_MODE_RULE: Record<string, string> = {
 export const SECURITY_RE = /แฮก|แฮค|ไวรัส|เรียกค่าไถ่|มัลแวร์|ransom|hack|virus|malware/i;
 /* เรื่องที่เอไอทำเองไม่ได้ (รหัสผ่าน/บัญชี/ตั้งค่าเมล/รีโมท/เซิร์ฟเวอร์/ราคา): ไม่ตอบลูกค้าเลย รอช่างรับ — ถ้าไม่มีใครรับจะมีแจ้งเตือนหาช่าง (รอบตรวจใน bot.routes) */
 export const OUT_OF_SCOPE_RE = /รหัสผ่าน|พาสเวิร์ด|password|ลืมรหัส|(เปลี่ยน|รีเซ็ต|รีเซต|ปลดล็อก)[^\n]{0,8}รหัส|(สร้าง|ตั้ง|ย้าย|เพิ่ม|ลบ|แก้)[^\n]{0,10}(อีเมล|เมล|email|บัญชี|ยูสเซอร์|user)|ใบเสนอราคา|ราคา|เซิร์ฟเวอร์|server|โดเมน|\bdns\b|ไฟร์วอลล์|สำรองข้อมูล|กู้ข้อมูล|backup|รีโมท|remote/i;
-/* โหมด "ตอบปกติ" + งานที่เอไอทำเองไม่ได้: ถามเก็บข้อมูลให้ช่าง 3 ข้อ (ทีละข้อ ตามหมวด) แล้วบอกว่าส่งต่อ · คำถามตายตัว ไม่ให้โมเดลแต่ง
-   ไม่ถามซ้ำสิ่งที่ลูกค้าบอกมาแล้ว (อีเมล / เลข RustDesk) */
+/* ถามเก็บข้อมูลรอบเดียว: รวมเป็นข้อความเดียว ไม่เกิน 2 เรื่อง เฉพาะที่ลูกค้ายังไม่ได้บอก (1 push ต่อเรื่อง) แล้วส่งต่อช่างเงียบ ๆ
+   ตรวจจากข้อความของลูกค้าเท่านั้น (ไม่นับคำถามที่เราถามเอง) · สำนวนสลับตามเลขทิกเก็ต กันซ้ำทุกเรื่อง */
+type Need = { ask: string; have: (cust: string, o: IntakeOpt) => boolean };
+type IntakeOpt = { knownWho?: boolean; seed?: number };
+const N_WHO: Need = { ask: 'ชื่อผู้ใช้หรืออีเมลที่มีปัญหา', have: (c, o) => !!o.knownWho || /[\w.+-]+@[\w-]+\./.test(c) };
+const N_PHONE: Need = { ask: 'เบอร์โทรกลับ', have: c => /(?<!\d)0\d[\d\s-]{7,11}\d/.test(c) };
+const N_PC: Need = { ask: 'ชื่อเครื่องที่ใช้อยู่', have: c => !!remoteIdIn(c) || /ชื่อเครื่อง|pc-?\d|desktop-|laptop-/i.test(c) };
+const N_SHOT: Need = { ask: 'ข้อความที่ขึ้นหรือรูปหน้าจอ', have: c => /\[ส่ง(รูป|ภาพ)|error|ขึ้นว่า|ขึ้นข้อความ|รหัสข้อผิดพลาด/i.test(c) };
+const N_PLACE: Need = { ask: 'สาขาหรือสถานที่ที่เกิดเรื่อง', have: c => /สาขา|ชั้น\s*\d|อาคาร|ออฟฟิศ|โรงงาน|คลัง/.test(c) };
+const N_USE: Need = { ask: 'สถานที่ที่จะใช้งาน', have: c => /สาขา|ชั้น\s*\d|อาคาร|ออฟฟิศ|โรงงาน|คลัง|ที่ทำงาน/.test(c) };
+const N_IMPACT: Need = { ask: 'จำนวนเครื่องหรือคนที่ได้รับผลกระทบ', have: c => /\d+\s*(เครื่อง|คน|ตัว|ท่าน)|ทั้งหมด|ทุกเครื่อง|ทุกคน/.test(c) };
+const N_APP: Need = { ask: 'ระบบหรือโปรแกรมที่มีปัญหา', have: c => c.replace(/\s+/g, '').length >= 40 };
+const N_ITEM: Need = { ask: 'สินค้าหรือบริการที่ต้องการพร้อมจำนวน', have: c => /\d/.test(c) && c.replace(/\s+/g, '').length >= 25 };
 export type IntakeCat = 'account' | 'mail' | 'remote' | 'infra' | 'quote' | 'other';
 export const intakeCat = (t: string): IntakeCat =>
   /ใบเสนอราคา|ราคา|ซื้อ|สั่ง/.test(t) ? 'quote'
@@ -186,27 +197,21 @@ export const intakeCat = (t: string): IntakeCat =>
   : /รหัสผ่าน|พาสเวิร์ด|password|ลืมรหัส|ปลดล็อก|ยูสเซอร์|บัญชี/i.test(t) ? 'account'
   : /อีเมล|เมล|email|outlook/i.test(t) ? 'mail'
   : /รีโมท|remote/i.test(t) ? 'remote' : 'other';
-const Q_WHO = 'รบกวนแจ้งชื่อผู้ใช้ (หรืออีเมล) ที่มีปัญหาด้วยครับ';
-const Q_SHOT = 'ขึ้นข้อความอะไร หรือเกิดตอนทำอะไรครับ ถ่ายรูปหน้าจอส่งมาได้เลยครับ';
-const Q_PC = 'ใช้เครื่องไหนอยู่ครับ ขอชื่อเครื่องหรือชื่อผู้ใช้ด้วยครับ';
-export const INTAKE_QS: Record<IntakeCat, string[]> = {
-  account: [Q_WHO, 'เป็นระบบหรือโปรแกรมอะไรครับ (เช่น เมล เครื่องคอม โปรแกรมบัญชี) และต้องการให้ทำอะไร', 'เป็นมาตั้งแต่เมื่อไหร่ และมีข้อความที่ขึ้นหรือไม่ครับ'],
-  mail: [Q_WHO, 'ใช้เมลผ่านอะไรครับ (Outlook ในเครื่อง เว็บ หรือมือถือ) และต้องการให้ช่างทำอะไร', 'ขึ้นข้อความอะไรไหมครับ ถ่ายรูปหน้าจอส่งมาได้เลย'],
-  remote: [Q_PC, 'ปัญหาที่ต้องการให้ดูคืออะไรครับ', 'สะดวกให้ช่างติดต่อช่วงไหน และเบอร์ที่ติดต่อได้ครับ'],
-  infra: ['เรื่องนี้เกิดที่สาขาหรือสถานที่ไหนครับ', 'กระทบกี่คนหรือกี่เครื่อง และเริ่มเป็นตั้งแต่เมื่อไหร่ครับ', 'ตอนนี้ใช้งานอะไรไม่ได้บ้างครับ'],
-  quote: ['ต้องการสินค้าหรือบริการอะไรครับ', 'จำนวนเท่าไหร่ และใช้ที่ไหนครับ', 'ต้องการภายในกี่วันครับ'],
-  other: [Q_WHO, Q_SHOT, Q_PC],
+export const INTAKE_NEEDS: Record<IntakeCat, Need[]> = {
+  account: [N_WHO, N_APP], mail: [N_WHO, N_SHOT], remote: [N_PC, N_PHONE], infra: [N_PLACE, N_IMPACT], quote: [N_ITEM, N_USE], other: [N_WHO, N_SHOT],
 };
-export const INTAKE_DONE = '(จบการเก็บข้อมูล)';   // ตัวบอกว่าถามครบแล้ว ไม่ส่งถึงลูกค้า · ระบบเงียบแล้วแจ้งเตือนช่าง
-/** idx = ตำแหน่งถัดไปในรายการคำถามของหมวด (เริ่ม 0) · คืนคำถาม + ตำแหน่งถัดไป · ข้ามข้อที่ลูกค้าตอบมาแล้ว · หมดรายการ = ข้อความปิดท้าย · หลังจากนั้น null */
-export function intakeStep(cat: IntakeCat, idx: number, talk = ''): { q: string; next: number } | null {
-  const qs = INTAKE_QS[cat];
-  // shortcut: ข้อความลูกค้ายาว ≥80 ตัวอักษรถือว่าให้รายละเอียดมาแล้ว ไม่ถามอะไรซ้ำ ส่งต่อช่างเลย · ถ้าถามพลาดบ่อยค่อยให้โมเดลตัดสินว่าข้อไหนตอบแล้ว
-  if (idx === 0 && talk.replace(/^(ลูกค้า|ช่าง):\s*/gm, '').length >= 80) return { q: INTAKE_DONE, next: qs.length + 1 };
-  const skip = (q: string) => (q === Q_PC && !!remoteIdIn(talk)) || (q === Q_WHO && /[\w.+-]+@[\w-]+\./.test(talk));
-  let i = idx; while (i < qs.length && skip(qs[i])) i++;
-  if (i < qs.length) return { q: qs[i], next: i + 1 };
-  return idx <= qs.length ? { q: INTAKE_DONE, next: qs.length + 1 } : null;
+const ASK_FORMS: ((x: string) => string)[] = [x => `รบกวนแจ้ง${x}ด้วยครับ`, x => `ขอ${x}หน่อยครับ`, x => `แจ้ง${x}มาได้เลยครับ`, x => `ขอทราบ${x}ด้วยนะครับ`];
+export const INTAKE_DONE = '(จบการเก็บข้อมูล)';   // ตัวบอกว่าไม่ต้องถามแล้ว ไม่ส่งถึงลูกค้า · ระบบเงียบแล้วแจ้งเตือนช่าง
+/** idx 0 = ยังไม่ได้ถาม → คำถามรวม (หรือ DONE ถ้าไม่ขาดอะไร/ลูกค้าเล่ามายาวแล้ว) · idx 1 = ถามไปแล้ว ลูกค้าตอบแล้ว → DONE · idx ≥ 2 = null (จบแล้ว) */
+export function intakeStep(cat: IntakeCat, idx: number, talk = '', o: IntakeOpt = {}): { q: string; next: number } | null {
+  if (idx >= 2) return null;
+  if (idx === 1) return { q: INTAKE_DONE, next: 2 };
+  const cust = talk.split('\n').filter(l => !/^ช่าง:/.test(l)).join('\n');
+  // shortcut: ข้อความลูกค้ายาว ≥80 ตัวอักษรถือว่าให้รายละเอียดมาแล้ว · ถ้าถามพลาดบ่อยค่อยให้โมเดลตัดสิน
+  if (cust.replace(/^(ลูกค้า|ช่าง):\s*/gm, '').length >= 80) return { q: INTAKE_DONE, next: 2 };
+  const miss = INTAKE_NEEDS[cat].filter(n => !n.have(cust, o)).map(n => n.ask).slice(0, 2);
+  if (!miss.length) return { q: INTAKE_DONE, next: 2 };
+  return { q: ASK_FORMS[(o.seed ?? 0) % ASK_FORMS.length](miss.join(' และ')), next: 1 };
 }
 /* ขั้นสุดท้ายของทุกข้อความที่เอไอส่งหาลูกค้า (เจ้าของสั่ง: สำคัญที่สุด): ผ่านกฎสกิล humanizer (D:\\skillAI\\humanizer-main · MIT) ปรับเป็นภาษาไทยแบบช่างพิมพ์ใน LINE
    โมเดลอาจเปลี่ยนความหมายหรือทำเลขหาย จึงมีด่าน humanizeOk — ไม่ผ่านใช้ข้อความเดิม */

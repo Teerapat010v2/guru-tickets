@@ -837,16 +837,18 @@ async function humanize(text: string): Promise<string> {
 /* โหมดตอบปกติ + งานที่เอไอทำเองไม่ได้: ถามเก็บข้อมูลให้ช่างทีละข้อ (3 ข้อ + ปิดท้าย) · จำจำนวนข้อที่ถามไว้ใน line_cases.ai.intake */
 async function intakeReply(caseId: string, e: any, first: boolean) {
   const s = await replyState(caseId); if (!s || !s.open || s.staff_in || s.sent >= AI_MAX_REPLIES) return;
-  const { rows: [lc] } = await pool.query("select (ai->>'intake')::int as n, ai->>'intakeCat' as cat from line_cases where id = $1", [caseId]);
+  const { rows: [lc] } = await pool.query("select (l.ai->>'intake')::int as n, l.ai->>'intakeCat' as cat, l.ai->>'topic' as topic, t.customer_id <> 'C-LINE-UNKNOWN' as known from line_cases l join tickets t on t.id = l.ticket_id where l.id = $1", [caseId]);
   if (!first && !(lc?.n > 0)) return;   // ยังไม่เคยเริ่มถามเก็บข้อมูล และข้อความนี้ไม่ใช่เรื่องนอกขอบเขต
   const talk = await transcriptOf({ ticket_id: s.ticket_id }), n = lc?.n ?? 0;
-  const cat = (lc?.cat as any) ?? intakeCat(talk), step = intakeStep(cat, n, talk); if (!step) return;
+  const cat = (lc?.cat as any) ?? intakeCat(talk);
+  // ลูกค้ากดปุ่มเมนูแล้ว = บอกเรื่องแล้ว และปุ่มถามข้อมูลไป 1 ข้อแล้ว: ไม่ถามชุดเก็บข้อมูลซ้ำ ส่งต่อช่างเลย
+  const step = n === 0 && lc?.topic ? { q: INTAKE_DONE, next: 2 } : intakeStep(cat, n, talk, { knownWho: !!lc?.known, seed: Number(String(s.ticket_id).replace(/\D/g, '')) || 0 }); if (!step) return;
   if (step.q === INTAKE_DONE) {   // ถามครบแล้ว: ไม่พูดอะไรกับลูกค้า แจ้งเตือนช่างให้เข้ามาตอบ
     await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('intake', $2::int, 'intakeCat', $3::text) where id = $1", [caseId, step.next, cat]);
     return void await handoffToTeam(caseId, s, 'ลูกค้าตอบคำถามเก็บข้อมูลครบแล้ว');
   }
   const q = step.q;
-  const say = await humanize(q);
+  const say = q;   // คำถามเขียนไว้หลายสำนวนแล้ว ไม่ต้องเรียกโมเดลปรับอีก (เร็วกว่า และไม่เพี้ยน)
   if (!await answer(e, say)) { console.log(`line ai: ${s.ticket_id} ส่งคำถามเก็บข้อมูลไม่สำเร็จ`); return; }
   await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, say]);
   await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('intake', $2::int, 'intakeCat', $3::text) where id = $1", [caseId, step.next, cat]);

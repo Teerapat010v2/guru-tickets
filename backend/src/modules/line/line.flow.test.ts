@@ -178,20 +178,22 @@ test('นอกขอบเขตเอไอ: ไม่ตอบ (รหัส�
   assert.ok(isSkipReply('SKIP') && isSkipReply(' skip\n') && !isSkipReply('ลองรีสตาร์ทดูครับ'));
 });
 
-test('โหมดปกติ: งานนอกขอบเขตถามเก็บข้อมูล 3 ข้อ แล้วปิดท้าย ไม่ถามซ้ำสิ่งที่บอกแล้ว', async () => {
+test('โหมดปกติ: งานนอกขอบเขตถามเก็บข้อมูลรอบเดียว ไม่เกิน 2 เรื่อง เฉพาะที่ยังขาด', async () => {
   const { intakeCat, intakeStep, INTAKE_DONE } = await import('./line.flow.ts');
   assert.equal(intakeCat('ลืมรหัสผ่านเมล'), 'account');
   assert.equal(intakeCat('ช่วยตั้งค่าอีเมลใหม่'), 'mail');
   assert.equal(intakeCat('ขอใบเสนอราคาคอม'), 'quote');
   assert.equal(intakeCat('เซิร์ฟเวอร์ล่ม'), 'infra');
-  const run = (cat: any, talks: string[]) => { const out: string[] = []; let idx = 0; for (const t of talks) { const st = intakeStep(cat, idx, t); if (!st) break; out.push(st.q); idx = st.next; } return out; };
-  const plain = run('mail', ['', '', '', '', '']);
-  assert.equal(plain.length, 4); assert.equal(plain[3], INTAKE_DONE);
-  // ลูกค้าให้อีเมลหลังถามข้อแรก: ต้องไม่ข้ามข้อสอง (ใช้เมลผ่านอะไร)
-  const mid = run('mail', ['ตั้งค่าเมล', 'บริษัท A a@b.co', 'ใช้ outlook', 'ok']);
-  assert.equal(mid[1], plain[1]); assert.equal(mid[2], plain[2]); assert.equal(mid[3], INTAKE_DONE);
-  // ให้อีเมลมาตั้งแต่ข้อความแรก: ข้ามข้อถามอีเมล
-  assert.notEqual(run('mail', ['a@b.co ตั้งค่าเมล', '', ''])[0], plain[0]);
+  const a = intakeStep('mail', 0, 'ลูกค้า: ตั้งค่าเมล')!;   // ขาดทั้งชื่อ/อีเมล และรูปหน้าจอ → ถามรวมในข้อความเดียว
+  assert.ok(a.q.includes('อีเมล') && a.q.includes('รูปหน้าจอ') && a.next === 1);
+  assert.equal(intakeStep('mail', 1, 'ลูกค้า: ตอบแล้ว')?.q, INTAKE_DONE);   // ถามไปแล้วรอบเดียว ลูกค้าตอบแล้ว → ส่งช่าง
+  assert.equal(intakeStep('mail', 2, 'x'), null);
+  const b = intakeStep('mail', 0, 'ลูกค้า: ตั้งค่าเมล a@b.co')!;   // บอกอีเมลมาแล้ว → ถามแค่รูป/ข้อความ
+  assert.ok(!b.q.includes('อีเมล') && b.q.includes('รูปหน้าจอ'));
+  assert.ok(!intakeStep('mail', 0, 'ลูกค้า: ตั้งค่าเมล', { knownWho: true })!.q.includes('อีเมล'));   // ระบบรู้จักลูกค้าแล้ว ไม่ถามชื่อ
+  assert.equal(intakeStep('remote', 0, 'ลูกค้า: รีโมท 123456789 ชื่อเครื่อง PC-01 โทร 0812345678')?.q, INTAKE_DONE);   // ไม่ขาดอะไร → ส่งต่อเลย
+  assert.ok(intakeStep('mail', 0, 'ลูกค้า: ตั้งค่าเมล\nช่าง: ขอรูปหน้าจอ a@b.co')!.q.includes('อีเมล'));   // ที่ช่าง/เอไอพิมพ์เองไม่นับว่าลูกค้าตอบแล้ว
+  assert.notEqual(intakeStep('mail', 0, 'ลูกค้า: ตั้งค่าเมล', { seed: 0 })!.q, intakeStep('mail', 0, 'ลูกค้า: ตั้งค่าเมล', { seed: 1 })!.q);   // สำนวนสลับตามเลขทิกเก็ต
 });
 
 test('intakeStep: ลูกค้าเล่ารายละเอียดยาวมาแล้ว ไม่ถามซ้ำ ส่งต่อช่างทันที', async () => {
