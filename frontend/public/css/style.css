@@ -1514,6 +1514,7 @@ html.net-busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;
 .dm-row.me .dm-b{background:#06C755;color:#fff;border-top-right-radius:6px}
 .dm-t{font-size:.625rem;color:var(--text-2);text-align:right;line-height:1.3;flex:none;padding-bottom:2px}
 .dm-row:not(.me) .dm-t{text-align:left}
+.dm-un{border:0;background:none;padding:6px 0 2px;margin:0;font:inherit;font-size:.6875rem;color:var(--text-2);text-decoration:underline;cursor:pointer}
 .dm-empty{margin:auto;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}.dm-empty small{color:var(--text-2)}
 .dm-err{color:var(--danger);font-size:.8125rem;min-height:0}.dm-err:empty{display:none}
 .dm-bar{display:flex;align-items:flex-end;gap:8px}

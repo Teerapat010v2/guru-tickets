@@ -1486,7 +1486,7 @@ async function renderDmThread(keepDraft = false) {
     const at = new Date(m.at), dk = at.toLocaleDateString('sv'), sep = dk !== day ? `<div class="dm-day"><span>${dmDay(at)}</span></div>` : ''; day = dk;
     const first = !prev || prev.mine !== m.mine || dk !== new Date(prev.at).toLocaleDateString('sv'); prev = m;
     const lastMine = m.mine && m.read && !d.messages.slice(i + 1).some(n => n.mine && n.read);
-    return sep + `<div class="dm-row ${m.mine ? 'me' : ''}">${!m.mine ? (first ? avatarHtml(x, 34) : '<span class="dm-sp"></span>') : ''}<div class="dm-b${DM_MEDIA.test(m.text) ? ' media' : ''}">${dmBody(m.text)}</div><div class="dm-t">${lastMine ? 'อ่านแล้ว<br>' : ''}${dmTime(at)}</div></div>`; }).join('')
+    return sep + `<div class="dm-row ${m.mine ? 'me' : ''}">${!m.mine ? (first ? avatarHtml(x, 34) : '<span class="dm-sp"></span>') : ''}<div class="dm-b${DM_MEDIA.test(m.text) ? ' media' : ''}">${dmBody(m.text)}</div><div class="dm-t">${lastMine ? 'อ่านแล้ว<br>' : ''}${dmTime(at)}${m.mine ? `<br><button type="button" class="dm-un" onclick="dmUnsend('${m.id}')">ยกเลิกส่ง</button>` : ''}</div></div>`; }).join('')
     || `<div class="dm-empty">${avatarHtml(x, 64)}<b>${esc(x?.name || '')}</b><small>ยังไม่มีข้อความ — พิมพ์ข้อความแรกได้เลย</small></div>`;
   if (keepDraft && $('dmThread')) { $('dmMsgs').innerHTML = msgs; if (atEnd) $('dmMsgs').scrollTop = $('dmMsgs').scrollHeight; return; }
   openModal(`<div class="dm-wrap dm-full" id="dmThread"><div class="dm-head"><button class="dm-x" onclick="openDm()" aria-label="กลับไปรายชื่อแชท">${ic('back', 22, 2.2)}</button>${avatarHtml(x, 38)}<div class="dm-hm"><b>${esc(x?.name || '')}</b><small>${ROLE_LABEL[x?.role] || ''}${x?.team && teams[x.team] ? ' · ' + teams[x.team] : ''}</small></div><button class="dm-x" onclick="closeModal()" aria-label="ปิดแชท">${ic('x', 22, 2.2)}</button></div>
@@ -1500,6 +1500,10 @@ async function renderDmThread(keepDraft = false) {
     <div class="dm-recbar" id="dmRecBar" hidden><span class="dm-recdot"></span><b id="dmRecT">0:00</b><small>กำลังอัดเสียง…</small><span class="sp"></span><button class="btn" onclick="dmRecStop(true)">ยกเลิก</button><button class="dm-send" onclick="dmRecStop(false)" aria-label="ส่งเสียง">${ic('send', 20, 2)}</button></div></div>`);
   $('dmMsgs').scrollTop = $('dmMsgs').scrollHeight;
   loadState().then(() => { if (!dmOpen()) renderAll(); }, () => {});
+}
+async function dmUnsend(id: string) {
+  if (!confirm('ยกเลิกการส่งข้อความนี้? อีกฝ่ายจะไม่เห็นข้อความนี้อีก')) return;
+  try { await api('/dm/unsend', { id }); await renderDmThread(true); } catch (e) { toast(e.message); }
 }
 /* ข้อความรูป/เสียงในแชทส่วนตัว: ข้อความเก็บเป็นตัวอ้างอิง [[img:รหัส]] / [[aud:รหัส]] */
 const DM_MEDIA = /^\[\[(img|aud):(dm:[ma]:[0-9a-f]{12})\]\]$/;
