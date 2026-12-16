@@ -135,7 +135,7 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
     }
   }
   // การกระทำกับงาน: ตรวจสิทธิ์ทุกครั้งที่ server
-  const act = req.method === 'POST' ? req.url.match(/^\/api\/tickets\/(T-\d{1,10})\/(status|assign|comments|worklog|resolve|signoff|rating|schedule|mode|emailreport|mailed|edit|delete|invite|fee)$/) : null;
+  const act = req.method === 'POST' ? req.url.match(/^\/api\/tickets\/(T-\d{1,10})\/(status|assign|comments|uncomment|worklog|resolve|signoff|rating|schedule|mode|emailreport|mailed|edit|delete|invite|fee)$/) : null;
   if (act) {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
@@ -482,6 +482,18 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       // งานจาก LINE: ทีมงานตอบลูกค้า = ส่งเข้า LINE ให้ + ขึ้นสถานะ "กำลังทำ" อัตโนมัติ
       const line = vis === 'public' && isStaff(me) ? await lineStaffReply(id, me, text, pids, body.lineSkip === true) : null;
       return send(res, 200, line ? { ok: true, line } : { ok: true });
+    }
+    if (action === 'uncomment') {   // ช่างลบบันทึกภายในของตัวเอง (ลูกค้าไม่เห็นอยู่แล้ว) · ข้อความถึงลูกค้าหรือของคนอื่นลบไม่ได้
+      const cid = Number(body.commentId);
+      if (!isStaff(me) || !Number.isInteger(cid)) return send(res, 403, { error: 'forbidden' });
+      let gone = 0;
+      await inTx(async c => {
+        gone = (await c.query("delete from comments where id = $1 and ticket_id = $2 and vis = 'internal' and by_user = $3", [cid, id, me.id])).rowCount ?? 0;
+        if (!gone) return;
+        await c.query('delete from photos where id like $1', [`${id}:c${cid}:%`]);
+        await audit(c, me, `ลบบันทึกภายใน ${id}`, '');
+      });
+      return gone ? send(res, 200, { ok: true }) : send(res, 404, { error: 'not_found' });
     }
     if (action === 'worklog') {
       if (!canWorklog(me, t)) return send(res, 403, { error: 'forbidden' });
