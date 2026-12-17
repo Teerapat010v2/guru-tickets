@@ -231,17 +231,25 @@ function toggleAllFolds(scopeId) {
 }
 
 /* ---------- ปุ่มย้อนกลับของมือถือ/เบราว์เซอร์: ปิดหน้าซ้อนแทนการออกจากเว็บ ---------- */
-let ovEntry = false, ignorePop = false;
-const anyOverlay = () => ['modal', 'doc', 'lightbox'].some(id => $(id).classList.contains('open')) || sheetStack.length > 0;
+let ovEntry = false, ignorePop = false, tabEntry = false;
+const anyOverlay =() => ['modal', 'doc', 'lightbox'].some(id => $(id).classList.contains('open')) || sheetStack.length > 0;
 function syncHistory() {
   setTimeout(() => {
     if (anyOverlay() && !ovEntry) { history.pushState({ ov: 1 }, ''); ovEntry = true; }
-    else if (!anyOverlay() && ovEntry) { ovEntry = false; ignorePop = true; history.back(); }
+    else if (!anyOverlay() && ovEntry) { ovEntry = false; ignorePop = true; history.back(); syncTab(); }
   }, 0);
+}
+/* ปุ่มย้อนกลับของเครื่อง = ไปหน้าก่อนหน้าในแอป (tabStack) ไม่ใช่ออกจากเว็บ: เก็บรายการประวัติไว้ 1 อันตลอดที่ยังมีหน้าให้ย้อน · หมดแล้วเก็บคืน */
+function syncTab() {
+  setTimeout(() => {
+    if (ovEntry) return;   // หน้าซ้อนเปิดอยู่: รอปิดก่อน (syncHistory เรียกซ้ำตอนปิด)
+    if (tabStack.length && !tabEntry) { history.pushState({ tb: 1 }, ''); tabEntry = true; }
+    else if (!tabStack.length && tabEntry) { tabEntry = false; ignorePop = true; history.back(); }
+  }, 150);
 }
 window.addEventListener('popstate', () => {
   if (ignorePop) { ignorePop = false; return; }
-  if (!ovEntry) return;
+  if (!ovEntry) { if (tabEntry) { tabEntry = false; goBack(); syncTab(); } return; }
   ovEntry = false; closeTop(); syncHistory();
 });
 function closeTop() {
@@ -544,7 +552,7 @@ let tabStack = [];
 function goTab(id, back?) {
   if (id === tab) return;
   if (back) tabStack.pop(); else { tabStack.push(tab); if (tabStack.length > 20) tabStack.shift(); }
-  tab = id; filter = 'all'; lineFilter = 'new'; maStat = 'all'; maView = 'co'; homeTab = null; query = ''; showSearch = false; closeSheet(); renderAll(); $('screen').scrollTo(0, 0);
+  tab = id; filter = 'all'; lineFilter = 'new'; maStat = 'all'; maView = 'co'; homeTab = null; query = ''; showSearch = false; closeSheet(); renderAll(); $('screen').scrollTo(0, 0); syncTab();
 }
 function goBack() { goTab(tabStack.at(-1) ?? 'home', true); }
 /* โลโก้: หน้าหลักของผู้ใช้ที่เข้าแล้ว หรือกลับหน้าเข้าสู่ระบบถ้ายังไม่เข้า */
@@ -766,8 +774,8 @@ const typeOf = tk => isTj(tk) ? 'service' : tk.type === 'complaint' ? 'complaint
 const typeTag = tk => { const k = typeOf(tk); return tk.jobKind === 'special' ? '<span class="tag jk-tech" title="งานพิเศษ: ช่าง/แอดมินบันทึกเอง ไม่ต้องเซ็นรับ">งานพิเศษ</span>' : tk.jobKind === 'tech' ? '<span class="tag jk-tech" title="งานช่าง: ไม่ต้องให้ลูกค้าเซ็น · ปิดงานต้องมีรูป ≥ 2">งานช่าง</span>' : k === 'complaint' ? '' : k === 'ma' ? '<span class="tag ma" title="MA = Maintenance Agreement (สัญญาบำรุงรักษา)">MA</span>' : k === 'line' ? '<span class="tag" title="งานจาก LINE">ทิกเก็ต</span>' : '<span class="tag" title="งานที่ต้องลงพื้นที่">แจ้งเหตุ</span>'; };
 /* แจ้งเหตุ + ร้องเรียน อยู่ปุ่ม/หน้าเดียวกัน (กลุ่ม 'incident') */
 const typeGroup = tk => { const k = typeOf(tk); return k === 'complaint' ? 'incident' : k; };
-/* หน้า งาน: ช่างเห็นทิกเก็ต LINE ทุกงาน (รวมที่ยังไม่มีคนรับ = กดรับได้) — ตรงกับหน้า ทิกเก็ต · หมวดอื่นยังเป็นงานของตัวเอง */
-const jobVis = u => u.role === 'technician' ? [...new Set([...visibleTickets(u), ...tickets.filter(t => t.line)])] : visibleTickets(u);
+/* หน้า งาน: ช่างเห็นเฉพาะงานของตัวเอง (หลักหรือร่วม) + งาน MA ของบริษัทที่รับผิดชอบ · ทิกเก็ต LINE ของคนอื่น/ที่ยังไม่มีคนรับอยู่ที่หน้า ทิกเก็ต */
+const jobVis = u => u.role === 'technician' ? visibleTickets(u).filter(tk => techsOf(tk).includes(u.id) || (isMAJob(tk) && maCust.includes(tk.customer))) : visibleTickets(u);
 const ofType = (u, arr) => isStaff(u) ? arr.filter(tk => typeGroup(tk) === jobType) : arr;
 function jobGo(k) { if (k === 'other') goTab('projects'); else if (k === 'line') { lineView = 'all'; goTab('line'); } else { goTab('tickets'); setJobType(k); } }
 function setJobType(k) { jobType = k; maStat = 'all'; maView = 'co'; homeTab = null; filter = 'all'; renderAll(); }
