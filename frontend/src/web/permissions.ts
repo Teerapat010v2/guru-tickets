@@ -5,8 +5,8 @@ const isManager = u => u.role === 'team_leader' || u.role === 'admin';
 
 function visibleTickets(u) {
   if (isManager(u)) return tickets;
-  // ช่าง: เห็นเฉพาะงานที่ตัวเองเป็นช่างหลัก/ช่างร่วม (รวมทิกเก็ต LINE ที่กดรับ/ร่วมทำ) + งาน MA ของบริษัทที่รับผิดชอบ · เซิร์ฟเวอร์ยังส่งทุกงานมา จึงกรองที่นี่ · งาน LINE ที่ยังไม่มีคนรับอยู่แท็บ LINE
-  if (u.role === 'technician') return tickets.filter(tk => techsOf(tk).includes(u.id) || (isMAJob(tk) && maCust.includes(tk.customer)));
+  // ช่าง: เห็นเฉพาะงานที่ตัวเองเป็นช่างหลัก/ช่างร่วม (รวมทิกเก็ต LINE ที่กดรับ/ร่วมทำ) · งาน MA ของบริษัทเดียวกันที่มอบให้ช่างคนอื่นไม่เห็น · เซิร์ฟเวอร์ยังส่งทุกงานมา จึงกรองที่นี่ · งาน LINE ที่ยังไม่มีคนรับอยู่แท็บ LINE
+  if (u.role === 'technician') return tickets.filter(tk => techsOf(tk).includes(u.id));
   if (u.role === 'customer') return tickets.filter(x => x.customer === u.customer);
   return [];
 }
