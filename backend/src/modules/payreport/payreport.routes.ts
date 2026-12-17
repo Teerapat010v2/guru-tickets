@@ -78,7 +78,7 @@ export async function payReportRoutes(req: http.IncomingMessage, res: http.Serve
   }
   if (act === 'delete') {
     if (!(me.role === 'admin' || (r.user_id === me.id && !r.lead_id))) return send(res, 403, { error: 'forbidden' });
-    await inTx(async c => { await c.query('delete from pay_reports where id = $1', [id]); await audit(c, me, 'ลบรายงานยอดเงินที่เซ็นแล้ว', span); });
+    await inTx(async c => { await c.query('delete from pay_reports where id = $1', [id]); await audit(c, me, 'ลบรายงานยอดเงินที่เซ็นแล้ว', `${span} · ยอด ${r.total ?? '?'} บาท · ของ ${r.user_id}`); });
     return send(res, 200, { ok: true });
   }
   return send(res, 404, { error: 'not_found' });

@@ -245,6 +245,9 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
         const to = techJob ? 'closed' : 'resolved';
         const r = await c.query('update tickets set status = $3, version = version + 1 where id = $1 and status = $2', [id, t.status, to]);
         if (r.rowCount === 0) return false;
+        // ก่อนเขียนทับ: เก็บใบรายงาน/ลายเซ็น/คะแนนเดิมลง audit (ชั่วโมง ชิ้นส่วน เกี่ยวกับเงิน ห้ามหายเงียบๆ)
+        const { rows: [old] } = await c.query('select r.no, r.summary, r.parts, r.hours::float8 as hours, r.by_user, r.at, s.name as signer, s.at as signed_at, g.score from reports r left join signoffs s on s.ticket_id = r.ticket_id left join ratings g on g.ticket_id = r.ticket_id where r.ticket_id = $1', [id]);
+        if (old) await audit(c, me, `เก็บใบรายงานเดิมก่อนออกใหม่ ${id}`, JSON.stringify({ no: old.no, summary: old.summary, parts: old.parts, hours: old.hours, by: old.by_user, at: old.at, signer: old.signer, signedAt: old.signed_at, score: old.score }));
         // งานที่เคยลงนามแล้วถูกเปิดใหม่: ลายเซ็นและคะแนนเดิมใช้กับใบรายงานใหม่ไม่ได้
         await c.query('delete from ratings where ticket_id = $1', [id]);
         await c.query('delete from signoffs where ticket_id = $1', [id]);
@@ -522,6 +525,6 @@ async function setJobFee(me, id: string, v: unknown) {
   const { rows: [t] } = await pool.query('select subject, fee from tickets where id = $1', [id]);
   if (!t || /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(t.subject) || (t.fee ?? null) === fee) return '';
   await pool.query('update tickets set fee = $2, version = version + 1 where id = $1', [id, fee]);
-  await audit(pool, me, `เบี้ยเลี้ยงงาน ${id}`, fee === null ? 'ไม่มี' : `${fee} บาท/ช่าง`);
+  await audit(pool, me, `เบี้ยเลี้ยงงาน ${id}`, `${fee === null ? 'ไม่มี' : `${fee} บาท/ช่าง`} (เดิม ${t.fee == null ? 'ไม่มี' : `${t.fee} บาท`})`);
   return '';
 }
