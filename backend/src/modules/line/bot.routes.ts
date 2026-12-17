@@ -740,8 +740,11 @@ async function runCommand(cmd: Cmd, uid: string, gid: string | null, srcType: st
     }
     bumpRev();
     // ลูกค้าเล่าปัญหามาแล้ว = ไม่ถามซ้ำว่า "จะติดต่อเรื่องอะไร" (เหตุด่วนยังถามตามเดิม)
-    const told = cmd.act === 'topic' && cmd.topic !== 'urgent' && String((await pool.query('select detail from line_cases where id = $1', [r.caseId])).rows[0]?.detail ?? '').replace(/\[ส่ง[^\]]*\]/g, '').trim().length >= 6;
-    await send([cmd.act === 'topic' ? topicReply(r.ticketId, told ? '' : (await topicCfg())[cmd.topic!].ask, cmd.topic === 'urgent' ? { open: true, next: null } : undefined) : ticketOpenedText(r.ticketId, officeHours(), r.existing)]);
+    const detail = cmd.act === 'topic' && cmd.topic !== 'urgent' ? String((await pool.query('select detail from line_cases where id = $1', [r.caseId])).rows[0]?.detail ?? '').replace(/\[ส่ง[^\]]*\]/g, '').trim() : '';
+    const told = detail.length >= 6;
+    // ขอรีโมท: เลข RustDesk ID ต้องได้เสมอ (ถามแม้ลูกค้าเล่าปัญหามาแล้ว) ยกเว้นส่งเลขมาแล้ว
+    const ask = cmd.topic === 'remote' && told ? (remoteIdIn(detail) ? '' : 'ขอเลข RustDesk ID ด้วยครับ') : told ? '' : cmd.act === 'topic' ? (await topicCfg())[cmd.topic!].ask : '';
+    await send([cmd.act === 'topic' ? topicReply(r.ticketId, ask, cmd.topic === 'urgent' ? { open: true, next: null } : undefined) : ticketOpenedText(r.ticketId, officeHours(), r.existing)]);
     return { act: cmd.act, ticketId: r.ticketId, caseId: r.caseId, existing: r.existing };
   }
   if (cmd.act === 'status') { await send([statusMessage(await ticketsOf(uid, gid), STATUS_TH)]); return { act: cmd.act }; }
