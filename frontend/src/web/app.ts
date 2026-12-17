@@ -243,8 +243,9 @@ function syncHistory() {
 function syncTab() {
   setTimeout(() => {
     if (ovEntry) return;   // หน้าซ้อนเปิดอยู่: รอปิดก่อน (syncHistory เรียกซ้ำตอนปิด)
-    if (tabStack.length && !tabEntry) { history.pushState({ tb: 1 }, ''); tabEntry = true; }
-    else if (!tabStack.length && tabEntry) { tabEntry = false; ignorePop = true; history.back(); }
+    const canBack = tabStack.length > 0 || (!!currentUser && tab !== 'home');   // อยู่หน้าอื่นที่ไม่มีประวัติ (เช่นเปิดจากลิงก์): ย้อนกลับไปหน้าหลักก่อน
+    if (canBack && !tabEntry) { history.pushState({ tb: 1 }, ''); tabEntry = true; }
+    else if (!canBack && tabEntry) { tabEntry = false; ignorePop = true; history.back(); }
   }, 150);
 }
 window.addEventListener('popstate', () => {
@@ -775,7 +776,7 @@ const typeTag = tk => { const k = typeOf(tk); return tk.jobKind === 'special' ? 
 /* แจ้งเหตุ + ร้องเรียน อยู่ปุ่ม/หน้าเดียวกัน (กลุ่ม 'incident') */
 const typeGroup = tk => { const k = typeOf(tk); return k === 'complaint' ? 'incident' : k; };
 /* หน้า งาน: ช่างเห็นเฉพาะงานของตัวเอง (หลักหรือร่วม) + งาน MA ของบริษัทที่รับผิดชอบ · ทิกเก็ต LINE ของคนอื่น/ที่ยังไม่มีคนรับอยู่ที่หน้า ทิกเก็ต */
-const jobVis = u => u.role === 'technician' ? visibleTickets(u).filter(tk => techsOf(tk).includes(u.id) || (isMAJob(tk) && maCust.includes(tk.customer))) : visibleTickets(u);
+const jobVis = u => visibleTickets(u);   // ช่างถูกกรองเหลือของตัวเองใน visibleTickets แล้ว (ปฏิทิน หน้าแรก รายงาน ใช้ชุดเดียวกัน)
 const ofType = (u, arr) => isStaff(u) ? arr.filter(tk => typeGroup(tk) === jobType) : arr;
 function jobGo(k) { if (k === 'other') goTab('projects'); else if (k === 'line') { lineView = 'all'; goTab('line'); } else { goTab('tickets'); setJobType(k); } }
 function setJobType(k) { jobType = k; maStat = 'all'; maView = 'co'; homeTab = null; filter = 'all'; renderAll(); }
