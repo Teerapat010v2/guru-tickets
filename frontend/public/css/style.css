@@ -4424,11 +4424,11 @@ html:root body .tcard.s-pending,html:root body .tcard.s-resolved,html:root body 
 
 /* ขอบสีสถานะทุกการ์ด/แถวงาน (ทุกหน้า ทั้งคอมและมือถือ) · "ยังไม่ตั้งตาราง MA" ไม่ใช้สีส้ม */
 html:root body .ma-r .ma-flag{color:var(--text-2);font-weight:500}
-html:root body :is(.trow,.ltr):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){margin:6px 8px;width:calc(100% - 16px);border-radius:12px;border-top:0!important;--bc:var(--line)}
+html:root body :is(.trow,.ltr):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed,.ma-wait){margin:6px 8px;width:calc(100% - 16px);border-radius:12px;border-top:0!important;--bc:var(--line)}
 html:root body :is(.trow,.ltr).s-new,html:root body :is(.trow,.ltr).s-assigned{--bc:color-mix(in srgb,var(--s-open) 60%,transparent)}
 html:root body :is(.trow,.ltr).s-in_progress{--bc:color-mix(in srgb,var(--s-prog) 65%,transparent)}
-html:root body :is(.trow,.ltr):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){box-shadow:inset 0 0 0 1.5px var(--bc)!important}
-html:root body :is(.trow,.ltr):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed)::before{display:none}
+html:root body :is(.trow,.ltr):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed,.ma-wait){box-shadow:inset 0 0 0 1.5px var(--bc)!important}
+html:root body :is(.trow,.ltr):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed,.ma-wait)::before{display:none}
 html:root body .trow+.trow.s-new,html:root body .trow+.trow.s-assigned,html:root body .trow+.trow.s-in_progress,html:root body .trow+.trow.s-pending,html:root body .trow+.trow.s-resolved,html:root body .trow+.trow.s-closed{border-top:0}
 html:root body .ltl-d+.ltr{margin-top:8px}
 html:root body .ltr.s-new::after,html:root body .ltr.tkun::after{top:9px;right:12px}
@@ -4485,22 +4485,22 @@ html:root body .ibtn.cal-btn{position:relative}
 html:root body .ibtn.cal-btn.has-dot::after{content:'';position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--danger,#D93025);box-shadow:0 0 0 2px var(--bg)}
 
 /* รายการแถวที่มีขอบสี: ไม่ซ้อนกล่องในกล่อง — เอาพื้น/ขอบของการ์ดห่อออก ให้แต่ละแถวเป็นกรอบเดี่ยว เว้นระยะเท่ากัน */
-html:root body .card:has(>.trow:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed)){background:none!important;border:0!important;box-shadow:none!important;padding:0!important;display:flex;flex-direction:column;gap:8px;overflow:visible}
-html:root body .card>.trow:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){margin:0!important;width:100%;background:var(--card)!important}
+html:root body .card:has(>.trow:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed,.ma-wait)){background:none!important;border:0!important;box-shadow:none!important;padding:0!important;display:flex;flex-direction:column;gap:8px;overflow:visible}
+html:root body .card>.trow:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed,.ma-wait){margin:0!important;width:100%;background:var(--card)!important}
 html:root body .list.dense:has(>.trow){gap:8px}
-html:root body .list.dense>.trow:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){margin:0!important;width:100%;background:var(--card)!important}
+html:root body .list.dense>.trow:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed,.ma-wait){margin:0!important;width:100%;background:var(--card)!important}
 html:root body .list.dense{background:none!important;box-shadow:none!important;border:0!important;padding:0!important}
 html:root body .list.dense>.trow{background:var(--card)}
 
 /* แถวที่มีกรอบสี: เว้นขอบใน ไม่ให้พื้นไอคอนทับเส้นกรอบ */
-html:root body :is(.trow,.ltr):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){padding:12px 16px 12px 18px!important;gap:12px}
-html:root body :is(.trow,.ltr):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed)>.tr-ic{margin-left:0;position:relative;z-index:0}
-@media (max-width:640px){html:root body :is(.trow,.ltr):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){padding:10px 12px 10px 14px!important}}
+html:root body :is(.trow,.ltr):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed,.ma-wait){padding:12px 16px 12px 18px!important;gap:12px}
+html:root body :is(.trow,.ltr):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed,.ma-wait)>.tr-ic{margin-left:0;position:relative;z-index:0}
+@media (max-width:640px){html:root body :is(.trow,.ltr):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed,.ma-wait){padding:10px 12px 10px 14px!important}}
 
 /* กรอบสีของแถวไม่ถูกตัดที่มุม: กล่องรายการต้องไม่ตัดเนื้อหา */
 html:root body .list.dense,html:root body .card:has(>.trow),html:root body .ltl{overflow:visible!important;border-radius:0}
 html:root body .ltl{overflow:hidden!important;border-radius:14px}
-html:root body .list.dense>.trow,html:root body .card>.trow:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){background-clip:padding-box}
+html:root body .list.dense>.trow,html:root body .card>.trow:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed,.ma-wait){background-clip:padding-box}
 html:root body .tcard:is(.s-new,.s-assigned,.s-in_progress)::before{display:none}
 
 /* ปฏิทินแบบเลื่อน: การ์ด รอทำ = ฟ้าเต็มใบ · กำลังทำ = ส้มเต็มใบ (ทุกวัน เหมือนงานวันนี้) */
@@ -5336,7 +5336,7 @@ html:root body .jc.tkun::after{content:'';position:absolute;top:-4px;right:-4px;
 html:root body :is(.jc,.trow.ma-r):is(.s-new,.s-assigned){--bar:#1570EF;--tint:9%}
 html:root body :is(.jc,.trow.ma-r):is(.s-in_progress,.s-pending){--bar:#F26A21;--tint:9%}
 html:root body :is(.jc,.trow.ma-r):is(.s-resolved,.s-closed){--bar:#A5ADBA;--tint:0%}
-html:root body .shell :is(.jc,.trow.ma-r):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){background:color-mix(in srgb,var(--bar) var(--tint),var(--card))!important;border:0!important;box-shadow:inset 6px 0 0 var(--bar),inset 0 0 0 1px color-mix(in srgb,var(--bar) 45%,transparent)!important}
+html:root body .shell :is(.jc,.trow.ma-r):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed,.ma-wait){background:color-mix(in srgb,var(--bar) var(--tint),var(--card))!important;border:0!important;box-shadow:inset 6px 0 0 var(--bar),inset 0 0 0 1px color-mix(in srgb,var(--bar) 45%,transparent)!important}
 html:root body .shell .jc:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed) :is(.jc-h,.jc-f){padding-left:18px;border-color:color-mix(in srgb,var(--bar) 30%,transparent)!important;background:none!important}
 html:root body .shell .jc:is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed) .jc-b{padding-left:18px}
 html:root body .shell :is(.jc,.trow.ma-r) .tr-ic{background:var(--card)!important}
@@ -5365,7 +5365,7 @@ html:root body .shell .trow.ma-r .st{color:var(--text)!important}
   html:root body .shell .page :is(.hm-main,.hm-side,.card,.mcard,.fold,.dsh-card,.dsh-kpi,.statesel,.sortbtn){border-color:var(--pl)}
   html:root body .shell .page .dsh :is(.dsh-card,.dsh-kpi){border:1px solid var(--pl)!important}
   html:root body .shell .page :is(.hm-main,.hm-side){border:1px solid var(--pl)!important}
-  html:root body .shell :is(.jc,.trow.ma-r):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed){box-shadow:inset 6px 0 0 var(--bar),inset 0 0 0 1.5px color-mix(in srgb,var(--bar) 70%,#374151)!important}
+  html:root body .shell :is(.jc,.trow.ma-r):is(.s-new,.s-assigned,.s-in_progress,.s-pending,.s-resolved,.s-closed,.ma-wait){box-shadow:inset 6px 0 0 var(--bar),inset 0 0 0 1.5px color-mix(in srgb,var(--bar) 70%,#374151)!important}
   html:root body .shell .jc :is(.jc-h,.jc-f){border-color:color-mix(in srgb,var(--bar,#7C8798) 75%,transparent)!important}
 }
 /* มือถือ: แถบหัวน้ำเงินเหมือนบนคอม (เจ้าของสั่ง 5 ธ.ค. 2026) — เปลี่ยนแค่สี ขนาด/ตำแหน่งเดิม */
@@ -5543,7 +5543,8 @@ html:root body .dsh-co .dsh-sub small:not(.x){white-space:normal}
 .bc-e.k-done,.bc-e.k-sign{border-left-color:var(--k-done);background:rgba(30,158,90,.1)}.bc-e.k-hold{border-left-color:#8a94a3;background:rgba(138,148,163,.14)}
 .bc-more{border:0;background:none;color:var(--primary);font-size:.75rem;text-align:left;padding:0 6px;cursor:pointer}
 /* MA เดือนนี้: ยังไม่มอบหมายงาน = ส้ม · มอบหมายแล้ว = ฟ้า (สีสถานะเดิม) · ปิดงานแล้ว = ปกติ · เริ่มงานแล้ว = ลายริ้วส้ม (.ma-go) */
-html:root body .shell .page .trow.ma-r.ma-wait:not(.ma-go):not(.ma-hot){background:color-mix(in srgb,#F26A21 10%,var(--card))!important;box-shadow:inset 4px 0 0 #F26A21!important;border-color:color-mix(in srgb,#F26A21 45%,transparent)!important}
+/* ยังไม่มอบหมายไม่มีคลาสสถานะ (ยังไม่มีงาน) — ใช้หน้าตาการ์ดเดียวกับการ์ดสถานะ (มุมมน เส้นขอบ แถบซ้าย 6px) แค่เปลี่ยนสี */
+html:root body .trow.ma-r.ma-wait{--bar:#F26A21;--tint:10%}
 
 /* เลขลำดับงานบนการ์ดบริษัท MA (แท็บทั้งหมด): เฉพาะงานที่ยังไม่เสร็จ */
 .ma-num .trow.ma-r:is(.s-new,.s-assigned,.s-in_progress,.s-pending){counter-increment:jobno}
