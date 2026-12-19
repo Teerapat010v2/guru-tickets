@@ -1,0 +1,63 @@
+// เซิร์ฟเวอร์ทดสอบหน้าเว็บ: เสิร์ฟ frontend/public + API ปลอม (ไม่ต่อฐานข้อมูล ไม่ส่ง LINE/อีเมล) · ใช้โดย run.mjs
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { state } from './fixture.mjs';
+
+// WEB_ROOT = โฟลเดอร์ public ของเวอร์ชันอื่น (เช่น worktree ของ commit เดิม) ใช้ทำต้นแบบเทียบ
+const ROOT = process.env.WEB_ROOT || fileURLToPath(new URL('../../frontend/public/', import.meta.url));
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
+export const apiLog = [];
+const PNG1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+
+// คำตอบ GET อื่น ๆ ที่หน้าเว็บเรียก (รูปแบบเดียวกับ backend) · ไม่ตรงรายการไหน = {}
+const sched = (on, days = [], from = '', to = '') => ({ on, days, from, to, start: '', end: '' });
+const topic = (text, ask, priority, mode) => ({ text, ask, priority, mode });
+function getMock(p) {
+  if (p === '/ma-schedules' || p === '/line-cases') return [];
+  if (p === '/pay-reports') return { items: [] };
+  if (p.startsWith('/pay-reports/')) return { techSig: null, leadSig: null };
+  if (p === '/tools') return { tools: [] };
+  if (p === '/mail/status') return { state: 'off' };
+  if (p.startsWith('/overtime')) return { rate: 400, items: [] };
+  if (/^\/expenses\/[^/]+\/history/.test(p)) return { events: [] };
+  if (p.startsWith('/expenses')) return { claims: [] };
+  if (p === '/dm') return { peers: [] };
+  if (p.startsWith('/dm/')) return { messages: [], readAt: null };
+  if (p === '/trash') return { customers: [], tickets: [], days: 30 };
+  if (p === '/push/key') return { publicKey: '' };
+  if (p.startsWith('/audit')) return { rows: [{ at: '2026-12-17T03:00:00.000Z', actor: 'แอดมิน ทดสอบ', role: 'admin', action: 'แก้ไขบริษัท CU1', detail: '' }], more: false, actors: ['แอดมิน ทดสอบ'] };
+  if (p === '/line-bot/settings') return {
+    enabled: true, mode: 'collect', greetText: null, updatedBy: null, updatedAt: null,
+    msgs: { on: false, claim: { text: 'ครับผม', sticker: 'guru-hello2' }, done: { text: 'ครับผม', sticker: 'guru-thanks' }, stickers: ['guru-hello2', 'guru-thanks'] }, stickers: ['guru-hello2', 'guru-thanks'],
+    menu: { rich: true, imagemap: true, holiday: false, holidayText: 'วันนี้เป็นวันหยุด', schedule: { rich: sched(false), imagemap: sched(false), holiday: sched(true, [6, 0], '00:00', '00:00') } },
+    topics: { remote: topic('ขอรีโมท', 'ส่งเลข RustDesk ID', 'medium', 'remote'), urgent: topic('เหตุด่วน/ออนไซต์', 'บอกสถานที่', 'urgent', 'onsite'), general: topic('ปัญหาทั่วไป', 'พิมพ์ปัญหา', 'medium', 'remote'), contact: topic('ติดต่อเจ้าหน้าที่', 'ขอเบอร์', 'medium', 'remote') },
+    delay: 60, hold: true, quota: { limit: 300, used: 120 }, lastAt: '2026-12-18T02:00:00.000Z', today: 4 };
+  return undefined;
+}
+
+export function startServer(port = 3299) {
+  const srv = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const role = /(?:^|;\s*)uitest_role=(\w+)/.exec(req.headers.cookie || '')?.[1] || 'admin';
+    const json = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
+    if (url.pathname.startsWith('/__as/')) { res.writeHead(302, { 'set-cookie': `uitest_role=${url.pathname.slice(6)}; Path=/`, location: '/' }); return res.end(); }
+    if (url.pathname.startsWith('/api/')) {
+      const p = url.pathname.slice(4);
+      if (p === '/state') return json(200, state(role));
+      if (p === '/rev') return json(200, { rev: '1' });
+      if (p.includes('/signature')) { res.writeHead(200, { 'content-type': 'image/png' }); return res.end(PNG1); }   // ลายเซ็นปลอม 1×1
+      if (p.startsWith('/photos/')) { res.writeHead(404); return res.end(); }
+      apiLog.push(`${req.method} ${p}`);
+      if (req.method === 'GET') { const g = getMock(p + url.search); if (g !== undefined) return json(200, g); }
+      return json(200, {});
+    }
+    let p = decodeURIComponent(url.pathname); if (p === '/') p = '/index.html';
+    const f = normalize(join(ROOT, p));
+    if (!f.startsWith(normalize(ROOT))) { res.writeHead(403); return res.end(); }
+    try { const d = await readFile(f); res.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream' }); res.end(d); }
+    catch { res.writeHead(404); res.end(); }
+  });
+  return new Promise(r => srv.listen(port, '127.0.0.1', () => r(srv)));
+}
