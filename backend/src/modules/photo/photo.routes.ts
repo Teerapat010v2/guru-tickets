@@ -3,7 +3,7 @@ import { isStaff, isManager, canApproveMembers } from '../../common/rules.ts';
 import { pool } from '../../database/pool.ts';
 import { send } from '../../common/http.ts';
 import { currentUser, visibleTicket } from '../../common/session.ts';
-import { PHOTO_ID, DM_MEDIA } from './photo.service.ts';
+import { PHOTO_ID } from './photo.service.ts';
 
 export async function photoRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   // รูปแนบ: ตรวจสิทธิ์จากเจ้าของรูปทุกครั้ง (ลูกค้าไม่เห็นรูปใน work log และในบันทึกภายใน)

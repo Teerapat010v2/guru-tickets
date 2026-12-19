@@ -2,7 +2,6 @@
    ส่วนที่ยังไม่ได้เชื่อมฐานข้อมูล (โปรเจกต์ ภารกิจ แจ้งเตือน คำขอสมัคร บันทึกตรวจสอบ) ยังเก็บในเบราว์เซอร์เครื่องนี้ (คีย์ gitsd-local) */
 // shortcut: ส่วนที่เก็บในเครื่องยังไม่แชร์ข้ามเครื่อง — ย้ายเข้า backend ทีละส่วน (ตาราง projects / notifications / join_requests / audit_log มีอยู่แล้ว)
 const DAY = 86400;
-const YEAR = new Date().getFullYear();
 const DB_KEY = 'gitsd-local';
 const ISO_DATE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 const reviveDates = (k, v) => typeof v === 'string' && ISO_DATE.test(v) ? new Date(v) : v;
@@ -32,10 +31,6 @@ const PRIORITY_ORDER = { urgent: 0, high: 1, medium: 2, low: 3 };
 const MA_NAME = () => (matchMedia('(min-width:900px)').matches ? 'งานบำรุงรักษา (MA)' : 'งาน MA');
 const TYPE_LABEL = { service: 'งานช่าง/บริการ', incident: 'แจ้งเหตุ', line: 'ทิกเก็ต', get ma() { return MA_NAME(); }, complaint: 'ร้องเรียน' };   // ทิกเก็ต = งานที่มาจาก LINE (แยกจากแจ้งเหตุ)
 
-const CUST_STATUS = {
-  new: 'ได้รับเรื่องแล้ว', assigned: 'มอบหมายช่างแล้ว', in_progress: 'ช่างกำลังแก้ไข',
-  pending: 'รอดำเนินการ', resolved: 'รอคุณยืนยันงาน', closed: 'เสร็จสิ้น',
-};
 
 const CATEGORIES = {
   printer: { label: 'เครื่องพิมพ์', icon: 'print' },
@@ -78,28 +73,6 @@ const pjCatIcon = c => PROJECT_CATS[c]?.icon || CATEGORIES[c]?.icon || 'folder';
 
 const ROLE_LABEL = { customer: 'ลูกค้า', technician: 'ช่างเทคนิค', team_leader: 'หัวหน้าทีม', admin: 'ผู้ดูแลระบบ' };
 const ROLE_ORDER = ['customer', 'technician', 'team_leader', 'admin'];
-const ROLE_META = {
-  customer: {
-    icon: 'user', goal: 'แจ้งปัญหา ติดตามงาน และเซ็นรับงาน',
-    can: ['แจ้งปัญหา (พิมพ์ / พูด / แนบรูป)', 'ติดตามว่าช่างถึงไหนแล้ว', 'เซ็นรับงานและให้คะแนน'],
-    cannot: ['เห็นบันทึกภายใน / Work log', 'เปลี่ยนสถานะงาน', 'เห็นตำแหน่งช่าง'],
-  },
-  technician: {
-    icon: 'tool', goal: 'ทำงานที่ได้รับมอบหมายให้เสร็จ',
-    can: ['เปลี่ยนสถานะงานของตัวเอง', 'ออกใบรายงานเมื่อทำเสร็จ', 'ให้ลูกค้าเซ็นรับงานหน้างาน', 'บันทึก Work log'],
-    cannot: ['เห็นงานของช่างคนอื่น', 'มอบหมายงาน', 'จัดการบริษัทลูกค้า'],
-  },
-  team_leader: {
-    icon: 'team', goal: 'กระจายงานและดูแลทีมให้ทันเวลา',
-    can: ['เห็นงานทั้งหมด', 'มอบหมาย / ย้ายงาน', 'จัดการบริษัทลูกค้าและสถานที่', 'ดู / พิมพ์รายงานสรุป'],
-    cannot: ['จัดการผู้ใช้และสิทธิ์'],
-  },
-  admin: {
-    icon: 'gear', goal: 'ดูแลระบบ ผู้ใช้ และสิทธิ์',
-    can: ['เห็นงานทั้งหมด', 'จัดการบริษัทลูกค้าและสถานที่', 'ดู / พิมพ์รายงานสรุป', 'ดูผู้ใช้และตารางสิทธิ์'],
-    cannot: ['ดูตำแหน่ง GPS ของช่าง (ความเป็นส่วนตัว)'],
-  },
-};
 
 let tickets = [];
 

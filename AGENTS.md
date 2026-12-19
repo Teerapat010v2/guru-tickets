@@ -13,6 +13,9 @@
 - ของใช้ร่วมอยู่ `backend/src/common/` · ฐานข้อมูล `backend/src/database/pool.ts` · ค่าคงที่ `backend/src/config.ts`
 - สิทธิ์ตรวจที่ server ทุกครั้งใน `common/rules.ts` — `frontend/src/web/permissions.ts` มีไว้ซ่อนปุ่มเท่านั้น
 - หน้าเว็บคือสคริปต์ global ใน `frontend/src/web/*.ts` คอมไพล์เป็น `frontend/public/js` (ไม่ขึ้น git) แล้วโหลดจาก `public/index.html`
+- หน้าจอแยกตามเรื่องใน `frontend/src/web/app/` (เช่น `ticket.ts` รายละเอียดงาน · `line.ts` แท็บ LINE/ตั้งค่าเอไอ · `pay.ts` ยอดเงิน · `inventory.ts` อุปกรณ์) · `app.ts` = วาดหน้า + เริ่มระบบ โหลดท้ายสุด
+  - แก้เรื่องไหนให้เปิดเฉพาะไฟล์นั้น · ทุกไฟล์ใช้ชื่อร่วมกัน (global): **ห้ามตั้งชื่อซ้ำ** (`npm run typecheck` จับให้)
+  - ลำดับโหลดตาม `<script>` ใน `index.html` · โค้ดที่รันทันทีตอนโหลด (นอกฟังก์ชัน) เรียกได้เฉพาะของไฟล์ที่โหลดก่อน · ไฟล์ใหม่ต้องเพิ่ม `<script>` ก่อน `js/app.js`
 
 ## คำสั่ง (รันที่รากโปรเจค)
 
@@ -20,6 +23,8 @@
 npm run typecheck   # ต้องผ่านทั้ง backend และ frontend ก่อน commit
 npm test            # ทดสอบ backend
 npm run build       # คอมไพล์หน้าเว็บ + next build
+node tools/ui-test/run.mjs save base     # ก่อนแก้หน้าเว็บ: เก็บหน้าจอทุกบทบาท × มือถือ/คอม (ข้อมูลปลอม ไม่ต่อฐานข้อมูล)
+node tools/ui-test/run.mjs compare base  # หลังบิลด์: เทียบ + หา error (แก้แค่จัดโค้ด ต้องไม่ต่างเลย)
 ```
 
 รันเครื่องนี้: `start.cmd [เว็บ] [api]` / `stop.cmd` / `migrate.cmd` / `dev-all.cmd` (เครื่องนี้พอร์ต 3000/4000 มักถูกโปรเจกต์อื่นใช้ → `start.cmd 3100 4100`) · backend `node --env-file=.env src/server.ts` ในโฟลเดอร์ `backend` · เว็บ `npx next start -p 3000` ในโฟลเดอร์ `frontend`
