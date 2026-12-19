@@ -489,7 +489,7 @@ export async function lineStaffReply(tid: string, me, text: string, photoIds: st
   if (!process.env.LINE_CHANNEL_TOKEN) return 'not_configured';
   /* ประหยัดโควต้า OA: ไม่ push ทันที · เก็บเป็น "รอส่ง" แล้วส่งด้วย reply (ฟรี) ถ้าลูกค้าเพิ่งพิมพ์มาไม่เกิน 40 วินาที
      ไม่งั้นรอส่งฟรีตอนลูกค้าพิมพ์มาข้อความถัดไป หรือช่างกด "ส่งทันที" (push · นับโควต้า) */
-  await pool.query("update line_cases set ai = jsonb_set(coalesce(ai, '{}'::jsonb), '{pending}', coalesce(ai->'pending', '[]'::jsonb) || $2::jsonb) where id = $1", [lc.id, JSON.stringify([{ text, photos: photoIds.slice(0, 4), at: Date.now() }])]);
+  await pool.query("update line_cases set ai = jsonb_set(coalesce(ai, '{}'::jsonb), '{pending}', coalesce(ai->'pending', '[]'::jsonb) || $2::jsonb) where id = $1", [lc.id, JSON.stringify([{ text, by: me.name, photos: photoIds.slice(0, 4), at: Date.now() }])]);
   bumpRev();
   const rt = lc.ai?.rt;
   if (rt?.t && Date.now() - Number(rt.at) < 40000 && (await flushPending(lc.id, rt.t)) === 'sent') return 'sent';
@@ -505,11 +505,12 @@ function lineMsgsOf(text: string, photoIds: string[]) {
 async function flushPending(caseId: string, token?: string): Promise<'sent' | 'failed' | 'none'> {
   return inTx(async c => {
     const { rows: [lc] } = await c.query("select line_user_id, group_id, ai->'pending' as p from line_cases where id = $1 for update", [caseId]);
-    const list: { text: string; photos: string[] }[] = Array.isArray(lc?.p) ? lc.p : [];
+    const list: { text: string; by?: string; photos: string[] }[] = Array.isArray(lc?.p) ? lc.p : [];
     if (!list.length) return 'none';
+    const msgsOf = x => lineMsgsOf(x.by && x.text ? `${x.by}: ${x.text}` : x.text, x.photos ?? []);   // ลูกค้าเห็นว่าใครตอบ
     let n = 0, k = 0;
-    for (const x of list) { const m = lineMsgsOf(x.text, x.photos ?? []).length; if (k && n + m > 5) break; n += m; k++; }
-    const batch = list.slice(0, k).flatMap(x => lineMsgsOf(x.text, x.photos ?? []));
+    for (const x of list) { const m = msgsOf(x).length; if (k && n + m > 5) break; n += m; k++; }
+    const batch = list.slice(0, k).flatMap(msgsOf);
     const ok = token ? await replyMessages(token, batch) : await pushMessages(lc.group_id || lc.line_user_id, batch).catch(() => false);
     if (!ok) return 'failed';
     await c.query("update line_cases set ai = jsonb_set(coalesce(ai, '{}'::jsonb), '{pending}', $2::jsonb) - case when $3::boolean then 'rt' else '' end where id = $1", [caseId, JSON.stringify(list.slice(k)), !!token]);

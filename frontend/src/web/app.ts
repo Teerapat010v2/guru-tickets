@@ -2697,7 +2697,7 @@ function projectLogHtml(p) {
   const h = (x: string) => `<div class="keep" style="margin-top:18px;font-size:13px;font-weight:700;color:#0f2a5c;border-bottom:1.5px solid #0f2a5c;padding-bottom:4px;margin-bottom:6px">${x}</div>`;
   return `<div style="${F};color:#101828">
     <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0f2a5c;padding-bottom:12px">
-      <img src="img/logo.png" alt="Guru IT" style="height:40px"><div style="text-align:right"><div style="font-size:19px;font-weight:700;color:#0f2a5c">PROJECT WORK LOG</div><div style="font-size:13px;color:#475467">บันทึกการทำงานโครงการ</div></div></div>
+      <img src="img/logo-old.png" alt="Guru IT" style="height:40px"><div style="text-align:right"><div style="font-size:19px;font-weight:700;color:#0f2a5c">PROJECT WORK LOG</div><div style="font-size:13px;color:#475467">บันทึกการทำงานโครงการ</div></div></div>
     <table class="keep" style="width:100%;border-collapse:collapse;margin-top:14px;font-size:13px">
       <tr><td style="width:150px;color:#475467;padding:4px 0">โครงการ</td><td style="font-weight:700">${esc(p.name)}</td></tr>
       <tr><td style="color:#475467;padding:4px 0">ลูกค้า</td><td>${esc(p.customer ? custName(p.customer) : '-')}</td></tr>
@@ -2730,7 +2730,7 @@ function projectReportHtml(p, r) {
   const pics = (r.photos ?? []).filter(id => PHOTOS[id]);
   return `<div style="font-family:Prompt,sans-serif;color:#101828">
     <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0f2a5c;padding-bottom:12px">
-      <img src="img/logo.png" alt="Guru IT" style="height:40px"><div style="text-align:right"><div style="font-size:20px;font-weight:700;color:#0f2a5c">PROJECT PROGRESS REPORT</div><div style="font-size:13px;color:#475467">รายงานความคืบหน้าโครงการ · ${esc(when)}</div></div></div>
+      <img src="img/logo-old.png" alt="Guru IT" style="height:40px"><div style="text-align:right"><div style="font-size:20px;font-weight:700;color:#0f2a5c">PROJECT PROGRESS REPORT</div><div style="font-size:13px;color:#475467">รายงานความคืบหน้าโครงการ · ${esc(when)}</div></div></div>
     <table class="keep" style="width:100%;border-collapse:collapse;font-size:14px;margin-top:14px">
       ${row('Project / โครงการ', `<b>${esc(p.name)}</b>`)}${row('Customer / ลูกค้า', esc(p.customer ? (enCust(p.customer) || custName(p.customer)) : '-'))}
       ${row('Site / สถานที่', esc([s?.name !== 'ที่ตั้งหลัก' ? s?.name : '', s ? realAddr(s) : '', p.location && !isUrl(p.location) ? p.location : ''].filter(Boolean).join(', ') || '-'))}
@@ -5195,7 +5195,7 @@ function openDoc(title, html, extra = '') {
   document.title = title; syncHistory();
 }
 function closeDoc() { $('doc').classList.remove('open', 'bigcal'); $('doc').setAttribute('aria-hidden', 'true'); document.title = 'Guru IT Service Desk'; syncHistory(); }
-const paperHead = (title, en, right) => `<header class="p-head"><img src="img/logo.png" class="p-logo" alt="Guru IT Solution Co., Ltd." width="150" height="44">
+const paperHead = (title, en, right) => `<header class="p-head"><img src="img/logo-old.png" class="p-logo" alt="Guru IT Solution Co., Ltd." width="150" height="44">
   <div class="p-title"><h1>${title}</h1><small>${en}</small>${right || ''}</div></header>`;
 
 /* หัวหน้าทีม/ผู้ดูแล: ส่งใบรายงาน (รวมเช็กลิสต์) ถึงหัวหน้าพนักงานของบริษัททางอีเมล */
@@ -5933,7 +5933,7 @@ function csrDoc(tk, l = 'en') {
   const d = r.at, date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getFullYear()).slice(2)}`;
   const pc = (c.pc || []).filter(x => x?.name);   // เฉพาะเครื่องที่ติ๊ก ไม่มีแถวว่าง
   return `<div class="csr">
-    <header class="csr-top"><img src="img/logo.png" alt="Guru IT Solution Co., Ltd." width="150" height="44">
+    <header class="csr-top"><img src="img/logo-old.png" alt="Guru IT Solution Co., Ltd." width="150" height="44">
       <div class="csr-co"><b>Guru IT Solution Co.,Ltd.</b><br>206/120 Metro Park Sathorn-Kanlapaphruek Village,<br>Bang Wa, Phasi Charoen, Bangkok 10160, Thailand<br>Phone: 02 114 7328 Ext. 101<br>Email: Helpdesk1@guru-itsolution.com<br>Web: www.guru-itsolution.com</div></header>
     <div class="csr-bar blue">${L.title}</div>
     <div class="csr-meta"><span><b>${L.rno}:</b> ${esc(r.no)}</span><span><b>${L.job}:</b> ${tk.id}</span></div>
