@@ -4,6 +4,12 @@ import { pool } from '../../database/pool.ts';
 import { openTicketTx } from '../ticket/ticket.service.ts';
 
 export const lineCodes = new Map();   // รหัสผูก LINE 6 หลัก → { uid, at } อายุ 10 นาที (หน่วยความจำ process เดียว)
+// ข้อความนี้คือรหัสผูก LINE ที่ยังใช้ได้ไหม — webhook ของเอไอ (/api/line-bot/callback) ใช้ดักรหัสก่อนส่งให้เอไอ เพราะ LINE ไม่ได้เรียก /api/line/webhook แล้ว
+export const isLinkCode = (ev): boolean => {
+  const t = ev?.type === 'message' && ev.message?.type === 'text' ? String(ev.message.text ?? '').trim() : '';
+  const hit = /^\d{6}$/.test(t) && lineCodes.get(t);
+  return !!hit && Date.now() - hit.at <= 600000;
+};
 /* แชท LINE: รหัส 6 หลัก = ผูกบัญชี · "แจ้ง <ปัญหา>" = เปิดงาน (ลูกค้าที่ผูกแล้ว) · "สถานะ" = ดูงานที่ยังไม่จบ
    shortcut: รับเฉพาะข้อความตัวอักษร (รูปใน LINE ยังไม่รับ) · จำกัด 5 งาน/ชั่วโมง/คน กันสแปม — ย้ายไปฐานข้อมูลเมื่อมีหลาย instance */
 export const lineTickets = new Map();   // lineId → เวลาที่เปิดงานล่าสุด[]

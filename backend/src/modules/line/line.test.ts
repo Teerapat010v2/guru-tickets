@@ -30,3 +30,17 @@ assert.equal(lowQuota({ limit: 1000, used: 799 }), false);
 assert.equal(lowQuota({ limit: 1000, used: 801 }), true);
 assert.equal(lowQuota({ limit: null, used: 5000 }), false);   // ไม่จำกัด
 assert.equal(lowQuota(null), false);   // ถามโควต้าไม่ได้ = ปล่อยส่ง
+
+// isLinkCode: ดักเฉพาะรหัสผูก LINE ที่ออกให้จริงและยังไม่หมดอายุ — ตัวเลข 6 หลักอื่นยังไปที่เอไอตามปกติ
+import { isLinkCode, lineCodes } from './line.service.ts';
+const msg = t => ({ type: 'message', message: { type: 'text', text: t }, source: { userId: 'U1' } });
+lineCodes.set('123456', { uid: 'u1', at: Date.now() });
+lineCodes.set('654321', { uid: 'u2', at: Date.now() - 600001 });
+assert.equal(isLinkCode(msg('123456')), true);
+assert.equal(isLinkCode(msg(' 123456 ')), true);
+assert.equal(isLinkCode(msg('111111')), false);       // ไม่ได้ออกรหัสนี้
+assert.equal(isLinkCode(msg('654321')), false);       // หมดอายุ (เกิน 10 นาที)
+assert.equal(isLinkCode(msg('1234567')), false);
+assert.equal(isLinkCode({ type: 'message', message: { type: 'image' } }), false);
+assert.equal(isLinkCode({ type: 'follow' }), false);
+lineCodes.clear();

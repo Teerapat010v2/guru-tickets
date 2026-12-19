@@ -9,6 +9,7 @@ import { isManager, isStaff } from '../../common/rules.ts';
 import { parsePhotos, savePhotos } from '../photo/photo.service.ts';
 import { openTicketTx } from '../ticket/ticket.service.ts';
 import { notify, dispatchers } from '../notification/notification.service.ts';
+import { isLinkCode, handleLineEvent } from './line.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk, lineQuota, quotaLow } from './line.ts';
@@ -938,6 +939,8 @@ const captureLater = (raw: Buffer, canReply = false) => {
   let evs: any[] = []; try { evs = JSON.parse(raw.toString()).events ?? []; } catch { return; }
   // เก็บทันที (เรียลไทม์) · เรียงคิวต่อบทสนทนา · เสร็จแล้วเพิ่มเลขแก้ไขให้หน้าเว็บที่เปิดอยู่โหลดแชทใหม่ภายในไม่กี่วินาที
   for (const e of evs) {
+    // รหัสผูก LINE 6 หลักจากหน้า "แก้ไขข้อมูลของฉัน": ผูกบัญชีแล้วตอบด้วย replyToken (ฟรี) · ไม่เก็บเป็นแชทลูกค้าและไม่ส่งให้เอไอ
+    if (canReply && isLinkCode(e)) { handleLineEvent(e).catch(err => console.error('line link:', (err as Error).message)); continue; }
     const src = e.source ?? {}, key = convKey(src.userId, src.groupId ?? src.roomId ?? null);
     withLock(key, () => captureEvent(e, canReply)).then(async caseId => {
       bumpRev(); if (caseId) menuOnce(caseId, e).catch(err => console.error('line menu:', (err as Error).message));
