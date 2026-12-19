@@ -7,6 +7,8 @@ test('รหัสไฟล์ในแชทส่วนตัวผ่าน�
   assert.ok(PHOTO_ID.test('dm:m:0123456789ab'));
   assert.ok(PHOTO_ID.test('dm:a:0123456789ab'));
   assert.ok(!PHOTO_ID.test('dm:z:0123456789ab'));
+  // รูปรายงานประจำวันโปรเจกต์ = โปรเจกต์:d<รหัสรายงาน>:สุ่ม (project.routes.ts)
+  assert.deepEqual(PHOTO_ID.exec('PJbf8c4128:d14:562196c3e8e4')?.slice(1, 4), ['PJbf8c4128', 'd', '14']);
   assert.ok(DM_MEDIA.test('[[img:dm:m:0123456789ab]]'));
   assert.ok(DM_MEDIA.test('[[aud:dm:a:0123456789ab]]'));
   assert.ok(!DM_MEDIA.test('[[img:A1:t:0123456789ab]]'));

@@ -30,9 +30,9 @@ export async function photoRoutes(req: http.IncomingMessage, res: http.ServerRes
       ok = isStaff(me) && (await pool.query('select 1 from dm_messages where text = $1 and (from_user = $2 or to_user = $2) limit 1', [`[[${kind === 'm' ? 'img' : 'aud'}:${pid}]]`, me.id])).rowCount > 0;
     } else if (kind === 'f' && owner === 'dm') {   // ไฟล์ในแชทส่วนตัว: เฉพาะผู้ส่งและผู้รับ
       ok = isStaff(me) && (await pool.query("select 1 from dm_messages where starts_with(text, $1) and (from_user = $2 or to_user = $2) limit 1", [`[[file:${pid}:`, me.id])).rowCount > 0;
-    } else if (kind === 'p' && n) {
-      // หลักฐานขั้นตอนโปรเจกต์: เห็นได้เท่าที่เห็นโปรเจกต์ (กฎเดียวกับ canSeeProject)
-      const { rows: [x] } = await pool.query("select p.customer_id, p.owner_id, coalesce(to_jsonb(p)->'tech_ids', '[]'::jsonb) ? $3 as in_team from project_tasks t join projects p on p.id = t.project_id where t.id = $1 and p.id = $2", [n, owner, me.id]);
+    } else if ((kind === 'p' || kind === 'd') && n) {
+      // หลักฐานขั้นตอน (p) และรูปรายงานประจำวัน (d) ของโปรเจกต์: เห็นได้เท่าที่เห็นโปรเจกต์ (กฎเดียวกับ canSeeProject)
+      const { rows: [x] } = await pool.query(`select p.customer_id, p.owner_id, coalesce(to_jsonb(p)->'tech_ids', '[]'::jsonb) ? $3 as in_team from ${kind === 'p' ? 'project_tasks' : 'project_reports'} t join projects p on p.id = t.project_id where t.id = $1 and p.id = $2`, [n, owner, me.id]);
       ok = !!x && (isManager(me) || x.owner_id === me.id || (me.role === 'technician' && x.in_team) || (me.role === 'customer' && x.customer_id === me.customer_id));
     }
     const ph = ok ? (await pool.query('select data from photos where id = $1', [pid])).rows[0] : null;
