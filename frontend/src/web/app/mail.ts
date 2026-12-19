@@ -240,7 +240,7 @@ function inviteIcsPublish(d) {
   const e2 = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
   const enc = new TextEncoder();
   const fold = (line: string) => { const out: string[] = []; let cur = '', n = 0; for (const ch of line) { const b = enc.encode(ch).length; if (n + b > 73) { out.push(cur); cur = ' '; n = 1; } cur += ch; n += b; } out.push(cur); return out.join('\r\n'); };
-  const html = `<html><body>${plainMailHtml(d.body, location.origin + '/img/logo.png')}</body></html>`;
+  const html = `<html><body>${plainMailHtml(d.body, location.origin + '/img/logo-old.png')}</body></html>`;
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Guru IT Service Desk//TH', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${Date.now()}-${Math.random().toString(36).slice(2)}@guru-service-desk`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')}`,
     `DTSTART:${utc(d.start)}`, `DTEND:${utc(d.end)}`, `SUMMARY:${e2(d.subject)}`, `DESCRIPTION:${e2(`${d.body}\n\n${plainSigText()}`)}`, `X-ALT-DESC;FMTTYPE=text/html:${e2(html)}`, ...(d.location ? [`LOCATION:${e2(d.location)}`] : []),
     ...d.to.split(',').filter(Boolean).map(a => `ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:${a}`), ...d.cc.split(',').filter(Boolean).map(a => `ATTENDEE;ROLE=OPT-PARTICIPANT;RSVP=TRUE:mailto:${a}`),

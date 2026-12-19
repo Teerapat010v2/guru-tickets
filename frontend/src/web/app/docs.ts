@@ -165,7 +165,7 @@ function deliverEml(blob: Blob, name: string, onOpen: (() => void) | null, onFai
 }
 /* ร่างอีเมล .eml (Outlook Classic เปิดด้วยดับเบิลคลิก): เนื้อหา HTML แบบมีแบรนด์ (โลโก้ฝังในตัวเมล · แถบหัวเรื่อง · ตารางรายละเอียด) + แนบ PDF ได้ + ส่วนปฏิทิน (คำเชิญนัดประชุม) ได้ */
 let logoCache = '';
-async function logoB64() { if (!logoCache) logoCache = b64(new Uint8Array(await (await fetch('img/logo.png')).arrayBuffer())); return logoCache; }
+async function logoB64() { if (!logoCache) logoCache = b64(new Uint8Array(await (await fetch('img/logo-old.png')).arrayBuffer())); return logoCache; }
 async function composeEml(d0, files: { name: string; buf: ArrayBuffer }[] = [], ics = '') {
   const d = d0;   // ไม่ใส่ลายเซ็นเอง: Outlook ใส่ลายเซ็นของแต่ละคนให้อยู่แล้ว (ตั้งที่ ไฟล์ > ตัวเลือก > อีเมล > ลายเซ็น)
   const logo = await logoB64().catch(() => ''), id = Date.now().toString(36), mix = `=_m_${id}`, rel = `=_r_${id}`, alt = `=_a_${id}`, u = (s: string) => b64(new TextEncoder().encode(s));
@@ -229,7 +229,7 @@ async function mailPhoneReady(id: string, note = '') {
 function shareBrandedNow(id: string) {
   const tk = tickets.find(x => x.id === id), d = mailDraft(id), buf = tk?.report && mailPdfCache[mailKey(tk)];
   if (!d || !buf) return mailPhoneReady(id);
-  const html = bodyHtml(d.body, d.subject, logoCache ? `data:image/png;base64,${logoCache}` : `${location.origin}/img/logo.png`);
+  const html = bodyHtml(d.body, d.subject, logoCache ? `data:image/png;base64,${logoCache}` : `${location.origin}/img/logo-old.png`);
   try {
     navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([d.body], { type: 'text/plain' }) })])
       .then(() => toast('คัดลอกเนื้อเมลแล้ว — ในอีเมลแตะค้างที่ช่องข้อความแล้วเลือก "วาง"', 9000), () => toast('คัดลอกเนื้อเมลไม่ได้ — ใช้ปุ่ม "ส่งแบบข้อความ" แทน', 7000));

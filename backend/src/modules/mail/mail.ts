@@ -32,7 +32,7 @@ const sentFrom = u => (u?.name ? `"${u.name.replace(/["\\]/g, '')}" <${from()}>`
 const noAbbr = (v) => String(v).replace(/ตรวจเช็[กค]\s*MA\b/g, 'IT Maintenance Service').replace(/\bMA\b/g, 'IT Maintenance Service').replace(/ตรวจเช็[กค]/g, 'Inspection');  // ในอีเมลไม่ใช้คำย่อ MA
 /* โครงอีเมลแบบมีแบรนด์ (โลโก้ · แถบหัวเรื่องสีเทา · เนื้อหาในกรอบกลาง 600px · ท้ายเมลบริษัท) ใช้กับเมลใบรายงาน */
 /* โลโก้บริษัทฝังในเมลเป็นไฟล์แนบอินไลน์ (cid) — แสดงทันที ไม่ถูกบล็อกรูปภายนอกของ Outlook */
-const LOGO = new URL('../../../../frontend/public/img/logo.png', import.meta.url);
+const LOGO = new URL('../../../../frontend/public/img/logo-old.png', import.meta.url);   // เอกสาร/อีเมลใช้โลโก้เก่า · โลโก้ใหม่ใช้ในแอปเท่านั้น
 const logoAttachment = () => ({ filename: 'guru-it-logo.png', path: fileURLToPath(LOGO), cid: 'guru-logo', contentDisposition: 'inline' as const });
 export const brandedMail = (title: string, ref: string, inner: string) => {
   const F = "font-family:Calibri,'Segoe UI',Arial,sans-serif";

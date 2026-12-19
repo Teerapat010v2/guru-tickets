@@ -73,7 +73,7 @@ function pjPhoneReady() {
 }
 function shareProjectNow() {
   const x = pjMailPending; if (!x) return;
-  const html = bodyHtml(x.draft.body, x.draft.subject, logoCache ? `data:image/png;base64,${logoCache}` : `${location.origin}/img/logo.png`);
+  const html = bodyHtml(x.draft.body, x.draft.subject, logoCache ? `data:image/png;base64,${logoCache}` : `${location.origin}/img/logo-old.png`);
   try { navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([x.draft.body.replace(/==(.+?)==/g, '$1')], { type: 'text/plain' }) })]).then(() => toast('คัดลอกเนื้อเมลแล้ว — แตะค้างที่ช่องข้อความแล้วเลือก "วาง"', 9000), () => {}); } catch { /* ไม่รองรับ: ใช้เนื้อความธรรมดาในหน้าต่างแชร์ */ }
   const list = [new File([x.buf], x.name, { type: 'application/pdf' })];
   if (!navigator.share || !navigator.canShare?.({ files: list })) { saveBlob(pdfBlob(x.buf), x.name); toast('ดาวน์โหลด PDF แล้ว — เปิดอีเมล วางเนื้อเมล และแนบ PDF', 9000); return; }
