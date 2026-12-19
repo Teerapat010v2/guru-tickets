@@ -245,7 +245,8 @@ async function analyze(caseId: string) {
   if (!c?.detail || (c.ticket_id && ['resolved', 'closed'].includes(c.status))) return;
   const a = await aiAnalyze(await transcriptOf(c)); if (!a) return;
   // เก็บ botTitle ไว้ (สรุปตอนจบบทสนทนาจากบอท .60) ไม่ให้การวิเคราะห์รอบใหม่ลบทิ้ง
-  await pool.query("update line_cases set ai = $2::jsonb || jsonb_strip_nulls(jsonb_build_object('botTitle', ai->>'botTitle', 'customerDone', ai->'customerDone', 'bot', ai->'bot', 'botAt', ai->'botAt', 'menu', ai->'menu', 'intake', ai->'intake', 'intakeCat', ai->'intakeCat', 'handoff', ai->'handoff', 'alerted', ai->'alerted', 'topic', ai->'topic')), ai_at = now(), ai_note = $3 where id = $1", [c.id, JSON.stringify(a), a.summary || null]);
+  // pending (ข้อความช่างที่รอส่งถึงลูกค้า) · rt (replyToken ล่าสุด) · remoteId ต้องอยู่ในรายการนี้ด้วย — ไม่งั้นการวิเคราะห์ที่รันหลังช่างตอบ 5 วินาทีลบคิวทิ้ง ลูกค้าไม่ได้รับข้อความ
+  await pool.query("update line_cases set ai = $2::jsonb || jsonb_strip_nulls(jsonb_build_object('botTitle', ai->>'botTitle', 'customerDone', ai->'customerDone', 'bot', ai->'bot', 'botAt', ai->'botAt', 'menu', ai->'menu', 'intake', ai->'intake', 'intakeCat', ai->'intakeCat', 'handoff', ai->'handoff', 'alerted', ai->'alerted', 'topic', ai->'topic', 'pending', ai->'pending', 'rt', ai->'rt', 'remoteId', ai->'remoteId')), ai_at = now(), ai_note = $3 where id = $1", [c.id, JSON.stringify(a), a.summary || null]);
   if (c.ticket_id) {
     if (a.title && !c.bot_title && c.tsubj === c.subject && a.title !== c.subject) {   // หัวข้อยังเป็นของระบบ และบอทยังไม่ได้สรุปตอนจบบทสนทนา = ตั้งใหม่ได้
       await pool.query('update tickets set subject = $2 where id = $1 and subject = $3', [c.ticket_id, a.title, c.tsubj]);
@@ -486,7 +487,7 @@ export async function lineStaffReply(tid: string, me, text: string, photoIds: st
   bumpRev();
   scheduleAnalyze(lc.id, 5000);
   if (!text && !photoIds.length) return null;
-  if (recordOnly) return 'recorded';
+  if (recordOnly) { console.log(`line reply ${tid}: บันทึกอย่างเดียว (ช่างตอบในแอป LINE OA เอง)`); return 'recorded'; }
   if (!process.env.LINE_CHANNEL_TOKEN) return 'not_configured';
   /* ประหยัดโควต้า OA: ไม่ push ทันที · เก็บเป็น "รอส่ง" แล้วส่งด้วย reply (ฟรี) ถ้าลูกค้าเพิ่งพิมพ์มาไม่เกิน 40 วินาที
      ไม่งั้นรอส่งฟรีตอนลูกค้าพิมพ์มาข้อความถัดไป หรือช่างกด "ส่งทันที" (push · นับโควต้า) */
@@ -494,6 +495,7 @@ export async function lineStaffReply(tid: string, me, text: string, photoIds: st
   bumpRev();
   const rt = lc.ai?.rt;
   if (rt?.t && Date.now() - Number(rt.at) < 40000 && (await flushPending(lc.id, rt.t)) === 'sent') return 'sent';
+  console.log(`line reply ${tid}: รอส่ง (ลูกค้า${rt?.t ? `พิมพ์ล่าสุด ${Math.round((Date.now() - Number(rt.at)) / 1000)} วินาทีก่อน` : 'ยังไม่ได้พิมพ์มาหลังข้อความก่อนหน้า'})`);
   return 'queued';
 }
 /* รูปที่แนบ: LINE โหลดจากลิงก์สาธารณะที่มีลายเซ็น (ข้อความ 1 + รูปไม่เกิน 4 = 5 ข้อความต่อครั้งตามข้อจำกัดของ LINE) */
@@ -513,8 +515,9 @@ async function flushPending(caseId: string, token?: string): Promise<'sent' | 'f
     for (const x of list) { const m = msgsOf(x).length; if (k && n + m > 5) break; n += m; k++; }
     const batch = list.slice(0, k).flatMap(msgsOf);
     const ok = token ? await replyMessages(token, batch) : await pushMessages(lc.group_id || lc.line_user_id, batch).catch(() => false);
-    if (!ok) return 'failed';
+    if (!ok) { console.log(`line pending ${caseId}: ส่งไม่สำเร็จ ${k} ข้อความ (${token ? 'reply' : 'push'}) — ยังรอส่งอยู่`); return 'failed'; }
     await c.query("update line_cases set ai = jsonb_set(coalesce(ai, '{}'::jsonb), '{pending}', $2::jsonb) - case when $3::boolean then 'rt' else '' end where id = $1", [caseId, JSON.stringify(list.slice(k)), !!token]);
+    console.log(`line pending ${caseId}: ส่งแล้ว ${k} ข้อความ (${token ? 'reply ฟรี' : 'push นับโควต้า'})${list.length > k ? ` · เหลือรอส่ง ${list.length - k}` : ''}`);
     return 'sent';
   });
 }
