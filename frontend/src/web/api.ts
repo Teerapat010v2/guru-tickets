@@ -116,18 +116,28 @@ async function loadState() {
   projects = s.projects.map(p => ({ ...p, due: new Date(p.due + 'T17:00'), createdAt: new Date(p.createdAt) }));
   notifs = s.notifs.map(n => ({ ...n, at: new Date(n.at) }));
   currentUser = users[s.me] || null;
-  await loadPhotos(s.photoIds);
+  /* รูปที่ยังไม่มีมีหลายรูป (เปิดแอป/เข้าสู่ระบบ = รูปทั้งหมดหลายสิบ MB → มือถือค้างที่หน้าโครงกระดูก):
+     วาดหน้าก่อน รูปโหลดเบื้องหลังแล้ววาดซ้ำ · รูปใหม่ไม่กี่รูป (เพิ่งส่ง/ซิงก์) ยังรอให้ขึ้นพร้อมหน้าเหมือนเดิม */
+  if (s.photoIds.filter(id => !PHOTOS[id]).length <= 12) return loadPhotos(s.photoIds);
+  loadPhotos(s.photoIds).then(() => {
+    if (!currentUser) return;
+    const a = document.activeElement as HTMLInputElement;
+    if (a?.matches?.('input,textarea,select') && (a.value || a.type === 'password')) syncPending = true;   // กำลังพิมพ์: วาดตอนออกจากช่อง
+    else { renderAll(); renderSheet(); }
+  });
 }
 
 // รูปจากเซิร์ฟเวอร์: โหลดเฉพาะรหัสที่ยังไม่มีในหน่วยความจำ แล้วเก็บใน PHOTOS เหมือนรูปที่เพิ่งแนบ (รูปที่โหลดไม่ได้ข้ามไป)
+const photoLoading = new Set();   // รูปที่กำลังโหลดอยู่ — ซิงก์รอบถัดไประหว่างโหลดเบื้องหลังไม่โหลดซ้ำ
 async function loadPhotos(ids) {
-  await Promise.all(ids.filter(id => !PHOTOS[id]).map(async id => {
+  await Promise.all(ids.filter(id => !PHOTOS[id] && !photoLoading.has(id)).map(async id => {
+    photoLoading.add(id);
     try {
       const r = await fetch(`/api/photos/${encodeURIComponent(id)}`);
       if (!r.ok) return;
       const blob = await r.blob();
       PHOTOS[id] = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
-    } catch { /* รูปเดียวโหลดไม่ได้ ไม่ทำให้ข้อมูลทั้งหน้าโหลดไม่ขึ้น */ }
+    } catch { /* รูปเดียวโหลดไม่ได้ ไม่ทำให้ข้อมูลทั้งหน้าโหลดไม่ขึ้น */ } finally { photoLoading.delete(id); }
   }));
 }
 
