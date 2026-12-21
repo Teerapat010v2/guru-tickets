@@ -9,6 +9,7 @@ export async function purgeTicket(q, id: string) {
   for (const tbl of TICKET_CHILDREN) await q.query(`delete from ${tbl} where ticket_id = $1`, [id]);
   await q.query('delete from photos where id like $1', [`${id}:%`]);
   await q.query('update ma_runs set ticket_id = null where ticket_id = $1', [id]);   // ยังจดว่าเดือนนั้นสร้างงาน MA ไปแล้ว ระบบจะไม่สร้างซ้ำเอง
+  await q.query('update line_cases set ticket_id = null where ticket_id = $1', [id]);   // แชท LINE ของลูกค้าเก็บไว้ (ไม่งั้นลบงานไม่ได้: line_cases_ticket_id_fkey)
   await q.query('delete from tickets where id = $1', [id]);
 }
 
