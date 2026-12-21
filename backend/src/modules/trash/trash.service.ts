@@ -21,6 +21,10 @@ export async function purgeCustomer(q, id: string) {
   await q.query('delete from assets where customer_id = $1', [id]);
   await q.query('delete from ma_schedules where customer_id = $1', [id]);   // ma_runs ลบตามอัตโนมัติ
   await q.query('delete from join_requests where customer_id = $1', [id]);
+  // LINE: แชทเก็บไว้ (ปลดบริษัท) · การจำว่าคน/กลุ่ม LINE นี้เป็นของบริษัทนี้ลบทิ้ง (บริษัทไม่มีแล้ว — ไม่งั้นลบบริษัทไม่ได้)
+  await q.query('update line_cases set customer_id = null where customer_id = $1', [id]);
+  await q.query('delete from line_contacts where customer_id = $1', [id]);
+  await q.query('delete from line_groups where customer_id = $1', [id]);
   await q.query('delete from sessions where user_id in (select id from users where customer_id = $1)', [id]);
   // อีเมลเดิมต้องว่างให้ใช้ใหม่ได้ (ตารางผู้ใช้เก็บแถวไว้เพราะมีประวัติอ้างถึง)
   await q.query("update users set removed = true, customer_id = null, site_id = null, email = 'removed-' || id || '@removed.invalid' where customer_id = $1", [id]);
