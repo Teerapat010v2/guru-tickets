@@ -932,17 +932,27 @@ async function queueReply(caseId: string, e: any) {
 
 /* ภาพเมนู: ส่งเมื่อลูกค้าทักมาครั้งแรก พิมพ์อะไรก็ได้ (รวมคำทักทาย มีงานค้างอยู่หรือไม่ก็ตาม) · ไม่ส่งซ้ำในแชทเดิมภายใน 12 ชม.
    กดปุ่ม/พิมพ์ "เมนู" = ถือว่าเห็นแล้ว · กลุ่ม: เฉพาะแท็ก OA หรือขอความช่วยเหลือ (wantsHelp)
-   shortcut: จำในหน่วยความจำ รีสตาร์ทแล้วอาจส่งซ้ำได้หนึ่งครั้ง ถ้ากวนลูกค้าค่อยย้ายลงฐานข้อมูล */
-const menuSent = new Map<string, number>();
+   จำเวลาส่งไว้ใน bot_settings.msgs.menuSent ด้วย: รีสตาร์ทแล้วไม่ส่งซ้ำ */
+const MENU_GAP = 12 * 3600_000;
+let menuSentLoad: Promise<Map<string, number>> | null = null;
+const menuSentMap = () => menuSentLoad ??= pool.query("select msgs->'menuSent' as m from bot_settings where id = 1")
+  .then(r => new Map(Object.entries(r.rows[0]?.m ?? {}) as [string, number][]), err => { console.error('line menu:', (err as Error).message); menuSentLoad = null; return new Map<string, number>(); });
+const saveMenuSent = (map: Map<string, number>) => {
+  for (const [k, at] of map) if (Date.now() - at >= MENU_GAP) map.delete(k);
+  return pool.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{menuSent}', $1::jsonb, true) where id = 1", [JSON.stringify(Object.fromEntries(map))])
+    .catch(err => console.error('line menu:', (err as Error).message));
+};
 async function menuFirst(e: any) {
   const src = e?.source ?? {}, m = e?.message ?? {}, gid = src.type === 'group' ? src.groupId : src.type === 'room' ? src.roomId : null;
   if (e?.type !== 'message' || m.type === 'sticker' || !src.userId || (gid && teamGroups().includes(gid))) return;
   const chat = gid || src.userId, text = m.type === 'text' ? String(m.text ?? '').trim() : '';
-  if (text && parseCommand(text)) { menuSent.set(chat, Date.now()); return; }
-  if (!wantsHelp(e, text) || Date.now() - (menuSent.get(chat) ?? 0) < 12 * 3600_000) return;
-  menuSent.set(chat, Date.now());   // จองก่อน กันสองข้อความติดกันส่งซ้ำ
+  const sent = await menuSentMap();
+  if (text && parseCommand(text)) { sent.set(chat, Date.now()); await saveMenuSent(sent); return; }
+  if (!wantsHelp(e, text) || Date.now() - (sent.get(chat) ?? 0) < MENU_GAP) return;
+  sent.set(chat, Date.now());   // จองก่อน กันสองข้อความติดกันส่งซ้ำ
   const menu = await menuNow();
-  if (!menu || (await quotaLow()) || !(await pushMessages(chat, menu))) menuSent.delete(chat);
+  if (!menu || (await quotaLow()) || !(await pushMessages(chat, menu))) sent.delete(chat);
+  await saveMenuSent(sent);
 }
 const captureLater = (raw: Buffer, canReply = false) => {
   if (process.env.LINE_CAPTURE === '0') return;
