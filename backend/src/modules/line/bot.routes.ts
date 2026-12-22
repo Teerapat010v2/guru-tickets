@@ -1257,6 +1257,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
         await pool.query("insert into bot_settings (id) values (1) on conflict (id) do nothing");
         await pool.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{menu}', coalesce(msgs->'menu', '{}'::jsonb) || jsonb_build_object('schedule', $1::jsonb), true) where id = 1", [JSON.stringify(next)]);
         schedLast.clear();
+        await schedTick();   // มีผลทันที ไม่ต้องรอรอบนาที
         await audit(pool, me, 'ตั้งเวลาเปิด-ปิดเมนู LINE', SCHED_KEYS.map(k => `${k}: ${next[k].on ? `${next[k].from}-${next[k].to}` : 'ปิด'}`).join(' · '));
       }
       for (const [k, label] of [['imagemap', 'ภาพเมนู 4 ปุ่ม LINE'], ['holiday', 'เมนูวันหยุด (แจ้งเหตุด่วน) LINE']] as const) {

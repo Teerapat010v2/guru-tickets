@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanDays, DAY_TEXT, safeReply, AI_BASICS, liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, urgentMenuMessage, isDayOff, TOPICS, topicReply, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { schedOpen, cleanSched as cs2, cleanDays, DAY_TEXT, safeReply, AI_BASICS, liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, urgentMenuMessage, isDayOff, TOPICS, topicReply, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 // เวลาไทย = UTC+7 → สร้าง Date จากเวลาไทย
 const bkk = (s: string) => new Date(`${s}+07:00`);
@@ -271,4 +271,12 @@ test('วันหยุดพิเศษ: ทิ้งวันที่ผิ
   assert.deepEqual(cleanDays([{ date: '2026-12-31', text: ' ปิด ', urgent: true }, { date: 'x' }, { date: '2026-12-25', text: '' }, { date: '2026-12-31', text: 'ใหม่' }]),
     [{ date: '2026-12-25', text: DAY_TEXT, urgent: false }, { date: '2026-12-31', text: 'ใหม่', urgent: false }]);
   assert.deepEqual(cleanDays(null), []);
+});
+
+test('ตาราง "นอกเวลาทำการ": ปิดในเวลา จ–ศ 9–18 เปิดตอนค่ำและเสาร์อาทิตย์', () => {
+  const s = cs2({ on: true, off: true });
+  assert.equal(schedOpen(s, bkk('2026-12-22T10:00:00')), false);
+  assert.equal(schedOpen(s, bkk('2026-12-22T18:00:00')), true);
+  assert.equal(schedOpen(s, bkk('2026-12-22T08:59:00')), true);
+  assert.equal(schedOpen(s, bkk('2026-12-26T12:00:00')), true);
 });

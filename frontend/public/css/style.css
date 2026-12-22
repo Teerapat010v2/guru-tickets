@@ -6067,6 +6067,7 @@ html:root body .ai-p .ai-sr label{display:flex;flex-direction:column;gap:4px;min
 html:root body .ai-p .ai-sr input{height:38px;padding:0 10px;font-size:14px;min-width:0}
 html:root body .ai-p .ai-show{margin-left:auto;display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:400}
 html:root body .ai-p .ai-show input{width:20px;height:20px;accent-color:var(--primary)}
+html:root body .ai-p .ai-seg.four{grid-template-columns:repeat(2,1fr)}
 html:root body .ai-p .ai-days{display:flex;flex-direction:column;gap:12px}
 html:root body .ai-p .ai-day{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px}
 html:root body .ai-p .ai-day .btn{align-self:flex-end}
