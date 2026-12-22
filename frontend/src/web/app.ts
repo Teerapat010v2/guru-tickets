@@ -26,7 +26,7 @@ function renderAll() {
   renderTabbar();
   const home0 = { customer: homeCustomer, technician: homeTech, team_leader: homeLead, admin: homeAdmin }[u.role];
   const home = wantsDash(u) ? (x => homeDash(x, home0(x))) : home0;   // แดชบอร์ดภาพรวม: ผู้ดูแลทุกคน + บัญชีหัวหน้าทีมใน DASH_EMAILS
-  const screens = { home: () => home(u), tickets: renderTickets, mission: renderMission, partners: renderPartners, reports: renderReports, users: renderUsers, me: renderMe, settings: renderSettings, projects: renderProjects, line: renderLine, team: renderTeam, history: renderHistory };
+  const screens = { home: () => home(u), tickets: renderTickets, mission: renderMission, partners: renderPartners, reports: renderReports, users: renderUsers, me: renderMe, settings: renderSettings, projects: renderProjects, line: renderLine, team: renderTeam, history: renderHistory, aiset: () => pageHead('ตั้งค่าเอไอ LINE') + aiPanelHtml() };
   const enter = tab !== lastShownTab; lastShownTab = tab;   // แอนิเมชันเข้าหน้าเฉพาะตอนเปลี่ยนหน้า ไม่ใช่ทุกครั้งที่ระบบรีเฟรช
   $('screen').innerHTML = `<div class="page pg-${tab}${enter ? ' pg-enter' : swapAnim ? ' pg-swap' : ''}">${screens[tab]()}</div>`;
   swapAnim = false;

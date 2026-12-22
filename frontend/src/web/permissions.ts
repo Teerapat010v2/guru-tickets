@@ -1,6 +1,6 @@
 /* ตรวจสิทธิ์ (จำลองฝั่ง Server) — UI ใช้ฟังก์ชันเหล่านี้ทั้งหมด ไม่ตัดสินสิทธิ์เอง */
 const isStaff = u => u.role !== 'customer';
-const canLineAdmin = u => u.role === 'admin' || u.role === 'technician';   // ตั้งค่าเอไอ/LINE (ตรงกับ server)
+const canLineAdmin = u => isStaff(u);   // ตั้งค่าเอไอ/LINE (ตรงกับ server)
 const isManager = u => u.role === 'team_leader' || u.role === 'admin';
 
 function visibleTickets(u) {

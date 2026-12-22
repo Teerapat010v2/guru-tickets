@@ -53,6 +53,7 @@ function renderMe() {
   const gen = meActs('ทั่วไป', [
     !tech && u.role === 'team_leader' ? meAct('calendar', 'ปฏิทินงาน', 'openCalendar()', plan) : '',
     isStaff(u) ? meAct('tool', 'เครื่องมือ', 'openTools()') : '',
+    canLineAdmin(u) ? meAct('bot', 'ตั้งค่าเอไอ', "goTab('aiset')") : '',
     meAct('note', 'โน้ตส่วนตัว', 'openNotes()', notes),
     meAct('gear', 'ตั้งค่า', "goTab('settings')"),
     meAct('help', 'วิธีใช้งาน', 'openHelp()')]);

@@ -19,7 +19,7 @@ import { TOPICS, type TopicKey, topicReply, menuMessage, urgentMenuMessage, HOLI
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
    ชื่อบริษัทที่ลูกค้าพิมพ์เป็นแค่คำบอกเล่า ไม่ถือว่ายืนยันตัวตน */
 /* เอไอ/ตั้งค่า LINE: ช่างทุกคน + ผู้ดูแลระบบแก้ได้ · หัวหน้าทีมดูได้ */
-const lineAdmin = (u: any) => u.role === 'admin' || u.role === 'technician';
+const lineAdmin = (u: any) => ['admin', 'team_leader', 'technician'].includes(u.role);
 const lineStaff = (u: any) => lineAdmin(u) || isManager(u);
 const BOT = { id: 'ubot-line', name: 'LINE Bot', role: 'admin' };
 const AI_USER = 'ubot-ai';   // ข้อความที่เอไอส่งหาลูกค้า (แยกจากข้อความลูกค้าซึ่งเก็บในชื่อ BOT) · migration 052
