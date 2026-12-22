@@ -53,7 +53,6 @@ function renderMe() {
   const gen = meActs('ทั่วไป', [
     !tech && u.role === 'team_leader' ? meAct('calendar', 'ปฏิทินงาน', 'openCalendar()', plan) : '',
     isStaff(u) ? meAct('tool', 'เครื่องมือ', 'openTools()') : '',
-    isStaff(u) ? meAct('bot', 'ตัวช่วย LINE OA (คอม)', "location.href='/line-helper/install.cmd'") : '',
     meAct('note', 'โน้ตส่วนตัว', 'openNotes()', notes),
     meAct('gear', 'ตั้งค่า', "goTab('settings')"),
     meAct('help', 'วิธีใช้งาน', 'openHelp()')]);

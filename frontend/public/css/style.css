@@ -6107,3 +6107,5 @@ html:root body .ai-p .ai-ph .ai-tt b{font-size:16px}
   html:root body .ai-p .ai-nt small,html:root body .ai-p .ai-st{display:none}
   html:root body .ai-p .ai-wrap .ai-pn{padding:14px}
 }
+
+@media (pointer: coarse) { .tk-cat button.tc-pc.tc-pc { display: none !important; } }

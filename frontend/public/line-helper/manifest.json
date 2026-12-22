@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Guru LINE Chat Helper",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "เปิดแชท LINE จาก Guru Service Desk และบันทึกคำตอบในแชท LINE OA ลงทิกเก็ต",
   "content_scripts": [
     {
