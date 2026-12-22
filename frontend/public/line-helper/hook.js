@@ -1,0 +1,23 @@
+/* ทำงานในหน้า chat.line.biz: ดักตอนหน้าเว็บ "ส่งข้อความ" สำเร็จ แล้วส่งต่อให้ relay.js
+   shortcut: LINE ไม่มีเอกสารของคำสั่งส่งในหน้านี้ จับจากรูปแบบ POST .../chats/<id>/... ที่มี {type:'text', text} · ถ้า LINE เปลี่ยนต้องแก้ตรงนี้ */
+(function () {
+  const pick = (url, body) => {
+    const m = /\/chats\/([A-Za-z0-9]{10,64})\//.exec(String(url)); if (!m || typeof body !== 'string') return null;
+    try { const d = JSON.parse(body), x = d.message || d; return x.type === 'text' && typeof x.text === 'string' && x.text.trim() ? { chat: m[1], text: x.text } : null; } catch { return null; }
+  };
+  const emit = r => window.postMessage({ guruOA: r }, location.origin);
+  const f = window.fetch;
+  window.fetch = function (input, init) {
+    const url = typeof input === 'string' ? input : input?.url || String(input), method = String(init?.method || input?.method || 'GET').toUpperCase();
+    const r = method === 'POST' ? pick(url, init?.body) : null, p = f.apply(this, arguments);
+    if (r) p.then(res => { if (res.ok) emit(r); }, () => {});
+    return p;
+  };
+  const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (method, url) { this._guru = String(method).toUpperCase() === 'POST' ? url : null; return open.apply(this, arguments); };
+  XMLHttpRequest.prototype.send = function (body) {
+    const r = this._guru ? pick(this._guru, body) : null;
+    if (r) this.addEventListener('load', () => { if (this.status >= 200 && this.status < 300) emit(r); });
+    return send.apply(this, arguments);
+  };
+})();

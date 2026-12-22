@@ -1361,6 +1361,26 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     } catch { return send(res, 500, { error: 'ยังบันทึกไม่ได้: ต้องรัน migration 053 ที่เซิร์ฟเวอร์ก่อน' }); }
   }
   // จำลิงก์ห้องแชท LINE OA ของลูกค้า/กลุ่ม (ทีมงานทุกคน)
+  /* ส่วนเสริมเบราว์เซอร์ (หน้าแชท LINE OA บนคอม) ส่งข้อความที่ช่างเพิ่งตอบมาบันทึกในทิกเก็ตที่ยังเปิดอยู่ของแชทนั้น
+     คนตอบ = บัญชีที่ล็อกอินระบบในเบราว์เซอร์นั้น · บันทึกอย่างเดียว ไม่ส่งเข้า LINE ซ้ำ ไม่ใช้โควต้า */
+  if (req.method === 'POST' && url === '/api/line-oa-reply') {
+    const me = await currentUser(req);
+    if (!me) return send(res, 401, { error: 'not_signed_in' });
+    if (!isStaff(me)) return send(res, 403, { error: 'forbidden' });
+    const b = await readJson(req), chat = clip(b.chat, 64), text = clip(b.text, 2000).trim();
+    if (!/^[A-Za-z0-9]{10,64}$/.test(chat) || !text) return send(res, 400, { error: 'invalid_reply' });
+    const id = (await pool.query("select line_id from line_chat_links where url like '%/chat/' || $1 limit 1", [chat])).rows[0]?.line_id ?? chat;
+    const { rows: [t] } = await pool.query(`select t.id from line_cases lc join tickets t on t.id = lc.ticket_id
+      where (lc.group_id = $1 or (lc.line_user_id = $1 and lc.group_id is null)) and t.status not in ('resolved', 'closed') and to_jsonb(t)->>'deleted_at' is null
+      order by lc.created_at desc limit 1`, [id]);
+    if (!t || !(await visibleTicket(me, t.id))) return send(res, 404, { error: 'no_ticket' });
+    await inTx(async c => {
+      await c.query("insert into comments (ticket_id, by_user, vis, text) values ($1, $2, 'public', $3)", [t.id, me.id, text]);
+      await audit(c, me, `ตอบทางแชท LINE OA ${t.id}`, text.slice(0, 80));
+    });
+    await lineStaffReply(t.id, me, text, [], true);
+    return send(res, 200, { ticketId: t.id });
+  }
   if (req.method === 'POST' && url === '/api/line-chat-link') {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
