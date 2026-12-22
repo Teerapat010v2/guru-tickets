@@ -133,6 +133,12 @@ test('ภาพเมนู 4 ปุ่ม: ข้อความที่กด
   assert.deepEqual(m.actions.map(a => parseCommand(a.text)?.topic), ['remote', 'urgent', 'general', 'contact']);
   assert.equal(m.actions.reduce((n, a) => n + a.area.width * a.area.height, 0), 1040 * 693);   // ไม่เหลือช่องว่าง ไม่ซ้อนกัน
   assert.equal(TOPICS.urgent.priority, 'urgent');
+  const some = menuMessage('https://x.test/api/line-menu', ['contact', 'remote', 'urgent']);   // ปิด "ปัญหาทั่วไป"
+  assert.equal(some.baseUrl, 'https://x.test/api/line-menu-m11');
+  assert.deepEqual(some.actions.map(a => parseCommand(a.text)?.topic), ['remote', 'urgent', 'contact']);
+  assert.equal(some.actions[2].area.x, 260);   // ปุ่มเดี่ยวแถวล่างอยู่กลาง
+  assert.equal(menuMessage('https://x.test/api/line-menu', ['general']).baseSize.height, 346);
+  assert.equal(menuMessage('https://x.test/api/line-menu', []), null);
 });
 
 test('จับเลข RustDesk ID จากคำตอบลูกค้า เบอร์โทรไม่ใช่', () => {

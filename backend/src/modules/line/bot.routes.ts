@@ -413,13 +413,13 @@ async function tellCustomer(tid: string, me, msgs: object[], text: string) {
 }
 const sticker = (id: string) => { const u = `${(process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '')}${/^u[a-z0-9]+$/.test(id) ? '/api/line-sticker/' : '/line-stickers/'}${id}.png`; return { type: 'image', originalContentUrl: u, previewImageUrl: u }; };
 const menuCache = new Map<string, Buffer>();
-const menuPng = (w: string, urgent = false) => { const k = (urgent ? 'urgent-' : '') + w; let b = menuCache.get(k); if (!b) menuCache.set(k, b = readFileSync(new URL(`../../../assets/line-menu/${k}.png`, import.meta.url))); return b; };
+const menuPng = (w: string, variant = '') => { const k = variant + w; let b = menuCache.get(k); if (!b) menuCache.set(k, b = readFileSync(new URL(`../../../assets/line-menu/${k}.png`, import.meta.url))); return b; };
 /* ภาพเมนู 4 ปุ่ม (imagemap) เปิด/ปิดได้ที่ตั้งค่าเอไอ: เก็บใน bot_settings.msgs.menu.imagemap · ไม่มีค่า/ยังไม่รัน migration 053 = เปิด */
 const imagemapOn = async () => { const { rows: [r] } = await pool.query("select msgs->'menu'->>'imagemap' as v from bot_settings where id = 1").catch(() => ({ rows: [] as any[] })); return r?.v !== 'false'; };
 /* ปุ่มในภาพเมนู: ผู้ดูแลตั้งข้อความตอบกลับ ความเร่งด่วน และประเภทงานของแต่ละปุ่มได้ (bot_settings.msgs.topics) · ว่าง/ไม่ถูกต้อง = ค่าเริ่มต้นใน TOPICS */
 const TOPIC_KEYS = Object.keys(TOPICS) as TopicKey[];
 const cleanTopics = (t: any) => Object.fromEntries(TOPIC_KEYS.map(k => { const m = t?.[k], d = TOPICS[k];
-  return [k, { text: d.text, ask: clip(m?.ask, 500) || d.ask, priority: PRIOS.includes(m?.priority) ? m.priority : d.priority, mode: m?.mode === 'remote' || m?.mode === 'onsite' ? m.mode : d.mode }]; })) as Record<TopicKey, { text: string; ask: string; priority: string; mode: string }>;
+  return [k, { text: d.text, show: m?.show !== false, ask: clip(m?.ask, 500) || d.ask, priority: PRIOS.includes(m?.priority) ? m.priority : d.priority, mode: m?.mode === 'remote' || m?.mode === 'onsite' ? m.mode : d.mode }]; })) as Record<TopicKey, { text: string; show: boolean; ask: string; priority: string; mode: string }>;
 async function topicCfg() { const { rows: [r] } = await pool.query("select msgs->'topics' as t from bot_settings where id = 1").catch(() => ({ rows: [] as any[] })); return cleanTopics(r?.t); }
 /* เมนูวันหยุด (ภาพ "แจ้งเหตุด่วน" ปุ่มเดียว): เปิด/ปิดที่ตั้งค่าเอไอ · เก็บ msgs.menu.holiday · ไม่มีค่า = ปิด */
 async function holidayCfg() { const { rows: [r] } = await pool.query("select msgs->'menu'->>'holiday' as v, msgs->'menu'->>'holidayText' as t from bot_settings where id = 1").catch(() => ({ rows: [] as any[] })); return { on: r?.v === 'true', text: clip(r?.t, 300) || HOLIDAY_TEXT }; }
@@ -451,7 +451,9 @@ async function menuNow(forceHoliday = false): Promise<unknown[] | null> {
   const base = (process.env.PUBLIC_URL || 'https://guru-tickets.com').replace(/\/+$/, '');
   const h = await holidayCfg();
   if (forceHoliday || h.on) return [{ type: 'text', text: h.text }, urgentMenuMessage(`${base}/api/line-menu-urgent2`)];   // เปลี่ยนที่อยู่เมื่อเปลี่ยนภาพ: LINE แคชภาพตามที่อยู่ (urgent2 = ภาพ 1040x520)
-  return await imagemapOn() ? [menuMessage(`${base}/api/line-menu`)] : null;
+  if (!await imagemapOn()) return null;
+  const tp = await topicCfg(), msg = menuMessage(`${base}/api/line-menu`, TOPIC_KEYS.filter(k => tp[k].show));
+  return msg ? [msg] : null;
 }
 /* ข้อความ + สติกเกอร์ตอนกดรับงาน/เสร็จงาน: ผู้ดูแลแก้ได้ (bot_settings.msgs) · ว่าง/ยังไม่ได้รัน migration 053 = ค่าเริ่มต้น */
 const DEF_MSGS = { claim: { text: 'ครับผม', sticker: 'guru-hello2' }, done: { text: 'ครับผม', sticker: 'guru-thanks' } };
@@ -1267,17 +1269,17 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
       await inTx(async c => {
         await c.query('insert into bot_settings (id) values (1) on conflict (id) do nothing');
         await c.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{topics}', $1::jsonb, true) where id = 1", [JSON.stringify(topics)]);
-        await audit(c, me, 'ตั้งค่าปุ่มภาพเมนู LINE', TOPIC_KEYS.map(k => `${topics[k].text}: ${topics[k].priority}/${topics[k].mode}`).join(' · '));
+        await audit(c, me, 'ตั้งค่าปุ่มภาพเมนู LINE', TOPIC_KEYS.map(k => `${topics[k].text}: ${topics[k].show ? '' : 'ปิด '}${topics[k].priority}/${topics[k].mode}`).join(' · '));
       });
     } catch { return send(res, 500, { error: 'ยังบันทึกไม่ได้: ต้องรัน migration 053 ที่เซิร์ฟเวอร์ก่อน' }); }
     return send(res, 200, { topics });
   }
   // ภาพเมนู 4 ปุ่ม (LINE imagemap เรียก <baseUrl>/<ความกว้าง> เอง จึงเปิดสาธารณะ)
-  const mn = req.method === 'GET' && /^\/api\/line-menu(-urgent2?)?\/(240|300|460|700|1040)$/.exec(url);
+  const mn = req.method === 'GET' && /^\/api\/line-menu(-urgent2?|-m(?:[1-9]|1[0-4]))?\/(240|300|460|700|1040)$/.exec(url);
   if (mn) {
     try {
       res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' });
-      res.end(menuPng(mn[2], !!mn[1])); return true;
+      res.end(menuPng(mn[2], !mn[1] ? '' : mn[1][1] === 'u' ? 'urgent-' : `${mn[1].slice(1)}-`)); return true;
     } catch { return send(res, 404, { error: 'not_found' }); }
   }
   // ข้อความตอนกดรับงาน/เสร็จงาน (หัวหน้าทีม/ผู้ดูแลดู · ผู้ดูแลแก้) · ช่องว่าง = ไม่ส่งข้อความ ส่งแต่สติกเกอร์ (ว่างทั้งคู่ = "ครับผม")

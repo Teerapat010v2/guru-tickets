@@ -145,7 +145,7 @@ async function aiSave() {
 }
 /* ข้อความ + สติกเกอร์ตอนกดรับงาน/เสร็จงาน: แก้ในช่องแล้วกดบันทึก · สติกเกอร์เลือกด้วยรูปเล็ก (กดซ้ำ = ไม่ส่ง) */
 /* ปุ่มในภาพเมนู: อ่านค่าจากช่องบนจอ (ยังไม่กดบันทึกก็ไม่หาย เมื่อหน้าวาดใหม่) */
-const aiTopicsRead = () => Object.fromEntries(Object.entries(aiSet.topics || {}).map(([k, t]: [string, any]) => [k, { ...t, ask: ($('aiTa-' + k) as any)?.value.trim() ?? t.ask, priority: ($('aiTp-' + k) as any)?.value ?? t.priority, mode: ($('aiTm-' + k) as any)?.value ?? t.mode }]));
+const aiTopicsRead = () => Object.fromEntries(Object.entries(aiSet.topics || {}).map(([k, t]: [string, any]) => [k, { ...t, ask: ($('aiTa-' + k) as any)?.value.trim() ?? t.ask, priority: ($('aiTp-' + k) as any)?.value ?? t.priority, mode: ($('aiTm-' + k) as any)?.value ?? t.mode, show: ($('aiTs-' + k) as any)?.checked ?? t.show !== false }]));
 const aiMsgsRead = () => { if (aiSet?.topics) aiSet.topics = aiTopicsRead(); return aiMsgsRead0(); };
 const aiMsgsRead0 = () => ({ on: ($('aiMsgOn') as any)?.checked ?? aiSet.msgs.on, claim: { text: ($('aiClaim') as any)?.value.trim() ?? aiSet.msgs.claim.text, sticker: aiSet._st?.claim ?? aiSet.msgs.claim.sticker }, done: { text: ($('aiDone') as any)?.value.trim() ?? aiSet.msgs.done.text, sticker: aiSet._st?.done ?? aiSet.msgs.done.sticker } });
 function aiSticker(k: 'claim' | 'done', id: string) { const m = aiMsgsRead(); aiSet.msgs = m; aiSet._st = { claim: m.claim.sticker, done: m.done.sticker }; aiSet._st[k] = aiSet._st[k] === id ? '' : id; aiSet.msgs[k].sticker = aiSet._st[k]; renderAll(); }
@@ -208,7 +208,7 @@ async function aiSaveAll() {
   } catch (e) { toast(e.message, 8000); }
 }
 const TOPIC_ICON = { remote: 'globe', urgent: 'alert', general: 'chat', contact: 'user' };
-const aiTopicCard = (k: string, t: any, canEdit: boolean) => `<div class="ai-tp ai-tr"><span class="ai-tn"><i>${ic(TOPIC_ICON[k] || 'chat', 18, 2)}</i><b>${esc(t.text)}</b></span>
+const aiTopicCard = (k: string, t: any, canEdit: boolean) => `<div class="ai-tp ai-tr"><span class="ai-tn"><i>${ic(TOPIC_ICON[k] || 'chat', 18, 2)}</i><b>${esc(t.text)}</b><label class="ai-show"><input type="checkbox" id="aiTs-${k}" ${t.show !== false ? 'checked' : ''} ${canEdit ? '' : 'disabled'}> แสดงปุ่มนี้</label></span>
   <textarea id="aiTa-${k}" rows="2" maxlength="500" aria-label="ข้อความตอบกลับ (ถามข้อมูลต่อ)" ${canEdit ? '' : 'disabled'}>${esc(t.ask)}</textarea>
   <select id="aiTp-${k}" aria-label="ความเร่งด่วน" ${canEdit ? '' : 'disabled'}>${[['urgent', 'ด่วนมาก'], ['high', 'สูง'], ['medium', 'ปานกลาง'], ['low', 'ต่ำ']].map(([v, l]) => `<option value="${v}" ${t.priority === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
   <select id="aiTm-${k}" aria-label="ประเภทงาน" ${canEdit ? '' : 'disabled'}><option value="remote" ${t.mode === 'remote' ? 'selected' : ''}>รีโมท</option><option value="onsite" ${t.mode === 'onsite' ? 'selected' : ''}>ลงพื้นที่ (ออนไซต์)</option></select></div>`;

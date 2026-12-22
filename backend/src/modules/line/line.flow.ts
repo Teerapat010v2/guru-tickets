@@ -87,11 +87,14 @@ export function openTicketPrompt(oh = officeHours()) {
   };
 }
 
-/** ภาพเมนู 4 ปุ่ม: baseUrl ต่อท้าย /<ความกว้าง> เองโดย LINE (240/300/460/700/1040) · แบ่งภาพ 2×2 */
-export function menuMessage(baseUrl: string) {
-  const w = 520, h = 346, keys: TopicKey[] = ['remote', 'urgent', 'general', 'contact'];
-  return { type: 'imagemap', baseUrl, altText: 'เมนูแจ้งปัญหา: ขอรีโมท · เหตุด่วน/ออนไซต์ · ปัญหาทั่วไป · ติดต่อเจ้าหน้าที่', baseSize: { width: 1040, height: 693 },
-    actions: keys.map((k, i) => ({ type: 'message', text: TOPICS[k].text, area: { x: (i % 2) * w, y: Math.floor(i / 2) * h, width: w, height: i < 2 ? h : 693 - h } })) };
+/** ภาพเมนู 4 ปุ่ม: baseUrl ต่อท้าย /<ความกว้าง> เองโดย LINE (240/300/460/700/1040) · ปิดบางปุ่มได้: ปุ่มที่เหลือเรียงใหม่ ใช้ภาพ /api/line-menu-m<mask>
+   ตำแหน่งต้องตรงกับ tools/make-line-menu.ps1 · ไม่เหลือปุ่มเลย = null (ไม่ส่งเมนู) */
+export function menuMessage(baseUrl: string, keys: TopicKey[] = Object.keys(TOPICS) as TopicKey[]) {
+  const all = Object.keys(TOPICS) as TopicKey[], on = all.filter(k => keys.includes(k)), n = on.length;
+  if (!n) return null;
+  const mask = on.reduce((m, k) => m | (1 << all.indexOf(k)), 0), height = n > 2 ? 693 : 346;
+  return { type: 'imagemap', baseUrl: mask === 15 ? baseUrl : `${baseUrl}-m${mask}`, altText: `เมนูแจ้งปัญหา: ${on.map(k => TOPICS[k].text).join(' · ')}`, baseSize: { width: 1040, height },
+    actions: on.map((k, i) => { const y = Math.floor(i / 2) * 346; return { type: 'message', text: TOPICS[k].text, area: { x: i === n - 1 && n % 2 ? 260 : (i % 2) * 520, y, width: 520, height: y ? 347 : 346 } }; }) };
 }
 
 /** เมนูวันหยุด: ภาพเดียว ปุ่มเดียว "แจ้งเหตุด่วน" (วันหยุดรับเฉพาะเหตุด่วน) */

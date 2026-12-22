@@ -6065,6 +6065,8 @@ html:root body .ai-p .ai-dy input:disabled+span{opacity:.5}
 html:root body .ai-p .ai-sr{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 html:root body .ai-p .ai-sr label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12.5px;color:var(--text-2)}
 html:root body .ai-p .ai-sr input{height:38px;padding:0 10px;font-size:14px;min-width:0}
+html:root body .ai-p .ai-show{margin-left:auto;display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:400}
+html:root body .ai-p .ai-show input{width:20px;height:20px;accent-color:var(--primary)}
 html:root body .ai-p .ai-pre{display:flex;flex-wrap:wrap;gap:8px}
 html:root body .ai-p .ai-rg summary{cursor:pointer;color:var(--muted);font-size:.9em;padding:4px 0}
 html:root body .ai-p .ai-rg .ai-sr{margin-top:8px}
