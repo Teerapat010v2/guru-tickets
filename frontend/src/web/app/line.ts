@@ -456,6 +456,7 @@ function renderLineTech() {
   const all = fk === 'done' ? dn.sort(tkDoneSort) : lt.filter(F[fk]).sort((a, b) => Number(fNew(b)) - Number(fNew(a)) || +new Date(b.history[0].at) - +new Date(a.history[0].at));
   const seg = `<div class="tbar lt-bar">${textTabs([['new', 'รอคนรับ', lt.filter(fNew).length], ['doing', 'กำลังทำ', lt.filter(fDoing).length], ['mine', 'งานของฉัน', lt.filter(F.mine).length], ['done', 'เสร็จแล้ว', dn.length], ['all', 'ทั้งหมด', lt.length]], fk, 'setLineFilter')}${fk === 'done' ? tkPerBar() : lineDayCtl()}</div>`;   // แบบเดียวกับหน้าแอดมิน (ไม่มีตัวดันกลาง ไม่งั้นแท็บถูกบีบจนตัด)
   if (lineView === 'sum') return pageHead('ทิกเก็ต', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้') + tkCatTabs() + tkSumCatTabs() + lineSumHtml();
+  if (lineView === 'ai') return pageHead('ทิกเก็ต', 'ตั้งค่าเอไอ LINE') + tkCatTabs() + aiPanelHtml();
   return pageHead('ทิกเก็ต', 'ทุกคนเห็นทุกงาน · ใครว่างกดรับ หรือกดร่วมทำงานได้') + tkCatTabs()
     + `<div class="hm-main">${seg}${all.length ? ltList(all.slice(0, 80)) : empty(fk === 'new' ? 'ไม่มีงานใหม่ที่รอคนรับ' : 'ไม่มีงานในหมวดนี้', 'check')}</div>${lineSide(lt0)}`;   // แผงเดือนนี้นับจากทุกงาน ไม่ขึ้นกับวันที่เลือก
 }
