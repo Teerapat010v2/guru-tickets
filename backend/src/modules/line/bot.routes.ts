@@ -510,7 +510,7 @@ async function flushPending(caseId: string, token?: string): Promise<'sent' | 'f
     const { rows: [lc] } = await c.query("select line_user_id, group_id, ai->'pending' as p from line_cases where id = $1 for update", [caseId]);
     const list: { text: string; by?: string; photos: string[] }[] = Array.isArray(lc?.p) ? lc.p : [];
     if (!list.length) return 'none';
-    const msgsOf = x => lineMsgsOf(x.by && x.text ? `${x.by}: ${x.text}` : x.text, x.photos ?? []);   // ลูกค้าเห็นว่าใครตอบ
+    const msgsOf = x => lineMsgsOf(x.text, x.photos ?? []);   // ส่งข้อความตามที่ช่างพิมพ์ ไม่เติมชื่อหน้า (เจ้าของสั่ง 22 ธ.ค. 2026) · ชื่อผู้ตอบยังเก็บใน x.by
     let n = 0, k = 0;
     for (const x of list) { const m = msgsOf(x).length; if (k && n + m > 5) break; n += m; k++; }
     const batch = list.slice(0, k).flatMap(msgsOf);
