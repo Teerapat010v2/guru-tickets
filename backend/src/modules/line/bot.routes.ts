@@ -735,11 +735,10 @@ async function onPostback(e, uid: string, gid: string | null) {
 /* คำสั่งจากปุ่ม: เปิด Ticket · ดูสถานะ · แก้ไขแล้ว (แจ้งเจ้าหน้าที่ ไม่ปิดเอง) — ผู้เรียกถือ withLock ของบทสนทนาแล้ว */
 async function runCommand(cmd: Cmd, uid: string, gid: string | null, srcType: string, send: Send) {
   const say = (text: string) => send([{ type: 'text', text }]);
-  if (cmd.act === 'menu') { const m = await menuNow(!!cmd.holiday); if (m) await send(m); const rc = await recentCase(uid, gid); if (rc) await markMenu(rc.id); return { act: cmd.act }; }
+  if (cmd.act === 'menu') { const m = await menuNow(!!cmd.holiday); if (m) await send(m); return { act: cmd.act }; }
   if (cmd.act === 'open' || cmd.act === 'topic') {
     const r = await openFromLine(uid, gid, srcType, cmd.act === 'topic');   // กดปุ่มหัวข้อ = เปิดทิกเกตให้คนที่กด (แม้ในกลุ่ม)
     if (!r?.ticketId) { await say('ขออภัยครับ เปิด Ticket ไม่สำเร็จ กรุณากดอีกครั้ง หรือโทรหาทีมงาน'); return { act: cmd.act }; }
-    await markMenu(r.caseId);
     if (!r.existing) { retitle(r.caseId); console.log(`line: ลูกค้ากดเปิด Ticket ${r.ticketId}`); }
     if (cmd.act === 'topic') {   // หัวข้อจากภาพเมนู: ตั้งความเร่งด่วน/ประเภทงาน (ทิกเก็ตเดิม = แค่บันทึกว่าลูกค้าเลือกหัวข้อนี้ ไม่แก้ค่าที่ทีมตั้งแล้ว)
       const tp = (await topicCfg())[cmd.topic!];
@@ -931,16 +930,19 @@ async function queueReply(caseId: string, e: any) {
   replyTimers.set(caseId, setTimeout(() => { replyTimers.delete(caseId); autoReply(caseId, e).catch(err => console.error('line ai reply:', (err as Error).message)); }, wait));
 }
 
-/* ภาพเมนู 4 ปุ่ม: ส่งหนึ่งครั้งต่อ Ticket (ข้อความแรกของงาน ทั้งข้อความ/รูป/วิดีโอ) · งานยังไม่จบ = ไม่ส่งซ้ำ · งานจบแล้วลูกค้าทักมาใหม่ = งานใหม่ ส่งอีกครั้ง
-   ลูกค้าพิมพ์ "เมนู" หรือกดปุ่มแล้ว = ถือว่าเห็นเมนูแล้ว (จดไว้ที่งานนั้น) */
-const markMenu = (caseId: string) => pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || '{\"menu\": true}'::jsonb where id = $1", [caseId]);
-async function menuOnce(caseId: string, e: any) {
+/* ภาพเมนู: ส่งเมื่อลูกค้าทักมาครั้งแรก พิมพ์อะไรก็ได้ (รวมคำทักทาย มีงานค้างอยู่หรือไม่ก็ตาม) · ไม่ส่งซ้ำในแชทเดิมภายใน 12 ชม.
+   กดปุ่ม/พิมพ์ "เมนู" = ถือว่าเห็นแล้ว · กลุ่ม: เฉพาะแท็ก OA หรือขอความช่วยเหลือ (wantsHelp)
+   shortcut: จำในหน่วยความจำ รีสตาร์ทแล้วอาจส่งซ้ำได้หนึ่งครั้ง ถ้ากวนลูกค้าค่อยย้ายลงฐานข้อมูล */
+const menuSent = new Map<string, number>();
+async function menuFirst(e: any) {
   const src = e?.source ?? {}, m = e?.message ?? {}, gid = src.type === 'group' ? src.groupId : src.type === 'room' ? src.roomId : null;
   if (e?.type !== 'message' || m.type === 'sticker' || !src.userId || (gid && teamGroups().includes(gid))) return;
-  if (!wantsHelp(e, m.type === 'text' ? String(m.text ?? '').trim() : '')) return;
-  const { rowCount } = await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || '{\"menu\": true}'::jsonb where id = $1 and not coalesce(ai ? 'menu', false)", [caseId]);
-  if (!rowCount) return;
-  const menu = await menuNow(); if (menu && !(await quotaLow())) await pushMessages(gid || src.userId, menu);
+  const chat = gid || src.userId, text = m.type === 'text' ? String(m.text ?? '').trim() : '';
+  if (text && parseCommand(text)) { menuSent.set(chat, Date.now()); return; }
+  if (!wantsHelp(e, text) || Date.now() - (menuSent.get(chat) ?? 0) < 12 * 3600_000) return;
+  menuSent.set(chat, Date.now());   // จองก่อน กันสองข้อความติดกันส่งซ้ำ
+  const menu = await menuNow();
+  if (!menu || (await quotaLow()) || !(await pushMessages(chat, menu))) menuSent.delete(chat);
 }
 const captureLater = (raw: Buffer, canReply = false) => {
   if (process.env.LINE_CAPTURE === '0') return;
@@ -951,7 +953,7 @@ const captureLater = (raw: Buffer, canReply = false) => {
     if (canReply && isLinkCode(e)) { handleLineEvent(e).catch(err => console.error('line link:', (err as Error).message)); continue; }
     const src = e.source ?? {}, key = convKey(src.userId, src.groupId ?? src.roomId ?? null);
     withLock(key, () => captureEvent(e, canReply)).then(async caseId => {
-      bumpRev(); if (caseId) menuOnce(caseId, e).catch(err => console.error('line menu:', (err as Error).message));
+      bumpRev(); menuFirst(e).catch(err => console.error('line menu:', (err as Error).message));
       let flushed = false;
       if (caseId && canReply && e.replyToken && (e.type === 'message' || e.type === 'postback')) {
         // เก็บโทเค็น reply ล่าสุดไว้ให้ช่างตอบฟรีได้ถ้าทันใน 40 วินาที · ข้อความช่างที่ "รอส่ง" ส่งออกฟรีตอนนี้เลย (ลูกค้าเพิ่งพิมพ์มา)
