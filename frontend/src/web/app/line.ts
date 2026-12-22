@@ -155,13 +155,13 @@ let aiMenuBusy = false;
 async function aiMenuMode(k: 'rich' | 'imagemap' | 'holiday', m: 'off' | 'on' | 'time') {
   if (aiMenuBusy || !aiSet?.menu) return; aiKeepAll();
   if (m === 'time') { aiSched()[k].on = true; renderAll(); return; }
-  aiMenuBusy = true; const keep = aiMsgsRead(), ht = aiSet.menu.holidayText, sc: any = aiSchedRead(); sc[k].on = false; renderAll();
-  try { aiSet.menu = { ...(await api('/line-bot/menu', { [k]: m === 'on', schedule: { [k]: sc[k] } })), holidayText: ht, schedule: sc }; aiSet.msgs = keep; toast(m === 'on' ? 'เปิดแล้ว' : 'ปิดแล้ว'); } catch (e) { toast(e.message, 8000); }
+  aiMenuBusy = true; const keep = aiMsgsRead(), ht = aiSet.menu.holidayText, days = aiSet.menu.days, sc: any = aiSchedRead(); sc[k].on = false; renderAll();
+  try { aiSet.menu = { ...(await api('/line-bot/menu', { [k]: m === 'on', schedule: { [k]: sc[k] } })), holidayText: ht, days, schedule: sc }; aiSet.msgs = keep; toast(m === 'on' ? 'เปิดแล้ว' : 'ปิดแล้ว'); } catch (e) { toast(e.message, 8000); }
   aiMenuBusy = false; renderAll();
 }
 /* ปุ่มบันทึกปุ่มเดียวท้ายหน้า: เก็บค่าจากทุกช่องก่อน แล้วค่อยส่งทีละส่วน (aiSave โหลดหน้าใหม่ จึงต้องอ่านทุกอย่างให้ครบก่อน) */
 /* เก็บค่าที่พิมพ์ค้างไว้ใน aiSet ก่อนวาดหน้าใหม่ (สวิตช์/โหมดวาดหน้าใหม่ทั้งหน้า) */
-const aiKeepAll = () => { if (!aiSet) return; aiKeepGreet(); if (aiSet.menu) { aiSet.menu.holidayText = ($('aiHol') as any)?.value ?? aiSet.menu.holidayText; aiSet.menu.schedule = aiSchedRead(); } if (aiSet.topics) aiSet.topics = aiTopicsRead(); aiSet.msgs = aiMsgsRead0(); aiSet._st = { claim: aiSet.msgs.claim.sticker, done: aiSet.msgs.done.sticker }; };
+const aiKeepAll = () => { if (!aiSet) return; aiKeepGreet(); if (aiSet.menu) { aiSet.menu.holidayText = ($('aiHol') as any)?.value ?? aiSet.menu.holidayText; aiSet.menu.schedule = aiSchedRead(); aiSet.menu.days = aiDaysRead(); } if (aiSet.topics) aiSet.topics = aiTopicsRead(); aiSet.msgs = aiMsgsRead0(); aiSet._st = { claim: aiSet.msgs.claim.sticker, done: aiSet.msgs.done.sticker }; };
 /* หน้าตั้งค่าเอไอแบบ LINE OA Manager: เมนูหัวข้อซ้าย เนื้อหาขวา · ทุกแผงอยู่ในหน้าตลอด ซ่อนด้วย hidden จึงไม่ต้องวาดใหม่ และค่าที่พิมพ์ค้างไม่หาย */
 let aiOpen = '';
 function aiOpenPanel(k: string) {
@@ -182,6 +182,17 @@ const aiSchedRead = () => Object.fromEntries(SCH_MENUS.map(([k]) => {
 const schThai = (iso: string) => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${+iso.slice(0, 4) + 543}` : '';
 const schIso = (dmy: string) => dmyToIso(dmy);
 const schTimes = (cur: string) => [...new Set([...Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`), cur])].sort().map(t => `<option value="${esc(t)}" ${t === cur ? 'selected' : ''}>${esc(t)} น.</option>`).join('');
+/* วันหยุดพิเศษ: ระหว่างแก้ date เป็น ISO หรือข้อความที่พิมพ์ค้าง (ยังไม่ครบ) · ตอนบันทึกต้องเป็น ISO ทุกแถว */
+const aiDaysRead = () => (aiSet?.menu?.days || []).map((d: any, i: number) => { const el = $('aiDd-' + i) as any; return el ? { date: schIso(el.value) || el.value, text: ($('aiDt-' + i) as any).value, urgent: ($('aiDu-' + i) as any).checked } : d; });
+const aiDayAdd = () => { aiKeepAll(); (aiSet.menu.days ??= []).push({ date: '', text: 'วันนี้เป็นวันหยุดครับ ทีมจะติดต่อกลับในวันทำการถัดไป', urgent: false }); renderAll(); };
+const aiDayDel = (i: number) => { aiKeepAll(); aiSet.menu.days.splice(i, 1); renderAll(); };
+const aiDaysCard = (canEdit: boolean) => { const dis = canEdit ? '' : 'disabled';
+  return `<div class="card ai-days"><div><b>วันหยุดพิเศษ</b><p class="hint">ถึงวันที่กำหนด ข้อความนี้จะขึ้นแทนเมนูปกติ เมื่อลูกค้ากดเมนูหรือแจ้งเรื่องใหม่</p></div>${(aiSet.menu.days || []).map((d: any, i: number) => `
+    <div class="ai-day"><label class="fl">วันที่<input type="text" inputmode="numeric" maxlength="10" placeholder="วว/ดด/พ.ศ." id="aiDd-${i}" value="${esc(/^\d{4}-/.test(d.date) ? schThai(d.date) : d.date)}" oninput="maskDate(this)" ${dis}></label>
+      <label class="fl">ข้อความที่ตอบ<textarea id="aiDt-${i}" rows="2" maxlength="300" ${dis}>${esc(d.text)}</textarea></label>
+      <label class="cf-chk"><input type="checkbox" id="aiDu-${i}" ${d.urgent ? 'checked' : ''} ${dis}><span>เปิดปุ่ม “แจ้งเหตุด่วน” ให้กด</span></label>
+      <button type="button" class="btn sm" onclick="aiDayDel(${i})" ${dis}>ลบวันนี้ออก</button></div>`).join('')}
+    <button type="button" class="btn soft" onclick="aiDayAdd()" ${dis}>${ic('plus', 15, 2)}เพิ่มวันหยุด</button></div>`; };
 const schPct = (hm: string) => { const [h, m] = hm.split(':').map(Number); return +((h * 60 + m) / 14.4).toFixed(1); };
 const schGrad = (f: string, t: string) => { const a = schPct(f), b = schPct(t); return f === t ? 'var(--primary)' : a < b ? `linear-gradient(90deg,var(--line) ${a}%,var(--primary) ${a}% ${b}%,var(--line) ${b}%)` : `linear-gradient(90deg,var(--primary) ${b}%,var(--line) ${b}% ${a}%,var(--primary) ${a}%)`; };
 const schDate = (iso: string) => iso ? `${+iso.slice(8, 10)}/${+iso.slice(5, 7)}/${+iso.slice(0, 4) + 543}` : '';
@@ -204,12 +215,14 @@ const aiNavItem = (k: string, icon: string, title: string, desc: string, on: boo
 const aiPaneHead = (icon: string, title: string, desc: string) => `<div class="ai-ph"><i class="ai-ti">${ic(icon, 22, 1.9)}</i><div class="ai-tt"><b>${title}</b><small>${esc(desc)}</small></div></div>`;
 async function aiSaveAll() {
   if (SCH_MENUS.some(([k]) => ['a', 'e'].some(id => { const v = ($(`aiS${id}-${k}`) as any)?.value; return v && !schIso(v); }))) return toast('วันที่ไม่ถูกต้อง พิมพ์เป็น วว/ดด/ปปปป เช่น 25/12/2569', 8000);
+  const days = aiSet.menu ? aiDaysRead() : [];
+  if (days.some((d: any) => !/^\d{4}-/.test(d.date))) return toast('วันหยุดพิเศษ: ใส่วันที่ให้ครบ เป็น วว/ดด/พ.ศ. เช่น 31/12/2569', 8000);
   const body = { mode: aiSet._mode ?? aiSet.mode, enabled: aiSet._en ?? aiSet.enabled, greetText: ($('aiGreet') as any)?.value?.trim() ?? aiSet.greetText, delay: ($('aiDelay') as any)?.value ?? aiSet.delay };
   const topics = aiSet.topics ? aiTopicsRead() : null, msgs = aiMsgsRead();
   try {
     await api('/line-bot/settings', body);
     if (topics) await api('/line-bot/topics', { topics });
-    if (aiSet.menu) await api('/line-bot/menu', { holidayText: ($('aiHol') as any)?.value ?? aiSet.menu.holidayText, schedule: aiSchedRead() });
+    if (aiSet.menu) await api('/line-bot/menu', { days, holidayText: ($('aiHol') as any)?.value ?? aiSet.menu.holidayText, schedule: aiSchedRead() });
     await api('/line-bot/messages', msgs);
     toast('บันทึกแล้ว'); aiSet = null; aiLoad(true);
   } catch (e) { toast(e.message, 8000); }
@@ -265,7 +278,7 @@ function aiPanelHtml() {
     ['mode', aiPaneHead('bot', 'โหมดการตอบลูกค้า', 'เอไอตอบลูกค้าใน LINE อย่างไร') + mainH + '<p class="hint">ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</p>'],
     ['rich', aiPaneHead('list', 'แถบเมนู', 'แถบใต้ช่องพิมพ์ใน LINE ลูกค้าแตะแล้วขึ้นภาพ 4 ปุ่ม') + (aiSet.menu ? aiSchCard('rich', canEdit) : '')],
     ['imagemap', aiPaneHead('grip', 'ภาพเมนู 4 ปุ่ม', 'ลูกค้ากดเลือกเรื่องที่แจ้ง') + (aiSet.menu ? aiSchCard('imagemap', canEdit) : '') + tpH],
-    ['holiday', aiPaneHead('siren', 'เมนูวันหยุด', 'ขึ้นเฉพาะปุ่มเหตุด่วน') + (aiSet.menu ? aiSchCard('holiday', canEdit) : '') + holH],
+    ['holiday', aiPaneHead('siren', 'เมนูวันหยุด', 'ขึ้นเฉพาะปุ่มเหตุด่วน') + (aiSet.menu ? aiSchCard('holiday', canEdit) : '') + holH + (aiSet.menu ? aiDaysCard(canEdit) : '')],
     ['msgs', aiPaneHead('chat', 'ข้อความอัตโนมัติ', 'ตอนช่างกดรับงาน / เสร็จงาน') + msgsH]];
   return `<div class="ai-p">${canEdit ? '' : '<div class="ai-note" role="alert">ดูได้อย่างเดียว เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ</div>'}
     <div class="ai-head card"><div class="ai-dot ${en && !aiSet.hold ? 'on' : ''}"></div><div class="ai-ht"><b>เอไอ LINE ${aiSet.hold ? 'ถูกพักไว้' : en ? 'กำลังทำงาน' : 'ปิดอยู่'}</b><small>${aiSet.lastAt ? `เรื่องล่าสุด ${esc(fmt(new Date(aiSet.lastAt)))} · 24 ชม. ล่าสุด ${aiSet.today} เรื่อง` : 'ยังไม่มีเรื่องเข้ามา'}</small>${aiQuotaHtml()}</div>

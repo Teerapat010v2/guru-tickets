@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { safeReply, AI_BASICS, liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, urgentMenuMessage, isDayOff, TOPICS, topicReply, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { cleanDays, DAY_TEXT, safeReply, AI_BASICS, liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, urgentMenuMessage, isDayOff, TOPICS, topicReply, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 // เวลาไทย = UTC+7 → สร้าง Date จากเวลาไทย
 const bkk = (s: string) => new Date(`${s}+07:00`);
@@ -265,4 +265,10 @@ test('MONEY_RE จับเรื่องเงิน/ใบแจ้งหน�
   const { MONEY_RE } = await import('./line.flow.ts');
   for (const t of ['ขอใบแจ้งหนี้เดือนนี้ค่ะ', 'โอนเงินแล้วนะครับ', 'ขอ invoice หน่อย']) assert.ok(MONEY_RE.test(t), t);
   for (const t of ['คอมค้างครับ', 'ปริ้นเตอร์ไม่ออก', 'เน็ตหลุดบ่อย']) assert.ok(!MONEY_RE.test(t), t);
+});
+
+test('วันหยุดพิเศษ: ทิ้งวันที่ผิด เรียงตามวัน วันซ้ำใช้รายการหลังสุด ข้อความว่างใช้ค่าเริ่มต้น', () => {
+  assert.deepEqual(cleanDays([{ date: '2026-12-31', text: ' ปิด ', urgent: true }, { date: 'x' }, { date: '2026-12-25', text: '' }, { date: '2026-12-31', text: 'ใหม่' }]),
+    [{ date: '2026-12-25', text: DAY_TEXT, urgent: false }, { date: '2026-12-31', text: 'ใหม่', urgent: false }]);
+  assert.deepEqual(cleanDays(null), []);
 });

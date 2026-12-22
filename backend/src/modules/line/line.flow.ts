@@ -112,6 +112,12 @@ export function ticketOpenedText(id: string, oh = officeHours(), existing = fals
 
 /** คำตอบสั้นหลังกดปุ่มในภาพเมนู: รับเรื่อง + เลขทิกเกต + คำถามต่อ ในข้อความเดียว (นอกเวลาทำการต่อท้ายว่าทีมดูแลเมื่อไร) */
 export const HOLIDAY_TEXT = 'วันนี้เป็นวันหยุด ทีมรับเฉพาะเหตุด่วนครับ หากเร่งด่วนกดปุ่มด้านล่างเพื่อแจ้งเหตุได้เลย';
+/* วันหยุดพิเศษที่ทีมเพิ่มเองในตั้งค่าเอไอ: วันที่ (เวลาไทย) + ข้อความตอบ + เปิดปุ่มแจ้งเหตุด่วนหรือไม่ · วันซ้ำ = ใช้รายการหลังสุด */
+export type SpecialDay = { date: string; text: string; urgent: boolean };
+export const DAY_TEXT = 'วันนี้เป็นวันหยุดครับ ทีมจะติดต่อกลับในวันทำการถัดไป';
+export const cleanDays = (x: unknown): SpecialDay[] => [...new Map((Array.isArray(x) ? x : []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d?.date))
+  .map(d => [d.date, { date: d.date, text: String(d.text ?? '').trim().slice(0, 300) || DAY_TEXT, urgent: d.urgent === true }])).values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-100);
+
 export function topicReply(id: string, ask: string, oh = officeHours()) {
   return { type: 'text', text: [`รับเรื่องแล้วครับ (${id})`, ask, oh.open ? '' : `ทีมดูแล${oh.next}ครับ`].filter(Boolean).join('\n') };
 }
