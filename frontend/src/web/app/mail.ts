@@ -367,7 +367,7 @@ function openFeeEdit(id) {
 }
 async function saveFee(id) {
   const v = $('feeIn').value.trim();
-  if (v !== '' && !(Number(v) >= 0 && Number(v) <= 1000000)) { $('feeErr').textContent = 'ใส่จำนวนเงิน 0–1,000,000 บาท'; return; }
+  if (v !== '' && !isWholeBaht(v)) { $('feeErr').textContent = 'ใส่เป็นบาทเต็ม ไม่มีทศนิยม (0–1,000,000 บาท)'; return; }
   if (await call(`/tickets/${id}/fee`, { fee: v === '' ? null : Number(v) }, 'feeErr')) { closeModal(); toast('บันทึกเบี้ยเลี้ยงแล้ว'); renderAll(); if (sheetStack.length) renderSheet(); }
 }
 /* ตัวช่วยไม่ตอบ (Outlook ไม่ขึ้น) → ดาวน์โหลดไฟล์ให้ทันทีโดยไม่ต้องกดอะไรเพิ่ม: .ics = นัดประชุมลงปฏิทิน · .eml = อีเมลนัดหมายปกติ (ทั้งคู่มีลายเซ็น) แล้วชวนติดตั้งตัวช่วยไว้ครั้งหน้า */

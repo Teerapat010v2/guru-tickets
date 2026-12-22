@@ -328,7 +328,8 @@ async function saveProject(id = '') {
   const err = !name ? 'กรุณากรอกชื่อโปรเจกต์' : !due ? 'กรุณาเลือกวันกำหนดเสร็จ' : !techIds.length ? 'กรุณาเลือกช่างอย่างน้อย 1 คน'
     : $('pjCat').value === '__other' && !cat ? 'กรุณาพิมพ์ประเภทงาน' : isNew && !pjNewCust && !$('pjNcName').value.trim() ? 'กรุณากรอกชื่อลูกค้าใหม่'
     : !isNew && $('pjSite').value === '__newbr' && !$('pjBrName').value.trim() ? 'กรุณากรอกชื่อสถานที่ใหม่'
-    : $('pjBranch').value === '__new' && !$('pjBrNew').value.trim() ? 'กรุณากรอกชื่อสาขาใหม่' : '';
+    : $('pjBranch').value === '__new' && !$('pjBrNew').value.trim() ? 'กรุณากรอกชื่อสาขาใหม่'
+    : [$('pjDayFee'), ...document.querySelectorAll<HTMLInputElement>('.pj-tfee')].some(i => i && i.value.trim() !== '' && !isWholeBaht(i.value)) ? 'เบี้ยเลี้ยงต้องเป็นบาทเต็ม ไม่มีทศนิยม (0–1,000,000 บาท)' : '';
   if (err) { $('pjErr').textContent = err; return; }
   $('pjGo').setAttribute('disabled', '');
   let customer = $('pjCust').value, siteId = customer && !isNew ? $('pjSite').value : '';

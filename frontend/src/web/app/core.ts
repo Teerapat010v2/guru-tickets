@@ -314,6 +314,9 @@ function setMic(target, on) {
 function stopVoice() { recWant = false; if (rec) { rec.abort(); rec = null; } }
 const voiceBox = (id, attrs, value = '') => `<div class="voicebox" id="vb-${id}"><textarea id="${id}" ${attrs}>${esc(value)}</textarea><div class="listening-tag" aria-live="polite"><i></i>กำลังฟัง… พูดได้เลย แตะไมค์อีกครั้งเมื่อพูดจบ</div></div>`;
 
+// เบี้ยเลี้ยง/ค่างาน: บาทเต็ม 0–1,000,000 · มีทศนิยมไม่ส่ง (server ปัดเศษเอง เช่น 250.5 → 251 = เงินคลาดโดยไม่มีใครเห็น)
+const isWholeBaht = (v: string) => { const n = Number(v); return v.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 1000000; };
+
 /* ---------- รูปภาพ: ย่อขนาดในเครื่องก่อนแนบ ---------- */
 const MAX_PHOTOS = 5, MAX_CLAIM_PHOTOS = 7;
 const maxOf = (key: string) => (key === 'claim' ? MAX_CLAIM_PHOTOS : key === 'pay' ? 3 : key === 'pjr' ? Math.max(0, 4 - drKeep.length) : MAX_PHOTOS);

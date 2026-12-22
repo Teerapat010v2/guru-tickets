@@ -201,7 +201,7 @@ function openSpecialForm(subj = '') {
 }
 async function submitSpecial() {
   const subject = $('spSubj').value.trim(), desc = $('fDesc').value.trim(), feeV = $('spFee').value.trim(), raw = $('fDate').value.trim(), date = dmyToIso(raw);
-  const err = !subject ? 'กรุณากรอกชื่องาน' : !desc ? 'กรุณาอธิบายการทำงาน' : !pending.create.length ? 'กรุณาแนบรูปหลักฐานอย่างน้อย 1 รูป' : feeV === '' || !(Number(feeV) >= 0 && Number(feeV) <= 1000000) ? 'กรุณาใส่ค่างาน (0–1,000,000 บาท)' : raw && !date ? 'วันที่ไม่ถูกต้อง (พิมพ์เป็น วว/ดด/ปปปป)' : '';
+  const err = !subject ? 'กรุณากรอกชื่องาน' : !desc ? 'กรุณาอธิบายการทำงาน' : !pending.create.length ? 'กรุณาแนบรูปหลักฐานอย่างน้อย 1 รูป' : !isWholeBaht(feeV) ? 'กรุณาใส่ค่างานเป็นบาทเต็ม ไม่มีทศนิยม (0–1,000,000 บาท)' : raw && !date ? 'วันที่ไม่ถูกต้อง (พิมพ์เป็น วว/ดด/ปปปป)' : '';
   if (err) { $('fErr').textContent = err; return; }
   stopVoice();
   const d = await call('/tickets', { special: true, subject, desc, fee: Math.round(Number(feeV)), date, location: $('spLoc').value.trim(), photos: pending.create.map(p => PHOTOS[p]) }, 'fErr');
@@ -221,7 +221,7 @@ async function submitCreate() {
   if (tellId && !pDate) { $('fErr').textContent = 'ใส่วันนัดก่อน เพื่อแจ้งลูกค้า (หรือติ๊กแจ้งลูกค้าออก)'; return; }
   stopVoice();
   const feeV = (document.getElementById('fFee') as HTMLInputElement | null)?.value.trim() ?? '';
-  if (kind === 'service' && feeV !== '' && !(Number(feeV) >= 0 && Number(feeV) <= 1000000)) { $('fErr').textContent = 'เบี้ยเลี้ยงต้องเป็นจำนวนเงิน 0–1,000,000 บาท'; return; }
+  if (kind === 'service' && feeV !== '' && !isWholeBaht(feeV)) { $('fErr').textContent = 'เบี้ยเลี้ยงต้องเป็นบาทเต็ม ไม่มีทศนิยม (0–1,000,000 บาท)'; return; }
   const d = await call('/tickets', { kind, techIds, ...(techJob ? { techJob: true, branchId } : {}), ...(kind === 'service' && feeV !== '' ? { fee: Number(feeV) } : {}), customerId: customer, siteId, location: $('fLoc').value.trim(), subject: subj, category: cat || 'other',
     priority: document.querySelector<HTMLInputElement>('input[name=prio]:checked').value, desc: $('fDesc').value.trim(), photos: pending.create.map(p => PHOTOS[p]) }, 'fErr');
   if (!d) return;

@@ -439,6 +439,7 @@ async function saveTicketEdit(id) {
   const date = $('teDate').value, from = $('teFrom').value, to = $('teTo').value, before = techsOf(tk);
   const err = !subject ? 'กรุณากรอกหัวข้อ' : !category ? 'กรุณาเลือกประเภท' : !ma && picked.length > 1 ? 'งานช่าง/บริการเลือกช่างได้ 1 คน' : date && (!from || !to || to <= from) ? 'เวลาถึงต้องหลังเวลาเริ่ม' : '';
   if (err) { $('teErr').textContent = err; return; }
+  if ($('teFee') && !ma && $('teFee').value.trim() !== '' && !isWholeBaht($('teFee').value)) { $('teErr').textContent = 'เบี้ยเลี้ยงต้องเป็นบาทเต็ม ไม่มีทศนิยม (0–1,000,000 บาท)'; return; }
   if (!await call(`/tickets/${id}/edit`, { subject, category, priority: $('tePrio').value, customerId: $('teCust').value, siteId: $('teSite').value, location: $('teLoc').value.trim(), mode: $('teMode').value, ...($('teFee') && !ma ? { fee: $('teFee').value.trim() === '' ? null : Number($('teFee').value) } : {}) }, 'teErr')) return;
   const techChanged = picked.length > 0 && (picked.length !== before.length || picked.some(x => !before.includes(x)));
   if (techChanged && !await call(`/tickets/${id}/assign`, picked.length > 1 ? { techIds: picked } : { assigneeId: picked[0] }, 'teErr')) { $('teErr').textContent = 'บันทึกรายละเอียดแล้ว แต่เปลี่ยนช่างไม่สำเร็จ — ' + $('teErr').textContent; return; }
@@ -523,7 +524,7 @@ async function confirmAssign(id) {
   const date = $('asDate').value, from = $('asFrom').value, to = $('asTo').value;
   if (date && (!from || !to || to <= from)) { $('asErr').textContent = 'เวลาถึงต้องหลังเวลาเริ่ม'; return; }
   const feeRaw = $('asFee')?.value.trim() ?? '', feeBody = $('asFee') ? { fee: feeRaw === '' ? null : Number(feeRaw) } : {};
-  if ($('asFee') && feeRaw !== '' && (!(Number(feeRaw) >= 0) || Number(feeRaw) > 1000000)) { $('asErr').textContent = 'เบี้ยเลี้ยงต้องเป็นจำนวนเงิน 0–1,000,000 บาท'; return; }
+  if ($('asFee') && feeRaw !== '' && !isWholeBaht(feeRaw)) { $('asErr').textContent = 'เบี้ยเลี้ยงต้องเป็นบาทเต็ม ไม่มีทศนิยม (0–1,000,000 บาท)'; return; }
   readInviteKind();
   if (!await call(`/tickets/${id}/assign`, { ...(picked.length > 1 ? { techIds: picked } : { assigneeId: techId }), ...feeBody }, 'asErr')) return;
   if (date && !await call(`/tickets/${id}/schedule`, { date, from, to }, 'asErr')) return;   // มอบหมาย + นัดในขั้นตอนเดียว
