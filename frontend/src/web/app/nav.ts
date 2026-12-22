@@ -12,7 +12,6 @@ function tabsForAll(u) {
 /* หน้าที่เข้าถึงได้แต่ไม่อยู่ในเมนูหลัก (เปิดจากทางลัดหน้าหลัก / หน้า "ฉัน") */
 function screensFor(u) {
   const s = new Set(tabsFor(u).map(t => t.id)); s.add('me'); s.add('settings');   // หน้า "ฉัน" เปิดจากรูปโปรไฟล์มุมซ้ายบน
-  if (canLineAdmin(u)) s.add('aiset');
   if (canSeeMissions(u)) s.add('mission');
   if (canManageUsers(u)) s.add('users');
   if (canSeePartners(u)) s.add('partners');
