@@ -948,10 +948,14 @@ async function menuFirst(e: any) {
   const chat = gid || src.userId, text = m.type === 'text' ? String(m.text ?? '').trim() : '';
   const sent = await menuSentMap();
   if (text && parseCommand(text)) { sent.set(chat, Date.now()); await saveMenuSent(sent); return; }
-  if (!wantsHelp(e, text) || Date.now() - (sent.get(chat) ?? 0) < MENU_GAP) return;
-  sent.set(chat, Date.now());   // จองก่อน กันสองข้อความติดกันส่งซ้ำ
+  if (!wantsHelp(e, text)) return;
   const menu = await menuNow();
-  if (!menu || (await quotaLow()) || !(await pushMessages(chat, menu))) sent.delete(chat);
+  if (!menu) return;
+  // เมนูเหตุด่วน/วันหยุด (ขึ้นต้นด้วยข้อความ) นับแยกจากเมนูปกติ: ได้เมนูตอนกลางวันแล้ว นอกเวลายังต้องเห็นปุ่มแจ้งเหตุด่วน
+  const key = (menu[0] as { type?: string }).type === 'text' ? `${chat}#h` : chat;
+  if (Date.now() - (sent.get(key) ?? 0) < MENU_GAP) return;
+  sent.set(key, Date.now());   // จองก่อน กันสองข้อความติดกันส่งซ้ำ
+  if ((await quotaLow()) || !(await pushMessages(chat, menu))) sent.delete(key);
   await saveMenuSent(sent);
 }
 const captureLater = (raw: Buffer, canReply = false) => {
