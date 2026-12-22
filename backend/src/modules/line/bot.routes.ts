@@ -491,14 +491,14 @@ export async function lineStaffReply(tid: string, me, text: string, photoIds: st
   if (!text && !photoIds.length) return null;
   if (recordOnly) { console.log(`line reply ${tid}: บันทึกอย่างเดียว (ช่างตอบในแอป LINE OA เอง)`); return 'recorded'; }
   if (!process.env.LINE_CHANNEL_TOKEN) return 'not_configured';
-  /* ประหยัดโควต้า OA: ไม่ push ทันที · เก็บเป็น "รอส่ง" แล้วส่งด้วย reply (ฟรี) ถ้าลูกค้าเพิ่งพิมพ์มาไม่เกิน 40 วินาที
-     ไม่งั้นรอส่งฟรีตอนลูกค้าพิมพ์มาข้อความถัดไป หรือช่างกด "ส่งทันที" (push · นับโควต้า) */
+  /* ส่งทันที (เจ้าของสั่ง 22 ธ.ค. 2026): ลูกค้าเพิ่งพิมพ์ไม่เกิน 40 วินาที = reply (ฟรี) ไม่งั้น push (นับโควต้า)
+     ส่งไม่สำเร็จ = ค้างเป็น "รอส่ง" แล้วส่งฟรีตอนลูกค้าพิมพ์มาข้อความถัดไป */
   await pool.query("update line_cases set ai = jsonb_set(coalesce(ai, '{}'::jsonb), '{pending}', coalesce(ai->'pending', '[]'::jsonb) || $2::jsonb) where id = $1", [lc.id, JSON.stringify([{ text, by: me.name, photos: photoIds.slice(0, 4), at: Date.now() }])]);
   bumpRev();
   const rt = lc.ai?.rt;
-  if (rt?.t && Date.now() - Number(rt.at) < 40000 && (await flushPending(lc.id, rt.t)) === 'sent') return 'sent';
-  console.log(`line reply ${tid}: รอส่ง (ลูกค้า${rt?.t ? `พิมพ์ล่าสุด ${Math.round((Date.now() - Number(rt.at)) / 1000)} วินาทีก่อน` : 'ยังไม่ได้พิมพ์มาหลังข้อความก่อนหน้า'})`);
-  return 'queued';
+  if (rt?.t && Date.now() - Number(rt.at) < 40000) await flushPending(lc.id, rt.t);
+  for (let i = 0; i < 5; i++) { const r = await flushPending(lc.id); if (r === 'failed') return 'queued'; if (r === 'none') break; }
+  return 'sent';
 }
 /* รูปที่แนบ: LINE โหลดจากลิงก์สาธารณะที่มีลายเซ็น (ข้อความ 1 + รูปไม่เกิน 4 = 5 ข้อความต่อครั้งตามข้อจำกัดของ LINE) */
 function lineMsgsOf(text: string, photoIds: string[]) {
@@ -1447,20 +1447,6 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     return text ? send(res, 200, { text }) : send(res, 503, { error: 'ai_unavailable' });
   }
 
-  /* ส่งข้อความช่างที่ "รอส่ง" ถึงลูกค้าทันที (push · นับโควต้า) */
-  const sp = /^\/api\/line-tickets\/(T-\d+)\/send-pending$/.exec(url);
-  if (req.method === 'POST' && sp) {
-    const me = await currentUser(req);
-    if (!me) return send(res, 401, { error: 'not_signed_in' });
-    if (!isStaff(me)) return send(res, 403, { error: 'forbidden' });
-    if (!(await visibleTicket(me, sp[1]))) return send(res, 404, { error: 'not_found' });
-    const { rows: [lc] } = await pool.query('select id from line_cases where ticket_id = $1 order by created_at desc limit 1', [sp[1]]);
-    if (!lc) return send(res, 404, { error: 'not_found' });
-    let r: 'sent' | 'failed' | 'none' = 'none';
-    for (let i = 0; i < 5; i++) { const x = await flushPending(lc.id); if (x === 'none') break; r = x; if (x === 'failed') break; }
-    bumpRev();
-    return send(res, 200, { line: r });
-  }
   /* กล่อง "การแก้ไขปัญหา" ของงาน LINE: ทีมงานที่เห็นงานนี้ (ช่างในงาน / หัวหน้าทีม / ผู้ดูแล) อัปเดตได้ตลอดจนปิดงาน · ลูกค้าไม่เห็น */
   const rs = /^\/api\/line-tickets\/(T-\d+)\/resolution$/.exec(url);
   if ((req.method === 'POST' || req.method === 'PUT') && rs) {
