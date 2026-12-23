@@ -6037,7 +6037,8 @@ html:root body .ai-p .ai-tn{display:flex;align-items:center;gap:8px;min-width:0}
 html:root body .ai-p .ai-tn i{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px;background:var(--bg);color:var(--primary)}
 html:root body .ai-p .ai-tn b{font-size:14px;overflow-wrap:anywhere}
 html:root body .ai-p .ai-tr textarea{min-height:0;height:52px;resize:vertical}
-@media(max-width:700px){html:root body .ai-p .ai-trh{display:none}html:root body .ai-p .ai-tps .ai-tp.ai-tr{grid-template-columns:1fr 1fr}html:root body .ai-p .ai-tr .ai-tn,html:root body .ai-p .ai-tr textarea{grid-column:1/-1}}
+html:root body .ai-p .ai-tps{container-type:inline-size}
+@container (max-width:719px){html:root body .ai-p .ai-trh{display:none}html:root body .ai-p .ai-tps .ai-tp.ai-tr{grid-template-columns:1fr 1fr}html:root body .ai-p .ai-tr .ai-tn,html:root body .ai-p .ai-tr textarea{grid-column:1/-1}}
 
 .ai-dl{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:12px}
 .ai-dl>div{flex:1 1 260px;min-width:0}.ai-dl b{display:block;font-size:14px}.ai-dl small{display:block;margin-top:3px;color:var(--text-2);line-height:1.5}
@@ -6067,6 +6068,10 @@ html:root body .ai-p .ai-sr label{display:flex;flex-direction:column;gap:4px;min
 html:root body .ai-p .ai-sr input{height:38px;padding:0 10px;font-size:14px;min-width:0}
 html:root body .ai-p .ai-show{margin-left:auto;display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:400}
 html:root body .ai-p .ai-show input{width:20px;height:20px;accent-color:var(--primary)}
+/* ตารางปุ่มภาพบนจอกว้าง: ชื่อปุ่มอยู่บรรทัดเดียว ช่อง "แสดงปุ่มนี้" ลงบรรทัดล่าง */
+@container (min-width:720px){html:root body .ai-p .ai-trh,html:root body .ai-p .ai-tps .ai-tp.ai-tr{grid-template-columns:210px minmax(0,1fr) 128px 190px;column-gap:14px}
+html:root body .ai-p .ai-tr .ai-tn{flex-wrap:wrap;row-gap:4px}html:root body .ai-p .ai-tr .ai-tn b{flex:1 1 0;min-width:0}
+html:root body .ai-p .ai-tr .ai-show{flex:0 0 100%;margin:0;padding-left:36px;white-space:nowrap}}
 html:root body .ai-p .ai-seg.four{grid-template-columns:repeat(2,1fr)}
 html:root body .ai-p .ai-days{display:flex;flex-direction:column;gap:12px}
 html:root body .ai-p .ai-day{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px}

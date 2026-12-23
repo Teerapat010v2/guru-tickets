@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { schedOpen, cleanSched as cs2, cleanDays, DAY_TEXT, safeReply, AI_BASICS, liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, urgentMenuMessage, isDayOff, TOPICS, topicReply, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { schedOpen, cleanSched as cs2, cleanDays, DAY_TEXT, safeReply, AI_BASICS, liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, urgentMenuMessage, isDayOff, TOPICS, topicReply, buttonAsk, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 // เวลาไทย = UTC+7 → สร้าง Date จากเวลาไทย
 const bkk = (s: string) => new Date(`${s}+07:00`);
@@ -279,4 +279,10 @@ test('ตาราง "นอกเวลาทำการ": ปิดในเ
   assert.equal(schedOpen(s, bkk('2026-12-22T18:00:00')), true);
   assert.equal(schedOpen(s, bkk('2026-12-22T08:59:00')), true);
   assert.equal(schedOpen(s, bkk('2026-12-26T12:00:00')), true);
+});
+
+test('ปุ่มหัวข้อตอบตามข้อความที่ตั้งไว้ แม้ลูกค้าเล่าปัญหามาแล้ว', () => {
+  assert.equal(buttonAsk('contact', 'จะติดต่อเรื่องอะไรครับ', 'คอมค้างตั้งแต่เช้า'), 'จะติดต่อเรื่องอะไรครับ');
+  assert.equal(buttonAsk('remote', 'ขอเลขครับ', 'คอมค้าง'), 'ขอเลขครับ');
+  assert.equal(buttonAsk('remote', 'ขอเลขครับ', 'RustDesk 123 456 789'), '');
 });

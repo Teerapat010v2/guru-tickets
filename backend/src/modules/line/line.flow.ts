@@ -118,6 +118,9 @@ export const DAY_TEXT = 'วันนี้เป็นวันหยุดค�
 export const cleanDays = (x: unknown): SpecialDay[] => [...new Map((Array.isArray(x) ? x : []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d?.date))
   .map(d => [d.date, { date: d.date, text: String(d.text ?? '').trim().slice(0, 300) || DAY_TEXT, urgent: d.urgent === true }])).values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-100);
 
+/* กดปุ่มหัวข้อ = ตอบด้วยข้อความที่ตั้งไว้ของปุ่มนั้นเสมอ · เว้นแค่ขอรีโมทที่ส่งเลข RustDesk มาแล้ว ไม่ถามเลขซ้ำ */
+export const buttonAsk = (topic: TopicKey, ask: string, detail: string) => topic === 'remote' && remoteIdIn(detail) ? '' : ask;
+
 export function topicReply(id: string, ask: string, oh = officeHours()) {
   return { type: 'text', text: [`รับเรื่องแล้วครับ (${id})`, ask, oh.open ? '' : `ทีมดูแล${oh.next}ครับ`].filter(Boolean).join('\n') };
 }
