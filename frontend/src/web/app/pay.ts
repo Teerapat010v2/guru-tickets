@@ -267,6 +267,20 @@ async function openRangeReport(id: string) {
   payLog('view', id);
   document.querySelector('[onclick="window.print()"]')?.addEventListener('click', () => payLog('print', id));
 }
+/* หน้า "ฉัน" ของผู้ดูแล › รายงานยอดเงิน: ใครออก (เซ็น) ใบรายงานของช่วงไหน ยอดเท่าไร ใครอนุมัติ ส่งอีเมลแล้วหรือยัง · แตะแถว = เปิดใบรายงาน */
+let payBoardYm = '';
+async function openPayBoard(ym = payBoardYm || todayS().slice(0, 7)) {
+  payBoardYm = ym; await ensurePayReps(true);
+  if (!payRepsOk) return toast('โหลดรายงานไม่สำเร็จ ลองใหม่อีกครั้ง');
+  const th = (s) => new Date(s).toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
+  const list = payReps.filter(r => r.to.slice(0, 7) === ym).sort((a, b) => +new Date(b.techAt) - +new Date(a.techAt));
+  openModal(`<div class="mh"><h3>รายงานยอดเงิน</h3>${xbtn()}</div>
+    <label class="fl">เดือนที่สิ้นสุดรายงาน<input type="month" value="${ym}" max="${todayS().slice(0, 7)}" onchange="openPayBoard(this.value||undefined)"></label>
+    <p class="hint">ออกแล้ว ${list.length} ใบ · รวม ฿${num(list.reduce((a, r) => a + r.total, 0))}</p>
+    <div class="paylist-box">${list.map(r => `<button class="paylist" onclick="closeModal();openPayReport('${r.id}')"><span><b>${esc(nameOf(r.user))}</b>
+      <small>ช่วง ${esc(rngLabel(r.from, r.to))}</small><small>ออกเมื่อ ${th(r.techAt)} · ${r.leadId ? `อนุมัติโดย ${esc(nameOf(r.leadId))}` : 'รออนุมัติ'} · ${r.mailedAt ? `ส่งอีเมล ${th(r.mailedAt)}` : 'ยังไม่ส่งอีเมล'}</small></span><span class="paynum">${num(r.total)} ฿</span></button>`).join('') || '<p class="hint" style="text-align:center">เดือนนี้ยังไม่มีใครออกใบรายงาน</p>'}</div>
+    <div class="row end"><button class="btn" onclick="closeModal();printPayLog('${ym}')">${ic('print', 15, 2)}ใครกดดู/ปริ้นในเดือนนี้</button></div>`);
+}
 const skillTags = u => (u.skills || []).map(k => `<span class="tag">${ic(CATEGORIES[k]?.icon || 'help', 13, 2)}${CATEGORIES[k]?.label || k}</span>`).join('');
 function renderTeam() {
   const all = techs();

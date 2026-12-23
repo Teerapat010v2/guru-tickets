@@ -64,6 +64,7 @@ function renderMe() {
     meAct('chart', 'แดชบอร์ด', "rpt.view='summary';goTab('reports')"),
     meAct('clock', 'อนุมัติ OT', "rpt.view='ot';goTab('reports')"),
     meAct('shield', 'บันทึกตรวจสอบ', "rpt.view='audit';goTab('reports')"),
+    u.role === 'admin' ? meAct('doc', 'รายงานยอดเงิน', 'openPayBoard()') : '',
     meAct('trash', 'ถังขยะ', 'openTrash()')]) : '';
   const acct = meActs('บัญชี', [meAct('lock', 'เปลี่ยนรหัสผ่าน', 'openPassword()'), meAct('logout', 'ออกจากระบบ', 'logout()')]);
   return pageHead('ฉัน', '', tech ? monthTotalChip(u) : '') + head

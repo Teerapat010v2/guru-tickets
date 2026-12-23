@@ -175,8 +175,8 @@ function auCat(k: string) { au.cat = k; auApply(); }
 function auApply() { au.rows = []; auLoad(true); }
 function auClear() { Object.assign(au, { q: '', actor: '', role: '', from: '', to: '' }); auApply(); }
 /* ใบสรุปสำหรับพิมพ์ (ผู้ดูแลเท่านั้น): ใครเปิดดู/ปริ้น/ส่งรายงานยอดเงินเมื่อไร ของช่วงวันไหน · ใช้ช่วง "ตั้งแต่–ถึง" ของตัวกรอง (ว่าง = เดือนนี้ถึงวันนี้) */
-async function printPayLog() {
-  const to = au.to || todayS(), from = au.from || to.slice(0, 8) + '01', rows: any[] = [];
+async function printPayLog(month = '') {   // month = 'YYYY-MM' (จากหน้า รายงานยอดเงิน) = ทั้งเดือนนั้น
+  const to = month ? `${month}-${new Date(+month.slice(0, 4), +month.slice(5, 7), 0).getDate()}` : au.to || todayS(), from = month ? `${month}-01` : au.from || to.slice(0, 8) + '01', rows: any[] = [];
   try {
     for (let more = true; more;) {
       const d = await api('/audit?' + new URLSearchParams({ q: 'รายงานยอดเงิน:', from, to, offset: String(rows.length) }));
