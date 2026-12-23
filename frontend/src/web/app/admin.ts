@@ -159,23 +159,26 @@ const phoneTaken = (phone, exceptId) => Object.values(users).some(x => x.phone =
 
 /* ---------- บันทึกตรวจสอบ ---------- */
 /* ประวัติทั้งระบบ: ค้นหา/กรองตามคน บทบาท วันที่ · ดึงจาก /api/audit ครั้งละ 100 รายการ (หัวหน้าทีม/ผู้ดูแล) */
-const au: any = { q: '', actor: '', role: '', from: '', to: '', rows: [], more: false, actors: [], loaded: false, busy: false, err: '' };
+const AU_CATS: [string, string][] = [['', 'ทั้งหมด'], ['ticket', 'งาน'], ['money', 'เงิน'], ['project', 'โปรเจกต์/MA'], ['line', 'LINE/เอไอ'], ['company', 'บริษัท'], ['user', 'บัญชี'], ['delete', 'ลบ/กู้คืน'], ['other', 'อื่น ๆ']];
+const au: any = { cat: '', q: '', actor: '', role: '', from: '', to: '', rows: [], more: false, actors: [], loaded: false, busy: false, err: '' };
 async function auLoad(reset = true) {
   if (au.busy) return; au.busy = true; au.err = '';
-  const p = new URLSearchParams(); for (const k of ['q', 'actor', 'role', 'from', 'to']) if (au[k]) p.set(k, au[k]); if (!reset) p.set('offset', String(au.rows.length));
+  const p = new URLSearchParams(); for (const k of ['cat', 'q', 'actor', 'role', 'from', 'to']) if (au[k]) p.set(k, au[k]); if (!reset) p.set('offset', String(au.rows.length));
   try { const d = await api('/audit?' + p); au.rows = reset ? d.rows : [...au.rows, ...d.rows]; au.more = d.more; if (d.actors) au.actors = d.actors; au.loaded = true; }
   catch (e) { au.err = e.message; au.loaded = true; }
   finally { au.busy = false; renderAll(); }
 }
 /* ไปหน้าประวัติทั้งระบบพร้อมค้นคำที่กำหนด (เช่น รหัสเครื่อง) */
-function openHistoryOf(term: string) { closeModal(); Object.assign(au, { q: term, actor: '', role: '', from: '', to: '', rows: [], loaded: false }); rpt.view = 'audit'; goTab('reports'); }
+function openHistoryOf(term: string) { closeModal(); Object.assign(au, { cat: '', q: term, actor: '', role: '', from: '', to: '', rows: [], loaded: false }); rpt.view = 'audit'; goTab('reports'); }
 function auSet(k: string, v: string) { au[k] = v; }
+function auCat(k: string) { au.cat = k; auApply(); }
 function auApply() { au.rows = []; auLoad(true); }
 function auClear() { Object.assign(au, { q: '', actor: '', role: '', from: '', to: '' }); auApply(); }
 function auditPanel() {
   if (!au.loaded && !au.busy) setTimeout(() => auLoad(true), 0);
   const opt = (v, l, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(l)}</option>`;
-  return `<div class="card au-filter">
+  return `<div class="tbar au-cats">${textTabs(AU_CATS.map(([k, l]) => [k, l, null]), au.cat, 'auCat')}</div>
+    <div class="card au-filter">
     <div class="au-row"><label class="fl au-q">ค้นหา<input id="auQ" value="${esc(au.q)}" maxlength="80" placeholder="รหัสงาน T-2001 · รหัสเครื่อง · ชื่อบริษัท · คำในรายละเอียด" onchange="auSet('q',this.value)" onkeydown="if(event.key==='Enter'){auSet('q',this.value);auApply()}"></label></div>
     <div class="au-row">
       <label class="fl">ผู้ทำรายการ<select onchange="auSet('actor',this.value);auApply()">${opt('', 'ทุกคน', !au.actor)}${([...new Map(au.actors.map(a => [a.name, a])).values()] as any[]).map(a => opt(a.name, `${a.name} (${ROLE_LABEL[a.role] || a.role})`, au.actor === a.name)).join('')}</select></label>
@@ -189,6 +192,8 @@ function auditPanel() {
     <p class="hint" style="margin:8px 0 0">${au.loaded && !au.err ? `แสดง ${au.rows.length} รายการ${au.more ? ' (มีเพิ่ม)' : ''} · ` : ''}บันทึกทุกการกระทำของทุกบทบาท แก้ไขไม่ได้</p>`;
 }
 function auditRows(rows) {
-  return rows.map(a => `<div class="auditline"><span class="role-dot rc-${a.role}" title="${ROLE_LABEL[a.role] || ''}"></span><div><b>${esc(a.actor)}</b> ${esc(a.action)} ${a.detail ? '<span>' + esc(a.detail) + '</span>' : ''}<br><small class="mono">${fmtS(a.at)}</small></div></div>`).join('') || '<div class="hint">ยังไม่มีเหตุการณ์</div>';
+  if (!rows.length) return '<div class="hint">ยังไม่มีเหตุการณ์</div>';
+  const cats = new Map(AU_CATS);
+  return `<table class="au-t"><thead><tr><th>เวลา</th><th>เรื่อง</th><th>ผู้ทำ</th><th>การกระทำ</th><th>รายละเอียด</th></tr></thead><tbody>${rows.map(a => `<tr><td class="mono">${fmtS(a.at)}</td><td><span class="tag">${esc(cats.get(a.cat) || 'อื่น ๆ')}</span></td><td><span class="role-dot rc-${a.role}" title="${ROLE_LABEL[a.role] || ''}"></span> ${esc(a.actor)}</td><td>${esc(a.action)}</td><td>${esc(a.detail || '')}</td></tr>`).join('')}</tbody></table>`;
 }
 

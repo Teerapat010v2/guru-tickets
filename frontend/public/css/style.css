@@ -6109,3 +6109,17 @@ html:root body .ai-p .ai-ph .ai-tt b{font-size:16px}
 }
 
 @media (pointer: coarse) { .tk-cat button.tc-pc.tc-pc { display: none !important; } }
+
+/* บันทึกตรวจสอบ: ตารางบนคอม · จอแคบเรียงเป็นบล็อกต่อรายการ */
+.au-cats { overflow-x: auto; margin-bottom: 12px; }
+.au-t { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.au-t th, .au-t td { text-align: left; vertical-align: top; padding: 9px 8px; border-bottom: 1px solid var(--line); }
+.au-t th { font-weight: 500; color: var(--text-2); }
+.au-t td:first-child, .au-t td:nth-child(2), .au-t td:nth-child(3) { white-space: nowrap; }
+.au-t td:last-child { color: var(--text-2); overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .au-t thead { display: none; }
+  .au-t tr { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .au-t td { padding: 0; border: 0; }
+  .au-t td:last-child { flex-basis: 100%; }
+}
