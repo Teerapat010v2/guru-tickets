@@ -37,3 +37,18 @@ test('ประวัติทั้งระบบ: เฉพาะหัวห
   assert.equal(r.body.actors, undefined);   // หน้าถัดไปไม่ส่งรายชื่อซ้ำ
   mock.restoreAll();
 });
+
+test('รายงานยอดเงิน: บันทึกได้เฉพาะของตัวเอง/หัวหน้า · เห็นในประวัติเฉพาะผู้ดูแล', async () => {
+  setup(); calls.length = 0;
+  const post = async (as: string, body: unknown) => {
+    const req: any = Readable.from([Buffer.from(JSON.stringify(body))]); req.method = 'POST'; req.url = '/api/audit/pay'; req.headers = { cookie: cookie(as, 100).split(';')[0], 'content-type': 'application/json' };
+    let code = 0; const res: any = { writeHead(c: number) { code = c; }, end() {}, setHeader() {} };
+    await auditRoutes(req, res); return code;
+  };
+  const d = { kind: 'print', from: '2026-12-01', to: '2026-12-23' };
+  assert.equal(await post('tech', { ...d, uid: 'uL' }), 403);
+  assert.equal(await post('tech', { ...d, uid: 'uT', kind: 'x' }), 400);
+  await call('lead', '/api/audit?offset=100');
+  assert.equal(calls.at(-1).params[7], false);   // หัวหน้าทีมไม่เห็นรายการยอดเงิน
+  mock.restoreAll();
+});

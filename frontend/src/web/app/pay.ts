@@ -253,15 +253,19 @@ async function sendPayMail(id: string) {
   if (deliverEml(blob, emlName, mailed, () => toast('เปิด Outlook อัตโนมัติไม่ได้ — ดับเบิลคลิกไฟล์ .eml ในรายการดาวน์โหลด', 9000))) return;
   mailed(); toast('ดาวน์โหลดร่างอีเมล (.eml) แล้ว — ดับเบิลคลิกเพื่อเปิดใน Outlook พร้อม PDF แนบ', 9000);
 }
+/* บันทึกว่าเปิดดู/ปริ้นรายงานยอดเงินเมื่อไร (เห็นเฉพาะผู้ดูแลในหน้าบันทึกตรวจสอบ) · พลาดก็ไม่ขวางการทำงาน */
+const payLog = (kind: 'view' | 'print' | 'pdf', uid: string) => { const [from, to] = payBounds(); api('/audit/pay', { kind, uid, from, to }).catch(() => {}); };
 async function downloadRangePdf(id: string) {
   const [f, e] = payBounds(); toast('กำลังสร้าง PDF…', 4000); await ensureOtRange(true); await loadPaySigs(payRepFor(id, f, e));
-  try { saveBlob(pdfBlob(await htmlToPdf(`<div class="paper-doc">${workReportHtml(id, f, e, 'รายงานการปฏิบัติงาน', 'Work Report', `<div class="p-no"><b>ช่วงวันที่:</b> ${esc(rngLabel(f, e))}</div>`)}</div>`)), `Work-Report_${f}_${e}.pdf`); toast('ดาวน์โหลด PDF แล้ว'); } catch { toast('สร้าง PDF ไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+  try { payLog('pdf', id); saveBlob(pdfBlob(await htmlToPdf(`<div class="paper-doc">${workReportHtml(id, f, e, 'รายงานการปฏิบัติงาน', 'Work Report', `<div class="p-no"><b>ช่วงวันที่:</b> ${esc(rngLabel(f, e))}</div>`)}</div>`)), `Work-Report_${f}_${e}.pdf`); toast('ดาวน์โหลด PDF แล้ว'); } catch { toast('สร้าง PDF ไม่สำเร็จ ลองใหม่อีกครั้ง'); }
 }
 async function openRangeReport(id: string) {
   const [f, e] = payBounds(); await ensureOtRange(true); await ensurePayReps(true);
   const r = payRepFor(id, f, e), total = techPay(id, f, e).total, mine = currentUser.id === id && currentUser.role === 'technician'; await loadPaySigs(r);
   const extra = mine && (!r || r.total !== total) ? `<button class="btn sm" onclick="closeDoc();openPaySign('tech','${id}')">${ic('pen', 15, 2)}เซ็น</button>` : r && !r.leadId && r.total === total && canLeadSign(id) ? `<button class="btn sm" onclick="closeDoc();openPaySign('lead','${id}')">${ic('pen', 15, 2)}เซ็นอนุมัติ</button>` : '';
   openDoc(`รายงานการปฏิบัติงาน ${rngLabel(f, e)} · ${nameOf(id)}`, workReportHtml(id, f, e, 'รายงานการปฏิบัติงาน', 'Work Report'), extra);
+  payLog('view', id);
+  document.querySelector('[onclick="window.print()"]')?.addEventListener('click', () => payLog('print', id));
 }
 const skillTags = u => (u.skills || []).map(k => `<span class="tag">${ic(CATEGORIES[k]?.icon || 'help', 13, 2)}${CATEGORIES[k]?.label || k}</span>`).join('');
 function renderTeam() {
