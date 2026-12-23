@@ -247,14 +247,14 @@ async function sendPayMail(id: string) {
     `Name: ${who}`, `Period: ==${period}==`, `MA: ${m.ma.jobs.length} jobs · ${thb(m.ma.fee)}`, `Project: ${m.pjDays} days · ${thb(m.pj.total)}`, `Service: ${m.sv.jobs.length} jobs · ${thb(m.sv.fee)}`, `OT: ${m.ot ? `${m.ot.n} times · ${thb(m.ot.amt)}` : '-'}`, `Total: ==${thb(m.total)}==`,
     ...(r ? ['', `Signed by ${who}${r.leadId ? ` · approved by ${users[r.leadId]?.engName || nameOf(r.leadId)}` : ' · awaiting team leader approval'}`] : []), '', 'Best regards,', who].join('\n');
   const draft = { to: 'support@guru-itsolution.com', cc: '', subject: `Work Report — ${who} (${period})`, body }, name = `Work-Report_${f}_${e}.pdf`;
-  const mailed = () => { if (r) api(`/pay-reports/${r.id}/mailed`, {}).then(() => ensurePayReps(true)).catch(() => {}); };
+  const mailed = () => { payLog('mail', id, [f, e]); if (r) api(`/pay-reports/${r.id}/mailed`, {}).then(() => ensurePayReps(true)).catch(() => {}); };
   if (isPhone()) { pjMailPending = { draft, buf, name, pid: '', day: '' }; mailed(); return pjPhoneReady(); }
   const emlName = `work-report-${Date.now().toString(36)}.eml`, blob = new Blob([await composeEml(draft, [{ name, buf }])], { type: 'message/rfc822' });
   if (deliverEml(blob, emlName, mailed, () => toast('เปิด Outlook อัตโนมัติไม่ได้ — ดับเบิลคลิกไฟล์ .eml ในรายการดาวน์โหลด', 9000))) return;
   mailed(); toast('ดาวน์โหลดร่างอีเมล (.eml) แล้ว — ดับเบิลคลิกเพื่อเปิดใน Outlook พร้อม PDF แนบ', 9000);
 }
 /* บันทึกว่าเปิดดู/ปริ้นรายงานยอดเงินเมื่อไร (เห็นเฉพาะผู้ดูแลในหน้าบันทึกตรวจสอบ) · พลาดก็ไม่ขวางการทำงาน */
-const payLog = (kind: 'view' | 'print' | 'pdf', uid: string) => { const [from, to] = payBounds(); api('/audit/pay', { kind, uid, from, to }).catch(() => {}); };
+const payLog = (kind: 'view' | 'print' | 'pdf' | 'mail', uid: string, [from, to] = payBounds()) => { api('/audit/pay', { kind, uid, from, to }).catch(() => {}); };
 async function downloadRangePdf(id: string) {
   const [f, e] = payBounds(); toast('กำลังสร้าง PDF…', 4000); await ensureOtRange(true); await loadPaySigs(payRepFor(id, f, e));
   try { payLog('pdf', id); saveBlob(pdfBlob(await htmlToPdf(`<div class="paper-doc">${workReportHtml(id, f, e, 'รายงานการปฏิบัติงาน', 'Work Report', `<div class="p-no"><b>ช่วงวันที่:</b> ${esc(rngLabel(f, e))}</div>`)}</div>`)), `Work-Report_${f}_${e}.pdf`); toast('ดาวน์โหลด PDF แล้ว'); } catch { toast('สร้าง PDF ไม่สำเร็จ ลองใหม่อีกครั้ง'); }

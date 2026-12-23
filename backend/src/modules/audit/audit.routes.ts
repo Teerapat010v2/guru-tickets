@@ -10,7 +10,7 @@ const YMD = /^\d{4}-\d\d-\d\d$/;
 const PAGE = 100;
 // การเปิดดู/ปริ้นรายงานยอดเงิน: บันทึกลงประวัติ แต่เฉพาะผู้ดูแล (admin) เท่านั้นที่เห็น
 const PAY_LOG = 'รายงานยอดเงิน';
-const PAY_KINDS: Record<string, string> = { view: 'เปิดดู', print: 'ปริ้น', pdf: 'ดาวน์โหลด PDF' };
+const PAY_KINDS: Record<string, string> = { view: 'เปิดดู', print: 'ปริ้น', pdf: 'ดาวน์โหลด PDF', mail: 'ส่งอีเมล' };
 // ประเภทของรายการ (คำแรกที่ตรงชนะ · ไม่ตรงเลย = other) — หน้าเว็บใช้แบ่งแท็บและคอลัมน์ "เรื่อง"
 const CATS: [string, string][] = [
   ['money', 'ยอดเงิน|OT|ใบเบิก|เบี้ยเลี้ยง'],

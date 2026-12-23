@@ -174,6 +174,26 @@ function auSet(k: string, v: string) { au[k] = v; }
 function auCat(k: string) { au.cat = k; auApply(); }
 function auApply() { au.rows = []; auLoad(true); }
 function auClear() { Object.assign(au, { q: '', actor: '', role: '', from: '', to: '' }); auApply(); }
+/* ใบสรุปสำหรับพิมพ์ (ผู้ดูแลเท่านั้น): ใครเปิดดู/ปริ้น/ส่งรายงานยอดเงินเมื่อไร ของช่วงวันไหน · ใช้ช่วง "ตั้งแต่–ถึง" ของตัวกรอง (ว่าง = เดือนนี้ถึงวันนี้) */
+async function printPayLog() {
+  const to = au.to || todayS(), from = au.from || to.slice(0, 8) + '01', rows: any[] = [];
+  try {
+    for (let more = true; more;) {
+      const d = await api('/audit?' + new URLSearchParams({ q: 'รายงานยอดเงิน:', from, to, offset: String(rows.length) }));
+      rows.push(...d.rows); more = d.more && d.rows.length > 0;
+    }
+  } catch { return toast('โหลดประวัติไม่สำเร็จ ลองใหม่อีกครั้ง'); }   // โหลดไม่ครบ = ไม่พิมพ์ กันยอดตกหล่น
+  const day = (s: string) => new Date(s + 'T12:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+  const list = rows.map(a => { const [, owner = a.detail || '', period = ''] = /^ของ (.*) · ช่วง (.*)$/.exec(a.detail || '') || []; return { at: a.at, actor: a.actor, what: String(a.action).split(': ')[1] || a.action, owner, period }; });
+  const count = new Map<string, Record<string, number>>();
+  for (const x of list) { const c = count.get(x.actor) || {}; c[x.what] = (c[x.what] || 0) + 1; count.set(x.actor, c); }
+  const cell = (tag: string, v: unknown) => `<${tag} style="border:1px solid #bbb;padding:5px 7px;text-align:left;vertical-align:top">${esc(String(v))}</${tag}>`;
+  const table = (head: string[], body: unknown[][]) => `<table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px"><thead><tr>${head.map(h => cell('th', h)).join('')}</tr></thead><tbody>${body.map(r => `<tr>${r.map(v => cell('td', v)).join('')}</tr>`).join('')}</tbody></table>`;
+  const kinds = ['เปิดดู', 'ปริ้น', 'ดาวน์โหลด PDF', 'ส่งอีเมล'];
+  openDoc(`สรุปการใช้รายงานยอดเงิน ${day(from)} – ${day(to)}`, `<h2 style="margin:0 0 4px">สรุปการใช้รายงานยอดเงิน</h2><p style="margin:0 0 14px">กดในช่วง ${day(from)} – ${day(to)} · ${list.length} รายการ</p>` + (list.length
+    ? table(['ผู้กด', ...kinds], [...count].map(([who, c]) => [who, ...kinds.map(k => c[k] || 0)])) + table(['วันเวลาที่กด', 'ผู้กด', 'ทำอะไร', 'รายงานของ', 'ช่วงวันที่ในรายงาน'], list.map(x => [fmtS(x.at), x.actor, x.what, x.owner, x.period]))
+    : '<p>ไม่มีการกดในช่วงนี้</p>'), '');
+}
 function auditPanel() {
   if (!au.loaded && !au.busy) setTimeout(() => auLoad(true), 0);
   const opt = (v, l, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(l)}</option>`;
@@ -186,7 +206,7 @@ function auditPanel() {
       <label class="fl">ตั้งแต่วันที่<input type="date" value="${esc(au.from)}" onchange="auSet('from',this.value);auApply()"></label>
       <label class="fl">ถึงวันที่<input type="date" value="${esc(au.to)}" onchange="auSet('to',this.value);auApply()"></label>
     </div>
-    <div class="row end"><button class="btn sm" onclick="auClear()">ล้างตัวกรอง</button><button class="btn primary sm" onclick="auSet('q',$('auQ').value);auApply()">${ic('search', 15, 2)}ค้นหา</button></div></div>
+    <div class="row end">${currentUser.role === 'admin' ? `<button class="btn sm" onclick="printPayLog()">${ic('print', 15, 2)}พิมพ์สรุปยอดเงิน</button>` : ''}<button class="btn sm" onclick="auClear()">ล้างตัวกรอง</button><button class="btn primary sm" onclick="auSet('q',$('auQ').value);auApply()">${ic('search', 15, 2)}ค้นหา</button></div></div>
     <div class="card" style="margin-top:12px">${au.err ? `<p class="err" style="display:block">${esc(au.err)}</p>` : !au.loaded ? '<p class="hint" style="padding:14px">กำลังโหลด…</p>' : auditRows(au.rows)}
       ${au.more ? `<div class="row" style="padding:10px"><button class="btn block" onclick="auLoad(false)" ${au.busy ? 'disabled' : ''}>โหลดเพิ่ม</button></div>` : ''}</div>
     <p class="hint" style="margin:8px 0 0">${au.loaded && !au.err ? `แสดง ${au.rows.length} รายการ${au.more ? ' (มีเพิ่ม)' : ''} · ` : ''}บันทึกทุกการกระทำของทุกบทบาท แก้ไขไม่ได้</p>`;
