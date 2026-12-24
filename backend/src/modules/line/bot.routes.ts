@@ -246,7 +246,7 @@ async function analyze(caseId: string) {
   const a = await aiAnalyze(await transcriptOf(c)); if (!a) return;
   // เก็บ botTitle ไว้ (สรุปตอนจบบทสนทนาจากบอท .60) ไม่ให้การวิเคราะห์รอบใหม่ลบทิ้ง
   // pending (ข้อความช่างที่รอส่งถึงลูกค้า) · rt (replyToken ล่าสุด) · remoteId ต้องอยู่ในรายการนี้ด้วย — ไม่งั้นการวิเคราะห์ที่รันหลังช่างตอบ 5 วินาทีลบคิวทิ้ง ลูกค้าไม่ได้รับข้อความ
-  await pool.query("update line_cases set ai = $2::jsonb || jsonb_strip_nulls(jsonb_build_object('botTitle', ai->>'botTitle', 'customerDone', ai->'customerDone', 'bot', ai->'bot', 'botAt', ai->'botAt', 'menu', ai->'menu', 'intake', ai->'intake', 'intakeCat', ai->'intakeCat', 'handoff', ai->'handoff', 'alerted', ai->'alerted', 'topic', ai->'topic', 'money', ai->'money', 'unsure', ai->'unsure', 'pending', ai->'pending', 'rt', ai->'rt', 'remoteId', ai->'remoteId')), ai_at = now(), ai_note = $3 where id = $1", [c.id, JSON.stringify(a), a.summary || null]);
+  await pool.query("update line_cases set ai = $2::jsonb || jsonb_strip_nulls(jsonb_build_object('botTitle', ai->>'botTitle', 'customerDone', ai->'customerDone', 'bot', ai->'bot', 'botAt', ai->'botAt', 'menu', ai->'menu', 'intake', ai->'intake', 'intakeCat', ai->'intakeCat', 'handoff', ai->'handoff', 'alerted', ai->'alerted', 'topic', ai->'topic', 'money', ai->'money', 'unsure', ai->'unsure', 'q', ai->'q', 'openAt', ai->'openAt', 'openFrom', ai->'openFrom', 'it', ai->'it', 'pending', ai->'pending', 'rt', ai->'rt', 'remoteId', ai->'remoteId')), ai_at = now(), ai_note = $3 where id = $1", [c.id, JSON.stringify(a), a.summary || null]);
   if (c.ticket_id) {
     if (a.title && !c.bot_title && c.tsubj === c.subject && a.title !== c.subject) {   // หัวข้อยังเป็นของระบบ และบอทยังไม่ได้สรุปตอนจบบทสนทนา = ตั้งใหม่ได้
       await pool.query('update tickets set subject = $2 where id = $1 and subject = $3', [c.ticket_id, a.title, c.tsubj]);
@@ -549,7 +549,7 @@ const goodSubject = (subj, detail) => { const d = String(detail ?? '').trim().sp
 /* บทสนทนาเดียวกัน = คนเดิม (แชท 1:1) หรือกลุ่มเดิม (ทุกคนในกลุ่มรวมเป็นงานเดียว) และงานยังไม่เสร็จ: ทุกข้อความใหม่ต่อเข้างานเดิมจนกว่าจะเสร็จงาน (หลักฐานการคุยระหว่างลูกค้าและช่าง)
    งานปิดแล้ว → ข้อความถัดไปเป็นบทสนทนาใหม่ · บทสนทนาที่ยังไม่กดเปิด Ticket (status 'chat') นับ 12 ชม. ล่าสุด · เรื่องรอยืนยันบริษัทแบบเดิม 10 นาที */
 async function recentCase(uid, gid, own = false) {
-  return (await pool.query(`select lc.id, lc.ticket_id, lc.detail, lc.status, coalesce(lc.ai ? 'unsure', false) as unsure, t.subject from line_cases lc left join tickets t on t.id = lc.ticket_id
+  return (await pool.query(`select lc.id, lc.ticket_id, lc.detail, lc.status, coalesce(lc.ai ? 'unsure', false) as unsure, coalesce(lc.ai ? 'openAt', false) as waiting, coalesce(lc.ai ? 'it', false) as it, t.subject from line_cases lc left join tickets t on t.id = lc.ticket_id
     where (case when $2::text is null then lc.line_user_id = $1 and lc.group_id is null else lc.group_id = $2 and (not $3::boolean or lc.line_user_id = $1) end) and lc.status <> 'rejected'
       and ((t.id is not null and t.status not in ('resolved', 'closed') and to_jsonb(t)->>'deleted_at' is null)
         or (t.id is null and lc.status = 'chat' and lc.created_at > now() - interval '12 hours')
@@ -564,6 +564,10 @@ async function noteRemoteId(rc, text: string) {
   await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('remoteId', $2::text) where id = $1", [rc.id, id]);
   await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [rc.ticket_id, BOT.id, `RustDesk ID จากลูกค้า: ${id}`]);
 }
+/* ยังไม่เปิดทิกเก็ต: จำข้อความทีละข้อความเต็ม ๆ ไว้ใน ai.q (i = ลำดับรูปใน photos) — ตอนเปิดทิกเก็ตแชทจะตรงกับที่ลูกค้าส่ง ไม่ถูกตัดหรือแยกบรรทัด */
+const linesOf = (detail: unknown) => String(detail ?? '').split('\n').map(x => x.trim()).filter(Boolean).map(t => ({ t }));
+const qAdd = (rc, t: string, i?: number) => pool.query("update line_cases set ai = jsonb_set(coalesce(ai, '{}'::jsonb), '{q}', coalesce(ai->'q', $2::jsonb) || $3::jsonb) where id = $1 and ticket_id is null",
+  [rc.id, JSON.stringify(linesOf(rc.detail)), JSON.stringify([i === undefined ? { t } : { t, i }])]);
 /* ต่อข้อความลงเรื่องเดิม (ข้ามถ้าข้อความนี้มีอยู่แล้ว เช่น บอทส่งข้อความเดียวกับที่ .20 เก็บไปแล้ว) */
 async function appendToCase(rc, text) {
   const t = String(text ?? '').trim(); if (!t) return false;
@@ -572,7 +576,7 @@ async function appendToCase(rc, text) {
   if (last.includes(t) || (t.length > 20 && String(rc.detail ?? '').includes(t))) return false;
   await pool.query("update line_cases set detail = left(coalesce(detail, '') || E'\n' || $2, 4000) where id = $1", [rc.id, t]);
   if (rc.ticket_id) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [rc.ticket_id, BOT.id, t]);
-  if (rc.ticket_id) await noteRemoteId(rc, t);
+  if (rc.ticket_id) await noteRemoteId(rc, t); else await qAdd(rc, t);
   return true;
 }
 
@@ -583,9 +587,9 @@ const recentLineImg = (caseId: string) => Date.now() - (lineImgAt.get(caseId) ??
 async function addCasePhoto(rc, photo: string) {
   lineImgAt.set(rc.id, Date.now());
   if (lineImgAt.size > 2000) for (const [k, t] of lineImgAt) if (Date.now() - t > 3600_000) lineImgAt.delete(k);
-  await pool.query("update line_cases set detail = left(coalesce(detail, '') || E'\\n' || '[ส่งรูปภาพ]', 4000)" + (rc.ticket_id ? '' : ", photos = coalesce(photos, '[]'::jsonb) || $2::jsonb") + ' where id = $1',
+  const { rows: [up] } = await pool.query("update line_cases set detail = left(coalesce(detail, '') || E'\\n' || '[ส่งรูปภาพ]', 4000)" + (rc.ticket_id ? '' : ", photos = coalesce(photos, '[]'::jsonb) || $2::jsonb") + ' where id = $1 returning jsonb_array_length(photos) - 1 as i',
     rc.ticket_id ? [rc.id] : [rc.id, JSON.stringify([photo])]);
-  if (!rc.ticket_id) return;
+  if (!rc.ticket_id) return void await qAdd(rc, '[ส่งรูปภาพ]', up?.i ?? 0);
   const { rows: [cm] } = await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public','[ส่งรูปภาพ]') returning id", [rc.ticket_id, BOT.id]);
   await savePhotos(pool, rc.ticket_id, `c${cm.id}`, [photo]);
 }
@@ -614,6 +618,8 @@ async function intake(cs, given = null, open = false) {
     if (!open) {
       await c.query("insert into line_cases (id, line_user_id, display_name, company_text, customer_id, subject, detail, category, priority, ai_note, photos, status, group_id, group_name, by_bot, solution, src) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'chat',$12,$13,$14,$15,$16)",
         [cs.id, cs.line_user_id, cs.display_name, cs.company_text, suggested, cs.subject, cs.detail, cs.category, cs.priority, cs.ai_note, JSON.stringify(cs.photos ?? []), cs.group_id, cs.group_name, cs.by_bot, cs.solution, cs.src ?? 'bot']);
+      const q = cs.src === 'webhook' ? [cs.photos?.length ? { t: cs.detail, i: 0 } : { t: cs.detail }] : linesOf(cs.detail);
+      await c.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('q', $2::jsonb) where id = $1", [cs.id, JSON.stringify(q)]);
       return { status: 'chat', caseId: cs.id };
     }
     const target = await targetFor(c, cs, suggested);
@@ -671,12 +677,16 @@ async function openCaseTx(caseId: string): Promise<{ ticketId: string; existing:
     cs.subject = goodSubject(cs.subject, cs.detail);
     cs.photos = Array.isArray(cs.photos) ? cs.photos : [];
     /* แชทในงาน = ข้อความลูกค้าทีละข้อความ (เหมือนงานที่เปิดจาก LINE แบบเดิม) — ข้อความแรกเป็นรายละเอียดตอนเปิด ที่เหลือใส่ต่อเป็นความเห็น */
-    const lines = String(cs.detail ?? '').split('\n').map(x => x.trim()).filter(Boolean);
-    const tid = await openFor(c, { ...cs, detail: lines[0] ?? null }, target, BOT);
+    const lines: { t: string; i?: number }[] = Array.isArray(cs.ai?.q) ? cs.ai.q : linesOf(cs.detail);
+    const later = new Set(lines.slice(1).map(x => x.i));   // รูปที่มากับข้อความถัด ๆ ไป แนบที่ข้อความนั้น · ที่เหลือแนบตอนเปิด
+    const tid = await openFor(c, { ...cs, detail: lines[0]?.t ?? null, photos: cs.photos.filter((_, i) => !later.has(i)) }, target, BOT);
     if (!tid) return null;
     // ทุกข้อความในธุรกรรมนี้เวลาเท่ากัน → แชทเรียงตาม id (order by at, id)
-    for (const l of lines.slice(1)) await c.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, BOT.id, l.slice(0, 2000)]);
-    await c.query("update line_cases set status = 'created', ticket_id = $2, customer_id = $3, subject = $4 where id = $1", [cs.id, tid, target, cs.subject]);
+    for (const l of lines.slice(1)) {
+      const { rows: [cm] } = await c.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3) returning id", [tid, BOT.id, l.t]);
+      if (l.i !== undefined && cs.photos[l.i]) await savePhotos(c, tid, `c${cm.id}`, [cs.photos[l.i]]);
+    }
+    await c.query("update line_cases set status = 'created', ticket_id = $2, customer_id = $3, subject = $4, ai = ai - 'q' - 'openAt' - 'openFrom' where id = $1", [cs.id, tid, target, cs.subject]);
     await audit(c, BOT, `ลูกค้ากดเปิด Ticket ${tid}`, String(cs.subject).slice(0, 200));
     // ข้อมูลที่ AI ถามลูกค้าไว้ → บันทึกภายใน (ทีมเห็นเท่านั้น รวมเบอร์ติดต่อกลับ) · ลูกค้าขอรีโมท = งานรีโมท
     const it = cs.ai?.intake, note = intakeText(it, true);
@@ -799,6 +809,7 @@ const moneyCase = async (uid: string, gid: string | null) => (await pool.query(`
   and (ai->>'money')::bigint > $3 order by created_at desc limit 1`, [uid, gid, Date.now() - 30 * 60_000])).rows[0];
 /* แจ้งหัวหน้าทีม/ผู้ดูแลในเว็บ ครั้งเดียวต่อบทสนทนา (ไม่ใส่เนื้อหา เพราะอาจเป็นเรื่องเงิน) */
 async function unsureAlert(c: { id: string; ticket_id?: string | null }) {
+  await pool.query("update line_cases set ai = ai - 'openAt' - 'openFrom' where id = $1 and ai ? 'openAt'", [c.id]);
   const { rows: [r] } = await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || '{\"unsure\": true}'::jsonb where id = $1 and not coalesce(ai ? 'unsure', false) returning display_name, group_name", [c.id]);
   if (!r) return;
   console.log(`line money: ${c.id} ไม่แน่ใจว่าเป็นเรื่องเงินไหม — เงียบ แจ้งหัวหน้าทีม`);
@@ -816,6 +827,60 @@ async function aiSay(caseId: string, e: any, text: string): Promise<boolean> {
   return answer(e, text);
 }
 const markMoney = (id: string) => pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('money', $2::bigint) where id = $1", [id, Date.now()]);
+/* รอลูกค้าเงียบก่อนเปิดทิกเก็ต/ส่งเมนู/ตอบ (เจ้าของสั่ง 24 ธ.ค. 2026): จดเวลาที่จะตัดสินไว้ในฐานข้อมูล (ai.openAt) — รีสตาร์ทระหว่างรองานไม่หาย
+   ลูกค้าพิมพ์ไม่หยุด: รอไม่เกิน 5 นาทีบวกเวลารอ แล้วตัดสินเลย */
+const WAIT_CAP = 5 * 60_000;
+const noTags = (t: unknown) => String(t ?? '').replace(/\[ส่ง[^\]]*\]/g, ' ').trim();
+async function waitOpen(id: string, it: boolean) {
+  const w = await replyDelayMs(), now = Date.now();
+  await pool.query(`update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('openFrom', coalesce((ai->>'openFrom')::bigint, $2::bigint),
+    'openAt', least($2::bigint + $3::bigint, coalesce((ai->>'openFrom')::bigint, $2::bigint) + $4::bigint)) || case when $5::boolean then '{"it": true}'::jsonb else '{}'::jsonb end
+    where id = $1 and ticket_id is null`, [id, now, w, WAIT_CAP + w, it]);
+}
+const waitEvents = new Map<string, any[]>();   // เหตุการณ์ของบทสนทนาที่รออยู่ (ไว้ตอบ/ส่งเมนู) · หายตอนรีสตาร์ทได้ settle สร้างใหม่จากฐานข้อมูล
+const settling = new Set<string>();
+async function settle(caseId: string, uid: string, gid: string | null) {
+  const opened = await withLock(convKey(uid, gid), async () => {
+    const { rows: [c] } = await pool.query("select id, subject, display_name, detail, ai from line_cases where id = $1 and status = 'chat' and ticket_id is null and (ai->>'openAt')::bigint <= $2", [caseId, Date.now()]);
+    if (!c) return null;   // ลูกค้าพิมพ์ต่อ กดปุ่มเปิดเอง หรือเป็นเรื่องเงินไปแล้ว
+    const said = (Array.isArray(c.ai.q) ? c.ai.q : linesOf(c.detail)).map(x => noTags(x.t)).filter(Boolean) as string[], talk = said.join('\n');
+    const kind: MoneyKind = c.ai.it || clearlyIT(talk) ? 'other' : c.ai.unsure ? 'unsure' : said.length > 1 ? await askMoney(moneyTextPrompt(talk)) : 'other';   // อ่านรวมทุกข้อความ (ข้อความเดียวตรวจไปแล้วตอนรับ)
+    if (kind === 'money') {
+      await pool.query("update line_cases set status = 'rejected', ai = ai - 'openAt' - 'openFrom' where id = $1", [c.id]); await markMoney(c.id);
+      console.log(`line money: ${c.id} อ่านรวมแล้วเป็นเรื่องเงิน — เงียบ ไม่เปิดทิกเก็ต`); return null;
+    }
+    if (kind === 'unsure') { await unsureAlert(c); return null; }
+    const r = await openCaseTx(c.id);
+    if (!r) {   // ไม่มีบริษัทพักให้เปิด: ส่งเข้าคิวรอหัวหน้ายืนยันบริษัท (งานห้ามหาย)
+      await pool.query("update line_cases set status = 'pending', ai = ai - 'openAt' - 'openFrom' where id = $1", [c.id]);
+      await notify(pool, await dispatchers(pool), 'มีเรื่องจาก LINE รอยืนยันบริษัท', `${c.subject} · ${c.display_name ?? '-'}`, null, 'linecases');
+      return null;
+    }
+    retitle(c.id); console.log(`line: ลูกค้าเงียบแล้ว เปิด Ticket ${r.ticketId}`);
+    return said;
+  });
+  const evs = waitEvents.get(caseId) ?? [];
+  if (!opened) { if (!(await pool.query("select 1 from line_cases where id = $1 and ai ? 'openAt'", [caseId])).rowCount) waitEvents.delete(caseId); return; }
+  waitEvents.delete(caseId); bumpRev();
+  const src = gid ? (gid.startsWith('R') ? { type: 'room', roomId: gid, userId: uid } : { type: 'group', groupId: gid, userId: uid }) : { type: 'user', userId: uid };
+  const textOf = (x: any) => x.message?.type === 'text' ? String(x.message.text ?? '').trim() : '';
+  if (!evs.length) evs.push({ type: 'message', source: src, canReply: !!process.env.LINE_CHANNEL_SECRET, message: { type: 'text', text: opened[opened.length - 1] ?? '' } });
+  if (!evs.some(x => x.money)) await menuFirst(evs.find(x => wantsHelp(x, textOf(x))) ?? evs[0]).catch(err => console.error('line menu:', (err as Error).message));
+  const last = evs[evs.length - 1];
+  if (!last.canReply || await holidayMenuOn()) return;
+  const say = [...evs].reverse().find(x => textOf(x) && !SKIP_TEXT.test(textOf(x)) && wantsHelp(x, textOf(x))) ?? last;   // ข้อความที่บอกเรื่อง ไม่ใช่รูปหรือคำขอบคุณที่ตามมา
+  const ev = { ...say, replyToken: last.replyToken, timestamp: last.timestamp };
+  if (last.timestamp && Date.now() - last.timestamp < await replyDelayMs() * 0.8) return void await queueReply(caseId, ev);   // ครบเพดานเวลาแต่ลูกค้ายังพิมพ์อยู่: เปิดทิกเก็ตแล้ว ส่วนคำตอบรอเงียบ
+  await autoReply(caseId, ev);
+}
+async function settleTick() {
+  const { rows } = await pool.query("select id, line_user_id, group_id from line_cases where status = 'chat' and ticket_id is null and (ai->>'openAt')::bigint <= $1 order by created_at limit 50", [Date.now()]);
+  for (const r of rows) if (!settling.has(r.id)) {
+    settling.add(r.id);
+    settle(r.id, r.line_user_id, r.group_id).catch(err => console.error('line settle:', (err as Error).message)).finally(() => settling.delete(r.id));   // พลาด = openAt ยังอยู่ ลองใหม่รอบหน้า
+  }
+}
+setInterval(() => { settleTick().catch(err => console.error('line settle:', (err as Error).message)); }, 5000);
 /* canReply = .20 ใช้ replyToken ตอบเองได้ (ไม่ได้ส่งต่อให้บอท หรือนอกเวลาทำการที่ AI บน VPS ไม่ตอบ) — ใช้ส่งปุ่ม "เปิด Ticket" */
 async function captureEvent(e, canReply = false) {
   const src = e.source ?? {};
@@ -837,11 +902,12 @@ async function captureEvent(e, canReply = false) {
   // เจ้าของสั่ง 5 ธ.ค. 2026: ข้อความ LINE เปิด Ticket อัตโนมัติ (ไม่รอลูกค้ากดปุ่ม) · บทสนทนาที่ค้างเป็น 'chat' เปิดเมื่อมีข้อความต่อมา
   /* โหมดเมนูวันหยุดเปิดอยู่: ข้อความที่พิมพ์เข้ามาเก็บเป็นบทสนทนา ยังไม่เปิดทิกเกต ไม่ชวนกดเปิด ไม่ตอบอัตโนมัติ — ทิกเกตเกิดเมื่อลูกค้ากดปุ่มแจ้งเหตุด่วนเท่านั้น */
   const hold = await holidayMenuOn();
-  const openChat = async () => { if (!hold && rc && !rc.ticket_id && rc.status === 'chat') await openCase(rc.id); };
+  const waiting = async (id: string) => { e.wait = id; await waitOpen(id, kind === 'other' && (!!photo || m.type === 'video')); };   // เปิดทิกเก็ตเมื่อลูกค้าเงียบ (settle)
   // รูปจากลูกค้า: .20 ดึงไฟล์จาก LINE เอง (ไม่ต้องรอบอท) → ขึ้นในแชททิกเก็ตพร้อมรูป
   const photo = m.type === 'image' ? await lineImage(String(m.id ?? '')).catch(() => null) : null;
   const said = m.type === 'text' ? text : m.type === 'file' ? String(m.fileName ?? '') : '';
-  const mc = rc?.ticket_id ? null : await moneyCase(uid, gid), small = m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text));
+  const isIT = !!rc && !rc.ticket_id && (rc.it || clearlyIT(noTags(rc.detail)));   // บทสนทนาที่รออยู่มีเรื่องไอทีแล้ว ต้องได้เปิดทิกเก็ตเสมอ
+  const mc = rc?.ticket_id || isIT ? null : await moneyCase(uid, gid), small = m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text));
   const kind: MoneyKind = photo ? await askMoney(MONEY_PHOTO_PROMPT, [photo.slice(photo.indexOf(',') + 1)])
     : MONEY_RE.test(said) ? 'money'
     : m.type === 'video' || m.type === 'location' ? 'other'
@@ -852,26 +918,26 @@ async function captureEvent(e, canReply = false) {
   const onlyMoney = !rc?.ticket_id && kind === 'money' && (photo || !MONEY_RE.test(said) || moneyOnly(said)), unsure = kind === 'unsure';
   if (kind !== 'other') e.money = true;   // ไม่ส่งภาพเมนู
   if (onlyMoney) {
-    const mr = mc ?? (rc?.unsure ? rc : null);   // ของที่ไม่แน่ใจก่อนหน้านี้ = เรื่องเงินชุดเดียวกัน
+    const mr = rc && !isIT && (rc.unsure || rc.waiting) ? rc : await moneyCase(uid, gid);   // ข้อความที่รออยู่และไม่ใช่เรื่องไอที = เรื่องเงินชุดเดียวกัน (เช่น "ขอสอบถามหน่อยค่ะ" แล้วตามด้วยค่าเช่า)
     if (mr) {
       await (photo ? addCasePhoto({ id: mr.id }, photo) : appendToCase({ id: mr.id, detail: mr.detail }, text));
-      await pool.query("update line_cases set status = 'rejected' where id = $1 and ticket_id is null", [mr.id]); await markMoney(mr.id);
+      await pool.query("update line_cases set status = 'rejected', ai = ai - 'openAt' - 'openFrom' where id = $1 and ticket_id is null", [mr.id]); await markMoney(mr.id);
       console.log(`line money: ${mr.id} เรื่องเงินต่อ — เงียบ ไม่เปิดทิกเก็ต`); return;
     }
   }
   if (unsure && rc) {   // เก็บเข้าบทสนทนา/งานเดิม แล้วเงียบ
     await (photo ? addCasePhoto(rc, photo) : appendToCase(rc, text));
-    if (!small) await unsureAlert(rc);
+    if (isIT && !hold) await waiting(rc.id);
+    else if (!small && !rc.ticket_id) await unsureAlert(rc);
     return;
   }
   if (!rc && !onlyMoney && small) return;   // ทักทาย/ขอบคุณล้วน ๆ ไม่เริ่มบทสนทนาใหม่ (แต่ถ้ามีงานค้างอยู่ เก็บเข้างานเป็นหลักฐาน)
-  if (rc?.ticket_id && kind === 'money') await markMoney(rc.id);   // มีทิกเก็ตอยู่แล้ว: เก็บเข้าแชทของงานเดิม แล้วเอไอเงียบทั้งงาน
-  if (rc && !onlyMoney && photo) { await addCasePhoto(rc, photo); await openChat(); if (!hold && !rc.ticket_id && await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e)) return; return rc.id as string; }
+  if (rc && !onlyMoney && kind === 'money') await markMoney(rc.id);   // มีทิกเก็ตอยู่แล้ว: เก็บเข้าแชทของงานเดิม แล้วเอไอเงียบทั้งงาน
   if (rc && !onlyMoney) {   // บทสนทนาเดียวกัน (หัวข้อสรุปใหม่จากข้อความทั้งหมดในเบื้องหลัง): ต่อท้ายงานเดิม (ถ้าบอทส่งข้อความนี้มาแล้วจะไม่ซ้ำ) · ข้อความอาจเป็นคำตอบว่าเป็นบริษัทไหน
-    if (await appendToCase(rc, text)) retitle(rc.id);
+    if (photo) await addCasePhoto(rc, photo);
+    else if (await appendToCase(rc, text) && rc.ticket_id) retitle(rc.id);
     if (m.type === 'text') await fillCompany(rc.id, text, true);
-    await openChat();
-    if (!hold && !rc.ticket_id && await maybePrompt(rc.id, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e)) return;   // ยังไม่ได้เปิด Ticket = ชวนกดปุ่ม
+    if (!rc.ticket_id && !hold && rc.status === 'chat') return void await waiting(rc.id);
     return rc.id as string;
   }
   const known = (await pool.query('select display_name from line_contacts where line_user_id = $1', [uid])).rows[0]?.display_name ?? null;
@@ -879,12 +945,14 @@ async function captureEvent(e, canReply = false) {
   const gname = gid && e.source.type === 'group' ? ((await pool.query('select group_name from line_groups where group_id = $1', [gid])).rows[0]?.group_name ?? await lineName(`group/${gid}/summary`)) : null;
   const first = text.split('\n')[0];
   const out = await intake({ id: caseId(), src: 'webhook', line_user_id: uid, display_name: name, company_text: null, subject: clip(first.length >= 3 ? first : `ข้อความจาก LINE: ${first}`, 140), detail: clip(text, 4000),
-    group_id: gid, group_name: gname, category: 'other', priority: 'medium', ai_note: null, by_bot: false, solution: null, photos: photo ? [photo] : [] }, null, !hold && !onlyMoney && !unsure);
+    group_id: gid, group_name: gname, category: 'other', priority: 'medium', ai_note: null, by_bot: false, solution: null, photos: photo ? [photo] : [] }, null);
   if (onlyMoney) { if (out?.caseId) { await pool.query("update line_cases set status = 'rejected' where id = $1", [out.caseId]); await markMoney(out.caseId); } console.log(`line money: ${out?.caseId} เรื่องเงิน — เงียบ ไม่เปิดทิกเก็ต`); return; }
   if (unsure) { if (out?.caseId) await unsureAlert({ id: out.caseId }); return; }
   if (out?.caseId && kind === 'money') await markMoney(out.caseId);
   if (out?.caseId && photo) lineImgAt.set(out.caseId, Date.now());
-  if (out?.caseId) { retitle(out.caseId); if (!hold && await maybePrompt(out.caseId, canReply && e.replyToken ? replyTo(e.replyToken) : null, text, e)) return; return out.caseId as string; }
+  if (!out?.caseId) return;
+  if (hold) { retitle(out.caseId); return out.caseId as string; }
+  await waiting(out.caseId);
 }
 /* ---------- ตอบลูกค้าอัตโนมัติตามโหมด ---------- */
 async function replyState(caseId: string) {
@@ -1021,6 +1089,22 @@ async function menuFirst(e: any) {
   if ((await quotaLow()) || !(await pushMessages(chat, menu))) sent.delete(key);
   await saveMenuSent(sent);
 }
+/* ภาพเมนูรอลูกค้าเงียบเหมือนกัน (คำทักทายล้วน หรือแชทที่มีทิกเก็ตอยู่แล้ว · บทสนทนาที่รอเปิดทิกเก็ต settle เป็นคนส่ง) · เรื่องเงิน/ไม่แน่ใจ = ยกเลิกเมนูที่รออยู่ */
+const menuTimers = new Map<string, { t: ReturnType<typeof setTimeout>; e: any }>();
+async function menuLater(key: string, e: any, caseId?: string) {
+  if (e.type !== 'message' && !e.money) return;
+  const m = e.message ?? {}, textOf = (x: any) => x.message?.type === 'text' ? String(x.message.text ?? '').trim() : '', old = menuTimers.get(key);
+  if (m.type === 'sticker') return;
+  clearTimeout(old?.t); menuTimers.delete(key);
+  if (e.money || e.wait) return;
+  if (parseCommand(textOf(e))) return void await menuFirst(e);
+  const wait = await replyDelayMs(), pick = old && wantsHelp(old.e, textOf(old.e)) ? old.e : e;
+  clearTimeout(menuTimers.get(key)?.t);
+  menuTimers.set(key, { e: pick, t: setTimeout(async () => {
+    menuTimers.delete(key);
+    try { if (!caseId || !await moneyIn(caseId)) await menuFirst(pick); } catch (err) { console.error('line menu:', (err as Error).message); }
+  }, wait) });
+}
 const captureLater = (raw: Buffer, canReply = false) => {
   if (process.env.LINE_CAPTURE === '0') return;
   let evs: any[] = []; try { evs = JSON.parse(raw.toString()).events ?? []; } catch { return; }
@@ -1030,7 +1114,12 @@ const captureLater = (raw: Buffer, canReply = false) => {
     if (canReply && isLinkCode(e)) { handleLineEvent(e).catch(err => console.error('line link:', (err as Error).message)); continue; }
     const src = e.source ?? {}, key = convKey(src.userId, src.groupId ?? src.roomId ?? null);
     withLock(key, () => captureEvent(e, canReply)).then(async caseId => {
-      bumpRev(); menuFirst(e).catch(err => console.error('line menu:', (err as Error).message));
+      bumpRev();
+      if (e.wait) {
+        if (waitEvents.size > 500) waitEvents.delete(waitEvents.keys().next().value!);
+        waitEvents.set(e.wait, [...(waitEvents.get(e.wait) ?? []), { ...e, canReply: canReply && !!e.replyToken }]);
+      }
+      menuLater(key, e, caseId ?? undefined).catch(err => console.error('line menu:', (err as Error).message));
       let flushed = false;
       if (caseId && canReply && e.replyToken && (e.type === 'message' || e.type === 'postback')) {
         // เก็บโทเค็น reply ล่าสุดไว้ให้ช่างตอบฟรีได้ถ้าทันใน 40 วินาที · ข้อความช่างที่ "รอส่ง" ส่งออกฟรีตอนนี้เลย (ลูกค้าเพิ่งพิมพ์มา)
