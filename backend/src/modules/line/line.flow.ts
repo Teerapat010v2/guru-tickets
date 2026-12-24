@@ -97,8 +97,8 @@ export function menuMessage(baseUrl: string, keys: TopicKey[] = Object.keys(TOPI
     actions: on.map((k, i) => { const y = Math.floor(i / 2) * 346; return { type: 'message', text: TOPICS[k].text, area: { x: i === n - 1 && n % 2 ? 260 : (i % 2) * 520, y, width: 520, height: y ? 347 : 346 } }; }) };
 }
 
-/** เมนูวันหยุด: ภาพเดียว ปุ่มเดียว "แจ้งเหตุด่วน" (วันหยุดรับเฉพาะเหตุด่วน) */
-export const urgentMenuMessage = (baseUrl: string) => ({ type: 'imagemap', baseUrl, altText: 'วันหยุดรับเฉพาะเหตุด่วน: กดแจ้งเหตุด่วน', baseSize: { width: 1040, height: 520 },   // ภาพจัตุรัสครึ่งความสูงตรงกลาง ไม่ให้ปุ่มใหญ่เต็มแชท
+/** เมนูนอกเวลา/วันหยุด: ภาพเดียว ปุ่มเดียว "แจ้งเหตุด่วน" */
+export const urgentMenuMessage = (baseUrl: string) => ({ type: 'imagemap', baseUrl, altText: 'นอกเวลาทำการรับเฉพาะเหตุด่วน: กดแจ้งเหตุด่วน', baseSize: { width: 1040, height: 520 },   // ภาพจัตุรัสครึ่งความสูงตรงกลาง ไม่ให้ปุ่มใหญ่เต็มแชท
   actions: [{ type: 'message', text: 'แจ้งเหตุด่วน', area: { x: 260, y: 0, width: 520, height: 520 } }] });
 
 /** ข้อความหลังเปิด Ticket สำเร็จ */
