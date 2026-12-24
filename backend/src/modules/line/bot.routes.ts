@@ -542,6 +542,11 @@ function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const tail = run.catch(() => {}); locks.set(key, tail); tail.then(() => { if (locks.get(key) === tail) locks.delete(key); });
   return run;
 }
+/* สั่งปิด/รีสตาร์ทระหว่างที่ข้อความ LINE ยังเก็บไม่เสร็จ (เอไอกำลังดูรูป): เก็บให้เสร็จก่อนค่อยปิด ไม่เกิน 40 วินาที — LINE ไม่ส่งข้อความเดิมมาซ้ำ */
+process.once('SIGTERM', async () => {
+  await Promise.race([Promise.all(locks.values()), new Promise(r => setTimeout(r, 40_000))]);
+  process.exit(0);
+});
 const convKey = (uid, gid) => gid ? `|${gid}` : `${uid}|`;   // กลุ่ม = ทั้งกลุ่มเป็นบทสนทนาเดียว (ไม่แยกตามคนพิมพ์)
 /* หัวข้อที่บอทตั้งแบบไม่บอกปัญหา (เช่น "บอทส่งต่อให้ทีม") → ใช้ข้อความลูกค้าบรรทัดแรกแทน */
 const GENERIC_SUBJ = /บอท|ส่งต่อให้ทีม|_task$|^admin|^task$/i;
@@ -827,7 +832,7 @@ async function aiSay(caseId: string, e: any, text: string): Promise<boolean> {
   return answer(e, text);
 }
 const markMoney = (id: string) => pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('money', $2::bigint) where id = $1", [id, Date.now()]);
-/* รอลูกค้าเงียบก่อนเปิดทิกเก็ต/ส่งเมนู/ตอบ (เจ้าของสั่ง 24 ธ.ค. 2026): จดเวลาที่จะตัดสินไว้ในฐานข้อมูล (ai.openAt) — รีสตาร์ทระหว่างรองานไม่หาย
+/* รอลูกค้าเงียบก่อนเปิดทิกเก็ต/ตอบ (เจ้าของสั่ง 24 ธ.ค. 2026): จดเวลาที่จะตัดสินไว้ในฐานข้อมูล (ai.openAt) — รีสตาร์ทระหว่างรองานไม่หาย
    ลูกค้าพิมพ์ไม่หยุด: รอไม่เกิน 5 นาทีบวกเวลารอ แล้วตัดสินเลย */
 const WAIT_CAP = 5 * 60_000;
 const noTags = (t: unknown) => String(t ?? '').replace(/\[ส่ง[^\]]*\]/g, ' ').trim();
@@ -837,7 +842,7 @@ async function waitOpen(id: string, it: boolean) {
     'openAt', least($2::bigint + $3::bigint, coalesce((ai->>'openFrom')::bigint, $2::bigint) + $4::bigint)) || case when $5::boolean then '{"it": true}'::jsonb else '{}'::jsonb end
     where id = $1 and ticket_id is null`, [id, now, w, WAIT_CAP + w, it]);
 }
-const waitEvents = new Map<string, any[]>();   // เหตุการณ์ของบทสนทนาที่รออยู่ (ไว้ตอบ/ส่งเมนู) · หายตอนรีสตาร์ทได้ settle สร้างใหม่จากฐานข้อมูล
+const waitEvents = new Map<string, any[]>();   // เหตุการณ์ของบทสนทนาที่รออยู่ (ไว้ตอบ) · หายตอนรีสตาร์ทได้ settle สร้างใหม่จากฐานข้อมูล
 const settling = new Set<string>();
 async function settle(caseId: string, uid: string, gid: string | null) {
   const opened = await withLock(convKey(uid, gid), async () => {
@@ -865,7 +870,6 @@ async function settle(caseId: string, uid: string, gid: string | null) {
   const src = gid ? (gid.startsWith('R') ? { type: 'room', roomId: gid, userId: uid } : { type: 'group', groupId: gid, userId: uid }) : { type: 'user', userId: uid };
   const textOf = (x: any) => x.message?.type === 'text' ? String(x.message.text ?? '').trim() : '';
   if (!evs.length) evs.push({ type: 'message', source: src, canReply: !!process.env.LINE_CHANNEL_SECRET, message: { type: 'text', text: opened[opened.length - 1] ?? '' } });
-  if (!evs.some(x => x.money)) await menuFirst(evs.find(x => wantsHelp(x, textOf(x))) ?? evs[0]).catch(err => console.error('line menu:', (err as Error).message));
   const last = evs[evs.length - 1];
   if (!last.canReply || await holidayMenuOn()) return;
   const say = [...evs].reverse().find(x => textOf(x) && !SKIP_TEXT.test(textOf(x)) && wantsHelp(x, textOf(x))) ?? last;   // ข้อความที่บอกเรื่อง ไม่ใช่รูปหรือคำขอบคุณที่ตามมา
@@ -1089,27 +1093,13 @@ async function menuFirst(e: any) {
   if ((await quotaLow()) || !(await pushMessages(chat, menu))) sent.delete(key);
   await saveMenuSent(sent);
 }
-/* นอกเวลา/วันหยุด: ข้อความแจ้ง + ปุ่มแจ้งเหตุด่วน ขึ้นทันที ไม่รอลูกค้าเงียบ (เจ้าของสั่ง 24 ธ.ค. 2026)
-   ภาพเมนูปกติรอลูกค้าเงียบเหมือนกัน (คำทักทายล้วน หรือแชทที่มีทิกเก็ตอยู่แล้ว · บทสนทนาที่รอเปิดทิกเก็ต settle เป็นคนส่ง) · เรื่องเงิน/ไม่แน่ใจ = ยกเลิกเมนูที่รออยู่ */
-const menuTimers = new Map<string, { t: ReturnType<typeof setTimeout>; e: any }>();
-async function menuLater(key: string, e: any, caseId?: string) {
-  if (e.type !== 'message' && !e.money) return;
-  const m = e.message ?? {}, textOf = (x: any) => x.message?.type === 'text' ? String(x.message.text ?? '').trim() : '', old = menuTimers.get(key);
-  if (m.type === 'sticker') return;
-  clearTimeout(old?.t); menuTimers.delete(key);
+/* ภาพเมนูและปุ่มแจ้งเหตุด่วนขึ้นทันที ไม่รอลูกค้าเงียบ (เจ้าของสั่ง 24 ธ.ค. 2026 · ทิกเก็ตกับเอไอยังรอ) · เรื่องเงิน/ไม่แน่ใจ = ไม่ส่ง
+   แชทที่เคยคุยเรื่องเงินหรือมีของที่ไม่แน่ใจ: ขึ้นเฉพาะเมื่อข้อความนี้เป็นเรื่องไอทีชัดเจน */
+async function menuAtOnce(e: any, caseId?: string) {
   if (e.money) return;
-  if (parseCommand(textOf(e))) return void await menuFirst(e);
-  if (((await menuNow())?.[0] as { type?: string } | undefined)?.type === 'text') {
-    if (!caseId || clearlyIT(textOf(e)) || !await moneyIn(caseId)) await menuFirst(e);   // แชทที่เคยคุยเรื่องเงิน: ขึ้นเฉพาะเมื่อข้อความนี้เป็นเรื่องไอทีชัดเจน
-    return;
-  }
-  if (e.wait) return;
-  const wait = await replyDelayMs(), pick = old && wantsHelp(old.e, textOf(old.e)) ? old.e : e;
-  clearTimeout(menuTimers.get(key)?.t);
-  menuTimers.set(key, { e: pick, t: setTimeout(async () => {
-    menuTimers.delete(key);
-    try { if (!caseId || !await moneyIn(caseId)) await menuFirst(pick); } catch (err) { console.error('line menu:', (err as Error).message); }
-  }, wait) });
+  const text = e.message?.type === 'text' ? String(e.message.text ?? '').trim() : '';
+  if (caseId && !parseCommand(text) && !clearlyIT(text) && (await moneyIn(caseId) || (await pool.query("select 1 from line_cases where id = $1 and ai ? 'unsure'", [caseId])).rowCount)) return;
+  await menuFirst(e);
 }
 const captureLater = (raw: Buffer, canReply = false) => {
   if (process.env.LINE_CAPTURE === '0') return;
@@ -1125,7 +1115,7 @@ const captureLater = (raw: Buffer, canReply = false) => {
         if (waitEvents.size > 500) waitEvents.delete(waitEvents.keys().next().value!);
         waitEvents.set(e.wait, [...(waitEvents.get(e.wait) ?? []), { ...e, canReply: canReply && !!e.replyToken }]);
       }
-      menuLater(key, e, caseId ?? undefined).catch(err => console.error('line menu:', (err as Error).message));
+      menuAtOnce(e, caseId ?? e.wait).catch(err => console.error('line menu:', (err as Error).message));
       let flushed = false;
       if (caseId && canReply && e.replyToken && (e.type === 'message' || e.type === 'postback')) {
         // เก็บโทเค็น reply ล่าสุดไว้ให้ช่างตอบฟรีได้ถ้าทันใน 40 วินาที · ข้อความช่างที่ "รอส่ง" ส่งออกฟรีตอนนี้เลย (ลูกค้าเพิ่งพิมพ์มา)
