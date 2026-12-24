@@ -295,5 +295,12 @@ test('เรื่องเงินล้วน = ไม่ตอบ ไม่�
     assert.ok(!moneyOnly(t), t);
   for (const t of ['รบกวนตรวจสอบด้วยนะคะ', 'ของเดือนธันวาคมค่ะ', 'ขอบคุณค่ะ']) assert.ok(moneyFollowUp(t), t);
   for (const t of ['คอมเปิดไม่ติดค่ะ', 'อีกเรื่องค่ะ ปริ้นเตอร์', 'เข้าไม่ได้ค่ะ']) assert.ok(!moneyFollowUp(t), t);
+  const f = await import('./line.flow.ts');
+  for (const t of ['คอมเปิดไม่ติดค่ะ', 'ช่วยตั้งค่าเน็ต', 'โดนไวรัส']) assert.ok(f.clearlyIT(t), t);
+  for (const t of ['ขอสอบถามหน่อยค่ะ', 'เซิร์ฟเดือนนี้ 20,072 นะคะ', 'ส่งบิ้ลมาให้ด้วยค่ะ']) assert.ok(!f.clearlyIT(t), t);
+  assert.deepEqual(['{"kind":"money"}', '{"kind":"other"}', '{"kind":"unsure"}', '{}', '', undefined, 'พัง'].map(f.moneyKind), ['money', 'other', 'unsure', 'unsure', 'unsure', 'unsure', 'unsure']);
+  // ข้อความตายตัวของเอไอต้องไม่ติดด่านเรื่องเงินเอง
+  for (const t of [f.AI_GREET, f.AI_SECURITY]) assert.ok(!f.MONEY_RE.test(t) && !f.PRICE_RE.test(t), t);
+  for (const c of ['account', 'mail', 'remote', 'infra', 'quote', 'other']) for (let s = 0; s < 6; s++) { const q = f.intakeStep(c as any, 0, 'ลูกค้า: ทดสอบ', { knownWho: false, seed: s })?.q ?? ''; assert.ok(!f.MONEY_RE.test(q) && !f.PRICE_RE.test(q), q); }
   assert.ok(isMoneySkip('SKIP MONEY') && isSkipReply('SKIP MONEY') && !isMoneySkip('SKIP'));
 });
