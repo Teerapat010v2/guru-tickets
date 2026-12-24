@@ -248,7 +248,7 @@ async function sendPayMail(id: string) {
   const who = u?.engName || u?.name || nameOf(id), thb = (n: number) => `${num(n)} THB`;
   const body = ['Dear Support Team,', '', `Please find attached the work report of ${who} for the period below.`, '',
     `Name: ${who}`, `Period: ==${period}==`, `MA: ${m.ma.jobs.length} jobs · ${thb(m.ma.fee)}`, `Project: ${m.pjDays} days · ${thb(m.pj.total)}`, `Service: ${m.sv.jobs.length} jobs · ${thb(m.sv.fee)}`, `OT: ${m.ot ? `${m.ot.n} times · ${thb(m.ot.amt)}` : '-'}`, `Total: ==${thb(m.total)}==`,
-    ...(r ? ['', `Signed by ${who}${r.leadId ? ` · approved by ${users[r.leadId]?.engName || nameOf(r.leadId)}` : ' · awaiting team leader approval'}`] : []), '', 'Best regards,', who].join('\n');
+    ...(paySame(r, m.total) ? ['', `Signed by ${who}${r.leadId ? ` · approved by ${users[r.leadId]?.engName || nameOf(r.leadId)}` : ' · awaiting team leader approval'}`] : []), '', 'Best regards,', who].join('\n');
   const draft = { to: 'support@guru-itsolution.com', cc: '', subject: `Work Report — ${who} (${period})`, body }, name = `Work-Report_${f}_${e}.pdf`;
   const mailed = () => { payLog('mail', id, [f, e]); if (r) api(`/pay-reports/${r.id}/mailed`, {}).then(() => ensurePayReps(true)).catch(() => {}); };
   if (isPhone()) { pjMailPending = { draft, buf, name, pid: '', day: '' }; mailed(); return pjPhoneReady(); }
