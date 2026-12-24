@@ -1084,20 +1084,26 @@ async function menuFirst(e: any) {
   if (!menu) return;
   // เมนูเหตุด่วน/วันหยุด (ขึ้นต้นด้วยข้อความ) นับแยกจากเมนูปกติ: ได้เมนูตอนกลางวันแล้ว นอกเวลายังต้องเห็นปุ่มแจ้งเหตุด่วน
   const key = (menu[0] as { type?: string }).type === 'text' ? `${chat}#h` : chat;
-  if (Date.now() - (sent.get(key) ?? 0) < MENU_GAP) return;
+  if (Date.now() - (sent.get(key) ?? 0) < MENU_GAP) return void console.log('line menu: ไม่ส่งซ้ำ (แชทนี้ได้เมนูนี้แล้วใน 12 ชม.)');
   sent.set(key, Date.now());   // จองก่อน กันสองข้อความติดกันส่งซ้ำ
   if ((await quotaLow()) || !(await pushMessages(chat, menu))) sent.delete(key);
   await saveMenuSent(sent);
 }
-/* ภาพเมนูรอลูกค้าเงียบเหมือนกัน (คำทักทายล้วน หรือแชทที่มีทิกเก็ตอยู่แล้ว · บทสนทนาที่รอเปิดทิกเก็ต settle เป็นคนส่ง) · เรื่องเงิน/ไม่แน่ใจ = ยกเลิกเมนูที่รออยู่ */
+/* นอกเวลา/วันหยุด: ข้อความแจ้ง + ปุ่มแจ้งเหตุด่วน ขึ้นทันที ไม่รอลูกค้าเงียบ (เจ้าของสั่ง 24 ธ.ค. 2026)
+   ภาพเมนูปกติรอลูกค้าเงียบเหมือนกัน (คำทักทายล้วน หรือแชทที่มีทิกเก็ตอยู่แล้ว · บทสนทนาที่รอเปิดทิกเก็ต settle เป็นคนส่ง) · เรื่องเงิน/ไม่แน่ใจ = ยกเลิกเมนูที่รออยู่ */
 const menuTimers = new Map<string, { t: ReturnType<typeof setTimeout>; e: any }>();
 async function menuLater(key: string, e: any, caseId?: string) {
   if (e.type !== 'message' && !e.money) return;
   const m = e.message ?? {}, textOf = (x: any) => x.message?.type === 'text' ? String(x.message.text ?? '').trim() : '', old = menuTimers.get(key);
   if (m.type === 'sticker') return;
   clearTimeout(old?.t); menuTimers.delete(key);
-  if (e.money || e.wait) return;
+  if (e.money) return;
   if (parseCommand(textOf(e))) return void await menuFirst(e);
+  if (((await menuNow())?.[0] as { type?: string } | undefined)?.type === 'text') {
+    if (!caseId || clearlyIT(textOf(e)) || !await moneyIn(caseId)) await menuFirst(e);   // แชทที่เคยคุยเรื่องเงิน: ขึ้นเฉพาะเมื่อข้อความนี้เป็นเรื่องไอทีชัดเจน
+    return;
+  }
+  if (e.wait) return;
   const wait = await replyDelayMs(), pick = old && wantsHelp(old.e, textOf(old.e)) ? old.e : e;
   clearTimeout(menuTimers.get(key)?.t);
   menuTimers.set(key, { e: pick, t: setTimeout(async () => {
