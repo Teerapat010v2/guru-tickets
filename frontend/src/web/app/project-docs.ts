@@ -15,7 +15,7 @@ function openMailReport(pid, day, afterSave = false, by = '') {
   const cands = pjMailCands(p); pjMailTo = cands.filter(x => x.on).map(x => x.email);
   openModal(`<div class="mh"><h3>ส่งรายงานทางอีเมล</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 10px">${esc(p.name)} · ${pjDayLabel(day)} · แนบไฟล์ PDF รายงานความคืบหน้า (สำเนาถึง Support อัตโนมัติ)</p>
-    <div class="pm-list" role="group" aria-label="ผู้รับ">${cands.length ? cands.map((x, i) => `<label class="pm-row"><input type="checkbox" ${x.on ? 'checked' : ''} onchange="pmToggle('${x.email}',this.checked)"><span class="pm-av">${ic('user', 16, 2)}</span><span class="pm-t"><b>${esc(x.email)}</b><small>${esc(x.label)}</small></span></label>`).join('')
+    <div class="pm-list" role="group" aria-label="ผู้รับ">${cands.length ? cands.map((x, i) => `<label class="pm-row"><input type="checkbox" value="${esc(x.email)}" ${x.on ? 'checked' : ''} onchange="pmToggle(this.value,this.checked)"><span class="pm-av">${ic('user', 16, 2)}</span><span class="pm-t"><b>${esc(x.email)}</b><small>${esc(x.label)}</small></span></label>`).join('')
       : `<p class="hint" style="margin:0">ยังไม่มีอีเมลผู้ติดต่อของบริษัทนี้ — พิมพ์อีเมลด้านล่าง${p.customer && isManager(currentUser) ? ' หรือเพิ่มอีเมลในหน้าบริษัทลูกค้า' : ''}</p>`}</div>
     <label class="fl">อีเมลอื่น <small>(คั่นด้วยเครื่องหมายจุลภาค)</small><input id="pmExtra" type="text" inputmode="email" placeholder="name@company.com, ..." maxlength="600"></label>
     <div class="err" id="pmErr" role="alert"></div>

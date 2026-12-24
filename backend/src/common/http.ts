@@ -3,8 +3,9 @@ import { COOKIE } from '../config.ts';
 
 // no-store: ข้อมูลหลังล็อกอินห้ามถูกแคชโดย proxy/เบราว์เซอร์ที่ใช้ร่วมกัน · nosniff: เบราว์เซอร์ห้ามเดาชนิดไฟล์เอง
 export const send = (res, code, body, headers = {}) => {
+  const out = JSON.stringify(body);   // แปลงก่อนส่งหัว: แปลงไม่ได้ (ใหญ่เกิน) ยังตอบ 500 ได้
   res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers });
-  res.end(JSON.stringify(body));
+  res.end(out);
   return true;
 };
 // IP ของผู้ใช้ (ใช้นับครั้งที่ล็อกอินผิด): เชื่อ header เฉพาะเมื่อคำขอมาจาก proxy ในเครื่องเดียวกัน (Caddy → Next → API = loopback)

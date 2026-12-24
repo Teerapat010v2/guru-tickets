@@ -149,7 +149,7 @@ function workReportHtml(id: string, f: string, e: string, title: string, en: str
   const jobTable = (l: any[], empty: string) => `<table class="p-table mr-jobs"><colgroup><col style="width:13%"><col style="width:26%"><col><col style="width:8%"><col style="width:13%"></colgroup><thead><tr><th>วันที่</th><th>บริษัท</th><th>สิ่งที่ปฏิบัติ</th><th class="c">ชม.</th><th class="c">บาท</th></tr></thead><tbody>
       ${l.slice().sort((a, b) => +new Date(a.report.at) - +new Date(b.report.at)).map(t => `<tr><td class="nw">${esc(d2(t.report.at))}</td><td>${esc(custName(t.customer))}</td><td>${esc(t.subject)}${t.report.summary ? ` — ${esc(t.report.summary)}` : ''}</td><td class="c">${num(+t.report.hours || 0)}</td><td class="c">${feeOf(t) ? num(feeOf(t)) : '-'}</td></tr>`).join('') || `<tr><td colspan="5" class="c">${empty}</td></tr>`}
       ${l.length ? `<tr class="sub"><td colspan="4" class="r">รวม</td><td class="c"><b>${num(l.reduce((a, t) => a + feeOf(t), 0))}</b></td></tr>` : ''}</tbody></table>`;
-  const r = payRepFor(id, f, e), sg = r ? paySigs[r.id] : null;
+  const rep = payRepFor(id, f, e), r = paySame(rep, m.total) ? rep : null, sg = r ? paySigs[r.id] : null;   // ยอดไม่ตรงกับที่เซ็น = ไม่ใส่ลายเซ็นและชื่อผู้อนุมัติ
   const sigBox = (src: string | undefined) => `<div class="p-sigbox">${src ? `<img src="${src}" alt="ลายเซ็น">` : ''}</div>`;
   let n = 0; const h = (s: string) => `<h2>${++n}. ${s}</h2>`;
   return `${paperHead(title, en, `<div class="p-no p-period"><b>ช่วงวันที่</b> <mark>${esc(thRange(f, e))}</mark></div>`)}
@@ -170,6 +170,7 @@ function workReportHtml(id: string, f: string, e: string, title: string, en: str
     ${ot?.n ? `${h('OT ที่อนุมัติ')}<table class="p-table mr-jobs"><colgroup><col style="width:16%"><col><col style="width:13%"></colgroup><thead><tr><th>วันที่</th><th>งาน / เหตุผล</th><th class="c">บาท</th></tr></thead><tbody>
       ${(ot.list || []).map(o => `<tr><td class="nw">${esc(d2(o.date + 'T12:00'))}</td><td>${esc([o.subject, o.note].filter(Boolean).join(' · ') || '-')}</td><td class="c">${num(o.amount)}</td></tr>`).join('')}</tbody></table>` : ''}
     <p class="p-note">หมายเหตุ: นับเฉพาะงานที่ออกใบรายงานแล้ว (งาน MA ตามอัตรา On-site ของบริษัท เฉพาะที่ไปหน้างาน · งานช่าง/บริการตามยอดที่หัวหน้าทีมระบุ) · โปรเจกต์คิดวันละครั้งตามวันที่ไปทำงาน (ลงชื่อมาทำงาน ติ๊กขั้นตอน หรือเขียนรายงานประจำวัน)</p>
+    ${rep && !r ? `<p class="p-note"><b>ยอดในเอกสารนี้ (${num(m.total)} บาท) ไม่ตรงกับยอดที่เซ็นไว้ (${num(rep.total)} บาท) จึงไม่แสดงลายเซ็น — ต้องเซ็นใหม่</b></p>` : ''}
     <div class="p-signs"><div class="p-sign">${sigBox(sg?.techSig)}<b>${esc(nameOf(id))}</b><small>ผู้จัดทำรายงาน (เจ้าหน้าที่เทคนิค)${r ? ` · ${esc(fmtD(new Date(r.techAt)))}` : ''}</small></div>
       <div class="p-sign">${sigBox(sg?.leadSig)}<b>${r?.leadId ? esc(nameOf(r.leadId)) : '&nbsp;'}</b><small>ผู้อนุมัติ (หัวหน้าทีม / ผู้ดูแลระบบ)${r?.leadAt ? ` · ${esc(fmtD(new Date(r.leadAt)))}` : ''}</small></div></div>
     <footer class="p-foot">ออกเอกสารโดย ${esc(issuedBy())} · เอกสารนี้สร้างโดยระบบ Guru IT Service Desk · ${esc(fmtS(new Date()))}</footer>`;
@@ -184,12 +185,14 @@ async function ensurePayReps(force = false) {
   finally { payRepsBusy = false; payRepsAt = Date.now(); }
   renderAll(); if (sheetStack.length) renderSheet();
 }
+/* ยอดที่เซ็นไว้ตรงกับยอดตอนนี้ไหม (server เก็บเป็นบาทเต็ม) */
+const paySame = (r, total: number) => !!r && r.total === Math.round(total);
 const payRepFor = (id: string, f: string, e: string) => payReps.find(r => r.user === id && r.from === f && r.to === e) || null;
 async function loadPaySigs(r) { if (!r) return; try { const d = await api(`/pay-reports/${r.id}`); paySigs[r.id] = { techSig: d.techSig, leadSig: d.leadSig }; } catch { /* ไม่มีลายเซ็นก็ออกรายงานได้ */ } }
 const canLeadSign = (id: string) => { const me = currentUser; return isManager(me) && me.id !== id && (me.role === 'admin' || (!!me.team && users[id]?.team === me.team)); };
 function paySignBlock(id: string, f: string, e: string, total: number) {
   if (!payRepsOk) return '';
-  const r = payRepFor(id, f, e), me = currentUser, mine = me.id === id && me.role === 'technician', changed = r && r.total !== total;
+  const r = payRepFor(id, f, e), me = currentUser, mine = me.id === id && me.role === 'technician', changed = r && !paySame(r, total);
   const st = !r ? `<p class="ps-st">${ic('pen', 13, 2)}${mine ? 'ยังไม่ได้เซ็น — เซ็นแล้วส่งให้หัวหน้าทีมเซ็นอนุมัติ ลายเซ็นทั้งสองจะอยู่ใน PDF' : 'ช่างยังไม่ได้เซ็นรายงานช่วงนี้'}</p>`
     : `<p class="ps-st${r.leadId && !changed ? ' ok' : ''}">${ic(r.leadId ? 'check' : 'clock', 13, 2.2)}ช่างเซ็นแล้ว ${esc(fmtD(new Date(r.techAt)))} · ${r.leadId ? `${esc(shortOf(r.leadId))} เซ็นอนุมัติแล้ว` : 'รอหัวหน้าทีมเซ็น'}${r.mailedAt ? ' · ส่งอีเมลแล้ว' : ''}${changed ? `<br><b class="warn">ยอดเปลี่ยนหลังเซ็น (${num(r.total)} → ${num(total)} บาท) — เซ็นใหม่</b>` : ''}</p>`;
   const b = [mine && (!r || changed) ? `<button class="btn primary" style="flex:1" onclick="openPaySign('tech','${id}')">${ic('pen', 16, 2)}${r ? 'เซ็นใหม่' : 'เซ็นและส่งหัวหน้า'}</button>` : '',
@@ -237,7 +240,7 @@ async function openPayReport(rid: string) {
 async function sendPayMail(id: string) {
   const [f, e] = payBounds(); await ensureOtRange(true); await ensurePayReps(true);
   const r = payRepFor(id, f, e), m = techPay(id, f, e);
-  if (currentUser.id === id && currentUser.role === 'technician' && (!r || r.total !== m.total)) return openPaySign('tech', id, 'mail');   // ช่างต้องเซ็นก่อน ลายเซ็นจะอยู่ใน PDF
+  if (currentUser.id === id && currentUser.role === 'technician' && !paySame(r, m.total)) return openPaySign('tech', id, 'mail');   // ช่างต้องเซ็นก่อน ลายเซ็นจะอยู่ใน PDF
   await loadPaySigs(r); toast('กำลังสร้าง PDF…', 4000);
   let buf: ArrayBuffer;
   try { buf = await htmlToPdf(`<div class="paper-doc">${workReportHtml(id, f, e, 'รายงานการปฏิบัติงาน', 'Work Report')}</div>`); } catch { return toast('สร้าง PDF ไม่สำเร็จ ลองใหม่อีกครั้ง'); }
@@ -262,7 +265,7 @@ async function downloadRangePdf(id: string) {
 async function openRangeReport(id: string) {
   const [f, e] = payBounds(); await ensureOtRange(true); await ensurePayReps(true);
   const r = payRepFor(id, f, e), total = techPay(id, f, e).total, mine = currentUser.id === id && currentUser.role === 'technician'; await loadPaySigs(r);
-  const extra = mine && (!r || r.total !== total) ? `<button class="btn sm" onclick="closeDoc();openPaySign('tech','${id}')">${ic('pen', 15, 2)}เซ็น</button>` : r && !r.leadId && r.total === total && canLeadSign(id) ? `<button class="btn sm" onclick="closeDoc();openPaySign('lead','${id}')">${ic('pen', 15, 2)}เซ็นอนุมัติ</button>` : '';
+  const extra = mine && !paySame(r, total) ? `<button class="btn sm" onclick="closeDoc();openPaySign('tech','${id}')">${ic('pen', 15, 2)}เซ็น</button>` : r && !r.leadId && paySame(r, total) && canLeadSign(id) ? `<button class="btn sm" onclick="closeDoc();openPaySign('lead','${id}')">${ic('pen', 15, 2)}เซ็นอนุมัติ</button>` : '';
   openDoc(`รายงานการปฏิบัติงาน ${rngLabel(f, e)} · ${nameOf(id)}`, workReportHtml(id, f, e, 'รายงานการปฏิบัติงาน', 'Work Report'), extra);
   payLog('view', id);
   document.querySelector('[onclick="window.print()"]')?.addEventListener('click', () => payLog('print', id));

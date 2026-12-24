@@ -7,7 +7,8 @@ import { notify, dispatchers, byRole } from '../notification/notification.servic
 // ผู้รับอีเมลใบรายงานเมื่องานเสร็จ: งาน MA → หัวหน้าพนักงานของบริษัท (ไม่มีก็อีเมลบริษัท) · งานแจ้งเหตุ → ผู้แจ้ง (ไม่มีอีเมลก็ตามกติกา MA)
 // งาน MA = มีเช็กลิสต์ในใบรายงาน หรือชื่อขึ้นต้น "ตรวจเช็ก MA" (ที่ปุ่มสร้างงาน MA ตั้งให้)
 /* เปิดงานใหม่ (ใช้ร่วมกันระหว่างหน้าเว็บและแชท LINE): คืนเลขงาน หรือ null ถ้าสถานที่ไม่ใช่ของบริษัทนี้ */
-export const openTicketTx = (me, t, desc, photos, route, assignedNow = false) => inTx(async c => {
+/* tx = client ของธุรกรรมที่เปิดอยู่แล้ว (ผู้เรียกอยู่ใน inTx ต้องส่งมา ไม่งั้นจะขอการเชื่อมต่อเส้นที่สองจนรอกันเอง) */
+export const openTicketTx = (me, t, desc, photos, route, assignedNow = false, tx = null) => (tx ? fn => fn(tx) : inTx)(async c => {
   // สถานที่ต้องเป็นของบริษัทเดียวกับงาน
   if (t.siteId && !(await c.query('select 1 from sites where id = $1 and customer_id = $2', [t.siteId, t.customerId])).rowCount) return null;
   if ((await c.query("select 1 from customers where id = $1 and to_jsonb(customers)->>'deleted_at' is not null", [t.customerId])).rowCount) return null;   // บริษัทอยู่ในถังขยะ

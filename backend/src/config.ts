@@ -1,5 +1,5 @@
 export const port = Number(process.env.PORT || 4000);
-export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL = /^[^\s@"<>]+@[^\s@"<>]+\.[^\s@"<>]+$/;
 export const ROLES = ['admin', 'team_leader', 'technician', 'customer'];
 export const CATEGORIES = ['printer', 'network', 'account', 'install', 'repair', 'cctv', 'other'];
 export const PRIORITIES = ['urgent', 'high', 'medium', 'low'];

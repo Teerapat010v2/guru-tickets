@@ -41,6 +41,7 @@ http.createServer(async (req, res) => {
     send(res, 404, { error: 'not_found' });
   } catch (err) {
     console.error(err.message);
+    if (res.headersSent) return res.destroy();   // ส่งหัวไปแล้ว ตอบซ้ำไม่ได้ (ตอบซ้ำ = โปรเซสล่ม)
     // คอลัมน์/ตารางหาย = ยังไม่ได้รัน migration — บอกให้ชัดแทนข้อความทั่วไป
     if (err.code === '42703' || err.code === '42P01') return send(res, 503, { error: 'migration_needed' });
     send(res, 500, { error: 'server' });

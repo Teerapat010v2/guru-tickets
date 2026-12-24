@@ -1,7 +1,7 @@
 import type http from 'node:http';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { pool, audit, inTx } from '../../database/pool.ts';
+import { pool, lockPool, audit, inTx } from '../../database/pool.ts';
 import { send, readJson, PHOTO_BODY, clientIp } from '../../common/http.ts';
 import { currentUser, visibleTicket } from '../../common/session.ts';
 import { lineViewer } from '../../config.ts';
@@ -113,12 +113,12 @@ const forBotRaw = s => ({ hold: aiHold(), ...modePerms(s) });
 
 async function openFor(c, cs, customerId, by) {
   const tid = await openTicketTx(by, { type: 'service', customerId, siteId: null, location: null, subject: cs.subject, category: cs.category, priority: cs.priority },
-    cs.detail || cs.subject, cs.photos ?? [], undefined, !!cs.by_bot);   // แชทในงาน = ข้อความลูกค้าเท่านั้น (ชื่อคนแจ้ง/กลุ่มอยู่ในการ์ด LINE แล้ว)
+    cs.detail || cs.subject, cs.photos ?? [], undefined, !!cs.by_bot, c);   // แชทในงาน = ข้อความลูกค้าเท่านั้น (ชื่อคนแจ้ง/กลุ่มอยู่ในการ์ด LINE แล้ว)
   // งานจาก LINE ส่วนใหญ่เป็นงานรีโมท: ตั้งเป็นรีโมทไว้ก่อน = ไม่คิดเบี้ยเลี้ยง On-site (ใช้เก็บประวัติงานที่ทำให้ลูกค้า) · แอดมินเปลี่ยนเป็นไปหน้างานได้ภายหลังถ้าต้องไป
-  if (tid) await pool.query("update tickets set work_mode = 'remote' where id = $1", [tid]);
+  if (tid) await c.query("update tickets set work_mode = 'remote' where id = $1", [tid]);
   // บอทตอบวิธีแก้ให้ลูกค้าแล้ว: บันทึกวิธีแก้ในทิกเก็ต · ไม่ปิดงานเอง (กฎ 29 พ.ย. 2026: ผู้รับเรื่องปิดเองบนเว็บเท่านั้น)
   if (tid && cs.by_bot) {
-    await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, by.id, `แก้ไขโดยบอท LINE\nวิธีแก้: ${cs.solution || 'บอทตอบวิธีแก้เบื้องต้นให้ลูกค้าแล้ว'}`]);
+    await c.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, by.id, `แก้ไขโดยบอท LINE\nวิธีแก้: ${cs.solution || 'บอทตอบวิธีแก้เบื้องต้นให้ลูกค้าแล้ว'}`]);
   }
   return tid;
 }
@@ -531,7 +531,7 @@ async function flushPending(caseId: string, token?: string): Promise<'sent' | 'f
 const locks = new Map<string, Promise<unknown>>();
 /* ล็อกในฐานข้อมูล (pg_advisory_lock) ด้วย: กันได้แม้มีหลายโปรเซส/เซิร์ฟเวอร์รีสตาร์ทระหว่างทาง */
 async function dbLocked<T>(key: string, fn: () => Promise<T>): Promise<T> {
-  const c = await pool.connect();
+  const c = await lockPool.connect();
   try {
     await c.query('select pg_advisory_lock(hashtext($1))', [`line:${key}`]);
     try { return await fn(); } finally { await c.query('select pg_advisory_unlock(hashtext($1))', [`line:${key}`]).catch(() => {}); }
@@ -674,13 +674,13 @@ async function openCaseTx(caseId: string): Promise<{ ticketId: string; existing:
     const lines = String(cs.detail ?? '').split('\n').map(x => x.trim()).filter(Boolean);
     const tid = await openFor(c, { ...cs, detail: lines[0] ?? null }, target, BOT);
     if (!tid) return null;
-    // ใช้ pool (นอก transaction นี้): now() ของ transaction = เวลาเริ่ม ซึ่งก่อนข้อความแรก → แชทจะเรียงผิด
-    for (const l of lines.slice(1)) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, BOT.id, l.slice(0, 2000)]);
+    // ทุกข้อความในธุรกรรมนี้เวลาเท่ากัน → แชทเรียงตาม id (order by at, id)
+    for (const l of lines.slice(1)) await c.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, BOT.id, l.slice(0, 2000)]);
     await c.query("update line_cases set status = 'created', ticket_id = $2, customer_id = $3, subject = $4 where id = $1", [cs.id, tid, target, cs.subject]);
     await audit(c, BOT, `ลูกค้ากดเปิด Ticket ${tid}`, String(cs.subject).slice(0, 200));
     // ข้อมูลที่ AI ถามลูกค้าไว้ → บันทึกภายใน (ทีมเห็นเท่านั้น รวมเบอร์ติดต่อกลับ) · ลูกค้าขอรีโมท = งานรีโมท
     const it = cs.ai?.intake, note = intakeText(it, true);
-    if (note) await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [tid, BOT.id, `ข้อมูลจาก AI (ถามลูกค้าก่อนเปิด Ticket)\n${note}`]);
+    if (note) await c.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'internal',$3)", [tid, BOT.id, `ข้อมูลจาก AI (ถามลูกค้าก่อนเปิด Ticket)\n${note}`]);
     return { ticketId: tid, existing: false, needCompany: target === 'C-LINE-UNKNOWN' };
   });
 }

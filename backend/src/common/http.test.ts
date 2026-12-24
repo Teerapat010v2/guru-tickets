@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { clientIp } from './http.ts';
+import { clientIp, send } from './http.ts';
 
 const req = (remote: string, headers: Record<string, string> = {}) => ({ socket: { remoteAddress: remote }, headers }) as any;
 
@@ -12,3 +12,8 @@ assert.equal(clientIp(req('127.0.0.1', { 'x-real-ip': '<script>' })), '127.0.0.1
 // ต่อตรงจากเครื่องอื่น: ปลอม header ทุกแบบก็ไม่เชื่อ
 for (const h of ['x-real-ip', 'cf-connecting-ip', 'x-forwarded-for']) assert.equal(clientIp(req('192.168.78.99', { [h]: '1.2.3.4' })), '192.168.78.99', h);
 console.log('clientIp ok');
+
+// ข้อมูลที่แปลงเป็น JSON ไม่ได้: ต้อง error ก่อนส่งหัว เพื่อให้ server ยังตอบ 500 ได้ (ไม่ล่มทั้งโปรเซส)
+const loop: any = {}; loop.self = loop; let wrote = 0;
+assert.throws(() => send({ writeHead: () => wrote++, end: () => wrote++ }, 200, loop));
+assert.equal(wrote, 0);

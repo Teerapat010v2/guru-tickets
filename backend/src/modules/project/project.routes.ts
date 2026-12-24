@@ -284,7 +284,7 @@ async function dailyReport(req, res, pid) {
   }
   const done = clip(b.done, 3000), issue = clip(b.issue, 2000), next = clip(b.next, 2000);
   if (!done) return send(res, 400, { error: 'invalid_text' });
-  const keep = (Array.isArray(b.keep) ? b.keep : []).map(String).filter(x => old?.photos.includes(x));
+  const keep = [...new Set((Array.isArray(b.keep) ? b.keep : []).map(String))].filter(x => old?.photos.includes(x));   // ไม่ซ้ำ = ไม่เกินจำนวนรูปเดิม
   const add = Array.isArray(b.photos) && b.photos.length ? parsePhotos(b.photos, 4 - keep.length) : [];
   if (!add) return send(res, 400, { error: 'invalid_photo' });
   const out = await inTx(async c => {
