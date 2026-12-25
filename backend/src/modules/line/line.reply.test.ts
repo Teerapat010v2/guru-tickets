@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, RULES_MAX, PASSWORD_RE, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
+import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, RULES_MAX, type AiFile, PASSWORD_RE, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
 
 const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, topic: null, money: false, small: false };
 test('ตารางกฎเอไอ: ข้อแรกที่ตรงคือคำตัดสิน', () => {
@@ -47,6 +47,23 @@ test('ไฟล์กฎและความรู้: หัวข้อที
   assert.equal(teamRules([f('know', kb)]), '');
   assert.ok(teamRules([f('rule', 'ก'.repeat(5000))]).length < RULES_MAX + 120);
   assert.match(teamRules([f('rule', 'ข้อหนึ่ง'), f('rule', 'ข้อสอง')]), /ข้อหนึ่ง\nข้อสอง/);
+});
+
+test('สกิลและกฎที่ทีมเพิ่มเอง: ใช้ตามคำของลูกค้า และข้ามเรื่องเงิน/รหัสไม่ได้', () => {
+  const f = (kind: AiFile['kind'], name: string, text: string, when = '', act?: 'none' | 'handoff'): AiFile => ({ id: name, name, kind, text, when, act });
+  const x: AiFacts = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, money: false, text: '', small: false };
+  const mine = [f('block', 'กล้อง', '', 'กล้อง, CCTV'), f('block', 'งานอบรม', '', 'อบรม', 'none')];
+  assert.deepEqual(aiDecide({ ...x, text: 'ดู cctv ไม่ได้ค่ะ' }, mine), { do: 'handoff', why: 'กฎที่เพิ่มเอง: กล้อง' });
+  assert.equal(aiDecide({ ...x, text: 'ขอตารางอบรมค่ะ' }, mine).do, 'none');
+  assert.equal(aiDecide({ ...x, text: 'ปริ้นไม่ออกค่ะ' }, mine).do, 'draft');
+  assert.match(aiDecide({ ...x, text: 'อบรม ลืมรหัสผ่านค่ะ' }, mine).why, /รหัสผ่าน/);
+  assert.match(aiDecide({ ...x, text: 'ค่าอบรม', money: true }, mine).why, /เรื่องเงิน/);
+  const sk = [f('skill', 'สุภาพ', 'พูดสุภาพ'), f('skill', 'ปริ้น', 'ถามรุ่นเครื่อง', 'ปริ้น, พิมพ์')];
+  assert.match(teamSkills(sk, 'ลูกค้า: ปริ้นไม่ออก'), /พูดสุภาพ[^]*ถามรุ่นเครื่อง/);
+  assert.doesNotMatch(teamSkills(sk, 'ช่าง: ปริ้นได้ไหม\nลูกค้า: เน็ตช้า'), /ถามรุ่นเครื่อง/);
+  assert.equal(teamSkills([], 'ลูกค้า: x'), ''); assert.equal(alwaysChars(sk), 'พูดสุภาพ'.length + 1);
+  for (const w of ['ค่ะ', 'ก', 'กล้อง, สวัสดี', '']) assert.ok(fileProblem(f('block', 'x', '', w)), w);
+  assert.equal(fileProblem(mine[0]), null); assert.ok(fileProblem(f('skill', 'x', 'ก'.repeat(1001), 'กล้อง')));
 });
 
 test('เรื่องรหัส: จับทุกแบบ แต่ไม่ปนกับรหัสข้อผิดพลาด', () => {

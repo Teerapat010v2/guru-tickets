@@ -33,6 +33,8 @@ function getMock(p) {
     skills: [{ id: 'solve', name: 'แนะนำวิธีแก้เบื้องต้น', desc: 'เน็ต เครื่องพิมพ์', ok: true }],
     files: [{ id: 'f:a.md', name: 'คู่มือคอมค้าง', kind: 'know', chars: 5200, secs: [{ title: 'คอมค้าง', use: true }, { title: 'กฎการตอบ', use: false }], bad: null, ok: true, del: false, by: null, at: null, base: true },
       { id: 'u1', name: 'เวลาทำการ', kind: 'rule', chars: 60, secs: [], bad: null, ok: false, del: false, by: null, at: Date.parse('2026-12-18T02:00:00.000Z'), base: false },
+      { id: 'u3', name: 'กล้องวงจรปิด', kind: 'block', when: 'กล้อง, cctv', act: 'handoff', chars: 0, secs: [], bad: null, ok: true, del: false, by: null, at: Date.parse('2026-12-18T02:00:00.000Z'), base: false },
+      { id: 'u4', name: 'ถามอาการเครื่องพิมพ์', kind: 'skill', when: 'ปริ้น, เครื่องพิมพ์', chars: 80, secs: [], bad: null, ok: true, del: false, by: null, at: Date.parse('2026-12-18T02:00:00.000Z'), base: false },
       { id: 'u2', name: 'กฎเก่า', kind: 'rule', chars: 40, secs: [], bad: null, ok: false, del: true, by: null, at: null, base: false }] };
   if (p.startsWith('/line-bot/ai-files/')) return { id: 'u1', name: 'เวลาทำการ', kind: 'rule', text: 'ถ้าลูกค้าถามเวลาทำการ ให้ตอบว่าจันทร์ถึงศุกร์', hash: 'x' };
   if (p === '/line-bot/settings') return {

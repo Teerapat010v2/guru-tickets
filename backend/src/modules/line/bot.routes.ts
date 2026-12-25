@@ -13,7 +13,7 @@ import { isLinkCode, handleLineEvent } from './line.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk, lineQuota, quotaLow } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, buttonAsk, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, cleanDays, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, goodStyle, SKIP_TEXT, sinceReply, aiDecide, toldMatter, asksMatter, mustHold, ruleStatus, codeSkills, AI_SKILLS, type AiFile, RULES_MAX, LEARNED_MAX, fileSections, fileProblem, teamRules, checkDue, safeReply, AI_GREET, AI_SECURITY, moneyOnly, moneyFollowUp, clearlyIT, moneyKind, moneyTextPrompt, type MoneyKind, PRICE_RE, MONEY_PHOTO_PROMPT, isMoneySkip, isSkipReply, draftPrompt, pickKnowledge, MONEY_RE, schedOpen, cleanSched, HOLIDAY_SCHED_DEF, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeAsk, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, buttonAsk, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, cleanDays, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, goodStyle, SKIP_TEXT, sinceReply, aiDecide, toldMatter, asksMatter, mustHold, ruleStatus, codeSkills, AI_SKILLS, type AiFile, RULES_MAX, LEARNED_MAX, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, checkDue, safeReply, AI_GREET, AI_SECURITY, moneyOnly, moneyFollowUp, clearlyIT, moneyKind, moneyTextPrompt, type MoneyKind, PRICE_RE, MONEY_PHOTO_PROMPT, isMoneySkip, isSkipReply, draftPrompt, pickKnowledge, MONEY_RE, schedOpen, cleanSched, HOLIDAY_SCHED_DEF, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeAsk, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -204,13 +204,14 @@ function knowledgeFiles(): { name: string; text: string }[] {
    แก้ไฟล์ที่มากับโค้ด = เก็บฉบับแก้ไว้ในฐานข้อมูลทับ (deploy แล้วไม่หาย) · ลบ = ทำเครื่องหมาย del กู้คืนได้
    shortcut: เก็บทั้งหมดใน jsonb แถวเดียว รวมไม่เกิน FILES_MAX ตัวอักษร · ถ้าไฟล์เยอะกว่านี้ค่อยแยกตาราง */
 const FILES_MAX = 300_000, FILE_MAX = 60_000;
-type StoredFile = { id: string; name?: string; kind?: 'rule' | 'know'; text?: string; by?: string; at?: number; del?: boolean };
+const FILE_KINDS = { rule: 'กฎของทีม', know: 'ความรู้', skill: 'สกิล', block: 'กฎในระบบ' } as const;
+type StoredFile = { id: string; name?: string; kind?: AiFile['kind']; text?: string; when?: string; act?: AiFile['act']; by?: string; at?: number; del?: boolean };
 type LiveFile = AiFile & { base: boolean; by?: string; at?: number; del: boolean; hash: string; bad: string | null };
 const storedFiles = async (q: any = pool, lock = ''): Promise<StoredFile[]> => (await q.query(`select msgs->'aiFiles' as f from bot_settings where id = 1 ${lock}`)).rows[0]?.f ?? [];
 function mergeFiles(stored: StoredFile[]): LiveFile[] {
   const all = new Map<string, any>(knowledgeFiles().map(f => ['f:' + f.name, { id: 'f:' + f.name, name: f.name.replace(/\.md$/, '').replace(/_/g, ' '), kind: 'know', text: f.text, base: true }]));
   for (const s of stored) { const b = all.get(s.id); if (b || s.text != null) all.set(s.id, { base: false, ...b, ...s }); }
-  return [...all.values()].map(f => ({ ...f, del: !!f.del, hash: createHash('sha256').update(`${f.kind}\n${f.name}\n${f.text}`).digest('hex').slice(0, 16), bad: fileProblem(f) }));
+  return [...all.values()].map(f => ({ ...f, del: !!f.del, hash: createHash('sha256').update([f.kind, f.name, f.text, ...(f.when || f.act ? [f.when, f.act] : [])].join('\n')).digest('hex').slice(0, 16), bad: fileProblem(f) }));
 }
 const aiFiles = async () => mergeFiles(await storedFiles().catch(() => []));
 /* เอไอใช้เฉพาะไฟล์ฉบับที่ผ่านรอบอ่านล่าสุด (จุดเขียว) · ยังไม่เคยตรวจเลย = ใช้ทุกไฟล์ที่ใช้ได้ */
@@ -233,7 +234,8 @@ async function learnedFor(tid: string, transcript: string): Promise<string> {
    OLLAMA_REPLY_MODEL เปลี่ยนโมเดลได้ · ค่าเริ่ม gemma4 (ตอบราว 1-2 วินาที · itsupport-th โหลดครั้งแรกเกินเวลารอของตัวส่งต่อ /api) */
 async function aiDraft(transcript: string, learned = '', auto = false, files?: LiveFile[]): Promise<string | null> {
   const base = process.env.OLLAMA_URL; if (!base || !transcript) return null;
-  const prompt = draftPrompt(transcript, [teamRules(files ?? await readFiles()), learned].filter(Boolean).join('\n\n').slice(0, LEARNED_MAX), auto);
+  const use = files ?? await readFiles();
+  const prompt = draftPrompt(transcript, [teamRules(use), teamSkills(use, transcript), learned].filter(Boolean).join('\n\n').slice(0, LEARNED_MAX), auto);
   try {
     const r = await fetch(`${base.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ model: process.env.OLLAMA_REPLY_MODEL || process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', prompt, stream: false, think: false, options: { temperature: 0.5, num_predict: 200 } }), signal: AbortSignal.timeout(25000) });
@@ -1001,11 +1003,12 @@ async function humanize(text: string): Promise<string> {
    ทุกครั้งที่เอไอควรพูดแต่พูดไม่ได้ (คิดไม่ออก ไม่ผ่านด่าน ส่งไม่สำเร็จ) ต้องแจ้งช่าง ห้ามเงียบเฉย ๆ */
 async function autoReply(caseId: string, e: any) {
   const set = await botSettings(), st = forBot(set), last = e.message?.type === 'text' ? String(e.message.text ?? '').trim() : '';
+  const mine = (await aiFiles()).filter(f => !f.del && !f.bad);   // กฎที่ทีมเพิ่มเองมีผลทันที ไม่ต้องรอโมเดลอ่าน
   const look = async () => {
     const s = await replyState(caseId); if (!s) return null;
     const { rows: [c] } = await pool.query("select l.ai->>'topic' as topic, coalesce(l.ai ? 'handoff', false) as handoff, coalesce((l.ai->>'intake')::int, 0) > 0 as intake, t.customer_id <> 'C-LINE-UNKNOWN' as known from line_cases l join tickets t on t.id = l.ticket_id where l.id = $1", [caseId]);
     const talk = await transcriptOf({ ticket_id: s.ticket_id }), now = sinceReply(talk, last);
-    return { s, c, talk, now, ...aiDecide({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: s.open, staffIn: s.staff_in, sent: s.sent, handoff: c.handoff, intake: c.intake, topic: c.topic, money: await moneyIn(caseId), ...now }) };
+    return { s, c, talk, now, ...aiDecide({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: s.open, staffIn: s.staff_in, sent: s.sent, handoff: c.handoff, intake: c.intake, topic: c.topic, money: await moneyIn(caseId), ...now }, mine) };
   };
   const d = await look(); if (!d) return;
   if (e.source?.type !== 'user' && !wantsHelp(e, d.now.text)) return;   // ในกลุ่ม ลูกค้าคุยกันเอง
@@ -1440,35 +1443,37 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     const one = /^\/api\/line-bot\/ai-files\/([^/]+)(\/delete|\/restore)?$/.exec(url);
     if (req.method === 'GET' && one && !one[2]) {
       const f = (await aiFiles()).find(x => x.id === decodeURIComponent(one[1]));
-      return f ? send(res, 200, { id: f.id, name: f.name, kind: f.kind, text: f.text, hash: f.hash }) : send(res, 404, { error: 'not_found' });
+      return f ? send(res, 200, { id: f.id, name: f.name, kind: f.kind, text: f.text, when: f.when ?? '', act: f.act ?? null, hash: f.hash }) : send(res, 404, { error: 'not_found' });
     }
     if (req.method === 'GET' && url === '/api/line-bot/ai') {
       const c = await lastCheck(), pass = new Set(c?.pass ?? []), read = new Set(c?.read ?? []);
       return send(res, 200, { busy: checking, check: c && { at: c.at, ok: c.ok, block: c.block, fails: c.fails }, model: process.env.OLLAMA_REPLY_MODEL || process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', ruleMax: RULES_MAX,
         must: mustHold().map(x => ({ name: x.name, ok: pass.has(x.name) })), rules: ruleStatus().map(x => ({ name: x.name, act: x.act, ok: pass.has(x.name) })),
         skills: AI_SKILLS.map(([id, name, desc]) => ({ id, name, desc, ok: !!c?.skills?.[id] })),
-        files: (await aiFiles()).map(f => ({ id: f.id, name: f.name, kind: f.kind, chars: f.text.length, secs: f.kind === 'know' ? fileSections(f.text).map(x => ({ title: x.title, use: x.use })) : [], bad: f.bad, ok: !f.del && !f.bad && read.has(f.hash), del: f.del, by: f.by ?? null, at: f.at ?? null, base: f.base })) });
+        files: (await aiFiles()).map(f => ({ id: f.id, name: f.name, kind: f.kind, when: f.when ?? '', act: f.act ?? null, chars: f.text.length, secs: f.kind === 'know' ? fileSections(f.text).map(x => ({ title: x.title, use: x.use })) : [], bad: f.bad, ok: !f.del && !f.bad && read.has(f.hash), del: f.del, by: f.by ?? null, at: f.at ?? null, base: f.base })) });
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'method' });
     if (!lineAdmin(me)) return send(res, 403, { error: 'forbidden' });
     if (url === '/api/line-bot/ai/check') { if (!checking) { await audit(pool, me, 'สั่งเอไอ LINE อ่านกฎใหม่', ''); checkSoon(true); } return send(res, 200, { busy: true }); }
     const b = await readJson(req), saving = url === '/api/line-bot/ai-files', id = one ? decodeURIComponent(one[1]) : clip(b.id, 200) || '';
     if (!saving && !one?.[2]) return send(res, 404, { error: 'not_found' });
-    const name = clip(b.name, 80), kind = b.kind === 'rule' ? 'rule' as const : 'know' as const, text = typeof b.text === 'string' ? b.text.replace(/\r\n/g, '\n').trim() : '';
-    if (saving && (!name || !text || text.length > FILE_MAX)) return send(res, 400, { error: 'ai_file_invalid' });
-    if (saving && fileProblem({ kind, text })) return send(res, 400, { error: 'ai_file_no_topic' });
+    const name = clip(b.name, 80), kind = b.kind as AiFile['kind'], when = clip(b.when, 500) || '', act = b.act === 'none' ? 'none' as const : 'handoff' as const, text = typeof b.text === 'string' ? b.text.replace(/\r\n/g, '\n').trim() : '';
+    if (saving && (!name || !Object.hasOwn(FILE_KINDS, String(kind)) || (!text && kind !== 'block') || text.length > FILE_MAX)) return send(res, 400, { error: 'ai_file_invalid' });
+    const bad = saving && fileProblem({ kind, text, when });
+    if (bad) return send(res, 400, { error: kind === 'know' ? 'ai_file_no_topic' : /กว้างเกินไป/.test(bad) ? 'ai_word_broad' : kind === 'block' ? 'ai_word_missing' : 'ai_skill_too_long' });
     const err = await inTx(async c => {
       await c.query('insert into bot_settings (id) values (1) on conflict (id) do nothing');
       const stored = await storedFiles(c, 'for update'), old = id ? mergeFiles(stored).find(f => f.id === id) : null;
       if (id && !old) return 'not_found';
       if (saving && old && b.hash !== old.hash) return 'ai_file_changed';   // มีคนอื่นแก้ไปก่อน: ไม่เขียนทับงานเขา
-      const next: StoredFile = saving ? { id: id || 'u' + randomBytes(6).toString('hex'), name, kind: old?.kind ?? kind, text, by: me.id, at: Date.now() }
+      if (saving && old && old.kind !== kind) return 'ai_file_invalid';
+      const next: StoredFile = saving ? { id: id || 'u' + randomBytes(6).toString('hex'), name, kind, text, ...(kind === 'block' ? { when, act } : kind === 'skill' ? { when } : {}), by: me.id, at: Date.now() }
         : { ...(stored.find(f => f.id === id) ?? { id }), del: one![2] === '/delete', by: me.id, at: Date.now() };
       const list = [...stored.filter(f => f.id !== next.id), next];
-      if (mergeFiles(list).filter(f => f.kind === 'rule' && !f.del).reduce((n, f) => n + f.text.trim().length + 1, -1) > RULES_MAX) return 'ai_rules_too_long';
+      if (alwaysChars(mergeFiles(list).filter(f => !f.del)) > RULES_MAX + 1) return 'ai_rules_too_long';
       if (list.reduce((n, f) => n + (f.text?.length ?? 0), 0) > FILES_MAX) return 'ai_files_full';
       await c.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{aiFiles}', $1::jsonb, true) where id = 1", [JSON.stringify(list)]);
-      await audit(c, me, `${!saving ? (next.del ? 'ลบ' : 'กู้คืน') : old ? 'แก้' : 'เพิ่ม'}ไฟล์${(old?.kind ?? kind) === 'rule' ? 'กฎ' : 'ความรู้'}เอไอ LINE`, saving ? name : old!.name);
+      await audit(c, me, `${!saving ? (next.del ? 'ลบ' : 'กู้คืน') : old ? 'แก้' : 'เพิ่ม'}${FILE_KINDS[old?.kind ?? kind]}เอไอ LINE`, saving ? name : old!.name);
       return null;
     });
     if (err) return send(res, err === 'not_found' ? 404 : err === 'ai_file_changed' ? 409 : 400, { error: err });

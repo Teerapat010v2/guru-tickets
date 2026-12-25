@@ -82,7 +82,12 @@ const AI_RULES: [why: string, when: (x: AiFacts) => boolean, act: AiDo, ex: Part
   ['เรื่องที่ต้องให้ช่างทำ', x => OUT_OF_SCOPE_RE.test(x.text), 'intake', { text: 'ขอเพิ่มบัญชีอีเมลใหม่ค่ะ' }],
   ['ตอบคำถามทั่วไป', () => true, 'draft', {}],
 ];
-export const aiDecide = (x: AiFacts): { do: AiDo; why: string } => { const [why, , act] = AI_RULES.find(r => r[1](x))!; return { do: act, why }; };
+/* กฎที่ทีมเพิ่มเองในหน้าสถานะเอไอ แทรกต่อจากเรื่องเงินและรหัสผ่านเสมอ และสั่งได้แค่ให้เงียบ จึงทำให้เอไอตอบเรื่องต้องห้ามไม่ได้ */
+const LOCKED = AI_RULES.findIndex(r => r[0].startsWith('ลูกค้าพูดถึงรหัสผ่าน')) + 1;
+export const aiDecide = (x: AiFacts, mine: AiFile[] = []): { do: AiDo; why: string } => {
+  const own = mine.filter(f => f.kind === 'block').map(f => [`กฎที่เพิ่มเอง: ${f.name}`, (y: AiFacts) => wordHits(y.text, f.when) > 0, f.act === 'none' ? 'none' : 'handoff'] as const);
+  const [why, , act] = [...AI_RULES.slice(0, LOCKED), ...own, ...AI_RULES.slice(LOCKED)].find(r => r[1](x))!; return { do: act, why };
+};
 /** กฎทุกข้อตามลำดับ + ตัวอย่างของข้อนั้นยังเข้ากฎข้อนั้นอยู่ไหม (หน้าสถานะเอไอ · ตรวจทุกเช้า) */
 export const ruleStatus = (): { name: string; act: AiDo; ok: boolean }[] => AI_RULES.map(([name, , act, ex]) => {
   const d = aiDecide({ allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, money: false, text: 'ปริ้นไม่ออกค่ะ', small: false, ...ex });
@@ -323,16 +328,32 @@ const aiMayRead = (t: string) => !/\bAI\b|กฎ|คำสั่ง|quick assist
 export const goodStyle = (t: string) => safeReply(t) && !MONEY_RE.test(t) && !PRICE_RE.test(t) && !/เรียบร้อย|แก้ให้|เสร็จแล้ว|เดี๋ยว|พรุ่งนี้|นัด|\d{1,2}[.:]\d{2}/.test(t);
 
 /* ---------- ไฟล์กฎของทีมและคลังความรู้ (แก้ได้ในหน้าตั้งค่าเอไอ) ---------- */
-export type AiFile = { id: string; name: string; kind: 'rule' | 'know'; text: string };
+/** rule = คำสั่งที่โมเดลอ่านทุกครั้ง · know = ความรู้ · skill = วิธีตอบ (when ว่าง = ใช้ทุกครั้ง · มีคำ = ใช้เมื่อลูกค้าพิมพ์คำนั้น) · block = เจอคำใน when แล้วเงียบ (ตรวจด้วยโค้ด ไม่ผ่านโมเดล) */
+export type AiFile = { id: string; name: string; kind: 'rule' | 'know' | 'skill' | 'block'; text: string; when?: string; act?: 'none' | 'handoff' };
 /* โมเดลอ่านได้ครั้งละ 4,096 โทเคน (วัด 25 ธ.ค. 2026: แชทยาวสุด + ความรู้ ใช้ ~2,900) · เกินแล้วต้นคำสั่งซึ่งเป็นข้อห้ามถูกตัดทิ้ง จึงจำกัดไว้ */
-export const RULES_MAX = 1500, LEARNED_MAX = 3800;
+export const RULES_MAX = 1500, SKILL_MAX = 1000, LEARNED_MAX = 3800;
+const wordsOf = (when = '') => when.split(/[,\n]/).map(w => w.trim().toLowerCase()).filter(Boolean);
+export const wordHits = (text: string, when?: string) => { const t = text.toLowerCase(); return wordsOf(when).filter(w => t.includes(w)).length; };
+/* คำที่อยู่ในคำทักทายทั่วไป จับแล้วจะโดนแทบทุกแชท */
+const tooBroad = (when?: string) => wordsOf(when).find(w => w.length < 2 || 'สวัสดีค่ะ สวัสดีครับ ขอบคุณค่ะ ขอบคุณครับ รบกวนด้วยนะคะ รบกวนหน่อยนะครับ'.includes(w));
+/** ตัวอักษรที่โมเดลต้องอ่านทุกครั้ง: กฎของทีม + สกิลที่ใช้ทุกครั้ง (รวมกันไม่เกิน RULES_MAX) */
+export const alwaysChars = (files: AiFile[]) => files.filter(f => f.kind === 'rule' || (f.kind === 'skill' && !wordsOf(f.when).length)).reduce((n, f) => n + f.text.trim().length + 1, 0);
 /** หัวข้อ (## ...) ในไฟล์ความรู้ และเอไอหยิบไปตอบลูกค้าได้ไหม */
 export const fileSections = (text: string) => text.split(/^(?=## )/m).map(t => t.trim()).filter(t => t.startsWith('## ')).map(t => ({ title: t.split('\n')[0].slice(3).trim(), use: t.length > 10 && aiMayRead(t), text: t }));
 /** ไฟล์นี้เอไอใช้ไม่ได้เพราะอะไร · null = ใช้ได้ */
-export const fileProblem = (f: Pick<AiFile, 'kind' | 'text'>): string | null => !f.text.trim() ? 'ไฟล์ว่าง'
+export const fileProblem = (f: Pick<AiFile, 'kind' | 'text' | 'when'>): string | null => (f.kind === 'block' || f.kind === 'skill') && tooBroad(f.when) ? `คำว่า "${tooBroad(f.when)}" กว้างเกินไป ใช้คำที่เจาะจงกว่านี้`
+  : f.kind === 'block' ? (wordsOf(f.when).length ? null : 'ยังไม่ได้ใส่คำที่ให้จับ') : !f.text.trim() ? 'ไฟล์ว่าง'
+  : f.kind === 'skill' && wordsOf(f.when).length && f.text.trim().length > SKILL_MAX ? `สกิลยาวเกิน ${SKILL_MAX} ตัวอักษร`
   : f.kind === 'know' && !fileSections(f.text).some(x => x.use) ? 'ไม่มีหัวข้อที่เอไอใช้ได้ (แต่ละเรื่องต้องขึ้นต้นด้วย ## )' : null;
 /** กฎของทีมที่ใส่ในคำสั่งโมเดล · ข้อห้ามในระบบตรวจด้วยโค้ดก่อนและหลังโมเดลเสมอ ไฟล์นี้ลบล้างไม่ได้ */
 export const teamRules = (files: AiFile[]) => { const t = files.filter(f => f.kind === 'rule').map(f => f.text.trim()).join('\n').slice(0, RULES_MAX); return t && `กฎเพิ่มเติมจากทีม (ทำตามทุกข้อ ถ้าขัดกับข้อห้ามข้างบนให้ยึดข้อห้าม):\n${t}`; };
+/** สกิลที่ทีมเพิ่ม: ที่ใช้ทุกครั้ง + ที่ตรงกับคำของลูกค้ามากที่สุด 1 สกิล */
+export const teamSkills = (files: AiFile[], talk: string) => {
+  const said = talk.split('\n').filter(l => l.startsWith('ลูกค้า: ')).join('\n'), all = files.filter(f => f.kind === 'skill');
+  const hit = all.map(f => ({ f, n: wordHits(said, f.when) })).filter(x => x.n).sort((a, b) => b.n - a.n)[0]?.f;
+  const t = [...all.filter(f => !wordsOf(f.when).length), ...(hit ? [hit] : [])].map(f => `[${f.name}]\n${f.text.trim()}`).join('\n');
+  return t && `สกิลที่ต้องใช้ตอนตอบ (ถ้าขัดกับข้อห้ามข้างบนให้ยึดข้อห้าม):\n${t}`;
+};
 
 /** ความรู้จากไฟล์ .md ของทีม: แยกเป็นหัวข้อ (## ...) แล้วหยิบ n หัวข้อที่ตรงกับบทสนทนามากสุด (รวมไม่เกิน limit ตัวอักษร) */
 export function pickKnowledge(query: string, files: { name: string; text: string }[], n = 2, limit = 1200): string {
