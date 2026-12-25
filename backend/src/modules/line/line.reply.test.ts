@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, RULES_MAX, type AiFile, PASSWORD_RE, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
+import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, RULES_MAX, type AiFile, PASSWORD_RE, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
 
 const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, topic: null, money: false, small: false };
 test('ตารางกฎเอไอ: ข้อแรกที่ตรงคือคำตัดสิน', () => {
@@ -58,12 +58,22 @@ test('สกิลและกฎที่ทีมเพิ่มเอง: ใ
   assert.equal(aiDecide({ ...x, text: 'ปริ้นไม่ออกค่ะ' }, mine).do, 'draft');
   assert.match(aiDecide({ ...x, text: 'อบรม ลืมรหัสผ่านค่ะ' }, mine).why, /รหัสผ่าน/);
   assert.match(aiDecide({ ...x, text: 'ค่าอบรม', money: true }, mine).why, /เรื่องเงิน/);
+  for (const s of ['แจ้งโอนค่ะ', 'จ่ายเช็คได้ไหมคะ', 'เช็คยอดให้หน่อยค่ะ', 'เลื่อนจ่ายได้ไหมคะ', 'จ่ายไปแล้วค่ะ']) assert.ok(moneyOnly(s), s);
+  for (const s of ['UPS ไม่จ่ายไฟค่ะ', 'เช็คยอดขายในโปรแกรมไม่ได้']) assert.ok(!moneyOnly(s), s);
   const sk = [f('skill', 'สุภาพ', 'พูดสุภาพ'), f('skill', 'ปริ้น', 'ถามรุ่นเครื่อง', 'ปริ้น, พิมพ์')];
   assert.match(teamSkills(sk, 'ลูกค้า: ปริ้นไม่ออก'), /พูดสุภาพ[^]*ถามรุ่นเครื่อง/);
   assert.doesNotMatch(teamSkills(sk, 'ช่าง: ปริ้นได้ไหม\nลูกค้า: เน็ตช้า'), /ถามรุ่นเครื่อง/);
   assert.equal(teamSkills([], 'ลูกค้า: x'), ''); assert.equal(alwaysChars(sk), 'พูดสุภาพ'.length + 1);
   for (const w of ['ค่ะ', 'ก', 'กล้อง, สวัสดี', '']) assert.ok(fileProblem(f('block', 'x', '', w)), w);
   assert.equal(fileProblem(mine[0]), null); assert.ok(fileProblem(f('skill', 'x', 'ก'.repeat(1001), 'กล้อง')));
+});
+
+test('ขอราคา = งานขายต้องเปิดทิกเก็ต · ประโยคปิดท้ายซ้ำ ๆ ถูกตัด', () => {
+  for (const s of ['ขอใบเสนอราคากล้อง 4 ตัวค่ะ', 'ขอราคาคอมหน่อยค่ะ', 'quotation please']) assert.ok(clearlyIT(s) && !moneyOnly(s), s);
+  for (const s of ['ขอใบเสนอราคากับใบแจ้งหนี้ค่ะ', 'โอนตามใบเสนอราคาไปค่ะ', 'ต้องโอนกี่บาทคะ']) assert.ok(!clearlyIT(s), s);
+  assert.equal(dropCloser('ลองปิดแล้วเปิดใหม่ดูนะครับ ได้ผลยังไงบอกได้เลยครับ'), 'ลองปิดแล้วเปิดใหม่ดูนะครับ');
+  assert.equal(dropCloser('ลองดูสายว่าแน่นดีหรือเปล่า ถ้าได้ผลยังไงบอกได้เลยครับ'), 'ลองดูสายว่าแน่นดีหรือเปล่าครับ');
+  assert.equal(dropCloser('เป็นทั้งออฟฟิศหรือเครื่องเดียวครับ'), 'เป็นทั้งออฟฟิศหรือเครื่องเดียวครับ');
 });
 
 test('เรื่องรหัส: จับทุกแบบ แต่ไม่ปนกับรหัสข้อผิดพลาด', () => {

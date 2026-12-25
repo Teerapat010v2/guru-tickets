@@ -188,6 +188,11 @@ test('ถามเก็บข้อมูล: ไม่เกิน 2 เรื
   const { intakeCat, intakeAsk } = await import('./line.flow.ts');
   assert.equal(intakeCat('ลืมรหัสผ่านเมล'), 'account');
   assert.equal(intakeCat('ช่วยตั้งค่าอีเมลใหม่'), 'mail');
+  assert.equal(intakeCat('ขอเพิ่มบัญชีอีเมลพนักงานใหม่ค่ะ'), 'newuser');
+  assert.equal(intakeCat('เพิ่มบัญชีเมลใน outlook ไม่ได้'), 'account');
+  assert.match(intakeAsk('ลูกค้า: ขอเพิ่มอีเมลพนักงานใหม่ค่ะ', { knownWho: true })!, /ผู้ใช้ใหม่[^]*อยากได้/);
+  assert.match(intakeAsk('ลูกค้า: ลบอีเมลพนักงานลาออกให้หน่อย')!, /ที่ให้จัดการ/);
+  assert.equal(intakeAsk('ลูกค้า: ลบอีเมล a@b.co ให้หน่อย'), null);
   assert.equal(intakeCat('อยากสั่งซื้อคอม'), 'quote');
   assert.equal(intakeCat('เซิร์ฟเวอร์ล่ม'), 'infra');
   const a = intakeAsk('ลูกค้า: ตั้งค่าเมล')!;   // ขาดทั้งชื่อ/อีเมล และรูปหน้าจอ → ถามรวมในข้อความเดียว
@@ -294,6 +299,6 @@ test('เรื่องเงินล้วน = ไม่ตอบ ไม่�
   assert.deepEqual(['{"kind":"money"}', '{"kind":"other"}', '{"kind":"unsure"}', '{}', '', undefined, 'พัง'].map(f.moneyKind), ['money', 'other', 'unsure', 'unsure', 'unsure', 'unsure', 'unsure']);
   // ข้อความตายตัวของเอไอต้องไม่ติดด่านเรื่องเงินเอง
   for (const t of [f.AI_GREET, f.AI_SECURITY]) assert.ok(!f.MONEY_RE.test(t) && !f.PRICE_RE.test(t), t);
-  for (const c of ['ลืมรหัส', 'ตั้งค่าเมล', 'เซิร์ฟเวอร์ล่ม', 'สั่งซื้อ']) for (let s = 0; s < 4; s++) { const q = f.intakeAsk(`ลูกค้า: ${c}`, { seed: s })!; assert.ok(!f.MONEY_RE.test(q) && !f.PRICE_RE.test(q), q); }
+  for (const c of ['ลืมรหัส', 'เพิ่มอีเมลใหม่', 'ลบอีเมล', 'ตั้งค่าเมล', 'เซิร์ฟเวอร์ล่ม', 'สั่งซื้อ']) for (let s = 0; s < 4; s++) { const q = f.intakeAsk(`ลูกค้า: ${c}`, { seed: s })!; assert.ok(!f.MONEY_RE.test(q) && !f.PRICE_RE.test(q), q); }
   assert.ok(isMoneySkip('SKIP MONEY') && isSkipReply('SKIP MONEY') && !isMoneySkip('SKIP'));
 });
