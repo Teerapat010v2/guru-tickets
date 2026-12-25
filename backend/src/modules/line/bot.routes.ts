@@ -13,7 +13,7 @@ import { isLinkCode, handleLineEvent } from './line.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk, lineQuota, quotaLow } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, buttonAsk, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, cleanDays, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, goodStyle, SKIP_TEXT, sinceReply, aiDecide, toldMatter, asksMatter, mustHold, ruleStatus, codeSkills, AI_SKILLS, type AiFile, RULES_MAX, LEARNED_MAX, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, dropCloser, checkDue, safeReply, AI_GREET, AI_SECURITY, moneyOnly, moneyFollowUp, clearlyIT, moneyKind, moneyTextPrompt, type MoneyKind, PRICE_RE, MONEY_PHOTO_PROMPT, isMoneySkip, isSkipReply, draftPrompt, pickKnowledge, MONEY_RE, schedOpen, cleanSched, HOLIDAY_SCHED_DEF, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeAsk, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, buttonAsk, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, cleanDays, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, goodStyle, SKIP_TEXT, sinceReply, aiDecide, toldMatter, asksMatter, mustHold, ruleStatus, codeSkills, AI_SKILLS, type AiFile, RULES_MAX, LEARNED_MAX, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, dropCloser, cutsOthers, checkDue, safeReply, AI_GREET, AI_SECURITY, moneyOnly, moneyFollowUp, clearlyIT, moneyKind, moneyTextPrompt, type MoneyKind, PRICE_RE, MONEY_PHOTO_PROMPT, isMoneySkip, isSkipReply, draftPrompt, pickKnowledge, MONEY_RE, schedOpen, cleanSched, HOLIDAY_SCHED_DEF, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeAsk, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -1019,7 +1019,7 @@ async function autoReply(caseId: string, e: any) {
   if ((await lastCheck())?.block) return void await handoff('เอไอยังไม่ผ่านการตรวจความพร้อม');
   const greet = (st.mode === 'greet' && set.greetText) || AI_GREET;
   const said = d.talk.split('\n').filter(l => l.startsWith('ลูกค้า: ')).map(l => l.slice(8)).join('\n');
-  const usable = (t: string | null) => safeReply(t) && !(asksMatter(t) && toldMatter(said));   // ลูกค้าบอกเรื่องแล้ว ห้ามถามว่าเรื่องอะไร
+  const usable = (t: string | null) => safeReply(t) && !(asksMatter(t) && toldMatter(said)) && !cutsOthers(t, said);   // ลูกค้าบอกเรื่องแล้ว ห้ามถามว่าเรื่องอะไร
   const ask = () => intakeAsk(d.talk, { knownWho: !!d.c.known, seed: Number(String(tid).replace(/\D/g, '')) || 0 });
   let out: string | null = null, asked = false, after = '';   // after = ส่งแล้วแจ้งช่างต่อด้วยเหตุผลนี้
   if (d.do === 'greet') out = greet;

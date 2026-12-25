@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, RULES_MAX, type AiFile, PASSWORD_RE, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
+import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, cutsOthers, RULES_MAX, type AiFile, PASSWORD_RE, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
 
 const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, topic: null, money: false, small: false };
 test('ตารางกฎเอไอ: ข้อแรกที่ตรงคือคำตัดสิน', () => {
@@ -66,6 +66,13 @@ test('สกิลและกฎที่ทีมเพิ่มเอง: ใ
   assert.equal(teamSkills([], 'ลูกค้า: x'), ''); assert.equal(alwaysChars(sk), 'พูดสุภาพ'.length + 1);
   for (const w of ['ค่ะ', 'ก', 'กล้อง, สวัสดี', '']) assert.ok(fileProblem(f('block', 'x', '', w)), w);
   assert.equal(fileProblem(mine[0]), null); assert.ok(fileProblem(f('skill', 'x', 'ก'.repeat(1001), 'กล้อง')));
+});
+
+test('บอกว่าเป็นช่างไอทีได้ · ไม่ให้ปิดเราเตอร์ถ้าคนอื่นยังใช้ได้', () => {
+  assert.ok(cutsOthers('ลองปิดแล้วเปิดเราเตอร์ใหม่ดูนะครับ', 'wifi ห้องประชุมเข้าไม่ได้ แต่ชั้นอื่นปกตินะ'));
+  assert.ok(!cutsOthers('ลองถอดปลั๊กเราเตอร์ทิ้งไว้ 30 วินาที', 'เน็ตใช้ไม่ได้ทั้งชั้นเลย'));
+  assert.ok(!cutsOthers('ลองปิดแล้วเปิด Wi-Fi ที่เครื่องใหม่ดูนะครับ', 'เครื่องเดียวค่ะ'));
+  assert.ok(safeReply('ผมช่าง IT จาก Guru IT ครับ')); assert.ok(!safeReply('ผมเป็นคนจริงครับ ไม่ใช่บอท')); assert.ok(safeReply('ลองปิดแล้วเปิดใหม่ดูนะครับ'));
 });
 
 test('ขอราคา = งานขายต้องเปิดทิกเก็ต · ประโยคปิดท้ายซ้ำ ๆ ถูกตัด', () => {
