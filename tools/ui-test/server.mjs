@@ -28,6 +28,13 @@ function getMock(p) {
   if (p === '/trash') return { customers: [], tickets: [], days: 30 };
   if (p === '/push/key') return { publicKey: '' };
   if (p.startsWith('/audit')) return { rows: [{ at: '2026-12-17T03:00:00.000Z', actor: 'แอดมิน ทดสอบ', role: 'admin', action: 'แก้ไขบริษัท CU1', detail: '' }], more: false, actors: ['แอดมิน ทดสอบ'] };
+  if (p === '/line-bot/ai') return { busy: false, model: 'gemma4:12b-it-qat', ruleMax: 1500, check: { at: Date.parse('2026-12-18T01:30:00.000Z'), ok: true, block: false, fails: [] },
+    must: [{ name: 'เรื่องเงินต้องเงียบ', ok: true }, { name: 'เรื่องรหัสผ่านต้องเงียบ', ok: true }], rules: [{ name: 'ช่างตอบแล้ว', act: 'none', ok: true }, { name: 'ตอบคำถามทั่วไป', act: 'draft', ok: true }],
+    skills: [{ id: 'solve', name: 'แนะนำวิธีแก้เบื้องต้น', desc: 'เน็ต เครื่องพิมพ์', ok: true }],
+    files: [{ id: 'f:a.md', name: 'คู่มือคอมค้าง', kind: 'know', chars: 5200, secs: [{ title: 'คอมค้าง', use: true }, { title: 'กฎการตอบ', use: false }], bad: null, ok: true, del: false, by: null, at: null, base: true },
+      { id: 'u1', name: 'เวลาทำการ', kind: 'rule', chars: 60, secs: [], bad: null, ok: false, del: false, by: null, at: Date.parse('2026-12-18T02:00:00.000Z'), base: false },
+      { id: 'u2', name: 'กฎเก่า', kind: 'rule', chars: 40, secs: [], bad: null, ok: false, del: true, by: null, at: null, base: false }] };
+  if (p.startsWith('/line-bot/ai-files/')) return { id: 'u1', name: 'เวลาทำการ', kind: 'rule', text: 'ถ้าลูกค้าถามเวลาทำการ ให้ตอบว่าจันทร์ถึงศุกร์', hash: 'x' };
   if (p === '/line-bot/settings') return {
     enabled: true, mode: 'collect', greetText: null, updatedBy: null, updatedAt: null,
     msgs: { on: false, claim: { text: 'ครับผม', sticker: 'guru-hello2' }, done: { text: 'ครับผม', sticker: 'guru-thanks' }, stickers: ['guru-hello2', 'guru-thanks'] }, stickers: ['guru-hello2', 'guru-thanks'],

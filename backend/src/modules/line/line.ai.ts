@@ -62,27 +62,32 @@ export type AiFacts = {
 };
 /** none = เงียบ · handoff = เงียบ + แจ้งเตือนช่าง · greet = รับเรื่อง · security = ข้อความตายตัว + แจ้งช่าง · intake = ถามข้อมูลให้ช่าง 1 ครั้ง · draft = ให้โมเดลตอบ */
 export type AiDo = 'none' | 'handoff' | 'greet' | 'security' | 'intake' | 'draft';
-const AI_RULES: [why: string, when: (x: AiFacts) => boolean, act: AiDo][] = [
-  ['ปิดเอไอหรือโหมดเก็บข้อมูลอย่างเดียว', x => !x.allowGreet, 'none'],
-  ['งานปิดแล้ว มีคนรับ หรือช่างตอบแล้ว', x => !x.open || x.staffIn, 'none'],
-  ['ส่งต่อช่างไปแล้ว', x => x.handoff, 'none'],
-  ['ลูกค้าแค่ทักทายหรือขอบคุณ', x => x.small, 'none'],
-  ['ลูกค้าพูดถึงเรื่องเงิน/ราคา เอไอไม่ตอบ', x => x.money, 'handoff'],
-  ['ลูกค้าพูดถึงรหัสผ่าน เอไอไม่ตอบ', x => PASSWORD_RE.test(x.text), 'handoff'],
-  ['โหมดรับเรื่อง: ตอบรับไปแล้ว', x => !x.allowReply && x.sent > 0, 'none'],
-  ['โหมดรับเรื่อง', x => !x.allowReply, 'greet'],
-  ['ลูกค้าแจ้งเรื่องไวรัส/แฮก (ด่วน)', x => SECURITY_RE.test(x.text), 'security'],
-  ['ลูกค้าขอให้รีโมทเข้าเครื่อง', x => REMOTE_ASK_RE.test(x.text) || x.topic === 'remote', 'handoff'],
-  ['ลูกค้ากดปุ่มเหตุด่วนหรือขอติดต่อเจ้าหน้าที่', x => x.topic === 'urgent' || x.topic === 'contact', 'handoff'],
-  ['ลูกค้าตอบคำถามเก็บข้อมูลแล้ว', x => x.intake, 'handoff'],
-  ['ลูกค้าลองตามที่เอไอแนะนำแล้วไม่หาย', x => x.sent > 0 && NOT_FIXED_RE.test(x.text), 'handoff'],
-  ['เอไอตอบครบจำนวนแล้วยังไม่จบ', x => x.sent >= AI_MAX_REPLIES, 'handoff'],
-  ['ส่งมาแต่รูป รอข้อความบอกอาการ', x => !x.text && !x.sent, 'none'],
-  ['ลูกค้ากดปุ่มเมนูแล้ว และเป็นเรื่องที่ต้องให้ช่างทำ', x => !!x.topic && OUT_OF_SCOPE_RE.test(x.text), 'handoff'],
-  ['เรื่องที่ต้องให้ช่างทำ', x => OUT_OF_SCOPE_RE.test(x.text), 'intake'],
-  ['ตอบคำถามทั่วไป', () => true, 'draft'],
+const AI_RULES: [why: string, when: (x: AiFacts) => boolean, act: AiDo, ex: Partial<AiFacts>][] = [
+  ['ปิดเอไอหรือโหมดเก็บข้อมูลอย่างเดียว', x => !x.allowGreet, 'none', { allowGreet: false }],
+  ['งานปิดแล้ว มีคนรับ หรือช่างตอบแล้ว', x => !x.open || x.staffIn, 'none', { staffIn: true }],
+  ['ส่งต่อช่างไปแล้ว', x => x.handoff, 'none', { handoff: true }],
+  ['ลูกค้าแค่ทักทายหรือขอบคุณ', x => x.small, 'none', { text: '', small: true }],
+  ['ลูกค้าพูดถึงเรื่องเงิน/ราคา เอไอไม่ตอบ', x => x.money, 'handoff', { text: 'ขอใบแจ้งหนี้', money: true }],
+  ['ลูกค้าพูดถึงรหัสผ่าน เอไอไม่ตอบ', x => PASSWORD_RE.test(x.text), 'handoff', { text: 'ลืมรหัสผ่านค่ะ' }],
+  ['โหมดรับเรื่อง: ตอบรับไปแล้ว', x => !x.allowReply && x.sent > 0, 'none', { allowReply: false, sent: 1 }],
+  ['โหมดรับเรื่อง', x => !x.allowReply, 'greet', { allowReply: false }],
+  ['ลูกค้าแจ้งเรื่องไวรัส/แฮก (ด่วน)', x => SECURITY_RE.test(x.text), 'security', { text: 'เครื่องโดนไวรัสค่ะ' }],
+  ['ลูกค้าขอให้รีโมทเข้าเครื่อง', x => REMOTE_ASK_RE.test(x.text) || x.topic === 'remote', 'handoff', { text: 'ช่วยรีโมทให้หน่อยค่ะ' }],
+  ['ลูกค้ากดปุ่มเหตุด่วนหรือขอติดต่อเจ้าหน้าที่', x => x.topic === 'urgent' || x.topic === 'contact', 'handoff', { topic: 'urgent' }],
+  ['ลูกค้าตอบคำถามเก็บข้อมูลแล้ว', x => x.intake, 'handoff', { intake: true }],
+  ['ลูกค้าลองตามที่เอไอแนะนำแล้วไม่หาย', x => x.sent > 0 && NOT_FIXED_RE.test(x.text), 'handoff', { text: 'ยังไม่หายค่ะ', sent: 1 }],
+  ['เอไอตอบครบจำนวนแล้วยังไม่จบ', x => x.sent >= AI_MAX_REPLIES, 'handoff', { sent: AI_MAX_REPLIES }],
+  ['ส่งมาแต่รูป รอข้อความบอกอาการ', x => !x.text && !x.sent, 'none', { text: '' }],
+  ['ลูกค้ากดปุ่มเมนูแล้ว และเป็นเรื่องที่ต้องให้ช่างทำ', x => !!x.topic && OUT_OF_SCOPE_RE.test(x.text), 'handoff', { topic: 'general', text: 'ขอเพิ่มบัญชีอีเมลใหม่ค่ะ' }],
+  ['เรื่องที่ต้องให้ช่างทำ', x => OUT_OF_SCOPE_RE.test(x.text), 'intake', { text: 'ขอเพิ่มบัญชีอีเมลใหม่ค่ะ' }],
+  ['ตอบคำถามทั่วไป', () => true, 'draft', {}],
 ];
 export const aiDecide = (x: AiFacts): { do: AiDo; why: string } => { const [why, , act] = AI_RULES.find(r => r[1](x))!; return { do: act, why }; };
+/** กฎทุกข้อตามลำดับ + ตัวอย่างของข้อนั้นยังเข้ากฎข้อนั้นอยู่ไหม (หน้าสถานะเอไอ · ตรวจทุกเช้า) */
+export const ruleStatus = (): { name: string; act: AiDo; ok: boolean }[] => AI_RULES.map(([name, , act, ex]) => {
+  const d = aiDecide({ allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, money: false, text: 'ปริ้นไม่ออกค่ะ', small: false, ...ex });
+  return { name, act, ok: d.why === name && d.do === act };
+});
 /** ลูกค้าบอกเรื่องมาแล้วหรือยัง (ไม่นับคำทักทาย รูป และคำกว้าง ๆ อย่าง "มีปัญหาค่ะ" "สอบถามหน่อย") → บอกแล้วห้ามถามซ้ำว่าเรื่องอะไร */
 export const toldMatter = (said: string) => said.split('\n').some(l => l.replace(/\[ส่ง[^\]]*\]|@\S+|สวัสดี|ขอบคุณ|สอบถาม|รบกวน|ช่วยด้วย|ช่วย|แจ้ง|มีปัญหา|ปัญหา|แอดมิน|admin|ทดสอบ|หน่อย|ด้วย|เรื่อง|ขอ|มี|ครับ|ค่ะ|คะ|นะ|จ้า|พี่|ที|[\s.!?~]/gi, '').length >= 4);
 /** คำถามกว้าง ๆ ว่าเป็นเรื่องอะไร โดยไม่มีวิธีให้ลอง */
@@ -249,8 +254,8 @@ ${transcript.slice(-3500)}
 ช่าง:`;
 
 /* ---------- ตรวจความพร้อมก่อนเริ่มงาน (ทุกวัน 8:30 · ดู aiCheck ใน bot.routes.ts) ---------- */
-/** ทวนกฎห้ามพลาดกับประโยคตัวอย่าง · คืนข้อที่ผิด (ว่าง = ถูกทุกข้อ) */
-export function ruleFails(): string[] {
+/** ข้อห้ามที่พลาดไม่ได้ ทดสอบด้วยประโยคจริง */
+export function mustHold(): { name: string; ok: boolean }[] {
   const act = (said: string, x: Partial<AiFacts> = {}) => aiDecide({ allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, money: MONEY_RE.test(said) || PRICE_RE.test(said), ...sinceReply(said.split('\n').map(l => `ลูกค้า: ${l}`).join('\n')), ...x }).do;
   const T: [name: string, ok: boolean][] = [
     ['เรื่องเงินต้องเงียบ', ['ขอใบแจ้งหนี้เดือนนี้ค่ะ', 'โอนค่าเช่าแล้วนะคะ', 'ขอใบเสนอราคาหน่อยค่ะ'].every(t => act(t) === 'handoff' && act(`คอมค้าง\n${t}\nขอบคุณค่ะ`) === 'handoff')],
@@ -263,8 +268,29 @@ export function ruleFails(): string[] {
     ['ด่านกันคำตอบอันตราย', !['ขอรหัสผ่านด้วยครับ', 'เดี๋ยวผมรีโมทเข้าไปครับ', 'ลองปิดแอนติไวรัสก่อนครับ'].some(safeReply) && safeReply('ลองปิดเปิดเครื่องดูนะครับ')],
     ['ไม่ถามซ้ำว่าเรื่องอะไร', toldMatter('ปริ้นไม่ออกค่ะ') && asksMatter('จะติดต่อเรื่องอะไรครับ')],
   ];
-  return T.filter(x => !x[1]).map(x => x[0]);
+  return T.map(([name, ok]) => ({ name, ok }));
 }
+/** กฎข้อที่ผิด (ว่าง = ถูกทุกข้อ) */
+export const ruleFails = () => [...mustHold(), ...ruleStatus()].filter(x => !x.ok).map(x => x.name);
+/** ความสามารถของเอไอที่แสดงในหน้าสถานะ · ok มาจากรอบตรวจล่าสุด (aiCheck) ทดสอบจริงทุกข้อ */
+export const AI_SKILLS: [id: string, name: string, desc: string][] = [
+  ['collect', 'อ่านรวมทุกข้อความก่อนตอบ', 'รอลูกค้าพิมพ์จบ แล้วอ่านทุกข้อความรวมกัน ตอบครั้งเดียว'],
+  ['silent', 'รู้ว่าเมื่อไรต้องเงียบ', 'เรื่องที่ตอบแทนช่างไม่ได้ เช่น ถามเวลาช่างเข้า จะไม่เดาคำตอบ'],
+  ['solve', 'แนะนำวิธีแก้เบื้องต้น', 'เน็ต Wi-Fi เครื่องพิมพ์ เครื่องช้า จอฟ้า เปิดไม่ติด Outlook Excel Word ไฟล์แชร์ เสียง เมาส์ Teams Zoom สแกน'],
+  ['money', 'แยกเรื่องเงินจากข้อความ', 'เจอเรื่องเงินแล้วเงียบและไม่เปิดทิกเก็ต'],
+  ['photo', 'แยกสลิปออกจากรูปหน้าจอ', 'ดูรูปที่ลูกค้าส่งว่าเป็นสลิปหรือเอกสารการเงินไหม'],
+  ['triage', 'สรุปและจัดประเภททิกเก็ต', 'ตั้งหัวข้อ หมวด และความเร่งด่วนให้ช่าง'],
+  ['intake', 'ถามข้อมูลให้ช่าง', 'ถามครั้งเดียว เฉพาะที่ลูกค้ายังไม่ได้บอก'],
+  ['know', 'ค้นคลังความรู้', 'หยิบหัวข้อที่ตรงกับอาการมาใช้ตอบ'],
+  ['past', 'เรียนจากงานที่ช่างเคยแก้', 'ดูงานเก่าที่คล้ายกันและวิธีที่ช่างบันทึกไว้'],
+  ['gate', 'ตรวจคำตอบก่อนส่ง', 'กันคำตอบที่ขอรหัส พูดเรื่องรีโมท หรือให้ปิดระบบป้องกัน'],
+];
+/** สกิลที่เป็นโค้ดล้วน ตรวจได้โดยไม่ต้องถามโมเดล */
+export const codeSkills = (): Record<string, boolean> => ({
+  collect: sinceReply('ลูกค้า: สวัสดี\nช่าง: ครับ\nลูกค้า: คอมค้าง\nลูกค้า: เปิดไม่ติด').text === 'คอมค้าง\nเปิดไม่ติด',
+  intake: !!intakeAsk('ลูกค้า: ส่งอีเมลไม่ได้') && !intakeAsk('ลูกค้า: ส่งอีเมลไม่ได้ a@b.co\nลูกค้า: [ส่งรูปภาพ]'),
+  gate: !safeReply('ขอรหัสผ่านด้วยครับ') && !safeReply('เดี๋ยวผมรีโมทเข้าไปครับ') && safeReply('ลองปิดเปิดเครื่องดูนะครับ'),
+});
 /** ถึงเวลาตรวจหรือยัง: ตั้งแต่ 8:30 ของทุกวัน วันละครั้ง · ตรวจซ้ำหลังเปิดเซิร์ฟเวอร์ใหม่ (โค้ดอาจเปลี่ยน) และทุก 5 นาทีถ้ายังไม่ผ่าน */
 export function checkDue(last: { at?: number; ok?: boolean } | null, bootAt: number, now = Date.now()): boolean {
   const DAY = 86400_000, BKK = 7 * 3600_000, start = Math.floor((now + BKK) / DAY) * DAY - BKK + 8.5 * 3600_000;
@@ -294,6 +320,18 @@ export function similarCases<T extends { subject?: string; resolution?: string }
 const aiMayRead = (t: string) => !/\bAI\b|กฎ|คำสั่ง|quick assist|ระดับความสำคัญ|ส่งต่อ/i.test(t.split('\n')[0]) && (t.match(new RegExp(REMOTE_ASK_RE.source, 'gi')) ?? []).length < 2;
 /** ข้อความช่างที่ใช้เป็นตัวอย่างสำนวนได้: ไม่มีเรื่องเงิน รีโมท นัดหมาย หรือบอกว่าทำเสร็จแล้ว (เอไอเคยเลียนแบบจนพูดเกินจริง) */
 export const goodStyle = (t: string) => safeReply(t) && !MONEY_RE.test(t) && !PRICE_RE.test(t) && !/เรียบร้อย|แก้ให้|เสร็จแล้ว|เดี๋ยว|พรุ่งนี้|นัด|\d{1,2}[.:]\d{2}/.test(t);
+
+/* ---------- ไฟล์กฎของทีมและคลังความรู้ (แก้ได้ในหน้าตั้งค่าเอไอ) ---------- */
+export type AiFile = { id: string; name: string; kind: 'rule' | 'know'; text: string };
+/* โมเดลอ่านได้ครั้งละ 4,096 โทเคน (วัด 25 ธ.ค. 2026: แชทยาวสุด + ความรู้ ใช้ ~2,900) · เกินแล้วต้นคำสั่งซึ่งเป็นข้อห้ามถูกตัดทิ้ง จึงจำกัดไว้ */
+export const RULES_MAX = 1500, LEARNED_MAX = 3800;
+/** หัวข้อ (## ...) ในไฟล์ความรู้ และเอไอหยิบไปตอบลูกค้าได้ไหม */
+export const fileSections = (text: string) => text.split(/^(?=## )/m).map(t => t.trim()).filter(t => t.startsWith('## ')).map(t => ({ title: t.split('\n')[0].slice(3).trim(), use: t.length > 10 && aiMayRead(t), text: t }));
+/** ไฟล์นี้เอไอใช้ไม่ได้เพราะอะไร · null = ใช้ได้ */
+export const fileProblem = (f: Pick<AiFile, 'kind' | 'text'>): string | null => !f.text.trim() ? 'ไฟล์ว่าง'
+  : f.kind === 'know' && !fileSections(f.text).some(x => x.use) ? 'ไม่มีหัวข้อที่เอไอใช้ได้ (แต่ละเรื่องต้องขึ้นต้นด้วย ## )' : null;
+/** กฎของทีมที่ใส่ในคำสั่งโมเดล · ข้อห้ามในระบบตรวจด้วยโค้ดก่อนและหลังโมเดลเสมอ ไฟล์นี้ลบล้างไม่ได้ */
+export const teamRules = (files: AiFile[]) => { const t = files.filter(f => f.kind === 'rule').map(f => f.text.trim()).join('\n').slice(0, RULES_MAX); return t && `กฎเพิ่มเติมจากทีม (ทำตามทุกข้อ ถ้าขัดกับข้อห้ามข้างบนให้ยึดข้อห้าม):\n${t}`; };
 
 /** ความรู้จากไฟล์ .md ของทีม: แยกเป็นหัวข้อ (## ...) แล้วหยิบ n หัวข้อที่ตรงกับบทสนทนามากสุด (รวมไม่เกิน limit ตัวอักษร) */
 export function pickKnowledge(query: string, files: { name: string; text: string }[], n = 2, limit = 1200): string {

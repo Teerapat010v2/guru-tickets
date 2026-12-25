@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { ruleFails, checkDue, PASSWORD_RE, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
+import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, RULES_MAX, PASSWORD_RE, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
 
 const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, topic: null, money: false, small: false };
 test('ตารางกฎเอไอ: ข้อแรกที่ตรงคือคำตัดสิน', () => {
@@ -35,6 +35,18 @@ test('ตรวจความพร้อม: กฎห้ามพลาดผ
   assert.equal(checkDue(ok('25T08:30'), t('25T10:00'), t('25T10:01')), true);   // เซิร์ฟเวอร์เปิดใหม่หลังอัปเดต
   assert.equal(checkDue({ at: t('25T08:30'), ok: false }, boot, t('25T08:34')), false);
   assert.equal(checkDue({ at: t('25T08:30'), ok: false }, boot, t('25T08:35')), true);
+});
+
+test('ไฟล์กฎและความรู้: หัวข้อที่ใช้ได้ ไฟล์เสีย และกฎของทีมไม่เกินที่โมเดลอ่านไหว', () => {
+  assert.ok(Object.values(codeSkills()).every(Boolean));
+  const kb = '# คู่มือ\nคำนำ\n## คอมค้าง\nรีสตาร์ท 1 รอบ\n## กฎการตอบของ AI\nห้ามเดา';
+  assert.deepEqual(fileSections(kb).map(s => [s.title, s.use]), [['คอมค้าง', true], ['กฎการตอบของ AI', false]]);
+  assert.equal(fileProblem({ kind: 'know', text: kb }), null);
+  assert.ok(fileProblem({ kind: 'know', text: 'ไม่มีหัวข้อ' })); assert.ok(fileProblem({ kind: 'rule', text: ' ' }));
+  const f = (kind: 'rule' | 'know', text: string) => ({ id: 'x', name: 'x', kind, text });
+  assert.equal(teamRules([f('know', kb)]), '');
+  assert.ok(teamRules([f('rule', 'ก'.repeat(5000))]).length < RULES_MAX + 120);
+  assert.match(teamRules([f('rule', 'ข้อหนึ่ง'), f('rule', 'ข้อสอง')]), /ข้อหนึ่ง\nข้อสอง/);
 });
 
 test('เรื่องรหัส: จับทุกแบบ แต่ไม่ปนกับรหัสข้อผิดพลาด', () => {

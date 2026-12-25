@@ -283,8 +283,9 @@ function aiPanelHtml() {
       <p class="hint">ข้อความว่าง = ไม่ส่งข้อความ ส่งแต่สติกเกอร์ · กดสติกเกอร์ที่เลือกซ้ำ = ไม่ส่งสติกเกอร์ · อัปโหลดเป็น PNG</p></div>
   `;
   const sw = (k: string) => !!aiSet.menu?.[k], sch = (k: string) => aiSet.menu ? aiSched()[k] : null, navSub = (k: string, d: string) => sch(k)?.on ? 'ตามเวลา ' + schSum(sch(k), false) : d;
-  aiOpen = aiOpen || 'mode';
+  aiOpen = aiOpen || 'monitor';
   const panes: [string, string][] = [
+    ['monitor', aiPaneHead('shield', 'สถานะเอไอ', 'กฎ สกิล และคลังความรู้ที่เอไอใช้อยู่') + aiMonHtml()],
     ['mode', aiPaneHead('bot', 'โหมดการตอบลูกค้า', 'เอไอตอบลูกค้าใน LINE อย่างไร') + mainH + '<p class="hint">ทุกโหมด: เอไอยังดึงชื่อผู้แจ้ง บริษัท และข้อความเข้าเป็นทิกเก็ตเสมอ ให้แอดมินและช่างเห็น ใครว่างกดรับงานได้ · เอไอหยุดตอบเมื่อช่างรับงานหรือตอบลูกค้าแล้ว และไม่ปิดงานเอง</p>'],
     ['rich', aiPaneHead('list', 'แถบเมนู', 'แถบใต้ช่องพิมพ์ใน LINE ลูกค้าแตะแล้วขึ้นภาพ 4 ปุ่ม') + (aiSet.menu ? aiSchCard('rich', canEdit) : '')],
     ['imagemap', aiPaneHead('grip', 'ภาพเมนู 4 ปุ่ม', 'ลูกค้ากดเลือกเรื่องที่แจ้ง') + (aiSet.menu ? aiSchCard('imagemap', canEdit) : '') + tpH],
@@ -295,6 +296,7 @@ function aiPanelHtml() {
       <button class="ai-sw ${en ? 'on' : ''}" onclick="aiToggle()" ${canEdit ? '' : 'disabled'} role="switch" aria-checked="${en}" aria-label="เปิด/ปิดเอไอ"><i></i></button></div>
     ${aiSet.hold ? `<div class="ai-note ai-hold" role="alert">${ic('info', 16, 2)}<div><b>ล็อกพักเอไอเปิดอยู่ เอไอจะไม่ตอบลูกค้า</b><br>เลือกโหมดและบันทึกได้ แต่จะมีผลเมื่อเจ้าของสั่งปลดล็อกบนเซิร์ฟเวอร์</div></div>` : ''}
     <div class="ai-wrap"><nav class="ai-nav" aria-label="หัวข้อตั้งค่า">${[
+      aiNavItem('monitor', 'shield', 'สถานะเอไอ', 'กฎ สกิล คลังความรู้', null),
       aiNavItem('mode', 'bot', 'โหมดการตอบลูกค้า', AI_MODES.find(m => m[0] === mode)?.[1] ?? '', null),
       aiNavItem('rich', 'list', 'แถบเมนู', navSub('rich', 'แถบใต้ช่องพิมพ์ใน LINE'), sw('rich')),
       aiNavItem('imagemap', 'grip', 'ภาพเมนู 4 ปุ่ม', navSub('imagemap', 'ลูกค้ากดเลือกเรื่องที่แจ้ง'), sw('imagemap')),
