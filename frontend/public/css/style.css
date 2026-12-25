@@ -6141,6 +6141,8 @@ html:root body .ai-p .ai-ph .ai-tt b{font-size:16px}
 .ai-mt b { font-weight: 500; }
 .ai-mt small { display: block; color: var(--text-2); font-size: 0.8125rem; line-height: 1.5; }
 .ai-mt small.bad { color: var(--danger); }
+.ai-mw { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--warn); border-radius: 12px; }
+.ai-mw b { flex: 1 1 200px; font-weight: 500; }
 .ai-mtabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .ai-mtabs button { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ai-mtabs button.on { border-color: var(--primary); background: var(--primary-s); }

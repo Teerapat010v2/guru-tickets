@@ -25,6 +25,7 @@ function aiMonFileRow(f: any, canEdit: boolean) {
 function aiMonHtml() {
   if (!aiMon) { if (!aiMonErr) aiMonLoad(); return `<div class="ai-mon"><p class="hint">${aiMonErr ? esc(aiMonErr) : 'กำลังโหลด…'}</p>${aiMonErr ? '<button type="button" class="btn sm" onclick="aiMonErr=\'\';aiMonLoad()">ลองใหม่</button>' : ''}</div>`; }
   const canEdit = canLineAdmin(currentUser), c = aiMon.check, code = [...aiMon.must, ...aiMon.rules], del = aiMon.files.filter(f => f.del), wait = aiMon.files.some(f => !f.del && !f.ok);
+  const mute = !aiSet || aiSet.hold ? '' : !aiSet.enabled ? 'เอไอปิดอยู่ จึงไม่ตอบลูกค้า' : aiSet.mode === 'collect' ? 'ตั้งเป็นโหมด “เก็บข้อมูลอย่างเดียว” เอไอจึงไม่ตอบลูกค้า' : '';   // อ่านกฎครบแต่ถูกตั้งไม่ให้ตอบ ต้องบอกให้ชัด
   const tabs: [string, string, any[]][] = [['code', 'กฎในระบบ', code], ['rule', 'กฎของทีม', aiMonFiles('rule')], ['skill', 'สกิล', aiMon.skills], ['know', 'คลังความรู้', aiMonFiles('know')]];
   const files = (kind: 'rule' | 'know', hint: string, empty: string) => `<p class="hint">${hint}</p>${aiMonFiles(kind).map(f => aiMonFileRow(f, canEdit)).join('') || `<p class="ai-me">${empty}</p>`}
     ${canEdit ? `<button type="button" class="btn soft" onclick="aiFileOpen('', '${kind}')">${ic('plus', 15, 2)}${kind === 'rule' ? 'เพิ่มไฟล์กฎ' : 'เพิ่มไฟล์ความรู้'}</button>` : ''}
@@ -38,6 +39,7 @@ function aiMonHtml() {
   return `<div class="ai-mon"><div class="ai-ms"><div class="ai-mt">${aiMonDot(!!c?.ok && !wait && !aiMon.busy)}<div><b>${aiMon.busy ? 'กำลังอ่านกฎและทดสอบ…' : !c ? 'ยังไม่เคยอ่านกฎ' : c.ok ? (wait ? 'มีไฟล์ที่ยังไม่ได้อ่าน กดรีสตาร์ทเอไอ' : 'อ่านครบ พร้อมทำงาน') : c.block ? 'ไม่ผ่าน เอไอหยุดตอบไว้ก่อน' : 'อ่านแล้ว แต่มีบางอย่างต้องดู'}</b>
       <small>${c ? `อ่านล่าสุด ${esc(fmt(new Date(c.at)))} · ` : ''}อ่านเองทุกวัน 8:30 น. · โมเดล ${esc(aiMon.model)}</small>${c && !c.ok && !aiMon.busy ? `<small class="bad">${esc(c.fails.join(' · '))}</small>` : ''}</div></div>
       ${canEdit ? `<button type="button" class="btn primary" onclick="aiMonRestart()" ${aiMon.busy ? 'disabled' : ''}>${ic('undo', 16, 2)}รีสตาร์ทเอไอ</button>` : ''}</div>
+    ${mute ? `<div class="ai-mw" role="status">${ic('info', 18, 2)}<b>${mute}</b><button type="button" class="btn sm" onclick="aiOpenPanel('mode')">ดูโหมดการตอบ</button></div>` : ''}
     <div class="ai-mtabs" role="tablist" aria-label="กฎ สกิล และคลังความรู้">${tabs.map(([k, l, a]) => { const ok = a.filter(x => x.ok).length; return `<button type="button" role="tab" aria-selected="${aiMonTab === k}" class="${aiMonTab === k ? 'on' : ''}" onclick="aiMonSet('${k}')">${a.length ? aiMonDot(ok === a.length) : ''}<b>${l}</b><small>${ok}/${a.length}</small></button>`; }).join('')}</div>
     <p class="ai-mk">${aiMonDot(true)}อ่านแล้วและผ่าน ${aiMonDot(false)}ยังไม่อ่านหรือไม่ผ่าน</p>
     ${body}</div>`;

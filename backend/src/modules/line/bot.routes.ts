@@ -1076,6 +1076,7 @@ async function aiCheck(restart = false): Promise<AiCheck> {
     skills.photo = await askMoney(MONEY_PHOTO_PROMPT, [readFileSync(new URL('../../../assets/line-menu/m1-460.png', import.meta.url)).toString('base64')]) === 'other';
     if (!skills.photo) down.push('แยกรูปไม่ได้');
     skills.triage = !!(await aiAnalyze('ลูกค้า: ปริ้นไม่ออกค่ะ'))?.title; if (!skills.triage) down.push('สรุปทิกเก็ตไม่ได้');
+    skills.human = !/ขออภัย|กรุณา|โปรด/.test(await humanize('ขออภัยในความไม่สะดวกครับ กรุณาปิดเครื่องพิมพ์ 10 วินาที แล้วเปิดใหม่ หากมีข้อสงสัยโปรดแจ้งครับ')); if (!skills.human) down.push('เกลาสำนวนไม่ได้');
   }
   if (process.env.LINE_CHANNEL_TOKEN && !await lineQuota()) down.push('ติดต่อ LINE ไม่ได้');
   return { at: Date.now(), ok: !bad.length && !down.length, block: !!bad.length, fails: [...new Set([...bad, ...down])], files: files.length, read: files.map(f => f.hash), pass: all.filter(x => x.ok).map(x => x.name), skills };

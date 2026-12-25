@@ -424,6 +424,7 @@ const EN = {
   /* เติมจากการสแกนข้อความที่ยังไม่แปล (ทุกบทบาท) */
   '(ตั้งครั้งเดียว ระบบสร้างงานและมอบหมายช่างให้ทุกเดือน)': '(set once — the system creates and assigns the job every month)', 'ช่างประจำ': 'Regular technician', 'ตั้งครั้งเดียว ระบบสร้างงานและมอบหมายช่างให้อัตโนมัติทุกเดือน — แก้เมื่อมีการเปลี่ยนแปลงเท่านั้น': 'Set it once — the system creates the job and assigns the technician automatically every month. Edit only when something changes.', 'ตั้งเวลา MA ประจำ': 'Set the regular MA schedule', 'ตั้งเวลา MA ประจำแล้ว — ระบบสร้างงานให้ทุกเดือน': 'Regular MA schedule saved — the system creates the job every month', 'เพิ่มตารางอีกชุด (เช่น แยกตามสถานที่)': 'Add another schedule (e.g. per site)',
   /* หน้าสถานะเอไอ */
+  'เอไอปิดอยู่ จึงไม่ตอบลูกค้า': 'The AI is off, so it does not reply to customers', 'ตั้งเป็นโหมด “เก็บข้อมูลอย่างเดียว” เอไอจึงไม่ตอบลูกค้า': 'Set to collect only, so the AI does not reply to customers', 'ดูโหมดการตอบ': 'See reply mode',
   'สถานะเอไอ': 'AI status',
   'กฎ สกิล คลังความรู้': 'Rules, skills, knowledge',
   'กฎ สกิล และคลังความรู้ที่เอไอใช้อยู่': 'Rules, skills and knowledge the AI is using',
