@@ -13,7 +13,7 @@ import { isLinkCode, handleLineEvent } from './line.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk, lineQuota, quotaLow } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, buttonAsk, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, cleanDays, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, goodStyle, SKIP_TEXT, sinceReply, aiDecide, toldMatter, asksMatter, safeReply, AI_GREET, AI_SECURITY, moneyOnly, moneyFollowUp, clearlyIT, moneyKind, moneyTextPrompt, type MoneyKind, PRICE_RE, MONEY_PHOTO_PROMPT, isMoneySkip, isSkipReply, draftPrompt, pickKnowledge, MONEY_RE, schedOpen, cleanSched, HOLIDAY_SCHED_DEF, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeAsk, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, buttonAsk, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, cleanDays, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, goodStyle, SKIP_TEXT, sinceReply, aiDecide, toldMatter, asksMatter, ruleFails, checkDue, safeReply, AI_GREET, AI_SECURITY, moneyOnly, moneyFollowUp, clearlyIT, moneyKind, moneyTextPrompt, type MoneyKind, PRICE_RE, MONEY_PHOTO_PROMPT, isMoneySkip, isSkipReply, draftPrompt, pickKnowledge, MONEY_RE, schedOpen, cleanSched, HOLIDAY_SCHED_DEF, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeAsk, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -194,13 +194,13 @@ async function transcriptOf(c) {
 }
 /* ตัวอย่างจากงานจริงสำหรับร่างคำตอบ: งานที่ปิดแล้วและช่างบันทึก "การแก้ไขปัญหา" ไว้ + ข้อความที่ทีมงานตอบลูกค้าล่าสุด */
 /* ไฟล์ความรู้ .md ของทีม (backend/knowledge) · อ่านสดทุกครั้ง ไฟล์น้อยจึงพอ · เสียหรือไม่มีโฟลเดอร์ = ไม่ใช้ */
-function knowledgeFor(talk: string): string {
+function knowledgeFiles(): { name: string; text: string }[] {
   try {
     const dir = new URL('../../../knowledge/', import.meta.url);
-    const files = readdirSync(dir).filter(f => f.endsWith('.md') && !f.startsWith('_') && f !== 'README.md').map(f => ({ name: f, text: readFileSync(new URL(f, dir), 'utf8') }));
-    return pickKnowledge(talk, files);
-  } catch { return ''; }
+    return readdirSync(dir).filter(f => f.endsWith('.md') && !f.startsWith('_') && f !== 'README.md').map(f => ({ name: f, text: readFileSync(new URL(f, dir), 'utf8') }));
+  } catch { return []; }
 }
+const knowledgeFor = (talk: string) => pickKnowledge(talk, knowledgeFiles());
 async function learnedFor(tid: string, transcript: string): Promise<string> {
   const none = { rows: [] as any[] };
   const { rows: past } = await pool.query(`select t.subject, to_jsonb(t)->>'resolution' as resolution from tickets t
@@ -425,6 +425,8 @@ async function topicCfg() { const { rows: [r] } = await pool.query("select msgs-
 async function holidayCfg() { const { rows: [r] } = await pool.query("select msgs->'menu'->>'holiday' as v, msgs->'menu'->>'holidayText' as t from bot_settings where id = 1").catch(() => ({ rows: [] as any[] })); return { on: r?.v === 'true', text: clip(r?.t, 300) || HOLIDAY_TEXT }; }
 const specialDays = async () => cleanDays((await pool.query("select msgs->'menu'->'days' as d from bot_settings where id = 1").catch(() => ({ rows: [] as any[] }))).rows[0]?.d);
 const holidayMenuOn = async () => (await holidayCfg()).on;
+/* เอไอทำงานเฉพาะวันทำการ 9:00–18:00 (เจ้าของสั่ง 25 ธ.ค. 2026) · นอกเวลา เสาร์อาทิตย์ วันหยุดที่ทีมเพิ่มเอง หรือเปิดเมนูวันหยุดอยู่ = พักแชทไว้ถึงเวลาทำงาน */
+const offDuty = async () => !officeHours().open || await holidayMenuOn() || (await specialDays()).some(d => d.date === bkkDay());
 /* ตั้งเวลาเปิด-ปิดแถบเมนู/ภาพเมนู: เก็บ msgs.menu.schedule.{rich,imagemap} · ถึงเวลาเปลี่ยนสถานะ ระบบสั่งเปิด/ปิดเอง (สวิตช์มือยังกดทับได้จนกว่าจะถึงรอบถัดไป) */
 const SCHED_KEYS = ['rich', 'imagemap', 'holiday'] as const;
 async function schedCfg(): Promise<Record<(typeof SCHED_KEYS)[number], MenuSched>> {
@@ -870,7 +872,7 @@ async function settle(caseId: string, uid: string, gid: string | null) {
   const textOf = (x: any) => x.message?.type === 'text' ? String(x.message.text ?? '').trim() : '';
   if (!evs.length) evs.push({ type: 'message', source: src, canReply: !!process.env.LINE_CHANNEL_SECRET, message: { type: 'text', text: opened[opened.length - 1] ?? '' } });
   const last = evs[evs.length - 1];
-  if (!last.canReply || await holidayMenuOn()) return;
+  if (!last.canReply || await offDuty()) return;
   const say = [...evs].reverse().find(x => textOf(x) && !SKIP_TEXT.test(textOf(x)) && wantsHelp(x, textOf(x))) ?? last;   // ข้อความที่บอกเรื่อง ไม่ใช่รูปหรือคำขอบคุณที่ตามมา
   const ev = { ...say, replyToken: last.replyToken, timestamp: last.timestamp };
   if (last.timestamp && Date.now() - last.timestamp < await replyDelayMs() * 0.8) return void await queueReply(caseId, ev);   // ครบเพดานเวลาแต่ลูกค้ายังพิมพ์อยู่: เปิดทิกเก็ตแล้ว ส่วนคำตอบรอเงียบ
@@ -878,7 +880,7 @@ async function settle(caseId: string, uid: string, gid: string | null) {
 }
 /* นอกเวลา/วันหยุด: พักคิวไว้ พอเมนูวันหยุดปิด (9:00) หยิบแชทที่ค้างมาเปิดทิกเก็ตและตอบเอง · แชทที่ค้างทำพร้อมกันไม่เกิน 5 ไม่ให้เอไอตอบไม่ทันจนหมดเวลา (แชทในเวลางานไม่ต้องรอ) */
 async function settleTick() {
-  if (await holidayMenuOn()) return;
+  if (await offDuty()) return;
   const { rows } = await pool.query("select id, line_user_id, group_id, (ai->>'openAt')::bigint < $1::bigint - 60000 as late from line_cases where status = 'chat' and ticket_id is null and (ai->>'openAt')::bigint <= $1::bigint order by late, created_at limit 50", [Date.now()]);
   for (const r of rows) if (!settling.has(r.id) && !(r.late && settling.size >= 5)) {
     settling.add(r.id);
@@ -906,7 +908,7 @@ async function captureEvent(e, canReply = false) {
   if (m.type === 'sticker') { if (rc) await appendToCase(rc, text); return; }
   // เจ้าของสั่ง 5 ธ.ค. 2026: ข้อความ LINE เปิด Ticket อัตโนมัติ (ไม่รอลูกค้ากดปุ่ม) · บทสนทนาที่ค้างเป็น 'chat' เปิดเมื่อมีข้อความต่อมา
   /* โหมดเมนูวันหยุดเปิดอยู่: ข้อความที่พิมพ์เข้ามาเก็บเป็นบทสนทนา ยังไม่เปิดทิกเกต ไม่ตอบอัตโนมัติ จนกว่าลูกค้ากดปุ่มแจ้งเหตุด่วน หรือถึงเวลาทำงาน (settleTick) */
-  const hold = await holidayMenuOn();
+  const hold = await offDuty();
   const waiting = async (id: string) => { e.wait = id; await waitOpen(id, kind === 'other' && (!!photo || m.type === 'video')); };   // เปิดทิกเก็ตเมื่อลูกค้าเงียบ (settle)
   // รูปจากลูกค้า: .20 ดึงไฟล์จาก LINE เอง (ไม่ต้องรอบอท) → ขึ้นในแชททิกเก็ตพร้อมรูป
   const photo = m.type === 'image' ? await lineImage(String(m.id ?? '')).catch(() => null) : null;
@@ -996,6 +998,7 @@ async function autoReply(caseId: string, e: any) {
   console.log(`line ai: ${tid} กฎ "${d.why}" → ${d.do}`);
   if (d.do === 'none') return;
   if (d.do === 'handoff') return void await handoff(d.why);
+  if ((await lastCheck())?.block) return void await handoff('เอไอยังไม่ผ่านการตรวจความพร้อม');
   const greet = (st.mode === 'greet' && set.greetText) || AI_GREET;
   const said = d.talk.split('\n').filter(l => l.startsWith('ลูกค้า: ')).map(l => l.slice(8)).join('\n');
   const usable = (t: string | null) => safeReply(t) && !(asksMatter(t) && toldMatter(said));   // ลูกค้าบอกเรื่องแล้ว ห้ามถามว่าเรื่องอะไร
@@ -1028,6 +1031,47 @@ async function autoReply(caseId: string, e: any) {
   if (after) await handoff(after);
   bumpRev();
 }
+/* ตรวจความพร้อมเอไอทุกวัน 8:30 ก่อนเริ่มงาน 9:00: ทวนกฎ อ่านไฟล์ความรู้ ลองถามโมเดลจริง (ไม่ส่งหาลูกค้า) และเช็ก LINE
+   ผลเก็บใน bot_settings.msgs.aiCheck · กฎผิดหรือโมเดลตอบผิดซ้ำ (block) = เอไอไม่ตอบลูกค้า ส่งช่างแทน จนกว่าจะตรวจผ่าน · โมเดลไม่ตอบ/LINE ล่ม = แค่แจ้งเตือน (ทางสำรองเดิมรับไว้) */
+type AiCheck = { at: number; ok: boolean; block: boolean; fails: string[]; files: number };
+const lastCheck = async (): Promise<AiCheck | null> => (await pool.query("select msgs->'aiCheck' as c from bot_settings where id = 1").catch(() => ({ rows: [] as any[] }))).rows[0]?.c ?? null;
+async function aiCheck(): Promise<AiCheck> {
+  const bad = ruleFails().map(x => `กฎผิด: ${x}`), down: string[] = [];
+  const files = knowledgeFiles(); let topics = 0; for (const f of files) topics += (f.text.match(/^## /gm) ?? []).length;
+  if (!topics) down.push('อ่านไฟล์ความรู้ไม่ได้');
+  const base = process.env.OLLAMA_URL?.replace(/\/$/, ''), model = process.env.OLLAMA_REPLY_MODEL || process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat';
+  // โหลดโมเดลค้างไว้ในเครื่องเอไอจนเลยเวลาเริ่มงาน คำตอบแรกของวันจะได้ไม่ช้า
+  const awake = !!base && await fetch(`${base}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, keep_alive: '60m' }), signal: AbortSignal.timeout(60000) }).then(r => r.ok, () => false);
+  if (!awake) down.push('ติดต่อเครื่องเอไอไม่ได้');
+  else {
+    const twice = async (name: string, run: () => Promise<boolean | null>) => {   // โมเดลตอบไม่เหมือนกันทุกครั้ง: ผิดสองครั้งติดจึงนับว่าผิด
+      let r = await run(); if (!r) r = await run();
+      if (r === null) down.push('เอไอไม่ตอบ'); else if (!r) bad.push(`เอไอตอบผิด: ${name}`);
+    };
+    const say = (q: string) => aiDraft(`ลูกค้า: ${q}`, knowledgeFor(q), true);
+    await twice('เรื่องที่ต้องเงียบ', async () => { const t = await say('พรุ่งนี้ช่างเข้ากี่โมงคะ'); return t && isSkipReply(t); });
+    await twice('ปัญหาทั่วไป', async () => { const t = await say('ปริ้นไม่ออกค่ะ'); return t && safeReply(t) && !isSkipReply(t) && !asksMatter(t); });
+    await twice('แยกเรื่องเงิน', async () => await askMoney(moneyTextPrompt('เคลียร์ยอดให้แล้วนะคะ')) !== 'other');
+  }
+  if (process.env.LINE_CHANNEL_TOKEN && !await lineQuota()) down.push('ติดต่อ LINE ไม่ได้');
+  return { at: Date.now(), ok: !bad.length && !down.length, block: !!bad.length, fails: [...new Set([...bad, ...down])], files: files.length };
+}
+const bootAt = Date.now(); let checking = false;
+async function checkTick() {
+  if (checking || !process.env.OLLAMA_URL || aiHold()) return;
+  const set = await botSettings(), prev = await lastCheck(); if (!set.enabled || !checkDue(prev, bootAt)) return;
+  checking = true;
+  try {
+    const c = await aiCheck();
+    await pool.query("insert into bot_settings (id) values (1) on conflict (id) do nothing");
+    await pool.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{aiCheck}', $1::jsonb, true) where id = 1", [JSON.stringify(c)]);
+    console.log(`line ai: ตรวจความพร้อม ${c.ok ? 'ผ่าน' : `ไม่ผ่าน (${c.fails.join(' · ')})`} · ไฟล์ความรู้ ${c.files}`);
+    const was = prev && bkkDay(new Date(prev.at)) === bkkDay() ? prev : null;   // แจ้งเมื่อผลเปลี่ยนเท่านั้น ไม่แจ้งซ้ำทุก 5 นาที
+    if (!c.ok && was?.fails?.join() !== c.fails.join()) await notify(pool, await dispatchers(pool), 'เอไอ LINE ยังไม่พร้อมทำงาน', `${c.fails.join(' · ')}${c.block ? ' · เอไอหยุดตอบลูกค้าไว้ก่อน ช่างต้องตอบเอง' : ''} · ระบบตรวจซ้ำทุก 5 นาที`.slice(0, 200));
+    if (c.ok && was && !was.ok) await notify(pool, await dispatchers(pool), 'เอไอ LINE พร้อมทำงานแล้ว', 'ตรวจซ้ำผ่านทุกข้อ');
+  } finally { checking = false; }
+}
+setInterval(() => { checkTick().catch(err => console.error('line ai check:', (err as Error).message)); }, 60 * 1000);
 /* ลูกค้ามักพิมพ์หลายข้อความติดกัน: รอเงียบแล้วตอบครั้งเดียวด้วย replyToken ล่าสุด */
 const replyTimers = new Map<string, ReturnType<typeof setTimeout>>();
 /* โหมดตอบปกติรอตามที่ตั้งในหน้าตั้งค่าเอไอ (ค่าเริ่ม 60 วินาที สูงสุด 300 · ลูกค้าอาจพิมพ์เพิ่ม) โหมดอื่น 6 วินาที
@@ -1107,7 +1151,7 @@ const captureLater = (raw: Buffer, canReply = false) => {
         await pool.query("update line_cases set ai = jsonb_set(coalesce(ai, '{}'::jsonb), '{rt}', $2::jsonb) where id = $1", [caseId, JSON.stringify({ t: e.replyToken, at: Number(e.timestamp) || Date.now() })]).catch(err => console.error('line rt:', (err as Error).message));
         flushed = (await flushPending(caseId, e.replyToken).catch(() => 'failed')) === 'sent';
       }
-      if (caseId && canReply && e.replyToken && !flushed && !(await holidayMenuOn())) queueReply(caseId, e);
+      if (caseId && canReply && e.replyToken && !flushed && !(await offDuty())) queueReply(caseId, e);
     }, err => console.error('line capture:', (err as Error).message));
   }
 };
@@ -1363,7 +1407,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     if (!lineStaff(me)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET') {
       const { rows: [last] } = await pool.query('select max(created_at) as at, count(*) filter (where created_at > now() - interval \'1 day\')::int as day from line_cases');
-      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: (await lineMsgs()).stickers, menu: { rich: await richMenuState(), imagemap: await imagemapOn(), holiday: await holidayMenuOn(), holidayText: (await holidayCfg()).text, days: await specialDays(), schedule: await schedCfg() }, topics: await topicCfg(), delay: (await replyDelayMs()) / 1000, hold: aiHold(), quota: await lineQuota(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
+      return send(res, 200, { ...(await botSettings()), msgs: await lineMsgs(), stickers: (await lineMsgs()).stickers, menu: { rich: await richMenuState(), imagemap: await imagemapOn(), holiday: await holidayMenuOn(), holidayText: (await holidayCfg()).text, days: await specialDays(), schedule: await schedCfg() }, topics: await topicCfg(), delay: (await replyDelayMs()) / 1000, hold: aiHold(), quota: await lineQuota(), check: await lastCheck(), lastAt: last?.at ?? null, today: last?.day ?? 0 });
     }
     if (req.method === 'PUT' || req.method === 'POST') {
       if (!lineAdmin(me)) return send(res, 403, { error: 'forbidden' });   // เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ

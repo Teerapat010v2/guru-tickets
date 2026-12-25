@@ -263,6 +263,12 @@ function aiQuotaHtml() {
   const left = Math.max(0, q.limit - q.used), low = left / q.limit < 0.2;
   return `<small ${low ? 'style="color:var(--danger,#c0392b);font-weight:600"' : ''}>โควต้า LINE เดือนนี้: ใช้แล้ว ${num(q.used)} / ${num(q.limit)} · เหลือ ${num(left)}${low ? ' — ใกล้หมด ระบบหยุดส่งข้อความที่ไม่จำเป็น เหลือไว้ให้เอไอ' : ''}</small>`;
 }
+/* ผลตรวจความพร้อมเอไอประจำวัน (เซิร์ฟเวอร์ตรวจเอง 8:30 ก่อนเริ่มงาน 9:00) */
+function aiCheckHtml() {
+  const c = aiSet?.check; if (!c) return '<small>ตรวจความพร้อมทุกวัน 8:30 น. ก่อนเริ่มงาน 9:00 น.</small>';
+  return c.ok ? `<small>ตรวจความพร้อมแล้ว ผ่านทุกข้อ (${esc(fmt(new Date(c.at)))})</small>`
+    : `<small style="color:var(--danger,#c0392b);font-weight:600">ตรวจความพร้อมไม่ผ่าน (${esc(fmt(new Date(c.at)))}): ${esc(c.fails.join(' · '))}${c.block ? ' — เอไอหยุดตอบไว้ก่อน' : ''}</small>`;
+}
 function aiPanelHtml() {
   if (!aiSet) { aiLoad(); return aiErr ? `<p class="hint">${esc(aiErr)}</p>` : '<p class="hint">กำลังโหลด…</p>'; }
   const mode = (aiSet._mode ?? aiSet.mode) === 'full' ? 'normal' : (aiSet._mode ?? aiSet.mode), en = aiSet._en ?? aiSet.enabled, canEdit = canLineAdmin(currentUser);
@@ -285,7 +291,7 @@ function aiPanelHtml() {
     ['holiday', aiPaneHead('siren', 'เมนูวันหยุด', 'ขึ้นเฉพาะปุ่มเหตุด่วน') + (aiSet.menu ? aiSchCard('holiday', canEdit) : '') + holH + (aiSet.menu ? aiDaysCard(canEdit) : '')],
     ['msgs', aiPaneHead('chat', 'ข้อความอัตโนมัติ', 'ตอนช่างกดรับงาน / เสร็จงาน') + msgsH]];
   return `<div class="ai-p">${canEdit ? '' : '<div class="ai-note" role="alert">ดูได้อย่างเดียว เปลี่ยนโหมดเอไอได้เฉพาะผู้ดูแลระบบ</div>'}
-    <div class="ai-head card"><div class="ai-dot ${en && !aiSet.hold ? 'on' : ''}"></div><div class="ai-ht"><b>เอไอ LINE ${aiSet.hold ? 'ถูกพักไว้' : en ? 'กำลังทำงาน' : 'ปิดอยู่'}</b><small>${aiSet.lastAt ? `เรื่องล่าสุด ${esc(fmt(new Date(aiSet.lastAt)))} · 24 ชม. ล่าสุด ${aiSet.today} เรื่อง` : 'ยังไม่มีเรื่องเข้ามา'}</small>${aiQuotaHtml()}</div>
+    <div class="ai-head card"><div class="ai-dot ${en && !aiSet.hold ? 'on' : ''}"></div><div class="ai-ht"><b>เอไอ LINE ${aiSet.hold ? 'ถูกพักไว้' : en ? 'กำลังทำงาน' : 'ปิดอยู่'}</b><small>${aiSet.lastAt ? `เรื่องล่าสุด ${esc(fmt(new Date(aiSet.lastAt)))} · 24 ชม. ล่าสุด ${aiSet.today} เรื่อง` : 'ยังไม่มีเรื่องเข้ามา'}</small>${aiCheckHtml()}${aiQuotaHtml()}</div>
       <button class="ai-sw ${en ? 'on' : ''}" onclick="aiToggle()" ${canEdit ? '' : 'disabled'} role="switch" aria-checked="${en}" aria-label="เปิด/ปิดเอไอ"><i></i></button></div>
     ${aiSet.hold ? `<div class="ai-note ai-hold" role="alert">${ic('info', 16, 2)}<div><b>ล็อกพักเอไอเปิดอยู่ เอไอจะไม่ตอบลูกค้า</b><br>เลือกโหมดและบันทึกได้ แต่จะมีผลเมื่อเจ้าของสั่งปลดล็อกบนเซิร์ฟเวอร์</div></div>` : ''}
     <div class="ai-wrap"><nav class="ai-nav" aria-label="หัวข้อตั้งค่า">${[

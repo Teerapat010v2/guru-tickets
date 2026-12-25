@@ -33,7 +33,7 @@ function getMock(p) {
     msgs: { on: false, claim: { text: 'ครับผม', sticker: 'guru-hello2' }, done: { text: 'ครับผม', sticker: 'guru-thanks' }, stickers: ['guru-hello2', 'guru-thanks'] }, stickers: ['guru-hello2', 'guru-thanks'],
     menu: { rich: true, imagemap: true, holiday: false, holidayText: 'วันนี้เป็นวันหยุด', schedule: { rich: sched(false), imagemap: sched(false), holiday: sched(true, [6, 0], '00:00', '00:00') } },
     topics: { remote: topic('ขอรีโมท', 'ส่งเลข RustDesk ID', 'medium', 'remote'), urgent: topic('เหตุด่วน/ออนไซต์', 'บอกสถานที่', 'urgent', 'onsite'), general: topic('ปัญหาทั่วไป', 'พิมพ์ปัญหา', 'medium', 'remote'), contact: topic('ติดต่อเจ้าหน้าที่', 'ขอเบอร์', 'medium', 'remote') },
-    delay: 60, hold: true, quota: { limit: 300, used: 120 }, lastAt: '2026-12-18T02:00:00.000Z', today: 4 };
+    delay: 60, hold: true, quota: { limit: 300, used: 120 }, check: { at: Date.parse('2026-12-18T01:30:00.000Z'), ok: true, block: false, fails: [], files: 1 }, lastAt: '2026-12-18T02:00:00.000Z', today: 4 };
   return undefined;
 }
 

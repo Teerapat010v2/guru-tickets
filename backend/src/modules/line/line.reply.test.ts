@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { PASSWORD_RE, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
+import { ruleFails, checkDue, PASSWORD_RE, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
 
 const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, topic: null, money: false, small: false };
 test('ตารางกฎเอไอ: ข้อแรกที่ตรงคือคำตัดสิน', () => {
@@ -22,6 +22,19 @@ test('ตารางกฎเอไอ: ข้อแรกที่ตรงค
     ['draft', 'ยังไม่หายค่ะ'], ['draft', '', { sent: 1 }],   // ยังไม่เคยแนะนำ · เอไอคุยอยู่แล้ว ลูกค้าส่งรูปตามมา
   ];
   for (const [want, text, x] of T) assert.equal(aiDecide({ ...F, text, ...x }).do, want, text + JSON.stringify(x ?? {}));
+});
+
+test('ตรวจความพร้อม: กฎห้ามพลาดผ่านทุกข้อ · ตรวจทุกวันตั้งแต่ 8:30', () => {
+  assert.deepEqual(ruleFails(), []);
+  const t = (s: string) => Date.parse(`2026-12-${s}:00+07:00`), boot = t('20T00:00'), ok = (s: string) => ({ at: t(s), ok: true });
+  assert.equal(checkDue(null, boot, t('25T08:29')), false);
+  assert.equal(checkDue(null, boot, t('25T08:30')), true);
+  assert.equal(checkDue(ok('24T08:30'), boot, t('25T00:10')), false);   // ข้ามวันแล้วแต่ยังไม่ 8:30
+  assert.equal(checkDue(ok('24T08:30'), boot, t('25T08:30')), true);
+  assert.equal(checkDue(ok('25T08:30'), boot, t('25T17:00')), false);   // วันละครั้ง
+  assert.equal(checkDue(ok('25T08:30'), t('25T10:00'), t('25T10:01')), true);   // เซิร์ฟเวอร์เปิดใหม่หลังอัปเดต
+  assert.equal(checkDue({ at: t('25T08:30'), ok: false }, boot, t('25T08:34')), false);
+  assert.equal(checkDue({ at: t('25T08:30'), ok: false }, boot, t('25T08:35')), true);
 });
 
 test('เรื่องรหัส: จับทุกแบบ แต่ไม่ปนกับรหัสข้อผิดพลาด', () => {
