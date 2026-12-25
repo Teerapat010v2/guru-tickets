@@ -557,7 +557,7 @@ async function recentCase(uid, gid, own = false) {
   return (await pool.query(`select lc.id, lc.ticket_id, lc.detail, lc.status, coalesce(lc.ai ? 'unsure', false) as unsure, coalesce(lc.ai ? 'openAt', false) as waiting, coalesce(lc.ai ? 'it', false) as it, t.subject from line_cases lc left join tickets t on t.id = lc.ticket_id
     where (case when $2::text is null then lc.line_user_id = $1 and lc.group_id is null else lc.group_id = $2 and (not $3::boolean or lc.line_user_id = $1) end) and lc.status <> 'rejected'
       and ((t.id is not null and t.status not in ('resolved', 'closed') and to_jsonb(t)->>'deleted_at' is null)
-        or (t.id is null and lc.status = 'chat' and lc.created_at > now() - interval '12 hours')
+        or (t.id is null and lc.status = 'chat' and (lc.created_at > now() - interval '12 hours' or lc.ai ? 'openAt'))
         or (t.id is null and lc.status <> 'chat' and lc.created_at > now() - interval '10 minutes'))
     order by (lc.line_user_id = $1) desc, lc.created_at desc limit 1`, [uid, gid, own])).rows[0];   // ในกลุ่ม: งานของคนที่พิมพ์เองมาก่อน ไม่มี = งานของกลุ่ม
 }
@@ -877,9 +877,11 @@ async function settle(caseId: string, uid: string, gid: string | null) {
   if (last.timestamp && Date.now() - last.timestamp < await replyDelayMs() * 0.8) return void await queueReply(caseId, ev);   // ครบเพดานเวลาแต่ลูกค้ายังพิมพ์อยู่: เปิดทิกเก็ตแล้ว ส่วนคำตอบรอเงียบ
   await autoReply(caseId, ev);
 }
+/* นอกเวลา/วันหยุด: พักคิวไว้ พอเมนูวันหยุดปิด (9:00) หยิบแชทที่ค้างมาเปิดทิกเก็ตและตอบเอง · แชทที่ค้างทำพร้อมกันไม่เกิน 5 ไม่ให้เอไอตอบไม่ทันจนหมดเวลา (แชทในเวลางานไม่ต้องรอ) */
 async function settleTick() {
-  const { rows } = await pool.query("select id, line_user_id, group_id from line_cases where status = 'chat' and ticket_id is null and (ai->>'openAt')::bigint <= $1 order by created_at limit 50", [Date.now()]);
-  for (const r of rows) if (!settling.has(r.id)) {
+  if (await holidayMenuOn()) return;
+  const { rows } = await pool.query("select id, line_user_id, group_id, (ai->>'openAt')::bigint < $1::bigint - 60000 as late from line_cases where status = 'chat' and ticket_id is null and (ai->>'openAt')::bigint <= $1::bigint order by late, created_at limit 50", [Date.now()]);
+  for (const r of rows) if (!settling.has(r.id) && !(r.late && settling.size >= 5)) {
     settling.add(r.id);
     settle(r.id, r.line_user_id, r.group_id).catch(err => console.error('line settle:', (err as Error).message)).finally(() => settling.delete(r.id));   // พลาด = openAt ยังอยู่ ลองใหม่รอบหน้า
   }
@@ -904,7 +906,7 @@ async function captureEvent(e, canReply = false) {
   // สติกเกอร์: ขึ้นแค่คำว่า [ส่งสติกเกอร์] ในงานเดิม ไม่ดึงรูป ไม่เปิดงานใหม่ ไม่ให้บอทตอบ
   if (m.type === 'sticker') { if (rc) await appendToCase(rc, text); return; }
   // เจ้าของสั่ง 5 ธ.ค. 2026: ข้อความ LINE เปิด Ticket อัตโนมัติ (ไม่รอลูกค้ากดปุ่ม) · บทสนทนาที่ค้างเป็น 'chat' เปิดเมื่อมีข้อความต่อมา
-  /* โหมดเมนูวันหยุดเปิดอยู่: ข้อความที่พิมพ์เข้ามาเก็บเป็นบทสนทนา ยังไม่เปิดทิกเกต ไม่ชวนกดเปิด ไม่ตอบอัตโนมัติ — ทิกเกตเกิดเมื่อลูกค้ากดปุ่มแจ้งเหตุด่วนเท่านั้น */
+  /* โหมดเมนูวันหยุดเปิดอยู่: ข้อความที่พิมพ์เข้ามาเก็บเป็นบทสนทนา ยังไม่เปิดทิกเกต ไม่ตอบอัตโนมัติ จนกว่าลูกค้ากดปุ่มแจ้งเหตุด่วน หรือถึงเวลาทำงาน (settleTick) */
   const hold = await holidayMenuOn();
   const waiting = async (id: string) => { e.wait = id; await waitOpen(id, kind === 'other' && (!!photo || m.type === 'video')); };   // เปิดทิกเก็ตเมื่อลูกค้าเงียบ (settle)
   // รูปจากลูกค้า: .20 ดึงไฟล์จาก LINE เอง (ไม่ต้องรอบอท) → ขึ้นในแชททิกเก็ตพร้อมรูป
@@ -931,7 +933,7 @@ async function captureEvent(e, canReply = false) {
   }
   if (unsure && rc) {   // เก็บเข้าบทสนทนา/งานเดิม แล้วเงียบ
     await (photo ? addCasePhoto(rc, photo) : appendToCase(rc, text));
-    if (isIT && !hold) await waiting(rc.id);
+    if (isIT) await waiting(rc.id);
     else if (!small && !rc.ticket_id) await unsureAlert(rc);
     return;
   }
@@ -941,7 +943,7 @@ async function captureEvent(e, canReply = false) {
     if (photo) await addCasePhoto(rc, photo);
     else if (await appendToCase(rc, text) && rc.ticket_id) retitle(rc.id);
     if (m.type === 'text') await fillCompany(rc.id, text, true);
-    if (!rc.ticket_id && !hold && rc.status === 'chat') return void await waiting(rc.id);
+    if (!rc.ticket_id && rc.status === 'chat') return void await waiting(rc.id);
     return rc.id as string;
   }
   const known = (await pool.query('select display_name from line_contacts where line_user_id = $1', [uid])).rows[0]?.display_name ?? null;
@@ -955,7 +957,7 @@ async function captureEvent(e, canReply = false) {
   if (out?.caseId && kind === 'money') await markMoney(out.caseId);
   if (out?.caseId && photo) lineImgAt.set(out.caseId, Date.now());
   if (!out?.caseId) return;
-  if (hold) { retitle(out.caseId); return out.caseId as string; }
+  if (hold) retitle(out.caseId);
   await waiting(out.caseId);
 }
 /* ---------- ตอบลูกค้าอัตโนมัติตามโหมด ---------- */
