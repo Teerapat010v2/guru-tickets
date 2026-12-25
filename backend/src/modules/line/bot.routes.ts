@@ -13,7 +13,7 @@ import { isLinkCode, handleLineEvent } from './line.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk, lineQuota, quotaLow } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, buttonAsk, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, cleanDays, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, replyPlan, safeReply, AI_GREET, AI_MODE_RULE, SECURITY_RE, AI_SECURITY, OUT_OF_SCOPE_RE, moneyOnly, moneyFollowUp, clearlyIT, moneyKind, moneyTextPrompt, type MoneyKind, PRICE_RE, MONEY_PHOTO_PROMPT, isMoneySkip, isSkipReply, draftPrompt, NOT_FIXED_RE, REMOTE_ASK_RE, INTAKE_DONE, pickKnowledge, MONEY_RE, schedOpen, cleanSched, HOLIDAY_SCHED_DEF, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, AI_MAX_REPLIES, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, buttonAsk, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, cleanDays, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, goodStyle, SKIP_TEXT, sinceReply, aiDecide, safeReply, AI_GREET, AI_SECURITY, moneyOnly, moneyFollowUp, clearlyIT, moneyKind, moneyTextPrompt, type MoneyKind, PRICE_RE, MONEY_PHOTO_PROMPT, isMoneySkip, isSkipReply, draftPrompt, pickKnowledge, MONEY_RE, schedOpen, cleanSched, HOLIDAY_SCHED_DEF, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeAsk, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -207,16 +207,16 @@ async function learnedFor(tid: string, transcript: string): Promise<string> {
     where t.id <> $1 and t.status in ('resolved', 'closed') and coalesce(to_jsonb(t)->>'resolution', '') <> '' and to_jsonb(t)->>'deleted_at' is null order by t.id desc limit 300`, [tid]).catch(() => none);
   const { rows: said } = await pool.query(`select c.text from comments c join users u on u.id = c.by_user
     where c.vis = 'public' and c.by_user not in ($1, 'ubot-ai') and u.role <> 'customer' and length(c.text) between 8 and 200 and c.text !~ '^แก้ไขโดยบอท'
-      and exists (select 1 from line_cases lc where lc.ticket_id = c.ticket_id) order by c.at desc limit 12`, [BOT.id]).catch(() => none);
+      and exists (select 1 from line_cases lc where lc.ticket_id = c.ticket_id) order by c.at desc limit 60`, [BOT.id]).catch(() => none);
   const cases = similarCases(transcript, past).map(c => `- ปัญหา: ${redact(c.subject).slice(0, 100)} | ช่างแก้โดย: ${redact(c.resolution).slice(0, 300)}`);
-  const style = [...new Set(said.map(x => redact(x.text)))].map(x => `- ${x}`);
+  const style = [...new Set(said.filter(x => goodStyle(x.text)).map(x => redact(x.text)))].slice(0, 12).map(x => `- ${x}`);
   return [cases.length && `งานเก่าที่คล้ายกันและวิธีที่ช่างแก้จริง (ใช้เป็นแนวทาง ถ้าไม่ตรงกับปัญหานี้ให้ข้าม):\n${cases.join('\n')}`,
     style.length && `ตัวอย่างสำนวนที่ช่างของเราตอบลูกค้า (เลียนแบบน้ำเสียงและความสั้น ห้ามคัดลอกชื่อหรือรายละเอียดของลูกค้ารายอื่น):\n${style.join('\n')}`].filter(Boolean).join('\n\n');
 }
 /* กฎเลี่ยงสำนวนบอทในคำสั่งร่าง ย่อจากสกิล humanizer (MIT) ที่เจ้าของให้ไว้ D:\skillAI\humanizer-main */
 /* เอไอร่างคำตอบให้ทีมงานตรวจ/แก้/ลบก่อนส่ง (เจ้าของสั่ง 5 ธ.ค. 2026) — คืนข้อความอย่างเดียว ไม่ส่งหาลูกค้าและไม่บันทึกลงงาน
    OLLAMA_REPLY_MODEL เปลี่ยนโมเดลได้ · ค่าเริ่ม gemma4 (ตอบราว 1-2 วินาที · itsupport-th โหลดครั้งแรกเกินเวลารอของตัวส่งต่อ /api) */
-async function aiDraft(transcript: string, learned = '', auto = ''): Promise<string | null> {
+async function aiDraft(transcript: string, learned = '', auto = false): Promise<string | null> {
   const base = process.env.OLLAMA_URL; if (!base || !transcript) return null;
   const prompt = draftPrompt(transcript, learned, auto);
   try {
@@ -789,7 +789,6 @@ const teamPushGroups = () => process.env.LINE_TEAM_PUSH === '1' ? teamGroups() :
 /* .20 เก็บทุกข้อความ LINE เองจาก webhook (ไม่พึ่งว่าบอทจะส่งเรื่องหรือไม่)
    ความปลอดภัย: เก็บเฉพาะเมื่อบอทตอบ 200 = บอทตรวจลายเซ็นของ LINE ผ่านแล้ว (ข้อความมาจาก LINE จริง) · ปิดได้ด้วย LINE_CAPTURE=0
    รอ 20 วินาทีก่อน: ถ้าบอทส่งเรื่องของคนนี้มาแล้วให้ข้าม · ข้อความต่อเนื่องจากคนเดิมใน 10 นาที = รวมเป็นเรื่องเดียว */
-const SKIP_TEXT = /^(สวัสดี(ครับ|ค่ะ|คะ|จ้า)?|ขอบคุณ(มาก)?(ครับ|ค่ะ|คะ)?|ok|okay|โอเค(ครับ|ค่ะ)?|ครับ|ค่ะ|คะ|ได้(ครับ|ค่ะ)|รับทราบ(ครับ|ค่ะ)?|👍|🙏)[\s!.~]*$/i;
 const MEDIA_TH = { image: 'ส่งรูปภาพ', video: 'ส่งวิดีโอ', file: 'ส่งไฟล์', audio: 'ส่งข้อความเสียง', location: 'ส่งตำแหน่ง', sticker: 'ส่งสติกเกอร์' };
 async function lineName(path) {
   const tok = process.env.LINE_CHANNEL_TOKEN; if (!tok) return null;
@@ -981,68 +980,47 @@ async function humanize(text: string): Promise<string> {
   } catch { /* เอไอไม่ตอบ: ใช้ข้อความเดิม */ }
   return text;
 }
-/* โหมดตอบปกติ + งานที่เอไอทำเองไม่ได้: ถามเก็บข้อมูลให้ช่างทีละข้อ (3 ข้อ + ปิดท้าย) · จำจำนวนข้อที่ถามไว้ใน line_cases.ai.intake */
-async function intakeReply(caseId: string, e: any, first: boolean) {
-  const s = await replyState(caseId); if (!s || !s.open || s.staff_in || s.sent >= AI_MAX_REPLIES) return;
-  const { rows: [lc] } = await pool.query("select (l.ai->>'intake')::int as n, l.ai->>'intakeCat' as cat, l.ai->>'topic' as topic, t.customer_id <> 'C-LINE-UNKNOWN' as known from line_cases l join tickets t on t.id = l.ticket_id where l.id = $1", [caseId]);
-  if (!first && !(lc?.n > 0)) return;   // ยังไม่เคยเริ่มถามเก็บข้อมูล และข้อความนี้ไม่ใช่เรื่องนอกขอบเขต
-  const talk = await transcriptOf({ ticket_id: s.ticket_id }), n = lc?.n ?? 0;
-  const cat = (lc?.cat as any) ?? intakeCat(talk);
-  // ลูกค้ากดปุ่มเมนูแล้ว = บอกเรื่องแล้ว และปุ่มถามข้อมูลไป 1 ข้อแล้ว: ไม่ถามชุดเก็บข้อมูลซ้ำ ส่งต่อช่างเลย
-  const step = n === 0 && lc?.topic ? { q: INTAKE_DONE, next: 2 } : intakeStep(cat, n, talk, { knownWho: !!lc?.known, seed: Number(String(s.ticket_id).replace(/\D/g, '')) || 0 }); if (!step) return;
-  if (step.q === INTAKE_DONE) {   // ถามครบแล้ว: ไม่พูดอะไรกับลูกค้า แจ้งเตือนช่างให้เข้ามาตอบ
-    await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('intake', $2::int, 'intakeCat', $3::text) where id = $1", [caseId, step.next, cat]);
-    return void await handoffToTeam(caseId, s, 'ลูกค้าตอบคำถามเก็บข้อมูลครบแล้ว');
-  }
-  const q = step.q;
-  const say = q;   // คำถามเขียนไว้หลายสำนวนแล้ว ไม่ต้องเรียกโมเดลปรับอีก (เร็วกว่า และไม่เพี้ยน)
-  if (!await aiSay(caseId, e, say)) { console.log(`line ai: ${s.ticket_id} ส่งคำถามเก็บข้อมูลไม่สำเร็จ`); return; }
-  await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, say]);
-  await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('intake', $2::int, 'intakeCat', $3::text) where id = $1", [caseId, step.next, cat]);
-  console.log(`line ai: ${s.ticket_id} ถามเก็บข้อมูล ตำแหน่ง ${n}→${step.next} (หมวด ${cat})`);
-  bumpRev();
-}
+/* ตอบลูกค้า 1 รอบ: รวมข้อเท็จจริงของงาน → aiDecide (ตารางกฎใน line.ai.ts) ตัดสิน → ทำตามนั้น
+   ทุกครั้งที่เอไอควรพูดแต่พูดไม่ได้ (คิดไม่ออก ไม่ผ่านด่าน ส่งไม่สำเร็จ) ต้องแจ้งช่าง ห้ามเงียบเฉย ๆ */
 async function autoReply(caseId: string, e: any) {
-  const set = await botSettings(), st = forBot(set); if (!st.allowGreet) return;
-  const text = e.message?.type === 'text' ? String(e.message.text ?? '').trim() : '';
-  const inGroup = e.source?.type === 'group' || e.source?.type === 'room';
-  if (SKIP_TEXT.test(text) || (inGroup && !wantsHelp(e, text))) return;
-  if (await moneyIn(caseId)) {   // เรื่องเงิน/ใบแจ้งหนี้: เอไอเงียบทุกโหมด แจ้งเตือนทีม
-    const s = await replyState(caseId);
-    if (s && s.open && !s.staff_in) await handoffToTeam(caseId, s, 'ลูกค้าพูดถึงเรื่องเงิน/ราคา เอไอไม่ตอบ');
-    return;
+  const set = await botSettings(), st = forBot(set), last = e.message?.type === 'text' ? String(e.message.text ?? '').trim() : '';
+  const look = async () => {
+    const s = await replyState(caseId); if (!s) return null;
+    const { rows: [c] } = await pool.query("select l.ai->>'topic' as topic, coalesce(l.ai ? 'handoff', false) as handoff, coalesce((l.ai->>'intake')::int, 0) > 0 as intake, t.customer_id <> 'C-LINE-UNKNOWN' as known from line_cases l join tickets t on t.id = l.ticket_id where l.id = $1", [caseId]);
+    const talk = await transcriptOf({ ticket_id: s.ticket_id }), now = sinceReply(talk, last);
+    return { s, c, talk, now, ...aiDecide({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: s.open, staffIn: s.staff_in, sent: s.sent, handoff: c.handoff, intake: c.intake, topic: c.topic, money: await moneyIn(caseId), ...now }) };
+  };
+  const d = await look(); if (!d) return;
+  if (e.source?.type !== 'user' && !wantsHelp(e, d.now.text)) return;   // ในกลุ่ม ลูกค้าคุยกันเอง
+  const { s } = d, tid = s.ticket_id, handoff = (why: string) => handoffToTeam(caseId, s, why);
+  console.log(`line ai: ${tid} กฎ "${d.why}" → ${d.do}`);
+  if (d.do === 'none') return;
+  if (d.do === 'handoff') return void await handoff(d.why);
+  const greet = (st.mode === 'greet' && set.greetText) || AI_GREET;
+  const ask = () => intakeAsk(d.talk, { knownWho: !!d.c.known, seed: Number(String(tid).replace(/\D/g, '')) || 0 });
+  let out: string | null = null, asked = false, after = '';   // after = ส่งแล้วแจ้งช่างต่อด้วยเหตุผลนี้
+  if (d.do === 'greet') out = greet;
+  else if (d.do === 'security') { out = AI_SECURITY; after = d.why; }
+  else if (d.do === 'intake') { out = ask(); asked = true; }
+  else {
+    const learned = st.allowSolve ? [knowledgeFor(d.talk), await learnedFor(tid, d.talk)].filter(Boolean).join('\n\n') : '';
+    out = await aiDraft(d.talk, learned, true);
+    if (out && !isSkipReply(out) && !safeReply(out)) { console.log(`line ai: ${tid} คำตอบไม่ผ่านด่านตรวจ ลองใหม่`); out = await aiDraft(d.talk, learned, true); }
+    if (isMoneySkip(out) || (out && !isSkipReply(out) && (MONEY_RE.test(out) || PRICE_RE.test(out)))) { await markMoney(caseId); return void await handoff('ลูกค้าถามเรื่องเงิน/ใบแจ้งหนี้'); }
+    if (s.sent > 0 && out && (isSkipReply(out) || isRepeat(out, (await pool.query('select text from comments where ticket_id = $1 and by_user = $2', [tid, AI_USER])).rows.map(r => r.text)))) return void await handoff('เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม');
+    if (isSkipReply(out)) { out = ask(); asked = true; }
+    else if (safeReply(out)) out = await humanize(out);
+    else if (s.sent > 0) return void await handoff('เอไอคิดคำตอบที่ส่งได้ไม่สำเร็จ');
+    else { out = greet; after = 'เอไอคิดคำตอบที่ส่งได้ไม่สำเร็จ'; }
   }
-  if (st.allowSolve && REMOTE_ASK_RE.test(text)) {   // ลูกค้าขอรีโมท: เอไอเงียบ ไม่ถามต่อ แจ้งเตือนให้ช่างมาตอบเอง
-    const s = await replyState(caseId);
-    if (s && s.open && !s.staff_in) await handoffToTeam(caseId, s, 'ลูกค้าขอให้รีโมทเข้าเครื่อง');
-    return;
-  }
-  const oos = !SECURITY_RE.test(text) && OUT_OF_SCOPE_RE.test(text);
-  if (st.mode === 'normal' && (oos || (await pool.query("select 1 from line_cases where id = $1 and (ai->>'intake')::int > 0", [caseId])).rowCount)) return void await intakeReply(caseId, e, oos);
-  if (oos) { console.log(`line ai: ${caseId} นอกขอบเขตเอไอ — ไม่ตอบ รอช่าง`); return; }
-  const plan = async () => { const s = await replyState(caseId); return { s, do: s ? replyPlan({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: s.open, staffIn: s.staff_in, sent: s.sent, isText: !!text }) : 'none' }; };
-  const first = await plan(); if (first.do === 'none') return;
-  let out: string | null = null, sec = false;
-  if (first.do === 'ai' && SECURITY_RE.test(text)) { out = AI_SECURITY; sec = true; }
-  else if (first.do === 'ai') {
-    if (st.allowSolve && first.s.sent > 0) {   // เอไอเคยแนะนำไปแล้ว: ถ้าลูกค้าบอกไม่หาย ไม่ฝืนแก้ต่อ ส่งต่อช่าง
-      if ((await pool.query("select 1 from line_cases where id = $1 and ai ? 'handoff'", [caseId])).rowCount) return;
-      if (NOT_FIXED_RE.test(text)) return void await handoffToTeam(caseId, first.s, 'ลูกค้าลองตามที่เอไอแนะนำแล้วไม่หาย');
-    }
-    const talk = await transcriptOf({ ticket_id: first.s.ticket_id });
-    out = await aiDraft(talk, st.allowSolve ? [knowledgeFor(talk), await learnedFor(first.s.ticket_id, talk)].filter(Boolean).join('\n\n') : '', AI_MODE_RULE[st.mode]);
-    if (isMoneySkip(out) || (out && !isSkipReply(out) && (MONEY_RE.test(out) || PRICE_RE.test(out)))) { await markMoney(caseId); return void await handoffToTeam(caseId, first.s, 'ลูกค้าถามเรื่องเงิน/ใบแจ้งหนี้'); }
-    if (st.allowSolve && first.s.sent > 0 && out && (isSkipReply(out) || isRepeat(out, (await pool.query('select text from comments where ticket_id = $1 and by_user = $2', [first.s.ticket_id, AI_USER])).rows.map(r => r.text)))) return void await handoffToTeam(caseId, first.s, 'เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม');
-    if (isSkipReply(out)) { console.log(`line ai: ${first.s.ticket_id} เอไอเลือกไม่ตอบ (นอกขอบเขต) — ${st.mode === 'normal' ? 'ถามเก็บข้อมูลแทน' : 'รอช่าง'}`); if (st.mode === 'normal') await intakeReply(caseId, e, true); return; }
-    if (!safeReply(out)) { console.log(`line ai: ${first.s.ticket_id} คำตอบไม่ผ่านด่านตรวจหรือเอไอไม่ตอบ`); out = null; }
-  }
-  const { s, do: now } = await plan(); if (now === 'none') return;   // ระหว่างรอเอไอ ช่างอาจรับงาน/ตอบไปแล้ว
-  if (!out) { if (s.sent) return; out = (st.mode === 'greet' && set.greetText) || AI_GREET; }
-  if (!(st.mode === 'greet' && set.greetText && out === set.greetText)) out = await humanize(out);   // ข้อความที่ทีมเขียนเองไม่แตะ
-  if (!await aiSay(caseId, e, out)) { console.log(`line ai: ${s.ticket_id} ส่งเข้า LINE ไม่สำเร็จ`); return; }
-  await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [s.ticket_id, AI_USER, out]);
-  console.log(`line ai: ${s.ticket_id} ตอบลูกค้าแล้ว (โหมด ${st.mode})`);
-  if (sec) await handoffToTeam(caseId, s, 'ลูกค้าแจ้งเรื่องไวรัส/แฮก (ด่วน)');
+  if (!out) return void await handoff('เรื่องที่ต้องให้ช่างทำ');   // ไม่มีอะไรต้องถามเพิ่ม
+  const again = await look(); if (!again || again.do === 'none') return;   // ระหว่างรอเอไอ ช่างอาจรับงาน/ตอบไปแล้ว
+  if (again.do === 'handoff') return void await handoff(again.why);
+  if (!await aiSay(caseId, e, out)) return void await handoff(await moneyIn(caseId) ? 'ลูกค้าพูดถึงเรื่องเงิน/ราคา เอไอไม่ตอบ' : 'เอไอส่งข้อความเข้า LINE ไม่สำเร็จ');
+  await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, AI_USER, out]);
+  if (asked) await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || '{\"intake\": 1}'::jsonb where id = $1", [caseId]);
+  console.log(`line ai: ${tid} ${asked ? 'ถามเก็บข้อมูล' : 'ตอบลูกค้า'}แล้ว (โหมด ${st.mode})`);
+  if (after) await handoff(after);
   bumpRev();
 }
 /* ลูกค้ามักพิมพ์หลายข้อความติดกัน: รอเงียบแล้วตอบครั้งเดียวด้วย replyToken ล่าสุด */
@@ -1641,7 +1619,7 @@ export async function botRoutes(req: http.IncomingMessage, res: http.ServerRespo
     const { rows: [lc] } = await pool.query('select ticket_id, detail from line_cases where ticket_id = $1 order by created_at desc limit 1', [df[1]]);
     if (!lc) return send(res, 404, { error: 'not_found' });
     const talk = await transcriptOf(lc), text = await aiDraft(talk, await learnedFor(df[1], talk));
-    return text ? send(res, 200, { text }) : send(res, 503, { error: 'ai_unavailable' });
+    return text && !isSkipReply(text) ? send(res, 200, { text }) : send(res, 503, { error: 'ai_unavailable' });
   }
 
   /* กล่อง "การแก้ไขปัญหา" ของงาน LINE: ทีมงานที่เห็นงานนี้ (ช่างในงาน / หัวหน้าทีม / ผู้ดูแล) อัปเดตได้ตลอดจนปิดงาน · ลูกค้าไม่เห็น */

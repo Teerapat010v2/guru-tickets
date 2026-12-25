@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { schedOpen, cleanSched as cs2, cleanDays, DAY_TEXT, safeReply, AI_BASICS, liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, urgentMenuMessage, isDayOff, TOPICS, topicReply, buttonAsk, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { schedOpen, cleanSched as cs2, cleanDays, DAY_TEXT, safeReply, AI_SKIP, liveFrom, isLive, officeHours, parsePostback, parseCommand, menuMessage, urgentMenuMessage, isDayOff, TOPICS, topicReply, buttonAsk, remoteIdIn, PB, openTicketPrompt, ticketOpenedText, statusMessage, reminderText, reminderDue, bkkDay, holidays, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 // เวลาไทย = UTC+7 → สร้าง Date จากเวลาไทย
 const bkk = (s: string) => new Date(`${s}+07:00`);
@@ -174,39 +174,31 @@ test('คำตอบเอไอ: ไม่อ้างว่าเปลี่
   assert.equal(safeReply('ผมเปลี่ยนรหัสผ่านให้แล้วครับ'), false);
   assert.equal(safeReply('เดี๋ยวผมรีโมทเข้าไปแก้เมลให้ครับ'), false);
   assert.equal(safeReply('ลองปิดเปิดเราเตอร์ดูก่อนนะครับ'), true);
-  assert.ok(AI_BASICS.includes('รีเซ็ตรหัสผ่านทุกระบบ'));
+  assert.ok(AI_SKIP.includes('รีเซ็ตรหัสผ่านทุกระบบ'));
 });
 
-test('นอกขอบเขตเอไอ: ไม่ตอบ (รหัสผ่าน/ตั้งค่าเมล/รีโมท/ราคา) แต่เรื่องพื้นฐานยังตอบ', async () => {
+test('นอกขอบเขตเอไอ: ไม่ตอบ (รหัสผ่าน/ตั้งค่าเมล/เซิร์ฟเวอร์) แต่เรื่องพื้นฐานยังตอบ', async () => {
   const { OUT_OF_SCOPE_RE, isSkipReply } = await import('./line.flow.ts');
-  for (const t of ['ลืมรหัสผ่านเมลครับ', 'ช่วยตั้งค่าอีเมลให้หน่อย', 'รีโมทเข้ามาดูหน่อย', 'ขอใบเสนอราคา']) assert.ok(OUT_OF_SCOPE_RE.test(t), t);
+  for (const t of ['ลืมรหัสผ่านเมลครับ', 'ช่วยตั้งค่าอีเมลให้หน่อย', 'เซิร์ฟเวอร์ล่ม']) assert.ok(OUT_OF_SCOPE_RE.test(t), t);
   for (const t of ['ปริ้นเตอร์ปริ้นไม่ออก', 'เน็ตหลุดครับ', 'เครื่องช้ามาก']) assert.ok(!OUT_OF_SCOPE_RE.test(t), t);
   assert.ok(isSkipReply('SKIP') && isSkipReply(' skip\n') && !isSkipReply('ลองรีสตาร์ทดูครับ'));
 });
 
-test('โหมดปกติ: งานนอกขอบเขตถามเก็บข้อมูลรอบเดียว ไม่เกิน 2 เรื่อง เฉพาะที่ยังขาด', async () => {
-  const { intakeCat, intakeStep, INTAKE_DONE } = await import('./line.flow.ts');
+test('ถามเก็บข้อมูล: ไม่เกิน 2 เรื่อง เฉพาะที่ยังขาด · ไม่มีอะไรต้องถาม = null', async () => {
+  const { intakeCat, intakeAsk } = await import('./line.flow.ts');
   assert.equal(intakeCat('ลืมรหัสผ่านเมล'), 'account');
   assert.equal(intakeCat('ช่วยตั้งค่าอีเมลใหม่'), 'mail');
-  assert.equal(intakeCat('ขอใบเสนอราคาคอม'), 'quote');
+  assert.equal(intakeCat('อยากสั่งซื้อคอม'), 'quote');
   assert.equal(intakeCat('เซิร์ฟเวอร์ล่ม'), 'infra');
-  const a = intakeStep('mail', 0, 'ลูกค้า: ตั้งค่าเมล')!;   // ขาดทั้งชื่อ/อีเมล และรูปหน้าจอ → ถามรวมในข้อความเดียว
-  assert.ok(a.q.includes('อีเมล') && a.q.includes('รูปหน้าจอ') && a.next === 1);
-  assert.equal(intakeStep('mail', 1, 'ลูกค้า: ตอบแล้ว')?.q, INTAKE_DONE);   // ถามไปแล้วรอบเดียว ลูกค้าตอบแล้ว → ส่งช่าง
-  assert.equal(intakeStep('mail', 2, 'x'), null);
-  const b = intakeStep('mail', 0, 'ลูกค้า: ตั้งค่าเมล a@b.co')!;   // บอกอีเมลมาแล้ว → ถามแค่รูป/ข้อความ
-  assert.ok(!b.q.includes('อีเมล') && b.q.includes('รูปหน้าจอ'));
-  assert.ok(!intakeStep('mail', 0, 'ลูกค้า: ตั้งค่าเมล', { knownWho: true })!.q.includes('อีเมล'));   // ระบบรู้จักลูกค้าแล้ว ไม่ถามชื่อ
-  assert.equal(intakeStep('remote', 0, 'ลูกค้า: รีโมท 123456789 ชื่อเครื่อง PC-01 โทร 0812345678')?.q, INTAKE_DONE);   // ไม่ขาดอะไร → ส่งต่อเลย
-  assert.ok(intakeStep('mail', 0, 'ลูกค้า: ตั้งค่าเมล\nช่าง: ขอรูปหน้าจอ a@b.co')!.q.includes('อีเมล'));   // ที่ช่าง/เอไอพิมพ์เองไม่นับว่าลูกค้าตอบแล้ว
-  assert.notEqual(intakeStep('mail', 0, 'ลูกค้า: ตั้งค่าเมล', { seed: 0 })!.q, intakeStep('mail', 0, 'ลูกค้า: ตั้งค่าเมล', { seed: 1 })!.q);   // สำนวนสลับตามเลขทิกเก็ต
-});
-
-test('intakeStep: ลูกค้าเล่ารายละเอียดยาวมาแล้ว ไม่ถามซ้ำ ส่งต่อช่างทันที', async () => {
-  const { intakeStep, INTAKE_DONE } = await import('./line.flow.ts');
-  const long = 'ลูกค้า: ซื้อ user MS Team ใหม่ จำนวน 3 ตัว hr6@a.com hr7@a.com hr9@a.com และยกเลิกต่ออายุอีก 2 ตัว ขอใบเสนอราคา';
-  assert.equal(intakeStep('quote', 0, long)?.q, INTAKE_DONE);
-  assert.notEqual(intakeStep('quote', 0, 'ลูกค้า: ขอใบเสนอราคา')?.q, INTAKE_DONE);
+  const a = intakeAsk('ลูกค้า: ตั้งค่าเมล')!;   // ขาดทั้งชื่อ/อีเมล และรูปหน้าจอ → ถามรวมในข้อความเดียว
+  assert.ok(a.includes('อีเมล') && a.includes('รูปหน้าจอ'));
+  const b = intakeAsk('ลูกค้า: ตั้งค่าเมล a@b.co')!;   // บอกอีเมลมาแล้ว → ถามแค่รูป/ข้อความ
+  assert.ok(!b.includes('อีเมล') && b.includes('รูปหน้าจอ'));
+  assert.ok(!intakeAsk('ลูกค้า: ตั้งค่าเมล', { knownWho: true })!.includes('อีเมล'));   // ระบบรู้จักลูกค้าแล้ว ไม่ถามชื่อ
+  assert.ok(intakeAsk('ลูกค้า: ตั้งค่าเมล\nช่าง: ขอรูปหน้าจอ a@b.co')!.includes('อีเมล'));   // ที่ช่าง/เอไอพิมพ์เองไม่นับว่าลูกค้าตอบแล้ว
+  assert.notEqual(intakeAsk('ลูกค้า: ตั้งค่าเมล', { seed: 0 }), intakeAsk('ลูกค้า: ตั้งค่าเมล', { seed: 1 }));   // สำนวนสลับตามเลขทิกเก็ต
+  assert.equal(intakeAsk('ลูกค้า: พรุ่งนี้ช่างเข้ากี่โมงคะ'), null);   // ไม่รู้ว่าควรถามอะไร ส่งช่างเลย
+  assert.equal(intakeAsk('ลูกค้า: ซื้อ user MS Team ใหม่ จำนวน 3 ตัว hr6@a.com hr7@a.com hr9@a.com และยกเลิกต่ออายุอีก 2 ตัว'), null);   // เล่ามายาวแล้ว ไม่ถามซ้ำ
 });
 
 test('humanize: คงตัวเลข/ID/อีเมล ไม่ยอมข้อความที่ยาวเกิน มี ** หรือขีดยาว', async () => {
@@ -223,8 +215,8 @@ test('humanize: คงตัวเลข/ID/อีเมล ไม่ยอม�
 
 test('ลองแล้วไม่หาย → ส่งต่อช่าง · ไม่ส่งคำตอบซ้ำ', async () => {
   const { NOT_FIXED_RE, isRepeat } = await import('./line.flow.ts');
-  for (const t of ['ลองแล้วยังไม่ได้ครับ', 'ยังเหมือนเดิมค่ะ', 'ไม่หายเลย', 'ก็ยังปริ้นไม่ออก']) assert.ok(NOT_FIXED_RE.test(t), t);
-  for (const t of ['ได้แล้วครับขอบคุณ', 'เครื่องช้ามาก', 'ปริ้นเตอร์ปริ้นไม่ออก']) assert.ok(!NOT_FIXED_RE.test(t), t);
+  for (const t of ['ลองแล้วยังไม่ได้ครับ', 'ยังเหมือนเดิมค่ะ', 'ไม่หายเลย', 'ก็ยังปริ้นไม่ออก', 'ลองหมดแล้วค่ะ', 'ทำตามที่บอกแล้วนะคะ แต่ปริ้นไม่ได้']) assert.ok(NOT_FIXED_RE.test(t), t);
+  for (const t of ['ได้แล้วครับขอบคุณ', 'ทำตามที่บอกแล้ว ได้แล้วค่ะ', 'เครื่องช้ามาก', 'ปริ้นเตอร์ปริ้นไม่ออก']) assert.ok(!NOT_FIXED_RE.test(t), t);
   const prev = ['ลองปิดเปิดเครื่องพิมพ์ แล้วลบงานค้างในคิวดูก่อนนะครับ'];
   assert.ok(isRepeat('ลองปิดเปิดเครื่องพิมพ์แล้วลบงานค้างในคิวดูนะครับ', prev));
   assert.ok(!isRepeat('ลองเช็กสายแลนที่หลังเครื่องว่าแน่นไหมครับ', prev));
@@ -301,6 +293,6 @@ test('เรื่องเงินล้วน = ไม่ตอบ ไม่�
   assert.deepEqual(['{"kind":"money"}', '{"kind":"other"}', '{"kind":"unsure"}', '{}', '', undefined, 'พัง'].map(f.moneyKind), ['money', 'other', 'unsure', 'unsure', 'unsure', 'unsure', 'unsure']);
   // ข้อความตายตัวของเอไอต้องไม่ติดด่านเรื่องเงินเอง
   for (const t of [f.AI_GREET, f.AI_SECURITY]) assert.ok(!f.MONEY_RE.test(t) && !f.PRICE_RE.test(t), t);
-  for (const c of ['account', 'mail', 'remote', 'infra', 'quote', 'other']) for (let s = 0; s < 6; s++) { const q = f.intakeStep(c as any, 0, 'ลูกค้า: ทดสอบ', { knownWho: false, seed: s })?.q ?? ''; assert.ok(!f.MONEY_RE.test(q) && !f.PRICE_RE.test(q), q); }
+  for (const c of ['ลืมรหัส', 'ตั้งค่าเมล', 'เซิร์ฟเวอร์ล่ม', 'สั่งซื้อ']) for (let s = 0; s < 4; s++) { const q = f.intakeAsk(`ลูกค้า: ${c}`, { seed: s })!; assert.ok(!f.MONEY_RE.test(q) && !f.PRICE_RE.test(q), q); }
   assert.ok(isMoneySkip('SKIP MONEY') && isSkipReply('SKIP MONEY') && !isMoneySkip('SKIP'));
 });

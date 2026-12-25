@@ -1,11 +1,11 @@
 /* หน้าเว็บทดลองคุยกับเอไอ LINE (รันในเครื่องเท่านั้น ไม่ขึ้นเซิร์ฟเวอร์จริง · ไม่แตะฐานข้อมูล ไม่ส่งอะไรเข้า LINE)
-   ใช้ prompt + ด่านตรวจชุดเดียวกับระบบจริง (backend/src/modules/line/line.flow.ts)
+   ใช้ prompt + ด่านตรวจชุดเดียวกับระบบจริง (backend/src/modules/line/line.ai.ts)
    รัน:  npm run ai:play   แล้วเปิด http://localhost:8799
    อ่าน OLLAMA_URL / OLLAMA_MODEL จาก backend/.env (ปรับได้ในหน้าเว็บ) */
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { NOT_FIXED_RE, isRepeat, humanizePrompt, humanizeOk, intakeCat, intakeStep, INTAKE_DONE, draftPrompt, safeReply, isSkipReply, modePerms, replyPlan, AI_MODE_RULE, AI_GREET, AI_SECURITY, SECURITY_RE, OUT_OF_SCOPE_RE } from '../backend/src/modules/line/line.flow.ts';
+import { aiDecide, sinceReply, isRepeat, humanizePrompt, humanizeOk, intakeAsk, draftPrompt, safeReply, isSkipReply, isMoneySkip, modePerms, AI_GREET, AI_SECURITY, MONEY_RE, PRICE_RE } from '../backend/src/modules/line/line.ai.ts';
 
 const env = {};
 try { for (const l of readFileSync(fileURLToPath(new URL('../backend/.env', import.meta.url)), 'utf8').split(/\r?\n/)) { const m = l.match(/^\s*(OLLAMA_\w+)\s*=\s*(.*?)\s*$/); if (m) env[m[1]] = m[2]; } } catch { /* ไม่มี .env: กรอกในหน้าเว็บ */ }
@@ -23,29 +23,24 @@ async function humanize(text, url, model) {
 }
 async function decide(args) {
   const r = await decide0(args);
-  if (!r.reply) return r;
+  if (!r.reply || r.fixed) return r;
   const h = await humanize(r.reply, args.url, args.model);
   return { ...r, reply: h.text, why: `${r.why} · ${h.note}` };
 }
-/* เหมือน autoReply ในระบบจริง: คืน { reply, why, raw } — reply = null คือเงียบ */
+/* เหมือน autoReply ในระบบจริง: คืน { reply, why, raw } — reply = null คือเงียบ · handoff = แจ้งช่างแล้วเอไอหยุดตอบงานนี้ */
 async function decide0({ msgs, mode, url, model, extra }) {
-  const last = [...msgs].reverse().find(m => m.who === 'customer'), text = String(last?.text ?? '').trim();
-  const sent = msgs.filter(m => m.who === 'ai').length, st = modePerms({ enabled: true, mode, greetText: null });
-  const plan = replyPlan({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: true, staffIn: false, sent, isText: !!text });
-  if (plan === 'none') return { reply: null, why: mode === 'collect' ? 'โหมด "เก็บอย่างเดียว" — เอไอไม่ตอบ' : 'ถึงขีดจำกัดการตอบต่องาน หรือโหมดนี้ตอบแล้วครั้งเดียว — เงียบ' };
-  const oos = !SECURITY_RE.test(text) && OUT_OF_SCOPE_RE.test(text), asked = msgs.filter(m => m.intake).length, idx = Math.max(0, ...msgs.filter(m => m.intake).map(m => m.next ?? 0));
-  const intake = () => { const talk = msgs.map(m => m.text).join('\n'); const step = intakeStep(intakeCat(msgs.filter(m => m.who === 'customer').map(m => m.text).join(' ')), idx, talk); return step && step.q === INTAKE_DONE ? { reply: null, handoff: true, why: 'ถามครบแล้ว — เงียบ + แจ้งเตือนช่างให้เข้ามาตอบ' } : step ? { reply: step.q, intake: true, next: step.next, why: `โหมดปกติ: ถามเก็บข้อมูลข้อ ${asked + 1}` } : { reply: null, why: 'เก็บข้อมูลครบแล้ว — เงียบ รอช่าง' }; };
-  if (mode === 'normal' && (oos || asked > 0)) return intake();
-  if (oos) return { reply: null, why: 'นอกขอบเขตเอไอ (ตรงรายการคำ) — เงียบ รอช่าง' };
-  const prevAi = msgs.filter(m => m.who === 'ai' && !m.intake).map(m => m.text);
-  const handoff = why => ({ reply: null, handoff: true, why: `เงียบ + แจ้งเตือนช่างให้เข้ามาตอบ: ${why}` });
-  if (st.allowSolve && prevAi.length && msgs.some(m => m.handoff)) return { reply: null, why: 'ส่งต่อช่างไปแล้ว — เอไอหยุดตอบงานนี้' };
-  if (st.allowSolve && prevAi.length && NOT_FIXED_RE.test(text)) return handoff('ลูกค้าลองแล้วไม่หาย');
-  if (plan === 'greet') return { reply: AI_GREET, why: 'โหมดตอบรับ: ส่งข้อความรับเรื่องตายตัว' };
-  if (SECURITY_RE.test(text)) return { reply: AI_SECURITY, why: 'เรื่องความปลอดภัย: ข้อความตายตัว ไม่ใช้เอไอ' };
+  const ai = msgs.filter(m => m.who === 'ai'), st = modePerms({ enabled: true, mode, greetText: null });
   const talk = msgs.map(m => `${m.who === 'customer' ? 'ลูกค้า' : 'ช่าง'}: ${String(m.text).replace(/\s+/g, ' ').slice(0, 500)}`).join('\n');
-  const extraBlock = extra?.trim() ? `ข้อมูลเพิ่มเติมที่ต้องทำตาม:\n${extra.trim()}` : '';
-  const prompt = draftPrompt(talk, extraBlock, AI_MODE_RULE[mode] ?? '');
+  const said = msgs.filter(m => m.who === 'customer').map(m => m.text).join('\n');
+  const d = aiDecide({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: true, staffIn: false, sent: ai.length, handoff: msgs.some(m => m.handoff), intake: ai.some(m => m.intake), money: MONEY_RE.test(said) || PRICE_RE.test(said), ...sinceReply(talk) });
+  const handoff = (why, raw) => ({ reply: null, handoff: true, why: `เงียบ + แจ้งเตือนช่างให้เข้ามาตอบ: ${why}`, raw });
+  const ask = raw => { const q = intakeAsk(talk); return q ? { reply: q, fixed: true, intake: true, next: 1, why: 'ถามเก็บข้อมูลให้ช่าง', raw } : handoff('เรื่องที่ต้องให้ช่างทำ', raw); };
+  if (d.do === 'none') return { reply: null, why: `เงียบ: ${d.why}` };
+  if (d.do === 'handoff') return handoff(d.why);
+  if (d.do === 'greet') return { reply: AI_GREET, fixed: true, why: d.why };
+  if (d.do === 'security') return { reply: AI_SECURITY, fixed: true, handoff: true, why: d.why };
+  if (d.do === 'intake') return ask();
+  const prompt = draftPrompt(talk, extra?.trim() ? `ข้อมูลเพิ่มเติมที่ต้องทำตาม:\n${extra.trim()}` : '', true);
   let raw = '';
   try {
     const r = await fetch(`${url.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
@@ -53,9 +48,10 @@ async function decide0({ msgs, mode, url, model, extra }) {
     if (!r.ok) return { reply: null, why: `Ollama ตอบ HTTP ${r.status}`, error: true };
     raw = String((await r.json()).response ?? '').trim().replace(/^ช่าง\s*:\s*/, '').replace(/^["“]+|["”]+$/g, '').slice(0, 1000);
   } catch (e) { return { reply: null, why: `เรียก Ollama ไม่ได้: ${e.message}`, error: true }; }
-  if (st.allowSolve && prevAi.length && (isSkipReply(raw) || isRepeat(raw, prevAi))) return { ...handoff('เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม'), raw };
-  if (isSkipReply(raw)) return mode === 'normal' ? { ...intake(), raw } : { reply: null, why: 'เอไอเลือกไม่ตอบ (SKIP) — นอกขอบเขต', raw };
-  if (!safeReply(raw)) return { reply: sent ? null : AI_GREET, why: sent ? 'คำตอบไม่ผ่านด่านตรวจ — เงียบ' : 'คำตอบไม่ผ่านด่านตรวจ — ใช้ข้อความรับเรื่องแทน', raw };
+  if (isMoneySkip(raw)) return handoff('ลูกค้าถามเรื่องเงิน/ใบแจ้งหนี้', raw);
+  if (ai.length && (isSkipReply(raw) || isRepeat(raw, ai.map(m => m.text)))) return handoff('เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม', raw);
+  if (isSkipReply(raw)) return ask(raw);
+  if (!safeReply(raw)) return ai.length ? handoff('คำตอบไม่ผ่านด่านตรวจ', raw) : { reply: AI_GREET, fixed: true, handoff: true, why: 'คำตอบไม่ผ่านด่านตรวจ — ส่งข้อความรับเรื่อง + แจ้งช่าง', raw };
   return { reply: raw, why: 'ผ่านด่านตรวจ', raw };
 }
 
@@ -84,7 +80,7 @@ button.p{background:var(--p);color:#fff;border-color:var(--p)}
 <label>โมเดล<input id="model"></label>
 <label>ความรู้/กฎที่ลองเพิ่ม (ใส่ใน prompt เฉพาะหน้านี้)<textarea id="extra" rows="7" placeholder="เช่น&#10;- เครื่องปริ้นยี่ห้อ X ให้กดปุ่ม Reset ค้าง 5 วินาที&#10;- ถ้าลูกค้าถามเรื่อง VPN ให้ถามว่าใช้โปรแกรมอะไร"></textarea></label>
 <button id="clr" type="button">ล้างแชท เริ่มลูกค้าใหม่</button>
-<small>กฎจริงของระบบอยู่ใน line.flow.ts (AI_BASICS, OUT_OF_SCOPE_RE) — ข้อความที่ลองเพิ่มตรงนี้ไม่ถูกบันทึก</small>
+<small>กฎจริงของระบบอยู่ใน line.ai.ts (AI_RULES, AI_SKIP, AI_BASICS) — ข้อความที่ลองเพิ่มตรงนี้ไม่ถูกบันทึก</small>
 </aside>
 <main><div id="log"></div>
 <form id="f"><input id="t" placeholder="พิมพ์เป็นลูกค้า เช่น ปริ้นเตอร์ปริ้นไม่ออกครับ" autocomplete="off" autofocus><button class="p">ส่ง</button></form></main>

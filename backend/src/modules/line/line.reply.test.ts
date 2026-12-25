@@ -1,16 +1,45 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { replyPlan, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE } from './line.flow.ts';
+import { aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
 
-test('เอไอตอบเอง: ทำตามโหมด และเงียบเมื่อคนรับช่วงแล้ว', () => {
-  const x = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, isText: true };
-  assert.equal(replyPlan(x), 'ai');
-  assert.equal(replyPlan({ ...x, allowGreet: false, allowReply: false }), 'none');   // เก็บข้อมูลอย่างเดียว / ปิด / ล็อกพัก
-  assert.equal(replyPlan({ ...x, allowReply: false }), 'greet');
-  assert.equal(replyPlan({ ...x, allowReply: false, sent: 1 }), 'none');
-  assert.equal(replyPlan({ ...x, isText: false }), 'none');   // รูปแรกของงาน รอข้อความตัวอักษร
-  assert.equal(replyPlan({ ...x, isText: false, sent: 1 }), 'ai');   // เอไอคุยอยู่แล้ว ลูกค้าส่งรูปตามมา = ตอบต่อ
-  for (const stop of [{ open: false }, { staffIn: true }, { sent: AI_MAX_REPLIES }]) assert.equal(replyPlan({ ...x, ...stop }), 'none');
+const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, topic: null, money: false, small: false };
+test('ตารางกฎเอไอ: ข้อแรกที่ตรงคือคำตัดสิน', () => {
+  const T: [AiDo, string, Partial<AiFacts>?][] = [
+    ['draft', 'ปริ้นไม่ออกค่ะ'], ['draft', 'มีปัญหาค่ะ'],
+    // เงียบ
+    ['none', 'ปริ้นไม่ออก', { allowGreet: false }], ['none', 'ปริ้นไม่ออก', { open: false }], ['none', 'ปริ้นไม่ออก', { staffIn: true }],
+    ['none', 'ยังไม่ได้ค่ะ', { sent: 1, handoff: true }], ['none', '', { small: true }], ['none', ''],
+    // เงินมาก่อนทุกเรื่อง ทุกโหมด
+    ['handoff', 'ใบแจ้งหนี้ แล้วก็คอมโดนไวรัส รีโมทด้วย', { money: true }], ['handoff', 'ขอใบเสร็จ', { money: true, allowReply: false }],
+    // โหมดรับเรื่อง
+    ['greet', 'ลืมรหัสผ่าน', { allowReply: false }], ['none', 'ยังไม่ได้', { allowReply: false, sent: 1 }],
+    // ส่งช่าง
+    ['security', 'รีโมทมาดูหน่อย โดนไวรัส'], ['handoff', 'รีโมทให้หน่อยค่ะ'], ['handoff', '1 947 018 631', { topic: 'remote' }], ['handoff', 'น้ำรั่วใส่เครื่อง', { topic: 'urgent' }],
+    ['handoff', 'a@b.co', { intake: true, sent: 1 }], ['handoff', 'ยังไม่หายค่ะ', { sent: 1 }], ['handoff', 'แล้วทำไงต่อ', { sent: AI_MAX_REPLIES }],
+    ['intake', 'ลืมรหัสผ่านเข้าเครื่อง'], ['handoff', 'ลืมรหัสผ่านเข้าเครื่อง', { topic: 'general' }], ['draft', 'คอมช้า', { topic: 'general' }],
+    ['draft', 'ยังไม่หายค่ะ'], ['draft', '', { sent: 1 }],   // ยังไม่เคยแนะนำ · เอไอคุยอยู่แล้ว ลูกค้าส่งรูปตามมา
+  ];
+  for (const [want, text, x] of T) assert.equal(aiDecide({ ...F, text, ...x }).do, want, text + JSON.stringify(x ?? {}));
+});
+
+test('อ่านทุกข้อความตั้งแต่เราตอบครั้งล่าสุด ไม่ใช่แค่ข้อความสุดท้าย', () => {
+  const s = (...l: string[]) => sinceReply(l.join('\n'));
+  assert.deepEqual(s('ลูกค้า: ลืมรหัสผ่านค่ะ', 'ลูกค้า: รบกวนด้วยค่ะ', 'ลูกค้า: ขอบคุณค่ะ'), { text: 'ลืมรหัสผ่านค่ะ\nรบกวนด้วยค่ะ', small: false });
+  assert.deepEqual(s('ลูกค้า: ปริ้นไม่ออก', 'ช่าง: ลองดูนะครับ', 'ลูกค้า: ขอบคุณค่ะ', 'ลูกค้า: [ส่งสติกเกอร์]'), { text: '', small: true });
+  assert.deepEqual(s('ลูกค้า: [ส่งรูปภาพ]'), { text: '', small: false });
+  assert.equal(sinceReply('ช่าง: ลองดูนะครับ', 'ได้แล้ว').text, 'ได้แล้ว');
+});
+
+test('ความรู้และตัวอย่างสำนวน: ไม่หยิบเรื่องรีโมท กติกาสั่งเอไอ หรือคำที่บอกว่าทำเสร็จแล้ว', () => {
+  const files = [{ name: 'a.md', text: '## 1. บทบาทของ AI คอมค้าง\nก\n## 8. คอมค้าง RustDesk\nเปิด AnyDesk ก่อนรีโมท\n## 3. คอมค้างเฉพาะโปรแกรม\nกด Ctrl Shift Esc' }];
+  const k = pickKnowledge('ลูกค้า: คอมค้าง โปรแกรมค้าง', files);
+  assert.ok(k.includes('Ctrl Shift Esc') && !k.includes('AnyDesk') && !k.includes('บทบาท'), k);
+  assert.ok(goodStyle('ลองปิดเปิดเครื่องดูนะครับ'));
+  for (const t of ['เรียบร้อยครับ ลองเช็คดูครับ', 'ขอ Remote ครับ', 'พรุ่งนี้เข้าไป 10.00 ครับ']) assert.ok(!goodStyle(t), t);
+});
+
+test('เลข RustDesk 9-10 หลักครบทุกตัว ไม่หยิบเบอร์โทร', () => {
+  for (const [t, id] of [['RustDesk : 1 947 018 631', '1947018631'], ['947 018 631', '947018631'], ['1-947-018-631', '1947018631'], ['โทร 081-234-5678', null], ['เลขบัตร 1234567890123', null]] as const) assert.equal(remoteIdIn(t), id, t);
 });
 
 test('เอไอตอบเอง: ด่านตรวจคำตอบก่อนส่ง', () => {

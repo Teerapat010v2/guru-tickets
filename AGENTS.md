@@ -12,6 +12,7 @@
 - `backend/src/server.ts` เป็นแค่ตัวส่งต่อ · เส้นทางจริงอยู่ที่ `backend/src/modules/<โมดูล>/*.routes.ts` (ฟังก์ชันคืน `true` เมื่อตอบแล้ว, `false` เมื่อไม่ใช่เส้นทางของตัวเอง)
 - ของใช้ร่วมอยู่ `backend/src/common/` · ฐานข้อมูล `backend/src/database/pool.ts` · ค่าคงที่ `backend/src/config.ts`
 - สิทธิ์ตรวจที่ server ทุกครั้งใน `common/rules.ts` — `frontend/src/web/permissions.ts` มีไว้ซ่อนปุ่มเท่านั้น
+- กฎเอไอตอบ LINE ทั้งหมดอยู่ `backend/src/modules/line/line.ai.ts` (ตาราง `AI_RULES` ไล่บนลงล่าง · คำสั่งโมเดล `draftPrompt`) · ตัวส่งคือ `autoReply` ใน `bot.routes.ts` · แก้กฎแล้วลองด้วย `npm run ai:play` · เรื่องเงิน = เงียบเสมอ
 - หน้าเว็บคือสคริปต์ global ใน `frontend/src/web/*.ts` คอมไพล์เป็น `frontend/public/js` (ไม่ขึ้น git) แล้วโหลดจาก `public/index.html`
 - หน้าจอแยกตามเรื่องใน `frontend/src/web/app/` (เช่น `ticket.ts` รายละเอียดงาน · `line.ts` แท็บ LINE/ตั้งค่าเอไอ · `pay.ts` ยอดเงิน · `inventory.ts` อุปกรณ์) · `app.ts` = วาดหน้า + เริ่มระบบ โหลดท้ายสุด
   - แก้เรื่องไหนให้เปิดเฉพาะไฟล์นั้น · ทุกไฟล์ใช้ชื่อร่วมกัน (global): **ห้ามตั้งชื่อซ้ำ** (`npm run typecheck` จับให้)
