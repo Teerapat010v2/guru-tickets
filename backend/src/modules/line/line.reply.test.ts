@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
+import { PASSWORD_RE, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
 
 const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, topic: null, money: false, small: false };
 test('ตารางกฎเอไอ: ข้อแรกที่ตรงคือคำตัดสิน', () => {
@@ -12,14 +12,30 @@ test('ตารางกฎเอไอ: ข้อแรกที่ตรงค
     // เงินมาก่อนทุกเรื่อง ทุกโหมด
     ['handoff', 'ใบแจ้งหนี้ แล้วก็คอมโดนไวรัส รีโมทด้วย', { money: true }], ['handoff', 'ขอใบเสร็จ', { money: true, allowReply: false }],
     // โหมดรับเรื่อง
-    ['greet', 'ลืมรหัสผ่าน', { allowReply: false }], ['none', 'ยังไม่ได้', { allowReply: false, sent: 1 }],
+    ['greet', 'คอมค้าง', { allowReply: false }], ['none', 'ยังไม่ได้', { allowReply: false, sent: 1 }],
     // ส่งช่าง
     ['security', 'รีโมทมาดูหน่อย โดนไวรัส'], ['handoff', 'รีโมทให้หน่อยค่ะ'], ['handoff', '1 947 018 631', { topic: 'remote' }], ['handoff', 'น้ำรั่วใส่เครื่อง', { topic: 'urgent' }],
     ['handoff', 'a@b.co', { intake: true, sent: 1 }], ['handoff', 'ยังไม่หายค่ะ', { sent: 1 }], ['handoff', 'แล้วทำไงต่อ', { sent: AI_MAX_REPLIES }],
-    ['intake', 'ลืมรหัสผ่านเข้าเครื่อง'], ['handoff', 'ลืมรหัสผ่านเข้าเครื่อง', { topic: 'general' }], ['draft', 'คอมช้า', { topic: 'general' }],
+    ['intake', 'ตั้งค่าอีเมลให้หน่อย'], ['handoff', 'ตั้งค่าอีเมลให้หน่อย', { topic: 'general' }],
+    // เรื่องรหัส: เงียบทุกโหมด แจ้งช่าง
+    ['handoff', 'ลืมรหัสผ่านเข้าเครื่อง'], ['handoff', 'ลืมรหัสค่ะ', { allowReply: false }], ['handoff', 'ทางพนักงานจะไม่ทราบ รหัส email นะคะ\nแล้ว email เปนอะไรคะ ขึ้นตกใจ แทบทุกอัน'], ['draft', 'คอมช้า', { topic: 'general' }],
     ['draft', 'ยังไม่หายค่ะ'], ['draft', '', { sent: 1 }],   // ยังไม่เคยแนะนำ · เอไอคุยอยู่แล้ว ลูกค้าส่งรูปตามมา
   ];
   for (const [want, text, x] of T) assert.equal(aiDecide({ ...F, text, ...x }).do, want, text + JSON.stringify(x ?? {}));
+});
+
+test('เรื่องรหัส: จับทุกแบบ แต่ไม่ปนกับรหัสข้อผิดพลาด', () => {
+  for (const t of ['ลืมรหัส', 'รหัสเมลไม่ถูก', 'ขึ้นว่ารหัสผ่านผิด', 'จำพาสไม่ได้', 'ขอ password wifi', 'เข้ารหัสไม่ได้', 'ไม่ได้รับ OTP']) assert.ok(PASSWORD_RE.test(t), t);
+  for (const t of ['ขึ้นรหัส E5 ค่ะ', 'รหัสข้อผิดพลาด 0x80', 'พิมพ์รหัสสินค้าไม่ออก', 'ไฟล์โดนเข้ารหัส', 'สแกนพาสปอร์ตไม่ได้']) assert.ok(!PASSWORD_RE.test(t), t);
+  assert.equal(safeReply('ลองพิมพ์รหัสผ่านใหม่ดูนะครับ'), false);
+});
+
+test('ลูกค้าบอกเรื่องมาแล้ว ไม่ถามซ้ำว่าเรื่องอะไร', () => {
+  for (const t of ['คอมค้าง', 'แล้ว email เปนอะไรคะ ขึ้นตกใจ', 'สวัสดีค่ะ\nปริ้นไม่ออก', 'เน็ตช้าค่ะ']) assert.ok(toldMatter(t), t);
+  for (const t of ['สวัสดีค่ะ', 'มีปัญหาค่ะ', 'ขอสอบถามหน่อยค่ะ', '[ส่งรูปภาพ]', '@Guru ช่วยหน่อยครับ', '']) assert.ok(!toldMatter(t), t);
+  for (const t of ['รบกวนแจ้งรายละเอียดปัญหาหรือจุดที่ติดขัดเพิ่มเติมหน่อยครับ', 'สวัสดีครับ จะติดต่อเรื่องอะไรครับ', 'เป็นอะไรครับ เล่าอาการมาได้เลยครับ']) assert.ok(asksMatter(t), t);
+  for (const t of ['เป็นทั้งออฟฟิศหรือเครื่องเดียวครับ', 'ขึ้นข้อความว่าอะไรครับ', 'ลองปิดเปิดเครื่องพิมพ์ดูนะครับ ได้ผลยังไงบอกได้เลยครับ']) assert.ok(!asksMatter(t), t);
+  assert.equal(humanizeOk('ตอนนี้ขึ้นข้อความว่าอะไรครับ', 'แจ้งรายละเอียดปัญหาหน่อยครับ'), false);
 });
 
 test('อ่านทุกข้อความตั้งแต่เราตอบครั้งล่าสุด ไม่ใช่แค่ข้อความสุดท้าย', () => {

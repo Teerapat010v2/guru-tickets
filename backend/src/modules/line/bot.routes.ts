@@ -13,7 +13,7 @@ import { isLinkCode, handleLineEvent } from './line.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk, lineQuota, quotaLow } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, buttonAsk, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, cleanDays, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, goodStyle, SKIP_TEXT, sinceReply, aiDecide, safeReply, AI_GREET, AI_SECURITY, moneyOnly, moneyFollowUp, clearlyIT, moneyKind, moneyTextPrompt, type MoneyKind, PRICE_RE, MONEY_PHOTO_PROMPT, isMoneySkip, isSkipReply, draftPrompt, pickKnowledge, MONEY_RE, schedOpen, cleanSched, HOLIDAY_SCHED_DEF, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeAsk, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, buttonAsk, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, cleanDays, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, goodStyle, SKIP_TEXT, sinceReply, aiDecide, toldMatter, asksMatter, safeReply, AI_GREET, AI_SECURITY, moneyOnly, moneyFollowUp, clearlyIT, moneyKind, moneyTextPrompt, type MoneyKind, PRICE_RE, MONEY_PHOTO_PROMPT, isMoneySkip, isSkipReply, draftPrompt, pickKnowledge, MONEY_RE, schedOpen, cleanSched, HOLIDAY_SCHED_DEF, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeAsk, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -997,6 +997,8 @@ async function autoReply(caseId: string, e: any) {
   if (d.do === 'none') return;
   if (d.do === 'handoff') return void await handoff(d.why);
   const greet = (st.mode === 'greet' && set.greetText) || AI_GREET;
+  const said = d.talk.split('\n').filter(l => l.startsWith('ลูกค้า: ')).map(l => l.slice(8)).join('\n');
+  const usable = (t: string | null) => safeReply(t) && !(asksMatter(t) && toldMatter(said));   // ลูกค้าบอกเรื่องแล้ว ห้ามถามว่าเรื่องอะไร
   const ask = () => intakeAsk(d.talk, { knownWho: !!d.c.known, seed: Number(String(tid).replace(/\D/g, '')) || 0 });
   let out: string | null = null, asked = false, after = '';   // after = ส่งแล้วแจ้งช่างต่อด้วยเหตุผลนี้
   if (d.do === 'greet') out = greet;
@@ -1005,15 +1007,18 @@ async function autoReply(caseId: string, e: any) {
   else {
     const learned = st.allowSolve ? [knowledgeFor(d.talk), await learnedFor(tid, d.talk)].filter(Boolean).join('\n\n') : '';
     out = await aiDraft(d.talk, learned, true);
-    if (out && !isSkipReply(out) && !safeReply(out)) { console.log(`line ai: ${tid} คำตอบไม่ผ่านด่านตรวจ ลองใหม่`); out = await aiDraft(d.talk, learned, true); }
+    if (out && !isSkipReply(out) && !usable(out)) { console.log(`line ai: ${tid} คำตอบไม่ผ่านด่านตรวจ ลองใหม่`); out = await aiDraft(d.talk, learned, true); }
     if (isMoneySkip(out) || (out && !isSkipReply(out) && (MONEY_RE.test(out) || PRICE_RE.test(out)))) { await markMoney(caseId); return void await handoff('ลูกค้าถามเรื่องเงิน/ใบแจ้งหนี้'); }
     if (s.sent > 0 && out && (isSkipReply(out) || isRepeat(out, (await pool.query('select text from comments where ticket_id = $1 and by_user = $2', [tid, AI_USER])).rows.map(r => r.text)))) return void await handoff('เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม');
     if (isSkipReply(out)) { out = ask(); asked = true; }
-    else if (safeReply(out)) out = await humanize(out);
+    else if (usable(out)) out = await humanize(out!);
     else if (s.sent > 0) return void await handoff('เอไอคิดคำตอบที่ส่งได้ไม่สำเร็จ');
     else { out = greet; after = 'เอไอคิดคำตอบที่ส่งได้ไม่สำเร็จ'; }
   }
-  if (!out) return void await handoff('เรื่องที่ต้องให้ช่างทำ');   // ไม่มีอะไรต้องถามเพิ่ม
+  if (!out) {   // ไม่มีอะไรต้องถามเพิ่ม: รับเรื่องครั้งเดียว แล้วแจ้งช่าง
+    if (s.sent > 0) return void await handoff('เรื่องที่ต้องให้ช่างทำ');
+    out = greet; asked = false; after = 'เรื่องที่ต้องให้ช่างทำ';
+  }
   const again = await look(); if (!again || again.do === 'none') return;   // ระหว่างรอเอไอ ช่างอาจรับงาน/ตอบไปแล้ว
   if (again.do === 'handoff') return void await handoff(again.why);
   if (!await aiSay(caseId, e, out)) return void await handoff(await moneyIn(caseId) ? 'ลูกค้าพูดถึงเรื่องเงิน/ราคา เอไอไม่ตอบ' : 'เอไอส่งข้อความเข้า LINE ไม่สำเร็จ');

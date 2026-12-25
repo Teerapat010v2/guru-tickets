@@ -4,7 +4,7 @@
    - ปิด Ticket ได้เฉพาะเจ้าหน้าที่ผู้รับเรื่องบนเว็บ (ไม่มีปิดอัตโนมัติ) · ลูกค้ากด "แก้ไขแล้ว" ได้ = แจ้งเจ้าหน้าที่เท่านั้น
    ไฟล์นี้เป็นฟังก์ชันล้วน (ไม่แตะฐานข้อมูล) ทดสอบได้ใน line.flow.test.ts */
 
-import { remoteIdIn } from './line.ai.ts';
+import { remoteIdIn, toldMatter } from './line.ai.ts';
 export * from './line.ai.ts';   // กฎเอไออยู่ไฟล์นั้น · ส่งออกต่อให้ผู้ใช้เดิมไม่ต้องแก้ที่นำเข้า
 
 const BKK_MS = 7 * 3600_000;   // ไทยไม่มีเวลาออมแสง
@@ -121,8 +121,8 @@ export const DAY_TEXT = 'วันนี้เป็นวันหยุดค�
 export const cleanDays = (x: unknown): SpecialDay[] => [...new Map((Array.isArray(x) ? x : []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d?.date))
   .map(d => [d.date, { date: d.date, text: String(d.text ?? '').trim().slice(0, 300) || DAY_TEXT, urgent: d.urgent === true }])).values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-100);
 
-/* กดปุ่มหัวข้อ = ตอบด้วยข้อความที่ตั้งไว้ของปุ่มนั้นเสมอ · เว้นแค่ขอรีโมทที่ส่งเลข RustDesk มาแล้ว ไม่ถามเลขซ้ำ */
-export const buttonAsk = (topic: TopicKey, ask: string, detail: string) => topic === 'remote' && remoteIdIn(detail) ? '' : ask;
+/* กดปุ่มหัวข้อ = ตอบด้วยข้อความที่ตั้งไว้ของปุ่มนั้น · เว้นขอรีโมทที่ส่งเลข RustDesk มาแล้ว และปุ่มปัญหาทั่วไป/ติดต่อเจ้าหน้าที่ที่ลูกค้าพิมพ์เรื่องมาก่อนแล้ว = แค่รับเรื่อง ไม่ถามซ้ำ */
+export const buttonAsk = (topic: TopicKey, ask: string, detail: string) => (topic === 'remote' && remoteIdIn(detail)) || ((topic === 'general' || topic === 'contact') && toldMatter(detail)) ? '' : ask;
 
 export function topicReply(id: string, ask: string, oh = officeHours()) {
   return { type: 'text', text: [`รับเรื่องแล้วครับ (${id})`, ask, oh.open ? '' : `ทีมดูแล${oh.next}ครับ`].filter(Boolean).join('\n') };

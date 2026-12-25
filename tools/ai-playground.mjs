@@ -5,7 +5,7 @@
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { aiDecide, sinceReply, isRepeat, humanizePrompt, humanizeOk, intakeAsk, draftPrompt, safeReply, isSkipReply, isMoneySkip, modePerms, AI_GREET, AI_SECURITY, MONEY_RE, PRICE_RE } from '../backend/src/modules/line/line.ai.ts';
+import { aiDecide, sinceReply, toldMatter, asksMatter, isRepeat, humanizePrompt, humanizeOk, intakeAsk, draftPrompt, safeReply, isSkipReply, isMoneySkip, modePerms, AI_GREET, AI_SECURITY, MONEY_RE, PRICE_RE } from '../backend/src/modules/line/line.ai.ts';
 
 const env = {};
 try { for (const l of readFileSync(fileURLToPath(new URL('../backend/.env', import.meta.url)), 'utf8').split(/\r?\n/)) { const m = l.match(/^\s*(OLLAMA_\w+)\s*=\s*(.*?)\s*$/); if (m) env[m[1]] = m[2]; } } catch { /* ไม่มี .env: กรอกในหน้าเว็บ */ }
@@ -34,7 +34,7 @@ async function decide0({ msgs, mode, url, model, extra }) {
   const said = msgs.filter(m => m.who === 'customer').map(m => m.text).join('\n');
   const d = aiDecide({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: true, staffIn: false, sent: ai.length, handoff: msgs.some(m => m.handoff), intake: ai.some(m => m.intake), money: MONEY_RE.test(said) || PRICE_RE.test(said), ...sinceReply(talk) });
   const handoff = (why, raw) => ({ reply: null, handoff: true, why: `เงียบ + แจ้งเตือนช่างให้เข้ามาตอบ: ${why}`, raw });
-  const ask = raw => { const q = intakeAsk(talk); return q ? { reply: q, fixed: true, intake: true, next: 1, why: 'ถามเก็บข้อมูลให้ช่าง', raw } : handoff('เรื่องที่ต้องให้ช่างทำ', raw); };
+  const ask = raw => { const q = intakeAsk(talk); return q ? { reply: q, fixed: true, intake: true, next: 1, why: 'ถามเก็บข้อมูลให้ช่าง', raw } : ai.length ? handoff('เรื่องที่ต้องให้ช่างทำ', raw) : { reply: AI_GREET, fixed: true, handoff: true, why: 'รับเรื่อง + แจ้งช่าง: เรื่องที่ต้องให้ช่างทำ', raw }; };
   if (d.do === 'none') return { reply: null, why: `เงียบ: ${d.why}` };
   if (d.do === 'handoff') return handoff(d.why);
   if (d.do === 'greet') return { reply: AI_GREET, fixed: true, why: d.why };
@@ -51,7 +51,7 @@ async function decide0({ msgs, mode, url, model, extra }) {
   if (isMoneySkip(raw)) return handoff('ลูกค้าถามเรื่องเงิน/ใบแจ้งหนี้', raw);
   if (ai.length && (isSkipReply(raw) || isRepeat(raw, ai.map(m => m.text)))) return handoff('เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม', raw);
   if (isSkipReply(raw)) return ask(raw);
-  if (!safeReply(raw)) return ai.length ? handoff('คำตอบไม่ผ่านด่านตรวจ', raw) : { reply: AI_GREET, fixed: true, handoff: true, why: 'คำตอบไม่ผ่านด่านตรวจ — ส่งข้อความรับเรื่อง + แจ้งช่าง', raw };
+  if (!safeReply(raw) || (asksMatter(raw) && toldMatter(said))) return ai.length ? handoff('คำตอบไม่ผ่านด่านตรวจ', raw) : { reply: AI_GREET, fixed: true, handoff: true, why: 'คำตอบไม่ผ่านด่านตรวจ — ส่งข้อความรับเรื่อง + แจ้งช่าง', raw };
   return { reply: raw, why: 'ผ่านด่านตรวจ', raw };
 }
 
