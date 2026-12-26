@@ -6171,3 +6171,25 @@ html:root body .ai-p .ai-ph .ai-tt b{font-size:16px}
   .ai-mf ul { columns: 1; }
   .ai-ms .btn { width: 100%; }
 }
+
+/* ===== โปรเจกต์ v5: รายการแบ่งเป็นส่วน (ถึงกำหนด/กำลังทำ/ยังไม่เริ่ม) · รายละเอียดเป็นแท็บบนจอแคบ ===== */
+html:root body .pj-sec{margin:0 0 22px}
+html:root body .pj-sec h2{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:1rem;font-weight:600;color:var(--text)}
+html:root body .pj-sec h2 span{min-width:24px;padding:1px 8px;border-radius:999px;background:var(--card-2);color:var(--text-2);font-size:.8125rem;text-align:center}
+html:root body .pj-sec.late h2{color:var(--danger)}
+html:root body .pj-sec.late h2 span{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
+html:root body .pj-f .tag b{font-weight:600}
+html:root body .pj-f .pj-who{flex-basis:100%}
+html:root body #sheet .pj-col>*,html:root body #sheet .pjp>.card,html:root body #sheet .pj-tabs .ttabs{margin:0!important}   /* ระยะห่างมาจาก gap ของคอลัมน์ที่เดียว */
+html:root body .pj-tabs{display:none}
+html:root body .pj-infs{padding:4px 16px 10px}
+html:root body .pj-inf{display:grid;grid-template-columns:16px 64px minmax(0,1fr);align-items:center;gap:10px;min-height:44px;padding:6px 0;font-size:.9375rem}
+html:root body .pj-inf+.pj-inf{border-top:1px solid var(--line)}
+html:root body .pj-inf>svg{color:var(--text-2)}
+html:root body .pj-inf small{font-size:.8125rem;color:var(--text-2)}
+html:root body .pj-inf>div{min-width:0;overflow-wrap:anywhere}
+@media (max-width:1179px){
+  html:root body .pj-tabs{display:block}
+  html:root body .pjp:not(.on),html:root body .pj-col:not(:has(.pjh,.pjp.on)){display:none}
+}
+@media (max-width:959px){html:root body .tabbar .tab:nth-last-child(2) .bdg{right:-8px}}   /* ปุ่มสุดท้าย: เลขแดงไม่ล้นขอบจอ */

@@ -3,12 +3,14 @@ const pct = p => p.tasks.length ? Math.round(p.tasks.filter(x => x.done).length 
 const pjTechs = p => (p.techs?.length ? p.techs : p.owner ? [p.owner] : []);
 const isUrl = v => /^https?:\/\/\S+$/i.test(v || '');
 const pjPlace = p => siteById(p.siteId)?.name || (p.location ? (isUrl(p.location) ? 'ลิงก์แผนที่' : p.location) : '');
-/* โปรเจกต์ถึงกำหนดวันนี้ (หรือเลยกำหนด) และยังไม่เสร็จ: จุดแดงที่การ์ดและเลขที่เมนูโปรเจกต์ (ทีมงานเท่านั้น) */
+/* โปรเจกต์ถึงกำหนดวันนี้ (หรือเลยกำหนด) และยังไม่เสร็จ: จุดแดงที่การ์ด (ทีมงานเท่านั้น) */
 const pjDueToday = p => isStaff(currentUser) && pct(p) < 100 && p.due.toLocaleDateString('sv') <= new Date().toLocaleDateString('sv');
+const pjDays = p => Math.round((new Date(p.due).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);   // เหลือกี่วันถึงกำหนด (ติดลบ = เลย)
+const pjLeft = p => { const d = pjDays(p); return pct(p) === 100 ? 'เสร็จครบแล้ว' : d < 0 ? `เลยกำหนด ${-d} วัน` : d === 0 ? 'ครบกำหนดวันนี้' : `เหลือ ${d} วัน`; };
 const projCard = p => `<div class="tcard${pjDueToday(p) ? ' tkun' : ''}" onclick="openProject('${p.id}')" role="group" tabindex="0">
   <div class="tc-h"><i class="tc-ic cat-${CATEGORIES[p.category] ? p.category : 'other'}">${ic(pjCatIcon(p.category), 22, 1.7)}</i><div class="tc-t"><b>${esc(p.name)}</b><small>${esc([brOf(p) ? brLabel(brOf(p)) : '', pjCatLabel(p.category), p.customer ? custName(p.customer) : '', pjPlace(p)].filter(Boolean).join(' · ') || 'ไม่ระบุสถานที่')}</small></div><b class="pct">${pct(p)}%</b></div>
   <div class="pbar" role="progressbar" aria-label="ความคืบหน้า ${pct(p)}%" aria-valuenow="${pct(p)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct(p)}%"></i></div>
-  <div class="tc-f"><span class="tag pj-who">${ic('user', 13, 2)}${esc(pjTechs(p).map(shortOf).join(', ') || '-')}</span><span class="tag ${p.due < new Date() && pct(p) < 100 ? 'warn' : ''}">${ic('clock', 13, 2)}กำหนด ${fmtD(p.due)}</span></div></div>`;
+  <div class="tc-f pj-f"><span class="tag ${pct(p) < 100 && pjDays(p) <= 0 ? 'warn' : ''}">${ic('clock', 13, 2)}<b>${pjLeft(p)}</b></span><span class="tag">${ic('calendar', 13, 2)}${fmtD(p.due)}</span><span class="tag">${ic('check', 13, 2.2)}ขั้นตอน ${p.tasks.filter(x => x.done).length}/${p.tasks.length}</span><span class="tag pj-who">${ic('user', 13, 2)}${esc(pjTechs(p).map(shortOf).join(', ') || '-')}</span></div></div>`;
 /* ---------- สาขา (ทั่วไป ไม่ผูกบริษัท): เมนูสามขีด → จัดการสาขา · โปรเจกต์เลือกสาขาได้ แตะชื่อสาขาเพื่อดูโปรเจกต์ของสาขานั้น ---------- */
 const brOf = p => (p?.branch ? branches.find(b => b.id === p.branch) : null);
 const brLabel = (b: any) => (/^สาขา/.test(b.name.trim()) ? b.name.trim() : `สาขา ${b.name.trim()}`);   // ชื่อที่ขึ้นต้นด้วย "สาขา" อยู่แล้ว ไม่ต้องเติมซ้ำ
@@ -113,15 +115,17 @@ function renderProjects() {
   const specials = staff ? visibleTickets(u).filter(t => t.jobKind === 'special' && t.report && opOk(dayOf(t.report.at))).sort((a, b) => +new Date(b.report.at) - +new Date(a.report.at)) : [];
   if (pjFilter === 'special' && !staff) pjFilter = 'active';
   const arr = vis.filter(p => (pjFilter === 'done') === (pct(p) === 100)).sort((a, b) => a.due - b.due);
+  // แบ่งส่วน: ต้องเร่งก่อน → กำลังทำ → ยังไม่เริ่ม (แท็บเสร็จแล้วไม่แบ่ง)
+  const secs: [string, string, any[]][] = pjFilter === 'done' ? [['', '', arr]] : [['late', 'ถึงกำหนดแล้ว', arr.filter(pjDueToday)], ['doing', 'กำลังทำ', arr.filter(p => !pjDueToday(p) && pct(p) > 0)], ['wait', 'ยังไม่เริ่ม', arr.filter(p => !pjDueToday(p) && pct(p) === 0)]];
   const chip = (k, l, icon, n) => `<button role="tab" aria-selected="${(pjFilter === 'special') === (k === 'special')}" class="${(pjFilter === 'special') === (k === 'special') ? 'on' : ''}" onclick="animSwap();setPjKind('${k}')">${ic(icon, 18, 1.9)}<span class="tc-l">${l} <b>${n}</b></span></button>`;
   const mid = staff ? `<div class="tchips tc-type" role="tablist" aria-label="ประเภทงาน">${chip('active', 'โปรเจกต์', 'folder', vis.length)}${chip('special', 'งานพิเศษ', 'star', specials.length)}</div>` : '';
   const spHtml = specials.length
     ? `<p class="hint" style="margin:0 0 8px">${specials.length} งาน · รวมค่างาน ฿${num(specials.reduce((a, t) => a + (t.fee || 0), 0))}${isManager(u) ? ' · เห็นทุกคน' : ''}</p><div class="list">${specials.map(t => jobCard(t)).join('')}</div>`
     : empty('ยังไม่มีงานพิเศษ', 'folder');
   return pageHead(staff ? 'งานอื่นๆ' : 'โปรเจกต์', u.role === 'customer' ? custName(u.customer) : 'งานพิเศษและโปรเจกต์', '', { mid })
-  + `<div class="tbar">${pjFilter === 'special' ? '' : textTabs([['active', 'กำลังทำ', vis.filter(p => pct(p) < 100).length], ['done', 'เสร็จแล้ว', vis.filter(p => pct(p) === 100).length]], pjFilter, 'setPjFilter')}<span class="per-w">${opPer !== 'all' && opPer !== 'custom' ? `<span class="per-d">${esc(jobPerText(opPer))}</span>` : ''}<label class="perpick ${opPer !== 'all' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setOpPer(this.value)">${PER_SEG.map(([k, l]) => `<option value="${k}" ${opPer === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></span></div>`
+  + `<div class="tbar">${pjFilter === 'special' ? '' : textTabs([['active', 'ยังไม่เสร็จ', vis.filter(p => pct(p) < 100).length], ['done', 'เสร็จแล้ว', vis.filter(p => pct(p) === 100).length]], pjFilter, 'setPjFilter')}<span class="per-w">${opPer !== 'all' && opPer !== 'custom' ? `<span class="per-d">${esc(jobPerText(opPer))}</span>` : ''}<label class="perpick ${opPer !== 'all' ? 'on' : ''}"><select aria-label="ช่วงเวลา" onchange="setOpPer(this.value)">${PER_SEG.map(([k, l]) => `<option value="${k}" ${opPer === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></span></div>`
   + (opPer === 'custom' ? `<div class="dsh-rg" style="margin:-4px 0 10px"><input type="date" id="opFrom" value="${opFrom}" onchange="setOpRange()" aria-label="ตั้งแต่วันที่"><span>–</span><input type="date" id="opTo" value="${opTo}" onchange="setOpRange()" aria-label="ถึงวันที่"></div>` : '')
-  + (pjFilter === 'special' ? spHtml : arr.length ? `<div class="list">${arr.map(projCard).join('')}</div>` : empty('ไม่มีโปรเจกต์', 'folder'));
+  + (pjFilter === 'special' ? spHtml : arr.length ? secs.filter(s => s[2].length).map(([k, l, a]) => `<section class="pj-sec ${k}">${l ? `<h2>${l}<span>${a.length}</span></h2>` : ''}<div class="list">${a.map(projCard).join('')}</div></section>`).join('') : empty('ไม่มีโปรเจกต์', 'folder'));
 }
 function openProject(id) { pushSheet({ t: 'project', id }); }
 function projectSheet(id) {
@@ -140,8 +144,7 @@ function projectSheet(id) {
   }).join('');
   const place = [siteById(p.siteId)?.name && esc(siteById(p.siteId).name), p.location && (isUrl(p.location) ? `<a class="lnk" href="${esc(p.location)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์แผนที่</a>` : esc(p.location))].filter(Boolean).join(' · ') || '-';
   const pc = pct(p), fin = total > 0 && done === total, reps = p.reports ?? [], last = reps[0];
-  const days = Math.round((new Date(p.due).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5), late = !fin && days <= 0;
-  const dueSub = fin ? 'เสร็จครบแล้ว' : days < 0 ? `เลยกำหนด ${-days} วัน` : days === 0 ? 'ครบกำหนดวันนี้' : `เหลือ ${days} วัน`;
+  const late = !fin && pjDays(p) <= 0;
   const cust = p.customer ? (canManagePartners(u) ? `<a class="lnk" onclick="openPartner('${p.customer}')">${esc(custName(p.customer))}</a>` : esc(custName(p.customer))) : 'ไม่ระบุบริษัท';
   const hero = `<section class="card pjh pjh3">
       <div class="pjh3-top"><span class="pjh-ic">${ic(pjCatIcon(p.category), 20, 1.8)}</span>
@@ -149,18 +152,23 @@ function projectSheet(id) {
         ${isStaff(u) ? `<div class="pjh-acts"><button class="pj-ib" onclick="exportProjectLog('${id}')" title="ออก PDF บันทึกการทำงาน" aria-label="ออก PDF บันทึกการทำงานของโปรเจกต์">${ic('download', 16, 2)}</button>${isManager(u) ? `<button class="pj-ib" onclick="openProjectForm('${id}')" title="แก้ไขโปรเจกต์" aria-label="แก้ไขโปรเจกต์">${ic('pen', 16, 2)}</button>` : ''}${u.role === 'admin' ? `<button class="pj-ib danger" onclick="delProject('${id}')" title="ลบโปรเจกต์" aria-label="ลบโปรเจกต์">${ic('trash', 16, 2)}</button>` : ''}</div>` : ''}</div>
       <div class="pjh-prog"><div class="pbar pj-bar"><i style="width:${pc}%"></i></div><b>${pc}%</b></div>
       <div class="pj-stats">
-        <div class="pj-st ${late ? 'late' : fin ? 'ok' : ''}"><small>${ic('calendar', 13, 2)}กำหนดเสร็จ</small><b>${p.due.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: '2-digit' })}</b><span>${dueSub}</span></div>
+        <div class="pj-st ${late ? 'late' : fin ? 'ok' : ''}"><small>${ic('calendar', 13, 2)}กำหนดเสร็จ</small><b>${p.due.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: '2-digit' })}</b><span>${pjLeft(p)}</span></div>
         <div class="pj-st ${fin ? 'ok' : ''}"><small>${ic('check', 13, 2.2)}ขั้นตอน</small><b>${done}/${total}</b><span>${total ? (fin ? 'ครบแล้ว' : `เหลือ ${total - done}`) : 'ยังไม่มี'}</span></div>
         <div class="pj-st"><small>${ic('doc', 13, 2)}รายงาน</small><b>${reps.length}</b><span>${last ? `ล่าสุด ${pjDayShort(last.day)}` : 'ยังไม่มี'}</span></div>
       </div>
-      ${p.customer || place !== '-' || brOf(p) ? `<div class="pj-rows">${brOf(p) ? `<div class="pj-row">${ic('f:flag', 15, 2)}<span><a class="lnk" onclick="openBranch('${p.branch}')">${esc(brLabel(brOf(p)))}</a></span></div>` : ''}${p.customer ? `<div class="pj-row">${ic('building', 15, 2)}<span>${cust}</span></div>` : ''}${place !== '-' ? `<div class="pj-row">${ic('pin', 15, 2)}<span>${place}</span></div>` : ''}</div>` : ''}
-      <div class="pj-team"><small>${ic('team', 13, 2)}ทีมช่าง${pjTechs(p).length ? ` · ${pjTechs(p).length} คน` : ''}</small><div class="pj-chips">${pjTechs(p).length ? pjTechs(p).map(t => { const n = nameOf(t), av = esc([...String(n).replace(/^[^p{L}p{N}]+/u, '')][0] || '•'); return isManager(u) ? `<button type="button" class="pj-chip" onclick="openTech('${t}')"><i>${av}</i>${esc(n)}</button>` : `<span class="pj-chip"><i>${av}</i>${esc(n)}</span>`; }).join('') : '<span class="pj-chip none">ยังไม่มอบหมาย</span>'}</div></div>
     </section>`;
-  return [p.name, `<div class="pj-grid"><div class="pj-col">${hero}
-    <section class="card pjc"><header class="pjc-h">${ic('list', 18, 2)}<h4>ขั้นตอนงาน</h4><span class="pjc-n">${done}/${total}</span>${edit && total ? '<span class="pjc-hint">ติ๊กเมื่อเสร็จ · แตะเวลาเพื่อแก้</span>' : ''}</header>
+  const row = (icon: string, l: string, v: string) => `<div class="pj-inf">${ic(icon, 16, 2)}<small>${l}</small><div>${v}</div></div>`;
+  const info = `<section class="card pjc"><header class="pjc-h">${ic('building', 18, 2)}<h4>ข้อมูลโปรเจกต์</h4></header><div class="pj-infs">
+      ${row('building', 'บริษัท', cust)}${place !== '-' ? row('pin', 'สถานที่', place) : ''}${brOf(p) ? row('f:flag', 'สาขา', `<a class="lnk" onclick="openBranch('${p.branch}')">${esc(brLabel(brOf(p)))}</a>`) : ''}
+      ${row('team', 'ทีมช่าง', `<div class="pj-chips">${pjTechs(p).length ? pjTechs(p).map(t => { const n = nameOf(t), av = esc([...String(n).replace(/^[^\p{L}\p{N}]+/u, '')][0] || '•'); return isManager(u) ? `<button type="button" class="pj-chip" onclick="openTech('${t}')"><i>${av}</i>${esc(n)}</button>` : `<span class="pj-chip"><i>${av}</i>${esc(n)}</span>`; }).join('') : '<span class="pj-chip none">ยังไม่มอบหมาย</span>'}</div>`)}</div></section>`;
+  // จอแคบ: แสดงทีละส่วนตามแท็บ · จอกว้าง: เห็นครบทุกส่วน 2 คอลัมน์ (ซ่อนแท็บด้วย CSS)
+  const vdays = new Set((p.visits ?? []).map(v => v.day)).size, panes = [['steps', 'ขั้นตอน', total ? `${done}/${total}` : 0], ['reports', 'รายงาน', reps.length], ['visits', 'มาทำงาน', vdays], ['info', 'ข้อมูล']], cur = panes.some(x => x[0] === subTab[id]) ? subTab[id] : 'steps';
+  const pane = (k: string, html: string) => `<div class="pjp${cur === k ? ' on' : ''}">${html}</div>`;
+  return [p.name, `<div class="pj-grid"><div class="pj-col">${hero}<div class="tbar tk-tabs pj-tabs">${textTabs(panes, cur, 'setSubTab')}</div>
+    ${pane('steps', `<section class="card pjc"><header class="pjc-h">${ic('list', 18, 2)}<h4>ขั้นตอนงาน</h4><span class="pjc-n">${done}/${total}</span>${edit && total ? '<span class="pjc-hint">ติ๊กเมื่อเสร็จ · แตะเวลาเพื่อแก้</span>' : ''}</header>
       <div class="pj-steps">${steps || `<p class="pjc-empty">${ic('list', 20, 1.8)}<span>ยังไม่มีขั้นตอน${edit ? ' — พิมพ์ขั้นตอนแรกด้านล่าง' : ''}</span></p>`}</div>
-      ${edit ? `<div class="pj-add">${ic('plus', 16, 2.2)}<input id="newTask" placeholder="เพิ่มขั้นตอน แล้วกด Enter" maxlength="120" aria-label="ขั้นตอนใหม่" onkeydown="if(event.key==='Enter')addTask('${id}')"><button class="btn primary sm" onclick="addTask('${id}')">เพิ่ม</button></div>` : ''}</section></div>
-    <div class="pj-col">${pjDailyFold(p, edit)}${pjVisitsFold(p, edit)}</div></div>`];
+      ${edit ? `<div class="pj-add">${ic('plus', 16, 2.2)}<input id="newTask" placeholder="เพิ่มขั้นตอน แล้วกด Enter" maxlength="120" aria-label="ขั้นตอนใหม่" onkeydown="if(event.key==='Enter')addTask('${id}')"><button class="btn primary sm" onclick="addTask('${id}')">เพิ่ม</button></div>` : ''}</section>`)}${pane('info', info)}</div>
+    <div class="pj-col">${pane('reports', pjDailyFold(p, edit))}${pane('visits', pjVisitsFold(p, edit))}</div></div>`];
 }
 const pjDayShort = day => new Date(day + 'T12:00').toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
 /* รายงานประจำวันของวันนั้น: เขียนได้คนละฉบับ (by = ผู้เขียน · ไม่ระบุ = ฉบับแรกของวัน) */
@@ -209,7 +217,7 @@ const pjDayLabel = day => new Date(day + 'T12:00').toLocaleDateString(loc(), { w
 let pjRepAll = '';   // โปรเจกต์ที่กด "ดูรายงานทั้งหมด"
 const drUl = (s: string) => `<ul class="dr-ul" data-notr>${drLines(s).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
 function pjDailyFold(p, edit) {
-  const reps = p.reports ?? [], today = reps.find(r => r.day === isoDay() && r.by === currentUser.id), shown = pjRepAll === p.id ? reps : reps.slice(0, 5);
+  const reps = p.reports ?? [], today = reps.find(r => r.day === isoDay() && r.by === currentUser.id), shown = pjRepAll === p.id ? reps : reps.slice(0, 3);
   const card = r => `<article class="dr-item">
       <header class="dr-h"><div class="dr-hl"><b>${pjDayLabel(r.day)}</b><span class="dr-pct">${r.pct}%</span><span class="dr-by">${esc(shortOf(r.by) || '')}</span></div>
         <div class="dr-acts"><button type="button" class="pj-ib" onclick="shareDailyReport('${p.id}','${r.day}','${r.by || ''}')" title="ส่งต่อ / คัดลอก" aria-label="ส่งต่อรายงานวันที่ ${pjDayLabel(r.day)}">${ic('send', 16, 2)}</button>

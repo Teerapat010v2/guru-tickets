@@ -24,7 +24,7 @@ function tabBadge(u, id) {
   const vis = visibleTickets(u);
   if (id === 'home' && u.role === 'customer') return vis.filter(x => canSignOff(u, x)).length + pendingJoins(u).length;
   if (id === 'line') return isManager(u) ? lineBadge() : u.role === 'technician' ? tickets.filter(lineUnclaimed).length : 0;   // ช่าง: งาน LINE ที่ยังไม่มีคนรับ
-  if (id === 'projects') return isStaff(u) ? projects.filter(pjDueToday).length : 0;
+  if (id === 'projects') return isStaff(u) ? projects.filter(p => canSeeProject(u, p) && pct(p) < 100).length : 0;   // ทุกโปรเจกต์ที่ยังไม่เสร็จ (การ์ดมีจุดแดงเฉพาะที่ถึงกำหนด)
   if (id !== 'tickets') return 0;
   if (isManager(u)) return vis.filter(x => x.status === 'new').length;
   if (u.role === 'technician') return vis.filter(x => x.status === 'assigned').length;
