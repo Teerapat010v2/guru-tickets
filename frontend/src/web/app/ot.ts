@@ -8,7 +8,7 @@ async function ensureOts(force = false) {
   otBusy = true;
   try { const d = await api(`/overtime?ym=${ym}`); ots = d.items; otRate = d.rate; }
   catch { ots = []; }   // ยังไม่ได้รัน migration 023 → แสดงว่าง
-  finally { otBusy = false; otsYm = ym; myOt.ym = ''; }   // ยอดรวมเดือนนี้บนหน้า ฉัน โหลดใหม่ด้วย
+  finally { otBusy = false; otsYm = ym; myOt.key = ''; }   // ยอดรวมบนหน้า ฉัน โหลดใหม่ด้วย
   renderAll(); if (sheetStack.length) renderSheet();
 }
 /* นับเป็นเงินเฉพาะ OT ที่อนุมัติแล้ว (pending = รออนุมัติ · rejected = ไม่ผ่าน) */

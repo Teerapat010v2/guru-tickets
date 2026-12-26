@@ -1,13 +1,13 @@
 /* ---------- หน้า "ฉัน": โปรไฟล์ · โหมดสี · ตั้งค่า ---------- */
-/* ยอดรวมเดือนนี้ของช่าง (เบี้ยเลี้ยง + OT ที่อนุมัติแล้ว) แสดงเล็ก ๆ มุมขวาบนของหน้า ฉัน */
-let myOt = { uid: '', ym: '', amt: 0, busy: false };
+/* ยอดรวมของช่างตั้งแต่ 27 เดือนที่แล้วถึงวันนี้ (เบี้ยเลี้ยง + OT ที่อนุมัติแล้ว) แสดงเล็ก ๆ มุมขวาบนของหน้า ฉัน */
+let myOt = { uid: '', key: '', amt: 0, busy: false };
 async function ensureMyOt() {
-  const u = currentUser, ym = curYm(); if (!u || u.role !== 'technician') return;
-  if (myOt.busy || (myOt.uid === u.id && myOt.ym === ym)) return;
+  const u = currentUser, [f, e] = payDef(), key = `${f}|${e}`; if (!u || u.role !== 'technician') return;
+  if (myOt.busy || (myOt.uid === u.id && myOt.key === key)) return;
   myOt.busy = true;
   let amt = 0;
-  try { const d = await api(`/overtime?ym=${ym}`); amt = d.items.filter(o => o.user === u.id && o.status === 'approved').reduce((a, o) => a + o.amount, 0); } catch { /* ยังไม่ได้รัน migration OT → นับเป็น 0 */ }
-  myOt = { uid: u.id, ym, amt, busy: false }; renderAll();
+  try { const ds = await Promise.all([f, e].map(d => api(`/overtime?ym=${d.slice(0, 7)}`))); amt = ds.flatMap(d => d.items).filter(o => o.user === u.id && o.status === 'approved' && o.date >= f && o.date <= e).reduce((a, o) => a + o.amount, 0); } catch { /* ยังไม่ได้รัน migration OT → นับเป็น 0 */ }
+  myOt = { uid: u.id, key, amt, busy: false }; renderAll();
 }
 /* หน้า ฉัน (ช่าง): ส่วนเงินพับไว้เป็นแถวหัวข้อ + ยอดสั้น ๆ ไม่ให้รก · แตะเพื่อขยาย (จำการพับ/ขยายไว้ในเครื่อง) */
 const meFold = (key: string, html: string, sub = '') => {
@@ -17,17 +17,18 @@ const meFold = (key: string, html: string, sub = '') => {
 function meMoneyFolds(u) {
   ensureMyOt(); ensureOts(); ensureClaims();
   const o = otOf(u.id), pend = claimSum(u.id, ['pending']);
-  return fold('me-pay', `ยอดเงินของฉัน <small class="me-fsub">เดือนนี้ ฿${num(monthAll(u).total)}</small>`, payRangeCard(u.id), { start: 'closed' })
+  return fold('me-pay', `ยอดเงินของฉัน <small class="me-fsub">รวม ${payDefDay()} – วันนี้ ฿${num(defAll(u).total)}</small>`, payRangeCard(u.id), { start: 'closed' })
     + meFold('me-pj', projHistoryCard(u.id))
     + meFold('me-ot', otCard(), `${o.n} ครั้ง · ฿${num(o.amt)}${o.pend ? ` · รออนุมัติ ${o.pend}` : ''}`)
     + meFold('me-claim', claimCard(), pend ? `รออนุมัติ ฿${num(pend)}` : '');
 }
-/* ยอดรวมเดือนนี้ = ทุกงาน: MA + โปรเจกต์ + งานบริการ + OT ที่อนุมัติ (ตัวคำนวณเดียวกับการ์ดยอดเงินและหน้าแอดมิน) */
-const monthAll = u => techPay(u.id, curYm() + '-01', lastDayOf(curYm()), ALL_TYPES, { n: 0, amt: myOt.uid === u.id && myOt.ym === curYm() ? myOt.amt : 0 });
+/* ยอดรวมช่วงเริ่มต้น (27 เดือนที่แล้ว–วันนี้) = ทุกงาน: MA + โปรเจกต์ + งานบริการ + OT ที่อนุมัติ (ตัวคำนวณเดียวกับการ์ดยอดเงินและหน้าแอดมิน) */
+const defAll = u => { const [f, e] = payDef(); return techPay(u.id, f, e, ALL_TYPES, { n: 0, amt: myOt.uid === u.id && myOt.key === `${f}|${e}` ? myOt.amt : 0 }); };
+const payDefDay = () => new Date(payDef()[0] + 'T00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
 function monthTotalChip(u) {
   ensureMyOt();
-  const m = monthAll(u), ot = m.ot ? m.ot.amt : 0;
-  return `<span class="mtot" title="MA ${num(m.ma.fee)} + โปรเจกต์ ${num(m.pj.total)} + งานช่าง/บริการ ${num(m.sv.fee)} + OT ${num(ot)} บาท" aria-label="ยอดเงินรวมเดือนนี้ ${num(m.total)} บาท"><small>เดือนนี้</small><b>฿${num(m.total)}</b></span>`;
+  const m = defAll(u), ot = m.ot ? m.ot.amt : 0;
+  return `<span class="mtot" title="MA ${num(m.ma.fee)} + โปรเจกต์ ${num(m.pj.total)} + งานช่าง/บริการ ${num(m.sv.fee)} + OT ${num(ot)} บาท" aria-label="ยอดเงินรวม ${payDefDay()} ถึงวันนี้ ${num(m.total)} บาท"><small>รวม ${payDefDay()} – วันนี้</small><b>฿${num(m.total)}</b></span>`;
 }
 function renderSettings() {
   const u = currentUser;

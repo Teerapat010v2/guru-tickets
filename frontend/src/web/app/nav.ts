@@ -79,6 +79,7 @@ let tabStack = [];
 function goTab(id, back?) {
   if (id === tab) return;
   if (back) tabStack.pop(); else { tabStack.push(tab); if (tabStack.length > 20) tabStack.shift(); }
+  if (id === 'me') payReset();
   tab = id; filter = 'all'; lineFilter = 'new'; maStat = 'all'; maView = 'co'; homeTab = null; query = ''; showSearch = false; closeSheet(); renderAll(); $('screen').scrollTo(0, 0); syncTab();
 }
 function goBack() { goTab(tabStack.at(-1) ?? 'home', true); }

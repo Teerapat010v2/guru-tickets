@@ -2,7 +2,10 @@
 const dayOf = (d: any) => new Date(d).toLocaleDateString('sv');
 let payFrom = '', payTo = '';
 const todayS = () => new Date().toLocaleDateString('sv');
-const payBounds = (): [string, string] => { const tdy = todayS(); return [payFrom || tdy.slice(0, 7) + '-01', payTo || lastDayOf(tdy.slice(0, 7))]; };   // ค่าเริ่มต้น = ทั้งเดือนนี้ (รวมงานที่ลงวันล่วงหน้า)
+const payDef = (): [string, string] => { const t = todayS(), [y, m] = t.split('-').map(Number); return [new Date(y, m - 2, 27).toLocaleDateString('sv'), t]; };   // ช่วงเริ่มต้น = วันที่ 27 ของเดือนที่แล้ว ถึงวันนี้ (เจ้าของสั่ง 26 ธ.ค. 2026)
+const payBounds = (): [string, string] => { const [f, e] = payDef(); return [payFrom || f, payTo || e]; };
+function payReset() { payFrom = payTo = payCal = ''; payPick = 'start'; }   // เข้าหน้า ฉัน ใหม่ = กลับไปช่วงเริ่มต้น
+const payCalYm = () => payCal || [payBounds()[1], todayS()].sort()[0].slice(0, 7);   // เดือนที่ปฏิทินเปิดอยู่ = เดือนท้ายช่วง
 const lastDayOf = (ym: string) => { const [y, m] = ym.split('-').map(Number); return `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`; };
 /* เลือกช่วงวันที่จากปฏิทินย่อ: แตะวันเริ่มต้น แล้วแตะวันสิ้นสุด (แตะวันเดียว = วันเดียว) · ประเภทงานที่นับ ติ๊กเลือกได้ */
 let payTypes = { ma: true, pj: true, sv: true }, payCal = '', payPick: 'start' | 'end' = 'start', payCalOpen = (() => { try { return localStorage.getItem('payCalOpen') === '1'; } catch { return false; } })();
@@ -19,8 +22,8 @@ function payDay(d: string) {
   else { payFrom = d; payTo = d; payPick = 'end'; }
   ensureOtRange(true); renderAll();
 }
-function payMonthGo(n: number) { const [y, m] = (payCal || payBounds()[0].slice(0, 7)).split('-').map(Number), d = new Date(y, m - 1 + n, 1), ym = d.toLocaleDateString('sv').slice(0, 7); if (ym > todayS().slice(0, 7)) return; payCal = ym; renderAll(); }
-function payWholeMonth() { const ym = payCal || payBounds()[0].slice(0, 7), e = lastDayOf(ym); payFrom = ym + '-01'; payTo = e; payPick = 'start'; ensureOtRange(true); renderAll(); }
+function payMonthGo(n: number) { const [y, m] = payCalYm().split('-').map(Number), d = new Date(y, m - 1 + n, 1), ym = d.toLocaleDateString('sv').slice(0, 7); if (ym > todayS().slice(0, 7)) return; payCal = ym; renderAll(); }
+function payWholeMonth() { const ym = payCalYm(), e = lastDayOf(ym); payFrom = ym + '-01'; payTo = e; payPick = 'start'; ensureOtRange(true); renderAll(); }
 function payType(k: 'ma' | 'pj' | 'sv') { payTypes[k] = !payTypes[k]; if (!payTypes.ma && !payTypes.pj && !payTypes.sv) payTypes[k] = true; renderAll(); }
 /* OT ตามช่วงวันที่: API ให้ทีละเดือน → ดึงทุกเดือนในช่วง (สูงสุด 24 เดือน) แล้วกรองตามวันที่ */
 let otR: { key: string; items: any[]; busy: boolean } = { key: '', items: [], busy: false };
@@ -94,7 +97,7 @@ function payGroups(id: string, m: ReturnType<typeof techPay>) {
 }
 function payRangeCard(id: string) {
   ensureOtRange(); ensurePayReps(); const [f, e] = payBounds(), m = techPay(id, f, e), tdy = todayS();
-  const ym = payCal || f.slice(0, 7), [y, mo] = ym.split('-').map(Number), first = new Date(y, mo - 1, 1).getDay(), days = new Date(y, mo, 0).getDate();
+  const ym = payCalYm(), [y, mo] = ym.split('-').map(Number), first = new Date(y, mo - 1, 1).getDay(), days = new Date(y, mo, 0).getDate();
   // วันที่มีงาน (จุดใต้เลข): งานที่ออกใบรายงาน + งานโปรเจกต์ที่ช่างทำ/มาทำงาน
   const busy = new Set<string>(); tickets.filter(t => t.report && workOf(t, id)).forEach(t => busy.add(dayOf(t.report.at)));
   projects.filter(p => canSeeProject(currentUser, p)).forEach(p => { p.tasks.filter(x => x.done && x.doneBy === id && x.doneAt).forEach(x => busy.add(dayOf(x.doneAt))); (p.reports ?? []).filter(r => r.by === id).forEach(r => busy.add(r.day)); (p.visits ?? []).filter(v => v.user === id).forEach(v => busy.add(v.day)); });
@@ -192,13 +195,13 @@ async function loadPaySigs(r) { if (!r) return; try { const d = await api(`/pay-
 const canLeadSign = (id: string) => { const me = currentUser; return isManager(me) && me.id !== id && (me.role === 'admin' || (!!me.team && users[id]?.team === me.team)); };
 function paySignBlock(id: string, f: string, e: string, total: number) {
   if (!payRepsOk) return '';
-  const r = payRepFor(id, f, e), me = currentUser, mine = me.id === id && me.role === 'technician', changed = r && !paySame(r, total);
+  const r = payRepFor(id, f, e), last = r ? null : payReps.filter(x => x.user === id && x.from <= e && x.to >= f).sort((a, b) => +new Date(b.techAt) - +new Date(a.techAt))[0], me = currentUser, mine = me.id === id && me.role === 'technician', changed = r && !paySame(r, total);
   const st = !r ? `<p class="ps-st">${ic('pen', 13, 2)}${mine ? 'ยังไม่ได้เซ็น — เซ็นแล้วส่งให้หัวหน้าทีมเซ็นอนุมัติ ลายเซ็นทั้งสองจะอยู่ใน PDF' : 'ช่างยังไม่ได้เซ็นรายงานช่วงนี้'}</p>`
     : `<p class="ps-st${r.leadId && !changed ? ' ok' : ''}">${ic(r.leadId ? 'check' : 'clock', 13, 2.2)}ช่างเซ็นแล้ว ${esc(fmtD(new Date(r.techAt)))} · ${r.leadId ? `${esc(shortOf(r.leadId))} เซ็นอนุมัติแล้ว` : 'รอหัวหน้าทีมเซ็น'}${r.mailedAt ? ' · ส่งอีเมลแล้ว' : ''}${changed ? `<br><b class="warn">ยอดเปลี่ยนหลังเซ็น (${num(r.total)} → ${num(total)} บาท) — เซ็นใหม่</b>` : ''}</p>`;
   const b = [mine && (!r || changed) ? `<button class="btn primary" style="flex:1" onclick="openPaySign('tech','${id}')">${ic('pen', 16, 2)}${r ? 'เซ็นใหม่' : 'เซ็นและส่งหัวหน้า'}</button>` : '',
     r && !r.leadId && !changed && canLeadSign(id) ? `<button class="btn primary" style="flex:1" onclick="openPaySign('lead','${id}')">${ic('pen', 16, 2)}เซ็นอนุมัติ</button>` : '',
     mine || isManager(me) ? `<button class="btn" style="flex:1" onclick="sendPayMail('${id}')">${ic('mail', 16, 2)}ส่งอีเมล Support</button>` : ''].filter(Boolean).join('');
-  return `<div class="pay-sign">${st}${b ? `<div class="row sq">${b}</div>` : ''}</div>`;
+  return `<div class="pay-sign">${st}${last ? `<button type="button" class="btn link sm" onclick="openPayReport('${last.id}')">เซ็นไว้แล้วช่วง ${esc(rngLabel(last.from, last.to))} — กดเพื่อดู</button>` : ''}${b ? `<div class="row sq">${b}</div>` : ''}</div>`;
 }
 /* หน้าต่างเซ็น: kind=tech ช่างเซ็นรายงานของตัวเอง · kind=lead หัวหน้าทีม/ผู้ดูแลเซ็นอนุมัติรายงานของช่าง id (ช่วงวันที่ = ที่เลือกอยู่) */
 function openPaySign(kind: 'tech' | 'lead', id: string, after = '') {
