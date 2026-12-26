@@ -3,6 +3,15 @@ const dayOf = (d: any) => new Date(d).toLocaleDateString('sv');
 let payFrom = '', payTo = '';
 const todayS = () => new Date().toLocaleDateString('sv');
 const payDef = (): [string, string] => { const t = todayS(), [y, m] = t.split('-').map(Number); return [new Date(y, m - 2, 27).toLocaleDateString('sv'), t]; };   // ช่วงเริ่มต้น = วันที่ 27 ของเดือนที่แล้ว ถึงวันนี้ (เจ้าของสั่ง 26 ธ.ค. 2026)
+/* รอบส่งรายงานล่าสุดที่ถึงกำหนดแล้ว: 27 เดือนก่อน – 26 (ถึงกำหนดทุกวันที่ 26) */
+const payCycle = (): [string, string] => { const [y, m, d] = todayS().split('-').map(Number), k = d >= 26 ? m : m - 1; return [new Date(y, k - 2, 27), new Date(y, k - 1, 26)].map(x => x.toLocaleDateString('sv')) as [string, string]; };
+/* แถบแดงในหน้า ฉัน ของช่าง: ค้างไว้จนกว่าจะเซ็นรายงานที่คลุมรอบนั้น */
+function payDueBar(id: string) {
+  if (!payRepsAt || !payRepsOk) return '';   // ยังไม่รู้ว่าเซ็นแล้วหรือยัง = ไม่เตือนผิด
+  const [f, e] = payCycle(); if (payReps.some(r => r.user === id && r.from <= f && r.to >= e)) return '';
+  return `<div class="pay-due" role="alert">${ic('bell', 22, 2)}<div><b>ถึงกำหนดส่งรายงานการทำงาน</b><span>ช่วง ${esc(rngLabel(f, e))}</span></div><button class="btn sm" onclick="openPayDue()">ดูและเซ็น</button></div>`;
+}
+function openPayDue() { [payFrom, payTo] = payCycle(); payCal = ''; payPick = 'start'; payTypes = { ...ALL_TYPES }; renderAll(); return openRangeReport(currentUser.id); }
 const payBounds = (): [string, string] => { const [f, e] = payDef(); return [payFrom || f, payTo || e]; };
 function payReset() { payFrom = payTo = payCal = ''; payPick = 'start'; }   // เข้าหน้า ฉัน ใหม่ = กลับไปช่วงเริ่มต้น
 const payCalYm = () => payCal || [payBounds()[1], todayS()].sort()[0].slice(0, 7);   // เดือนที่ปฏิทินเปิดอยู่ = เดือนท้ายช่วง

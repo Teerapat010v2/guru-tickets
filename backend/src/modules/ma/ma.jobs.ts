@@ -1,4 +1,5 @@
 import { purgeExpired } from '../trash/trash.service.ts';
+import { remindPayReports } from '../payreport/payreport.jobs.ts';
 import { monthKey, dueDateThisMonth, isDue } from './ma-schedule.ts';
 import { pool, audit, inTx } from '../../database/pool.ts';
 import { bumpRev } from '../../common/rev.ts';
@@ -79,5 +80,7 @@ export function startJobs() {
   setTimeout(purge, 30000); setInterval(purge, 3600000);
   setTimeout(() => runMaSchedules().catch(err => console.error('ma:', err.message)), 15000);
   setInterval(() => runMaSchedules().catch(err => console.error('ma:', err.message)), 3600000);
+  const payDue = () => remindPayReports().then(n => { if (n) console.log('เตือนส่งรายงานการทำงาน:', n, 'คน'); }).catch(err => console.error('pay remind:', err.message));
+  setTimeout(payDue, 20000); setInterval(payDue, 10 * 60000);
   setInterval(() => runReminders().catch(err => console.error('remind:', err.message)), 3600000);
 }

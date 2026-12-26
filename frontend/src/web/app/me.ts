@@ -68,7 +68,7 @@ function renderMe() {
     u.role === 'admin' ? meAct('doc', 'รายงานยอดเงิน', 'openPayBoard()') : '',
     meAct('trash', 'ถังขยะ', 'openTrash()')]) : '';
   const acct = meActs('บัญชี', [meAct('lock', 'เปลี่ยนรหัสผ่าน', 'openPassword()'), meAct('logout', 'ออกจากระบบ', 'logout()')]);
-  return pageHead('ฉัน', '', tech ? monthTotalChip(u) : '') + head
+  return pageHead('ฉัน', '', tech ? monthTotalChip(u) : '') + (tech ? payDueBar(u.id) : '') + head
     + `<div class="me-grid me-flat${isManager(u) ? ' me-mgr' : ''}"><div class="me-col">${work}${cust}${gen}${acct}</div><div class="me-col">${tech ? `<section class="me-sec me-money"><h4 class="me-h">เงินของฉัน</h4>${meMoneyFolds(u)}</section>` : ''}${mgmt}</div></div>
   <p class="about">${footLogo}</p>`;
 }

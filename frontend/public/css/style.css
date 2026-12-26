@@ -6193,3 +6193,8 @@ html:root body .pj-inf>div{min-width:0;overflow-wrap:anywhere}
   html:root body .pjp:not(.on),html:root body .pj-col:not(:has(.pjh,.pjp.on)){display:none}
 }
 @media (max-width:959px){html:root body .tabbar .tab:nth-last-child(2) .bdg{right:-8px}}   /* ปุ่มสุดท้าย: เลขแดงไม่ล้นขอบจอ */
+/* แถบแดง: ถึงกำหนดส่งรายงานการทำงาน (หน้า ฉัน ของช่าง) */
+html:root body .pay-due{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:12px 14px;border-radius:16px;border:1px solid var(--danger);background:var(--danger-s);color:var(--danger)}
+html:root body .pay-due>div{flex:1;min-width:0;display:flex;flex-direction:column}
+html:root body .pay-due b{font-weight:600}html:root body .pay-due span{font-size:.8125rem}html:root body .pay-due svg{flex:none}
+html:root body .pay-due .btn{flex:none;background:var(--danger);border-color:var(--danger);color:#fff}

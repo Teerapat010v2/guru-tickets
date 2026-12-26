@@ -263,6 +263,7 @@ function openFromUrl(url: string) {
   const dmWith = new URL(url, location.href).searchParams.get('dm');
   if (dmWith && currentUser && isStaff(currentUser)) { closeModal(); openDm(dmWith); return; }
   const id = new URL(url, location.href).searchParams.get('open');
+  if (id === 'me' && currentUser) { closeModal(); goTab('me'); return; }
   if (id && currentUser && tickets.some(t => t.id === id)) { closeModal(); openTicket(id); }
 }
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'open') loadState().then(() => { renderAll(); openFromUrl(e.data.url); }, () => openFromUrl(e.data.url)); });
