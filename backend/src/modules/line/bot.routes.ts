@@ -261,9 +261,8 @@ async function analyze(caseId: string) {
     from line_cases lc left join tickets t on t.id = lc.ticket_id where lc.id = $1 and (t.id is null or to_jsonb(t)->>'deleted_at' is null)`, [caseId]);
   if (!c?.detail || (c.ticket_id && ['resolved', 'closed'].includes(c.status))) return;
   const a = await aiAnalyze(await transcriptOf(c)); if (!a) return;
-  // เก็บ botTitle ไว้ (สรุปตอนจบบทสนทนาจากบอท .60) ไม่ให้การวิเคราะห์รอบใหม่ลบทิ้ง
-  // pending (ข้อความช่างที่รอส่งถึงลูกค้า) · rt (replyToken ล่าสุด) · remoteId ต้องอยู่ในรายการนี้ด้วย — ไม่งั้นการวิเคราะห์ที่รันหลังช่างตอบ 5 วินาทีลบคิวทิ้ง ลูกค้าไม่ได้รับข้อความ
-  await pool.query("update line_cases set ai = $2::jsonb || jsonb_strip_nulls(jsonb_build_object('botTitle', ai->>'botTitle', 'customerDone', ai->'customerDone', 'bot', ai->'bot', 'botAt', ai->'botAt', 'menu', ai->'menu', 'intake', ai->'intake', 'intakeCat', ai->'intakeCat', 'handoff', ai->'handoff', 'alerted', ai->'alerted', 'topic', ai->'topic', 'money', ai->'money', 'unsure', ai->'unsure', 'q', ai->'q', 'openAt', ai->'openAt', 'openFrom', ai->'openFrom', 'it', ai->'it', 'pending', ai->'pending', 'rt', ai->'rt', 'remoteId', ai->'remoteId')), ai_at = now(), ai_note = $3 where id = $1", [c.id, JSON.stringify(a), a.summary || null]);
+  // เขียนทับเฉพาะผลวิเคราะห์ (aiAnalyze คืนครบทุกช่องเสมอ) ค่าอื่นใน ai คงไว้ทั้งหมด — เดิมไล่ชื่อค่าที่จะเก็บทีละตัว ลืมใส่ตัวไหนก็ถูกลบเงียบ ๆ (เคยทำเมนูส่งซ้ำ 11 ธ.ค. และข้อความช่างไม่ถึงลูกค้า 19 ธ.ค.)
+  await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || $2::jsonb, ai_at = now(), ai_note = $3 where id = $1", [c.id, JSON.stringify(a), a.summary || null]);
   if (c.ticket_id) {
     if (a.title && !c.bot_title && c.tsubj === c.subject && a.title !== c.subject) {   // หัวข้อยังเป็นของระบบ และบอทยังไม่ได้สรุปตอนจบบทสนทนา = ตั้งใหม่ได้
       await pool.query('update tickets set subject = $2 where id = $1 and subject = $3', [c.ticket_id, a.title, c.tsubj]);
@@ -1117,15 +1116,34 @@ async function replyDelayMs() {
   return 1000 * (Number.isFinite(n) && r?.v != null && r.v !== '' ? Math.min(DELAY_MAX, Math.max(5, Math.round(n))) : DELAY_DEF);   }
 async function answer(e: any, text: string) {
   const src = e?.source ?? {}, to = src.type === 'group' ? src.groupId : src.type === 'room' ? src.roomId : src.userId, msgs = [{ type: 'text', text }];
-  if (e.replyToken && Date.now() - (Number(e.timestamp) || Date.now()) < 40000 && await replyMessages(e.replyToken, msgs)) return true;
+  if (e.replyToken && !usedTokens.has(e.replyToken) && Date.now() - (Number(e.timestamp) || Date.now()) < 40000 && await replyMessages(e.replyToken, msgs)) return true;
   return await pushMessages(to, msgs);
 }
 async function queueReply(caseId: string, e: any) {
   clearTimeout(replyTimers.get(caseId));
-  const wait = (await botSettings()).mode === 'normal' ? await replyDelayMs() : 6000;
+  const wait = ['normal', 'full'].includes((await botSettings()).mode) ? await replyDelayMs() : 6000;
+  await owe(caseId, e, wait);
   clearTimeout(replyTimers.get(caseId));
-  replyTimers.set(caseId, setTimeout(() => { replyTimers.delete(caseId); autoReply(caseId, e).catch(err => console.error('line ai reply:', (err as Error).message)); }, wait));
+  replyTimers.set(caseId, setTimeout(() => { replyTimers.delete(caseId); payReply(caseId, e).catch(err => console.error('line ai reply:', (err as Error).message)); }, wait));
 }
+/* คำตอบที่ค้างอยู่ จดไว้ใน ai.owe ด้วย: รีสตาร์ทระหว่างรอ หรือลูกค้าพิมพ์เพิ่มในทิกเก็ตเดิมตอนนอกเวลา คำตอบไม่หาย (oweTick หยิบต่อ) */
+const owe = (id: string, e: any, wait: number) => pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || jsonb_build_object('owe', $2::jsonb) where id = $1",
+  [id, JSON.stringify({ at: Date.now() + wait, e: { source: e.source, message: { type: e.message?.type, text: e.message?.text, mention: e.message?.mention } } })]);
+/* ใครลบ owe ได้ก่อนคนนั้นตอบ กันตอบซ้ำ */
+async function payReply(id: string, e: any) {
+  if ((await pool.query("update line_cases set ai = ai - 'owe' where id = $1 and ai ? 'owe'", [id])).rowCount) await autoReply(id, e);
+}
+/* เลยเวลามาเกิน 20 วินาทีแล้วยังค้าง = ตัวจับเวลาหายไปหรือมาตอนนอกเวลา · เกิน 4 วันไม่ตอบแล้ว · ทีละ 5 แชท ไม่ให้เอไอตอบไม่ทัน */
+let owing = false;
+async function oweTick() {
+  if (owing || await offDuty()) return;
+  owing = true;
+  try {
+    const { rows } = await pool.query("select id, ai->'owe'->'e' as e from line_cases where ticket_id is not null and (ai->'owe'->>'at')::bigint between $1::bigint - 345600000 and $1::bigint - 20000 order by (ai->'owe'->>'at')::bigint limit 5", [Date.now()]);
+    await Promise.all(rows.filter(r => !replyTimers.has(r.id)).map(r => payReply(r.id, r.e).catch(err => console.error('line owe:', (err as Error).message))));
+  } finally { owing = false; }
+}
+setInterval(() => { oweTick().catch(err => console.error('line owe:', (err as Error).message)); }, 5000);
 
 /* ภาพเมนู: ส่งเมื่อลูกค้าทักมาครั้งแรก พิมพ์อะไรก็ได้ (รวมคำทักทาย มีงานค้างอยู่หรือไม่ก็ตาม) · ไม่ส่งซ้ำในแชทเดิมภายใน 12 ชม.
    กดปุ่ม/พิมพ์ "เมนู" = ถือว่าเห็นแล้ว · กลุ่ม: เฉพาะแท็ก OA หรือขอความช่วยเหลือ (wantsHelp)
@@ -1139,7 +1157,8 @@ const saveMenuSent = (map: Map<string, number>) => {
   return pool.query("update bot_settings set msgs = jsonb_set(coalesce(msgs, '{}'::jsonb), '{menuSent}', $1::jsonb, true) where id = 1", [JSON.stringify(Object.fromEntries(map))])
     .catch(err => console.error('line menu:', (err as Error).message));
 };
-async function menuFirst(e: any) {
+const usedTokens = new Set<string>();   // replyToken ใช้ได้ครั้งเดียว: ส่งภาพเมนูไปแล้ว คำตอบถัดไปต้อง push
+async function menuFirst(e: any, canReply = false) {
   const src = e?.source ?? {}, m = e?.message ?? {}, gid = src.type === 'group' ? src.groupId : src.type === 'room' ? src.roomId : null;
   if (e?.money) return;   // เรื่องเงิน: ไม่ส่งอะไรเลย
   if (e?.type !== 'message' || m.type === 'sticker' || !src.userId || (gid && teamGroups().includes(gid))) return;
@@ -1153,16 +1172,18 @@ async function menuFirst(e: any) {
   const key = (menu[0] as { type?: string }).type === 'text' ? `${chat}#h` : chat;
   if (Date.now() - (sent.get(key) ?? 0) < MENU_GAP) return void console.log('line menu: ไม่ส่งซ้ำ (แชทนี้ได้เมนูนี้แล้วใน 12 ชม.)');
   sent.set(key, Date.now());   // จองก่อน กันสองข้อความติดกันส่งซ้ำ
-  if ((await quotaLow()) || !(await pushMessages(chat, menu))) sent.delete(key);
+  const free = canReply && e.replyToken && !usedTokens.has(e.replyToken) && Date.now() - (Number(e.timestamp) || 0) < 40000;
+  if (free) { usedTokens.add(e.replyToken); setTimeout(() => usedTokens.delete(e.replyToken), 5 * 60_000).unref(); }
+  if (!(free && await replyMessages(e.replyToken, menu)) && ((await quotaLow()) || !(await pushMessages(chat, menu)))) sent.delete(key);   // ตอบกลับไม่นับโควต้า LINE · ไม่ได้ค่อย push
   await saveMenuSent(sent);
 }
 /* ภาพเมนูและปุ่มแจ้งเหตุด่วนขึ้นทันที ไม่รอลูกค้าเงียบ (เจ้าของสั่ง 24 ธ.ค. 2026 · ทิกเก็ตกับเอไอยังรอ) · เรื่องเงิน/ไม่แน่ใจ = ไม่ส่ง
    แชทที่เคยคุยเรื่องเงินหรือมีของที่ไม่แน่ใจ: ขึ้นเฉพาะเมื่อข้อความนี้เป็นเรื่องไอทีชัดเจน */
-async function menuAtOnce(e: any, caseId?: string) {
+async function menuAtOnce(e: any, caseId?: string, canReply = false) {
   if (e.money) return;
   const text = e.message?.type === 'text' ? String(e.message.text ?? '').trim() : '';
   if (caseId && !parseCommand(text) && !clearlyIT(text) && (await moneyIn(caseId) || (await pool.query("select 1 from line_cases where id = $1 and ai ? 'unsure'", [caseId])).rowCount)) return;
-  await menuFirst(e);
+  await menuFirst(e, canReply);
 }
 const captureLater = (raw: Buffer, canReply = false) => {
   if (process.env.LINE_CAPTURE === '0') return;
@@ -1178,14 +1199,15 @@ const captureLater = (raw: Buffer, canReply = false) => {
         if (waitEvents.size > 500) waitEvents.delete(waitEvents.keys().next().value!);
         waitEvents.set(e.wait, [...(waitEvents.get(e.wait) ?? []), { ...e, canReply: canReply && !!e.replyToken }]);
       }
-      menuAtOnce(e, caseId ?? e.wait).catch(err => console.error('line menu:', (err as Error).message));
       let flushed = false;
       if (caseId && canReply && e.replyToken && (e.type === 'message' || e.type === 'postback')) {
         // เก็บโทเค็น reply ล่าสุดไว้ให้ช่างตอบฟรีได้ถ้าทันใน 40 วินาที · ข้อความช่างที่ "รอส่ง" ส่งออกฟรีตอนนี้เลย (ลูกค้าเพิ่งพิมพ์มา)
         await pool.query("update line_cases set ai = jsonb_set(coalesce(ai, '{}'::jsonb), '{rt}', $2::jsonb) where id = $1", [caseId, JSON.stringify({ t: e.replyToken, at: Number(e.timestamp) || Date.now() })]).catch(err => console.error('line rt:', (err as Error).message));
         flushed = (await flushPending(caseId, e.replyToken).catch(() => 'failed')) === 'sent';
+        if (flushed) usedTokens.add(e.replyToken);
       }
-      if (caseId && canReply && e.replyToken && !flushed && !(await offDuty())) queueReply(caseId, e);
+      await menuAtOnce(e, caseId ?? e.wait, canReply).catch(err => console.error('line menu:', (err as Error).message));   // หลังข้อความช่างที่ค้างส่ง: ช่างได้ใช้ replyToken ก่อน
+      if (caseId && canReply && e.replyToken && !flushed) await (await offDuty() ? owe(caseId, e, 0) : queueReply(caseId, e));   // นอกเวลา: จดไว้ ตอบตอนเริ่มงาน 9:00
     }, err => console.error('line capture:', (err as Error).message));
   }
 };
