@@ -1,8 +1,12 @@
 /* สรุปเบี้ยเลี้ยงช่างรายเดือน (หัวหน้าทีม/ผู้ดูแล): ช่างทุกคนที่มีงานออกใบรายงานในเดือนนั้น · ส่งออก CSV (UTF-8 มี BOM เปิดใน Excel ภาษาไทยได้) ใช้ทำเงินเดือน */
 /* ช่างที่มียอดในเดือนนั้น: มีงานออกใบรายงาน · ไปทำงานโปรเจกต์ · มี OT */
-const payIds = ym => { const ids = new Set<string>(); tickets.filter(t => t.report && ymOf(t.report.at) === ym).forEach(t => (techsOf(t).length ? techsOf(t) : [t.report.by]).forEach(x => x && !isExcl(t, x) && ids.add(x)));
+const payAll = ym => { const ids = new Set<string>(); tickets.filter(t => t.report && ymOf(t.report.at) === ym).forEach(t => (techsOf(t).length ? techsOf(t) : [t.report.by]).forEach(x => x && !isExcl(t, x) && ids.add(x)));
   projects.forEach(p => { p.tasks.forEach(x => x.done && x.doneBy && x.doneAt && ymOf(x.doneAt) === ym && ids.add(x.doneBy)); (p.reports ?? []).forEach(r => r.by && r.day.startsWith(ym) && ids.add(r.by)); (p.visits ?? []).forEach(v => v.day.startsWith(ym) && ids.add(v.user)); });
-  if (otsYm === ym) ots.forEach(o => ids.add(o.user)); return [...ids].filter(x => users[x]?.role === 'technician'); };
+  if (otsYm === ym) ots.forEach(o => ids.add(o.user)); return [...ids]; };
+const payIds = ym => payAll(ym).filter(x => users[x]?.role === 'technician');
+/* งาน/โปรเจกต์ที่ลงชื่อบัญชีที่ไม่ใช่ช่าง (เช่น แอดมิน) ไม่เข้าตารางนี้ — บอกไว้ เงินจะได้ไม่ตกหล่นเงียบ ๆ */
+const payOutside = ym => payAll(ym).filter(x => users[x]?.role !== 'technician').map(id => ({ id, p: techPay(id, ym + '-01', monthEnd(ym), ALL_TYPES, { n: 0, amt: 0 }) })).filter(x => x.p.total > 0)
+  .map(({ id, p }) => `${nameOf(id)} ฿${num(p.total)} (${[...p.jobs.filter(jobFee).map(t => t.id), ...p.pw.filter(w => pjFee(w.p, id) > 0).map(w => `${w.p.name} ${w.days.length} วัน`)].join(', ')})`);
 const monthEnd = ym => lastDayOf(ym);   // ทั้งเดือน รวมงานที่ลงวันล่วงหน้า
 /* ยอดรายเดือนของช่างแต่ละคน: ตัวคำนวณเดียวกับหน้า "ฉัน" (ทุกประเภทงาน) · OT ใช้ของเดือนที่โหลดไว้ */
 const payRows = ym => payIds(ym).map(id => ({ id, name: nameOf(id), ...techPay(id, ym + '-01', monthEnd(ym), ALL_TYPES, otsYm === ym ? otOf(id) : { n: 0, amt: 0 }) })).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'th'));
@@ -96,6 +100,7 @@ function payView() {
     <div class="pay-tot"><span>รวมทั้งทีม (บาท)</span><b>฿${num(tot.all)}</b></div>
     <div class="tblwrap" style="margin-top:12px"><table class="matrix"><thead><tr><th>ช่าง</th><th>MA</th><th>โปรเจกต์</th><th>งานช่าง/บริการ</th><th>OT</th><th>รวม (บาท)</th><th>กม.</th><th>เบิกที่อนุมัติ</th></tr></thead><tbody>
     ${rows.map(x => `<tr><td><button class="btn link sm" onclick="openTech('${x.id}')">${esc(x.name)}</button></td><td>${num(x.ma.fee)}<small> · ${x.ma.jobs.length} งาน</small></td><td>${num(x.pj.total)}<small> · ${x.pjDays} วัน</small></td><td>${num(x.sv.fee)}<small> · ${x.sv.jobs.length} งาน</small></td><td>${num(x.ot?.amt || 0)}<small> · ${x.ot?.n || 0} ครั้ง</small></td><td><b>${num(x.total)}</b></td><td>${num(x.km)}</td><td>${num(claimSum(x.id, ['approved', 'paid']))}</td></tr>`).join('') || '<tr><td colspan="8" class="hint">ไม่มีงานหรือ OT ในเดือนนี้</td></tr>'}</tbody></table></div>
+    ${(o => o.length ? `<p class="hint redt" style="margin:8px 0 0">ไม่รวมในตาราง เพราะลงชื่อด้วยบัญชีที่ไม่ใช่ช่าง: ${esc(o.join(' · '))}</p>` : '')(payOutside(ym))}
     ${wait.length ? `<h4 class="sec-h" style="margin:16px 0 6px">รายงานยอดเงินรอเซ็นอนุมัติ <span class="cnt hot">${wait.length}</span></h4><div class="card">${wait.map(r => `<button class="paylist" onclick="openPayReport('${r.id}')"><span><b>${esc(nameOf(r.user))}</b><small>${esc(rngLabel(r.from, r.to))} · ช่างเซ็น ${esc(fmtD(new Date(r.techAt)))}</small></span><span class="paynum">฿${num(r.total)}<small>เปิดและเซ็น</small></span></button>`).join('')}</div>` : ''}
     ${otTeamList()}
     <h4 class="sec-h" style="margin:16px 0 6px">ใบเบิกค่าเดินทางของทีม</h4>${clPanel(true)}

@@ -71,8 +71,8 @@ async function doLogin() {
 const techs = () => Object.values(users).filter(u => u.role === 'technician' && !u.removed);
 /* งานหนึ่งงานมีช่างได้หลายคน (งาน MA ไปด้วยกัน) — งานเข้าประวัติ ยอดเงิน และระยะทางของช่างทุกคนในงาน */
 /* เบี้ยเลี้ยง On-site ของงาน (บาท ต่อช่างหนึ่งคน): ค่าของบริษัทลูกค้า เฉพาะงานที่ไปหน้างาน · null = ไม่มีค่า (รีโมท/ยังไม่ตั้งค่า) · เห็นเฉพาะทีมงาน (server ไม่ส่งค่านี้ให้ลูกค้า) */
-/* งาน MA = ค่า On-site ของบริษัท · งานอื่น (แจ้งเหตุ/ทิกเก็ต) = ที่แอดมินระบุเองรายงาน (ไม่ระบุ = ไม่มีเบี้ยเลี้ยง) */
-const jobFee = tk => isMAJob(tk) ? (tk.mode === 'remote' ? null : siteOf(tk)?.onsiteFee > 0 ? siteOf(tk).onsiteFee : customers[tk.customer]?.onsiteFee > 0 ? customers[tk.customer].onsiteFee : null) : (tk.fee > 0 ? tk.fee : null);   // งานบริการ: ยอดที่แอดมินระบุ นับเสมอ (ไม่ผูกกับรูปแบบงาน)
+/* งาน MA = ค่า On-site ของบริษัท (มี tk.fee = ค่าที่ตรึงไว้ก่อนบริษัทเปลี่ยนเรต หรือที่ผู้ดูแลแก้) · งานอื่น (แจ้งเหตุ/ทิกเก็ต) = ที่แอดมินระบุเองรายงาน (ไม่ระบุ = ไม่มีเบี้ยเลี้ยง) */
+const jobFee = tk => isMAJob(tk) ? (tk.mode === 'remote' ? null : tk.fee != null ? tk.fee || null : siteOf(tk)?.onsiteFee > 0 ? siteOf(tk).onsiteFee : customers[tk.customer]?.onsiteFee > 0 ? customers[tk.customer].onsiteFee : null) : (tk.fee > 0 ? tk.fee : null);   // งานบริการ: ยอดที่แอดมินระบุ นับเสมอ (ไม่ผูกกับรูปแบบงาน)
 const techsOf = tk => tk.techs?.length ? tk.techs : tk.assignee ? [tk.assignee] : [];
 const techLoad = id => tickets.filter(t => techsOf(t).includes(id) && isOpen(t)).length;
 /* งานเสร็จ = ทุกงานที่ปิดแล้ว (รวม LINE) ตรงกับแท็บ เสร็จแล้ว */

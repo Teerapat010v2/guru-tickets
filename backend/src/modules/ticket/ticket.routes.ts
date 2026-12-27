@@ -10,7 +10,7 @@ import { validPng, parsePhotos, savePhotos } from '../photo/photo.service.ts';
 import { notify, dispatchers, byRole, companyUsers } from '../notification/notification.service.ts';
 import { schemaHas } from '../../common/schema.ts';
 import { purgeTicket } from '../trash/trash.service.ts';
-import { openTicketTx, reMail, senderOf, reportRecipients, setTechs, validTechs } from './ticket.service.ts';
+import { MA_JOB_SQL, openTicketTx, reMail, senderOf, reportRecipients, setTechs, validTechs } from './ticket.service.ts';
 
 // ช่างทุกคนในงาน (ช่างหลัก + ช่างร่วม) — ใช้แจ้งเตือนตอนแก้ไข/เลื่อนนัด/ลบ ให้ช่างร่วมรู้ด้วย ไม่ใช่แค่ช่างหลัก
 async function techsOfTicket(q, id: string, assignee: string | null): Promise<string[]> {
@@ -411,9 +411,10 @@ export async function ticketRoutes(req: http.IncomingMessage, res: http.ServerRe
       });
       return send(res, 200, { ok: true });
     }
-    if (action === 'fee') {   // แก้เบี้ยเลี้ยงของงาน (ไม่ใช่ MA) ภายหลัง: หัวหน้าทีม/ผู้ดูแล
-      if (!isManager(me) || t.status === 'closed') return send(res, 403, { error: 'forbidden' });
-      const bad = await setJobFee(me, id, body.fee ?? null);
+    if (action === 'fee') {   // แก้เบี้ยเลี้ยงของงานภายหลัง: หัวหน้าทีม/ผู้ดูแล ก่อนปิดงาน · งาน MA = ผู้ดูแลเท่านั้น แก้ได้แม้ปิดแล้ว (ว่าง = ใช้ค่า On-site ของบริษัท)
+      const { rows: [{ ma }] } = await pool.query(`select ${MA_JOB_SQL} as ma from tickets t left join reports r on r.ticket_id = t.id where t.id = $1`, [id]);
+      if (ma ? me.role !== 'admin' : !isManager(me) || t.status === 'closed') return send(res, 403, { error: 'forbidden' });
+      const bad = await setJobFee(me, id, body.fee ?? null, ma);
       return bad ? send(res, 400, { error: bad }) : send(res, 200, { ok: true });
     }
     if (action === 'invite') {
@@ -518,13 +519,14 @@ export const TECH_SELF_FEE = 150;
 /* "งานช่าง" ที่ช่างบันทึกเอง (ส่ง techJob:true · เจ้าของสั่ง 1 ธ.ค. 2026): เป็นงานบริการเหมือนกัน แต่เบี้ยเลี้ยงคงที่ 200 บาท */
 export const TECH_JOB_FEE = 200;
 /* เบี้ยเลี้ยงต่องาน (บาท ต่อช่างหนึ่งคน): ว่าง/null = ไม่มี · เฉพาะงานที่ไม่ใช่ MA (งาน MA ใช้ค่า On-site ของบริษัท) · คืนรหัสข้อผิดพลาด หรือ '' ถ้าสำเร็จ */
-async function setJobFee(me, id: string, v: unknown) {
+async function setJobFee(me, id: string, v: unknown, ma = false) {
   if (!(await schemaHas('tickets', 'fee'))) return 'migration_needed';
   const fee = v === null || v === '' ? null : Math.round(Number(v));
   if (fee !== null && (!Number.isFinite(fee) || fee < 0 || fee > 1_000_000)) return 'invalid_amount';
   const { rows: [t] } = await pool.query('select subject, fee from tickets where id = $1', [id]);
-  if (!t || /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(t.subject) || (t.fee ?? null) === fee) return '';
+  if (!t || (!ma && /^(?:ตรวจเช็ก MA|IT Maintenance Service)/.test(t.subject)) || (t.fee ?? null) === fee) return '';
+  const none = ma ? 'ตามค่า On-site ของบริษัท' : 'ไม่มี';
   await pool.query('update tickets set fee = $2, version = version + 1 where id = $1', [id, fee]);
-  await audit(pool, me, `เบี้ยเลี้ยงงาน ${id}`, `${fee === null ? 'ไม่มี' : `${fee} บาท/ช่าง`} (เดิม ${t.fee == null ? 'ไม่มี' : `${t.fee} บาท`})`);
+  await audit(pool, me, `เบี้ยเลี้ยงงาน ${id}`, `${fee === null ? none : `${fee} บาท/ช่าง`} (เดิม ${t.fee == null ? none : `${t.fee} บาท`})`);
   return '';
 }

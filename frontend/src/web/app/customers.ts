@@ -74,12 +74,14 @@ let maCust: string[] = [];   // บริษัทที่ช่างรับ
 let maDue = [];   // ตาราง MA ที่ช่างคนนี้ประจำ (ช่างเท่านั้น): เดือนนี้ไปแล้วหรือยัง
 let mqDayPick = null, mqFromPick = '09:00', mqToPick = '17:00';   // ค่าที่เลือกในฟอร์ม MA ประจำ — คงไว้ตอนหน้าวาดใหม่ (ไม่งั้นกลับไปเป็นค่าเริ่มต้น)
 async function loadMaSchedules() { try { maSchedules = await api('/ma-schedules'); maErr = ''; maLoaded = true; } catch (e) { maSchedules = []; maErr = e.message; } }
+/* ตาราง MA ที่เปิดอยู่และซ้ำกับอีกชุด (บริษัท + วัน + สถานที่เดียวกัน · ไม่ระบุสถานที่ = ทุกที่) — จะได้งานซ้ำทุกเดือน */
+const maDup = x => x.active && maSchedules.some(y => y.active && y.id !== x.id && y.customerId === x.customerId && y.dayOfMonth === x.dayOfMonth && (!y.siteId || !x.siteId || y.siteId === x.siteId));
 function maPane(cid) {
   const list = maSchedules.filter(x => x.customerId === cid), c = customers[cid];
   const row = x => `<div class="card ma-sch ${x.active ? '' : 'off'}">
     <dl class="facts"><dt>ทุกวันที่</dt><dd>${x.dayOfMonth}${x.startTime ? ' · ' + x.startTime + (x.endTime ? '–' + x.endTime : '') + ' น.' : ''}${x.active ? '' : ' · พักอยู่'}</dd>
       <dt>ช่างประจำ</dt><dd>${x.assignee ? esc(nameOf(x.assignee)) : '<span class="prio-urgent">ยังไม่กำหนด</span>'}</dd>
-      <dt>สถานที่</dt><dd>${esc(c.sites.find(s => s.id === x.siteId)?.name || 'ทุกสถานที่')}</dd></dl>
+      <dt>สถานที่</dt><dd>${esc(c.sites.find(s => s.id === x.siteId)?.name || 'ทุกสถานที่')}</dd></dl>${maDup(x) ? '<p class="hint redt" style="margin:6px 0">ซ้ำกับอีกตาราง ระบบจะสร้างงานซ้ำทุกเดือน — พักหรือลบให้เหลือตารางเดียว</p>' : ''}
     <div class="row"><button class="btn sm" onclick="openMaForm('${cid}', '${x.id}')">${ic('pen', 15, 2)}แก้ไข</button><button class="btn sm" onclick="deleteMa('${x.id}')">${ic('trash', 15, 2)}ลบ</button></div></div>`;
   const quick = `<div class="card"><p class="hint" style="margin:0 0 8px">ตั้งครั้งเดียว ระบบสร้างงานและมอบหมายช่างให้อัตโนมัติทุกเดือน — แก้เมื่อมีการเปลี่ยนแปลงเท่านั้น</p>
     <div class="two"><label class="fl">ทำทุกวันที่<select id="mqDay" onchange="mqDayPick = +this.value">${maDayOpts(mqDayPick)}</select></label><label class="fl">ช่างประจำ<select id="mqWho">${maTechOpts()}</select></label></div>

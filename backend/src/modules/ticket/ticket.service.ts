@@ -6,6 +6,17 @@ import { notify, dispatchers, byRole } from '../notification/notification.servic
 
 // ผู้รับอีเมลใบรายงานเมื่องานเสร็จ: งาน MA → หัวหน้าพนักงานของบริษัท (ไม่มีก็อีเมลบริษัท) · งานแจ้งเหตุ → ผู้แจ้ง (ไม่มีอีเมลก็ตามกติกา MA)
 // งาน MA = มีเช็กลิสต์ในใบรายงาน หรือชื่อขึ้นต้น "ตรวจเช็ก MA" (ที่ปุ่มสร้างงาน MA ตั้งให้)
+/* เงื่อนไขเดียวกันในภาษา SQL (t = tickets, r = reports แบบ left join) */
+export const MA_JOB_SQL = "(t.subject ~ '^(ตรวจเช็ก MA|IT Maintenance Service)' or coalesce(to_jsonb(r)->>'checklist', '') <> '')";
+/* เรียกก่อนเปลี่ยนค่า On-site ของบริษัท/สถานที่: ตรึงค่าเดิมไว้ที่ tickets.fee ของงาน MA ที่ออกใบรายงานแล้ว ยอดเงินย้อนหลังจึงไม่เปลี่ยนตาม (งานที่ยังไม่มีค่าเลย = ไม่ตรึง ใช้ค่าใหม่ที่ตั้ง) */
+export async function lockMaFees(c, customerId: string) {
+  if (!(await schemaHas('tickets', 'fee'))) return;
+  await c.query(`update tickets u set fee = x.fee from (
+      select t.id, coalesce(nullif((to_jsonb(s)->>'onsite_fee')::int, 0), nullif(cu.onsite_fee, 0)) as fee
+        from tickets t join customers cu on cu.id = t.customer_id join reports r on r.ticket_id = t.id left join sites s on s.id = t.site_id and s.customer_id = t.customer_id
+       where t.customer_id = $1 and t.fee is null and ${MA_JOB_SQL}) x
+    where u.id = x.id and x.fee is not null`, [customerId]);
+}
 /* เปิดงานใหม่ (ใช้ร่วมกันระหว่างหน้าเว็บและแชท LINE): คืนเลขงาน หรือ null ถ้าสถานที่ไม่ใช่ของบริษัทนี้ */
 /* tx = client ของธุรกรรมที่เปิดอยู่แล้ว (ผู้เรียกอยู่ใน inTx ต้องส่งมา ไม่งั้นจะขอการเชื่อมต่อเส้นที่สองจนรอกันเอง) */
 export const openTicketTx = (me, t, desc, photos, route, assignedNow = false, tx = null) => (tx ? fn => fn(tx) : inTx)(async c => {

@@ -1,5 +1,5 @@
 import type http from 'node:http';
-import { nextDueDate } from './ma-schedule.ts';
+import { nextDueDate, maClash } from './ma-schedule.ts';
 import { isManager } from '../../common/rules.ts';
 import { PRIORITIES } from '../../config.ts';
 import { pool, audit } from '../../database/pool.ts';
@@ -15,6 +15,8 @@ export async function maRoutes(req: http.IncomingMessage, res: http.ServerRespon
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'not_signed_in' });
     if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
+    // กันตั้งตารางซ้ำ (เดือนละ 2 งานในที่เดียวกัน): ต้องพักหรือลบอันเดิมก่อน
+    const clash = async x => maClash((await pool.query('select id, customer_id, site_id, day_of_month, active from ma_schedules where customer_id = $1', [x.customer_id])).rows, x);
     try {
       if (req.method === 'GET') {
         const { rows } = await pool.query('select s.*, (select max(ym) from ma_runs r where r.schedule_id = s.id) as last_ym, (select ticket_id from ma_runs r where r.schedule_id = s.id order by ym desc limit 1) as last_ticket from ma_schedules s order by s.active desc, s.id');
@@ -31,6 +33,8 @@ export async function maRoutes(req: http.IncomingMessage, res: http.ServerRespon
         return send(res, 200, { ok: true });
       }
       if (maUrl[1] && Object.keys(b).length === 1 && typeof b.active === 'boolean') {   // พัก/เปิดอย่างเดียว — ประวัติงานที่สร้างไปแล้วไม่ถูกแตะ
+        const { rows: [cur] } = await pool.query('select id, customer_id, site_id, day_of_month from ma_schedules where id = $1', [maUrl[1]]);
+        if (cur && b.active && await clash(cur)) return send(res, 409, { error: 'ma_duplicate' });
         const r = await pool.query('update ma_schedules set active = $2 where id = $1', [maUrl[1], b.active]);
         if (!r.rowCount) return send(res, 404, { error: 'not_found' });
         await audit(pool, me, b.active ? 'เปิดตารางงาน MA' : 'พักตารางงาน MA', `#${maUrl[1]}`);
@@ -46,7 +50,8 @@ export async function maRoutes(req: http.IncomingMessage, res: http.ServerRespon
       if (startTime && endTime && endTime <= startTime) return send(res, 400, { error: 'invalid_time_range' });
       if (assignee && !(await pool.query("select 1 from users where id = $1 and role = 'technician' and removed = false", [assignee])).rowCount) return send(res, 400, { error: 'invalid_assignee' });
       if (maUrl[1]) {
-        const { rows: [before] } = await pool.query('select assignee_id from ma_schedules where id = $1', [maUrl[1]]);
+        const { rows: [before] } = await pool.query('select assignee_id, customer_id from ma_schedules where id = $1', [maUrl[1]]);
+        if (before && b.active !== false && await clash({ id: maUrl[1], customer_id: before.customer_id, site_id: siteId, day_of_month: day })) return send(res, 409, { error: 'ma_duplicate' });
         const r = await pool.query('update ma_schedules set name = $2, description = $3, day_of_month = $4, start_time = $5, priority = $6, assignee_id = $7, site_id = $8, active = $9, end_time = $10 where id = $1',
           [maUrl[1], name, description, day, startTime, priority, assignee, siteId, b.active !== false, endTime]);
         if (!r.rowCount) return send(res, 404, { error: 'not_found' });
@@ -58,6 +63,7 @@ export async function maRoutes(req: http.IncomingMessage, res: http.ServerRespon
         const customerId = String(b.customerId ?? '');
         if (!(await pool.query('select 1 from customers where id = $1', [customerId])).rowCount) return send(res, 400, { error: 'invalid_company' });
         if (siteId && !(await pool.query('select 1 from sites where id = $1 and customer_id = $2', [siteId, customerId])).rowCount) return send(res, 400, { error: 'invalid_site' });
+        if (b.active !== false && await clash({ customer_id: customerId, site_id: siteId, day_of_month: day })) return send(res, 409, { error: 'ma_duplicate' });
         const { rows: [added] } = await pool.query('insert into ma_schedules (customer_id, site_id, name, description, day_of_month, start_time, priority, assignee_id, active, created_by, end_time) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id',
           [customerId, siteId, name, description, day, startTime, priority, assignee, b.active !== false, me.id, endTime]);
         if (assignee) await notify(pool, [assignee], 'คุณได้รับตารางงาน MA ประจำ', `${name} · ทุกวันที่ ${day}`, null, 'home');

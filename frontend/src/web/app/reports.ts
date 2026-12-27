@@ -119,6 +119,7 @@ function execHtml() {
     ['รอลูกค้าเซ็นรับ', all.filter(x => x.status === 'resolved').length],
     ['ใบรายงานยังไม่ได้ส่งอีเมล', mailGateOn ? all.filter(x => x.report && !x.report.mailedAt && mailRequired(x)).length : 0],
     ['ตาราง MA ยังไม่มีช่างประจำ', maSchedules.filter(x => x.active && !x.assignee).length],
+    ['ตาราง MA ซ้ำกัน', maSchedules.filter(maDup).length],
   ];
   const weeks = Array.from({ length: 8 }, (_, i) => {
     const end = now - i * 7 * DAY_MS, start = end - 7 * DAY_MS, inW = t => t > start && t <= end;

@@ -8,6 +8,7 @@ import { send, readJson } from '../../common/http.ts';
 import { currentUser } from '../../common/session.ts';
 import { schemaHas } from '../../common/schema.ts';
 import { cleanMapUrl } from './map-url.ts';
+import { lockMaFees } from '../ticket/ticket.service.ts';
 
 export async function customerRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   // บริษัทลูกค้า และสถานที่ — หัวหน้าทีม/ผู้ดูแล
@@ -25,6 +26,7 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
     // ลิงก์แผนที่เก็บคอลัมน์ map_url (migration 015): ยังไม่รัน migration = บันทึกส่วนอื่นได้ตามเดิม แต่ถ้าใส่ลิงก์จะแจ้งให้รัน migration
     const hasMap = await schemaHas('sites', 'map_url');
     const hasExtra = await schemaHas('customers', 'onsite_fee');
+    const baht = v => v == null ? 'ไม่ระบุ' : `${v} บาท`, feeLog = (was, now) => (was ?? null) === now ? '' : ` · เบี้ยเลี้ยง On-site ${baht(was)} → ${baht(now)}`;
     try {
       const out = await inTx(async c => {
         if (path.includes('/sites')) {
@@ -35,7 +37,10 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
           if (s.fee !== null && !(Number.isInteger(s.fee) && s.fee >= 0 && s.fee <= 1_000_000)) return 'invalid_fee';
           const hasSiteFee = await schemaHas('sites', 'onsite_fee');
           if (s.fee !== null && !hasSiteFee) return 'migration_needed';
+          let was = null;
           if (sid) {
+            was = (await c.query("select (to_jsonb(s)->>'onsite_fee')::int as fee from sites s where id = $1 and customer_id = $2 for update", [sid, cid])).rows[0]?.fee ?? null;
+            if (hasExtra && was !== s.fee) await lockMaFees(c, cid);
             const r = hasMap
               ? await c.query('update sites set name = $3, address = $4, contact = $5, phone = $6, map_url = $7 where id = $1 and customer_id = $2', [sid, cid, s.name, s.address, s.contact || null, s.phone || null, s.mapUrl || null])
               : await c.query('update sites set name = $3, address = $4, contact = $5, phone = $6 where id = $1 and customer_id = $2', [sid, cid, s.name, s.address, s.contact || null, s.phone || null]);
@@ -48,10 +53,10 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
             else await c.query('insert into sites (id, customer_id, name, address, contact, phone) values ($1, $2, $3, $4, $5, $6)',
               [nid, cid, s.name, s.address, s.contact || null, s.phone || null]);
             if (hasSiteFee && s.fee !== null) await c.query('update sites set onsite_fee = $2 where id = $1', [nid, s.fee]);
-            await audit(c, me, 'เพิ่มสถานที่', s.name);
+            await audit(c, me, 'เพิ่มสถานที่', s.name + feeLog(null, s.fee));
             return { ok: true, id: nid };   // หน้าเว็บใช้รหัสนี้เลือกสาขาใหม่ต่อได้ทันที (เช่น ฟอร์มโปรเจกต์)
           }
-          await audit(c, me, 'แก้ไขสถานที่', s.name);
+          await audit(c, me, 'แก้ไขสถานที่', s.name + feeLog(was, s.fee));
           return 'ok';
         }
         const d = { name: txt(b.name), contract: ['ma', 'oncall', 'project'].includes(b.contract) ? b.contract : null,
@@ -61,8 +66,12 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
         if (!d.name) return 'invalid_name';
         if (d.fee !== null && !(Number.isInteger(d.fee) && d.fee >= 0 && d.fee <= 1_000_000)) return 'invalid_fee';
         if ((d.engName || d.website || d.fee !== null) && !hasExtra) return 'migration_needed';   // ช่องเพิ่มต้องรัน migration 017 ก่อน
-        let id = cid;
+        let id = cid, was = null;
         if (cid) {
+          if (hasExtra) {
+            was = (await c.query('select onsite_fee from customers where id = $1 for update', [cid])).rows[0]?.onsite_fee ?? null;
+            if (was !== d.fee) await lockMaFees(c, cid);
+          }
           const r = hasExtra
             ? await c.query('update customers set name = $2, contract = $3, contact = $4, phone = $5, email = $6, eng_name = $7, website = $8, onsite_fee = $9 where id = $1',
               [cid, d.name, d.contract, d.contact || null, d.phone || null, d.email || null, d.engName || null, d.website || null, d.fee])
@@ -95,7 +104,7 @@ export async function customerRoutes(req: http.IncomingMessage, res: http.Server
           await c.query(`insert into users (id, name, email, role, customer_id, site_id, approver, password_hash)
                          values ($1, $2, $3, 'customer', $4, $5, true, $6)`, [`u${randomBytes(4).toString('hex')}`, d.contact || rep.split('@')[0], rep, id, s0?.id ?? null, await hashPassword(repPw)]);
         }
-        await audit(c, me, cid ? 'แก้ไขบริษัทลูกค้า' : 'เพิ่มบริษัทลูกค้า', d.name + (rep ? ` · ตัวแทน ${rep}` : ''));
+        await audit(c, me, cid ? 'แก้ไขบริษัทลูกค้า' : 'เพิ่มบริษัทลูกค้า', d.name + (rep ? ` · ตัวแทน ${rep}` : '') + feeLog(was, d.fee));
         return { id };
       });
       if (typeof out === 'object') return send(res, 200, out);

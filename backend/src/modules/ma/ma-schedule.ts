@@ -18,3 +18,6 @@ export function nextDueDate(now, dom, lastYm) {
 
 // ถึงเวลาสร้างงานของเดือนนี้หรือยัง: วันนี้ >= วันกำหนด (เซิร์ฟเวอร์ปิดอยู่ในวันกำหนดก็สร้างให้ทีหลังภายในเดือนเดียวกัน)
 export const isDue = (now, dom) => now.getDate() >= dueDay(now.getFullYear(), now.getMonth(), dom);
+
+/* ตารางสองชุดที่จะสร้างงานซ้ำกัน: บริษัทเดียวกัน วันเดียวกัน และสถานที่เดียวกัน (ว่าง = ทุกสถานที่ จึงทับกับทุกที่) */
+export const maClash = (list, x) => list.find(y => y.active && String(y.id) !== String(x.id ?? '') && y.customer_id === x.customer_id && y.day_of_month === x.day_of_month && (!y.site_id || !x.site_id || y.site_id === x.site_id));

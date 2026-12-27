@@ -356,12 +356,12 @@ function openMeetingInvite(id, useHelper = false) {
   }
   if (meeting) outlookCalendarInvite(id); else location.href = `mailto:${d.to}?${mailQuery(d).replace(/^to=[^&]*&/, '')}`;
 }
-/* แก้เบี้ยเลี้ยงของงาน (ไม่ใช่ MA) ภายหลัง */
+/* แก้เบี้ยเลี้ยงของงานภายหลัง (งาน MA ที่ออกใบรายงานแล้ว = ผู้ดูแลเท่านั้น) */
 function openFeeEdit(id) {
   const tk = tickets.find(x => x.id === id); if (!tk || !isManager(currentUser)) return;
   openModal(`<div class="mh"><h3>เบี้ยเลี้ยง ${id}</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 6px">${esc(tk.subject)}</p>
-    <label class="fl">บาท ต่อช่าง 1 คน <small>ไม่บังคับ — เว้นว่าง = ไม่มีเบี้ยเลี้ยง</small><input id="feeIn" type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${tk.fee ?? ''}" placeholder="เช่น 500"></label>
+    <label class="fl">บาท ต่อช่าง 1 คน <small>ไม่บังคับ — เว้นว่าง = ${isMAJob(tk) ? 'ใช้ค่า On-site ของบริษัท' : 'ไม่มีเบี้ยเลี้ยง'}</small><input id="feeIn" type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${tk.fee ?? ''}" placeholder="เช่น 500"></label>
     <div class="err" id="feeErr" role="alert"></div>
     <div class="row end"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn primary" onclick="saveFee('${id}')">บันทึก</button></div>`);
 }
