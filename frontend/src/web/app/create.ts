@@ -149,8 +149,9 @@ function updTechSum() {
 /* งานช่าง: ช่างเลือกปุ่ม งานช่าง · หัวหน้าทีม/แอดมินเลือก งานช่าง/บริการ แล้วเลือก งานช่าง */
 const isTechPick = () => { const k = document.querySelector<HTMLInputElement>('input[name=kind]:checked')?.value; return k === 'tech' || (k === 'service' && document.querySelector<HTMLInputElement>('input[name=subkind]:checked')?.value === 'tech'); };
 function setCreateKind(k) {
-  if (k === 'special') return openSpecialForm($('fSubj')?.value.trim() || '');   // งานพิเศษใช้ฟอร์มสั้นของตัวเอง
-  if (k === 'project') return openProjectForm('', $('fSubj')?.value.trim() || '');   // โปรเจกต์ใช้ฟอร์มโปรเจกต์ (ช่างหลายคน · สถานที่อื่นได้ · ประเภทไม่บังคับ)
+  const subj = $('fSubj') as HTMLInputElement | null, typed = subj?.dataset.own ? subj.value.trim() : '';   // เฉพาะชื่อที่ผู้ใช้พิมพ์เอง — ชื่อที่ระบบเติมให้งาน MA ห้ามติดไปฟอร์มอื่น
+  if (k === 'special') return openSpecialForm(typed);   // งานพิเศษใช้ฟอร์มสั้นของตัวเอง
+  if (k === 'project') return openProjectForm('', typed || 'Project');   // โปรเจกต์ใช้ฟอร์มโปรเจกต์ (ช่างหลายคน · สถานที่อื่นได้ · ประเภทไม่บังคับ)
   const ma = k === 'ma', pj = false, tk = isTechPick();   // tk = งานช่าง (ช่างเลือกเอง หรือหัวหน้าทีม/แอดมินเลือก งานช่าง ใต้งานช่าง/บริการ)
   if ($('fSubKindBox')) $('fSubKindBox').hidden = k !== 'service';
   if ($('fFee')) ($('fFee') as HTMLInputElement).placeholder = tk ? `${TECH_JOB_FEE} (งานช่าง · เว้นว่าง = ${TECH_JOB_FEE})` : 'เช่น 500';
