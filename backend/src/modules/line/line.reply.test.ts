@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, cutsOthers, RULES_MAX, type AiFile, PASSWORD_RE, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
+import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, cutsOthers, RULES_MAX, type AiFile, PASSWORD_RE, PRICE_RE, saidWith, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
 
 const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, topic: null, money: false, small: false };
 test('ตารางกฎเอไอ: ข้อแรกที่ตรงคือคำตัดสิน', () => {
@@ -81,6 +81,27 @@ test('ขอราคา = งานขายต้องเปิดทิก�
   assert.equal(dropCloser('ลองปิดแล้วเปิดใหม่ดูนะครับ ได้ผลยังไงบอกได้เลยครับ'), 'ลองปิดแล้วเปิดใหม่ดูนะครับ');
   assert.equal(dropCloser('ลองดูสายว่าแน่นดีหรือเปล่า ถ้าได้ผลยังไงบอกได้เลยครับ'), 'ลองดูสายว่าแน่นดีหรือเปล่าครับ');
   assert.equal(dropCloser('เป็นทั้งออฟฟิศหรือเครื่องเดียวครับ'), 'เป็นทั้งออฟฟิศหรือเครื่องเดียวครับ');
+});
+
+test('ถามราคาต่ออายุ/ต่อ MA = เรื่องเงิน เงียบสนิท · ขอใบเสนอราคายังเปิดทิกเก็ต', () => {
+  for (const s of ['ต่อ MA ราคาเท่าไหร่คะ', 'ราคาต่อ MA ปีหน้าเท่าไหร่คะ', 'ต่อ MA คิดยังไงคะ', 'ขอราคาต่ออายุโดเมนค่ะ', 'ต่อสัญญาปีหน้ามีส่วนลดไหมคะ', 'ต่ออายุแอนตี้ไวรัสราคาเท่าไหร่คะ', 'MA ปีหน้าราคาเท่าไหร่คะ', 'ค่าต่ออายุโดเมนค่ะ', 'อยากต่อ MA ค่ะ\nราคาเท่าไหร่คะ'])
+    assert.ok(moneyOnly(s) && !clearlyIT(s), s);
+  for (const s of ['ขอใบเสนอราคาต่อ MA ค่ะ', 'ขอใบเสนอราคาแอนตี้ไวรัส 10 เครื่องค่ะ', 'ขอราคากล้อง 4 ตัวค่ะ', 'quotation ต่อ MA please', 'ต่ออายุ MA แล้วคอมค้างค่ะ ราคาเท่าไหร่คะ']) assert.ok(clearlyIT(s) && !moneyOnly(s), s);
+  for (const s of ['ต่อ mac เข้าจอไม่ได้ ราคาแพงด้วย', 'ต่อ wifi ไม่ได้ค่ะ', 'ต่อสัญญาณเน็ตเท่าไหร่ก็ไม่ติด', 'ขอต่ออายุแอนตี้ไวรัสค่ะ']) assert.ok(!moneyOnly(s), s);
+});
+
+test('เอกสารเงินหรือค่าใช้จ่ายของงานไอที = เรื่องเงิน · มีงานหรืออาการเสียจริงด้วย = ยังเปิดทิกเก็ต', () => {
+  for (const s of ['ขอใบแจ้งหนี้แอนตี้ไวรัสค่ะ', 'โอนค่าติดตั้งกล้องแล้วค่ะ', 'ขอใบแจ้งหนี้ค่าติดตั้งโปรแกรมค่ะ', 'ขอใบแจ้งหนี้ค่าซ่อมจอเสียค่ะ', 'ใบเสร็จงานติดตั้งกล้องได้รึยังคะ', 'ชำระค่าแอนตี้ไวรัสแล้วค่ะ', 'ค่าแอนตี้ไวรัสจ่ายแล้วค่ะ', 'ขออัปเดตยอดค้างชำระค่ะ', 'ช่างเข้ามารับเช็คได้เลยค่ะ', 'ค่าบริการช่างเข้าเดือนนี้เท่าไหร่คะ', 'ขอใบเสร็จที่ช่างเข้ามาดูเมื่อวานค่ะ', 'โอนค่าบริการที่ให้ช่างเข้ามาดูแล้วค่ะ', 'ชำระค่าแอนตี้ ไวรัสแล้วค่ะ', 'ขอใบแจ้งหนี้ต่ออายุแอนตี้ไวรัสค่ะ', 'สอบถามราคาค่ะ ต่ออายุแอนตี้ไวรัส'])
+    assert.ok(moneyOnly(s) && !clearlyIT(s), s);
+  for (const s of ['โอนค่าติดตั้งกล้องแล้วค่ะ แต่กล้องดูไม่ได้', 'จ่ายค่าซ่อมแล้วจอเสียอีกค่ะ', 'โอนค่าติดตั้งแล้ว รบกวนมาติดตั้งด้วยค่ะ', 'ได้ใบแจ้งหนี้แล้วค่ะ เครื่องโดนไวรัสด้วย', 'เปิดไฟล์ใบแจ้งหนี้แล้วโดนไวรัสค่ะ', 'แอนตี้ไวรัสเด้งให้จ่ายเงินค่ะ', 'ช่วยติดตั้งโปรแกรมออกใบแจ้งหนี้', 'ช่วยอัปเดตโปรแกรมภาษีให้หน่อย', 'พิมพ์ใบแจ้งหนี้ไม่ออกค่ะ', 'โดนไวรัสเรียกเงิน', 'โอนค่าติดตั้งแล้วค่ะ ช่างเข้าวันไหนคะ', 'โปรแกรมออกใบแจ้งหนี้ ติดตั้งให้หน่อยค่ะ', 'ช่วยอัปเดตยอดค้างชำระในโปรแกรม Express ค่ะ', 'รบกวนช่างเข้ามาดูคอมแผนกการเงินหน่อยค่ะ', 'โอนค่าบริการแล้ว ขอนัดช่างค่ะ', 'โอนแล้วค่ะ รบกวนต่ออายุแอนตี้ไวรัสให้ด้วยค่ะ', 'ได้ใบแจ้งหนี้แล้วค่ะ แอนตี้ไวรัสหมดอายุค่ะ'])
+    assert.ok(clearlyIT(s) && !moneyOnly(s), s);
+  for (const s of ['ค่าติดตั้งกล้องเท่าไหร่คะ', 'ขอทราบค่าลงโปรแกรมค่ะ']) assert.ok(PRICE_RE.test(s) && !moneyOnly(s), s);   // ถามค่าแรงงานใหม่ = งานขาย เปิดทิกเก็ต แต่เอไอไม่ตอบ
+  assert.ok(!PRICE_RE.test('ช่วยตั้งค่าติดตั้งปริ้นเตอร์'));
+});
+
+test('พิมพ์แยกสองข้อความ: "อยากต่อ MA" แล้วตามด้วย "ราคาเท่าไหร่" = เรื่องเงินเหมือนกัน', () => {
+  for (const [before, s] of [['อยากต่อ MA ค่ะ', 'ราคาเท่าไหร่คะ'], ['สวัสดีค่ะ\nโดเมนจะต่ออายุ', 'กี่บาทคะ']]) assert.ok(moneyOnly(saidWith(before, s)), s);
+  for (const [before, s] of [['', 'ราคาเท่าไหร่คะ'], ['อยากต่อ MA ค่ะ', 'ปริ้นไม่ออกค่ะ'], ['ขอกล้อง 4 ตัวค่ะ', 'ราคาเท่าไหร่คะ'], ['ส่งใบแจ้งหนี้แล้วค่ะ', 'ปริ้นไม่ออกค่ะ']]) assert.equal(saidWith(before, s), s);
 });
 
 test('เรื่องรหัส: จับทุกแบบ แต่ไม่ปนกับรหัสข้อผิดพลาด', () => {
