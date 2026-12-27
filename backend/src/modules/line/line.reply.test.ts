@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, cutsOthers, RULES_MAX, type AiFile, PASSWORD_RE, PRICE_RE, saidWith, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
+import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, cutsOthers, RULES_MAX, type AiFile, PASSWORD_RE, PRICE_RE, saidWith, afterMoney, trustKind, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
 
 const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, topic: null, money: false, small: false };
 test('ตารางกฎเอไอ: ข้อแรกที่ตรงคือคำตัดสิน', () => {
@@ -97,6 +97,21 @@ test('เอกสารเงินหรือค่าใช้จ่าย�
     assert.ok(clearlyIT(s) && !moneyOnly(s), s);
   for (const s of ['ค่าติดตั้งกล้องเท่าไหร่คะ', 'ขอทราบค่าลงโปรแกรมค่ะ']) assert.ok(PRICE_RE.test(s) && !moneyOnly(s), s);   // ถามค่าแรงงานใหม่ = งานขาย เปิดทิกเก็ต แต่เอไอไม่ตอบ
   assert.ok(!PRICE_RE.test('ช่วยตั้งค่าติดตั้งปริ้นเตอร์'));
+});
+
+test('ชื่อแผนกการเงินไม่ใช่เรื่องเงิน · งานขอเพิ่ม/ย้าย/เบิกเปิดทิกเก็ตเสมอ', () => {
+  for (const s of ['ขอเพิ่มอีเมลให้ฝ่ายการเงินค่ะ', 'ขอย้ายเครื่องปริ้นแผนกการเงินค่ะ', 'ขอเพิ่ม user โปรแกรมเงินเดือนค่ะ', 'ขอเพิ่มผู้ใช้ใหม่ 1 คนค่ะ', 'ขอเบิกเมาส์ 2 ตัวค่ะ', 'ลืมรหัสค่ะ', 'จำพาสเวิร์ดไม่ได้ค่ะ', 'คอมห้องการเงินเปิดไม่ติด']) assert.ok(clearlyIT(s) && !moneyOnly(s), s);
+  for (const s of ['ขอเปลี่ยนอีเมลรับใบแจ้งหนี้ค่ะ', 'ขอเพิ่มอีเมลผู้รับเอกสารใบกำกับค่ะ', 'เงินเข้าแล้วนะคะ', 'ฝ่ายการเงินโอนให้แล้วค่ะ', 'ติดต่อฝ่ายการเงินค่ะ', 'ขอเบอร์แผนกบัญชีหน่อยค่ะ', 'เรื่องการเงินค่ะ']) assert.ok(moneyOnly(s) && !clearlyIT(s), s);
+  assert.ok(!clearlyIT('ขอเปลี่ยนอีเมลรับเอกสารค่ะ'));
+});
+
+test('หลังคุยเรื่องเงิน 30 นาที: เรื่องไอทีเปิดทิกเก็ต · ข้อความต่อเนื่องเงียบ · ไม่แน่ใจต้องแจ้งหัวหน้า ห้ามหายเงียบ', () => {
+  for (const s of ['ขอเพิ่มผู้ใช้ใหม่ 1 คนค่ะ', 'ขอช่างเข้ามาดูหน่อยค่ะ', 'ขอเบิกเมาส์ 2 ตัวค่ะ', 'ลืมรหัสค่ะ']) assert.equal(afterMoney(s), 'other', s);
+  for (const s of ['รบกวนตรวจสอบด้วยนะคะ', 'ของเดือนธันวาคมค่ะ', 'ขอบคุณค่ะ', 'ส่งเอกสารมาทางเมลได้เลยค่ะ']) assert.equal(afterMoney(s), 'money', s);
+  for (const s of ['หูฟังพี่นกค่ะ', 'รบกวนหน่อยค่ะ พอดีย้ายโต๊ะ']) assert.equal(afterMoney(s), null, s);   // ให้โมเดลดู
+  // คำตัดสินของโมเดลอย่างเดียวทำให้งานหายไม่ได้: มีคำเรื่องไอที = แจ้งหัวหน้า · ในช่วงเรื่องเงิน "other" ที่ไม่มีคำไอที = แจ้งหัวหน้า
+  assert.equal(trustKind('money', 'เซิร์ฟเดือนนี้ 20,072 นะคะ'), 'unsure'); assert.equal(trustKind('money', 'เคลียร์ยอดให้แล้วนะคะ'), 'money');
+  assert.equal(trustKind('other', 'หูฟังพี่นกค่ะ', true), 'unsure'); assert.equal(trustKind('other', 'อีกเรื่องค่ะ ปริ้นเตอร์', true), 'other'); assert.equal(trustKind('other', 'สอบถามค่ะ'), 'other');
 });
 
 test('พิมพ์แยกสองข้อความ: "อยากต่อ MA" แล้วตามด้วย "ราคาเท่าไหร่" = เรื่องเงินเหมือนกัน', () => {
