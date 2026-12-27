@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, cutsOthers, RULES_MAX, type AiFile, PASSWORD_RE, PRICE_RE, saidWith, afterMoney, trustKind, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
+import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, cutsOthers, RULES_MAX, type AiFile, PASSWORD_RE, PRICE_RE, MONEY_RE, AI_GREET, aiGreet, saidWith, afterMoney, trustKind, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
 
 const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, topic: null, money: false, small: false };
 test('ตารางกฎเอไอ: ข้อแรกที่ตรงคือคำตัดสิน', () => {
@@ -112,6 +112,24 @@ test('หลังคุยเรื่องเงิน 30 นาที: เ�
   // คำตัดสินของโมเดลอย่างเดียวทำให้งานหายไม่ได้: มีคำเรื่องไอที = แจ้งหัวหน้า · ในช่วงเรื่องเงิน "other" ที่ไม่มีคำไอที = แจ้งหัวหน้า
   assert.equal(trustKind('money', 'เซิร์ฟเดือนนี้ 20,072 นะคะ'), 'unsure'); assert.equal(trustKind('money', 'เคลียร์ยอดให้แล้วนะคะ'), 'money');
   assert.equal(trustKind('other', 'หูฟังพี่นกค่ะ', true), 'unsure'); assert.equal(trustKind('other', 'อีกเรื่องค่ะ ปริ้นเตอร์', true), 'other'); assert.equal(trustKind('other', 'สอบถามค่ะ'), 'other');
+});
+
+test('แอนตี้ไวรัสหมดอายุ = งานช่าง ไม่ใช่โดนไวรัส', () => {
+  const act = (text: string) => aiDecide({ ...F, text }).do;
+  for (const s of ['แอนตี้ไวรัสหมดอายุค่ะ', 'ขอต่ออายุแอนตี้ไวรัสค่ะ', 'antivirus หมดอายุ', 'โปรแกรม anti-virus ขึ้นหมดอายุ', 'โดเมนหมดอายุค่ะ']) { assert.ok(!SECURITY_RE.test(s), s); assert.equal(act(s), 'intake', s); }
+  for (const s of ['แอนตี้ไวรัสหมดอายุค่ะ', 'ขอต่ออายุแอนตี้ไวรัสค่ะ', 'antivirus หมดอายุ']) assert.ok(clearlyIT(s), s);
+  for (const s of ['เครื่องโดนไวรัสค่ะ', 'แอนตี้ไวรัสเจอไวรัสค่ะ', 'โดน virus', 'แอนตี้ไวรัสหมดอายุ แล้วโดนแฮกค่ะ']) assert.equal(act(s), 'security', s);
+});
+
+test('จอฟ้ามีรหัสขึ้น ไม่ใช่เรื่องรหัสผ่าน · รหัสผ่านทุกแบบยังเงียบ', () => {
+  for (const s of ['จอฟ้า มีรหัสขึ้นค่ะ', 'จอฟ้า มีรหัสขึ้นที่จอ', 'ถ้าขึ้นอีกจดรหัสที่ขึ้นมาให้หน่อยครับ']) assert.ok(!PASSWORD_RE.test(s), s);
+  assert.ok(safeReply('ลองรีสตาร์ทเครื่อง 1 รอบ ถ้าขึ้นอีกจดรหัสที่ขึ้นมาให้หน่อยครับ')); assert.ok(clearlyIT('จอฟ้าค่ะ'));
+  for (const s of ['ใส่รหัสขึ้นว่าผิด', 'รหัสขึ้นผิดค่ะ', 'รหัสขึ้นไม่ถูกต้อง', 'รหัสขึ้น error', 'รหัสเมลที่ขึ้นมาใช้ไม่ได้']) assert.ok(PASSWORD_RE.test(s), s);
+});
+
+test('ข้อความรับเรื่องสลับสำนวน และไม่มีคำที่ติดด่านเงิน', () => {
+  assert.equal(aiGreet(0), AI_GREET); assert.ok(new Set([0, 1, 2, 3].map(aiGreet)).size >= 3);
+  for (const i of [0, 1, 2, 3]) assert.ok(!MONEY_RE.test(aiGreet(i)) && !PRICE_RE.test(aiGreet(i)) && safeReply(aiGreet(i)) && !asksMatter(aiGreet(i)), aiGreet(i));
 });
 
 test('พิมพ์แยกสองข้อความ: "อยากต่อ MA" แล้วตามด้วย "ราคาเท่าไหร่" = เรื่องเงินเหมือนกัน', () => {
