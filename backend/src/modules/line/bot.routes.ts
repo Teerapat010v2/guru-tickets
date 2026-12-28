@@ -929,8 +929,9 @@ async function captureEvent(e, canReply = false) {
   // รูปจากลูกค้า: .20 ดึงไฟล์จาก LINE เอง (ไม่ต้องรอบอท) → ขึ้นในแชททิกเก็ตพร้อมรูป
   const photo = m.type === 'image' ? await lineImage(String(m.id ?? '')).catch(() => null) : null;
   const isIT = !!rc && !rc.ticket_id && (rc.it || clearlyIT(noTags(rc.detail)));   // บทสนทนาที่รออยู่มีเรื่องไอทีแล้ว ต้องได้เปิดทิกเก็ตเสมอ
-  const said = m.type === 'text' ? (rc && !isIT ? saidWith(noTags(rc.detail), text) : text) : m.type === 'file' ? String(m.fileName ?? '') : '';
-  const mc = rc?.ticket_id || isIT ? null : await moneyCase(uid, gid), small = m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text));
+  const mc = rc?.ticket_id || isIT ? null : await moneyCase(uid, gid), prev = isIT ? null : rc ?? mc;   // บรรทัดก่อนหน้าอาจถูกตัดสินเป็นเรื่องเงินไปแล้ว ("อยากต่อ MA" → "ราคาเท่าไหร่") ต้องอ่านรวมด้วย
+  const said = m.type === 'text' ? (prev ? saidWith(noTags(prev.detail), text) : text) : m.type === 'file' ? String(m.fileName ?? '') : '';
+  const small = m.type === 'text' && (text.length < 2 || SKIP_TEXT.test(text));
   const kind: MoneyKind = photo ? await askMoney(MONEY_PHOTO_PROMPT, [photo.slice(photo.indexOf(',') + 1)])
     : MONEY_RE.test(said) ? 'money'
     : m.type === 'video' || m.type === 'location' ? 'other'
