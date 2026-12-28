@@ -184,30 +184,6 @@ test('นอกขอบเขตเอไอ: ไม่ตอบ (ตั้ง�
   assert.ok(isSkipReply('SKIP') && isSkipReply(' skip\n') && !isSkipReply('ลองรีสตาร์ทดูครับ'));
 });
 
-test('ถามเก็บข้อมูล: ครั้งละเรื่องเดียว เฉพาะที่ยังขาด · ไม่มีอะไรต้องถาม = null', async () => {
-  const { intakeCat, intakeAsk } = await import('./line.flow.ts');
-  assert.equal(intakeCat('ลืมรหัสผ่านเมล'), 'account');
-  assert.equal(intakeCat('ช่วยตั้งค่าอีเมลใหม่'), 'mail');
-  assert.equal(intakeCat('ขอเพิ่มบัญชีอีเมลพนักงานใหม่ค่ะ'), 'newuser');
-  assert.equal(intakeCat('เพิ่มบัญชีเมลใน outlook ไม่ได้'), 'account');
-  assert.match(intakeAsk('ลูกค้า: ขอเพิ่มอีเมลพนักงานใหม่ค่ะ', { knownWho: true })!, /ชื่อ-นามสกุลของผู้ใช้ใหม่(?!.* และ)/);
-  assert.match(intakeAsk('ลูกค้า: ขอเพิ่มอีเมลพนักงานใหม่ ชื่อ สมชาย ใจดี')!, /อีเมลที่อยากได้/);
-  assert.equal(intakeAsk('ลูกค้า: ขอเพิ่ม user Express ชื่อ สมชาย'), null);   // ไม่ใช่เรื่องเมล ไม่ถามชื่ออีเมล
-  assert.match(intakeAsk('ลูกค้า: ลบอีเมลพนักงานลาออกให้หน่อย')!, /ที่ให้จัดการ/);
-  assert.equal(intakeAsk('ลูกค้า: ลบอีเมล a@b.co ให้หน่อย'), null);
-  assert.equal(intakeCat('อยากสั่งซื้อคอม'), 'quote');
-  assert.equal(intakeCat('เซิร์ฟเวอร์ล่ม'), 'infra');
-  const a = intakeAsk('ลูกค้า: ตั้งค่าเมล')!;   // ขาดทั้งชื่อ/อีเมล และรูปหน้าจอ → ถามเรื่องที่จำเป็นกว่าเรื่องเดียว
-  assert.ok(a.includes('อีเมล') && !a.includes('รูปหน้าจอ'));
-  const b = intakeAsk('ลูกค้า: ตั้งค่าเมล a@b.co')!;   // บอกอีเมลมาแล้ว → ถามแค่รูป/ข้อความ
-  assert.ok(!b.includes('อีเมล') && b.includes('รูปหน้าจอ'));
-  assert.ok(!intakeAsk('ลูกค้า: ตั้งค่าเมล', { knownWho: true })!.includes('อีเมล'));   // ระบบรู้จักลูกค้าแล้ว ไม่ถามชื่อ
-  assert.ok(intakeAsk('ลูกค้า: ตั้งค่าเมล\nช่าง: ขอรูปหน้าจอ a@b.co')!.includes('อีเมล'));   // ที่ช่าง/เอไอพิมพ์เองไม่นับว่าลูกค้าตอบแล้ว
-  assert.notEqual(intakeAsk('ลูกค้า: ตั้งค่าเมล', { seed: 0 }), intakeAsk('ลูกค้า: ตั้งค่าเมล', { seed: 1 }));   // สำนวนสลับตามเลขทิกเก็ต
-  assert.equal(intakeAsk('ลูกค้า: พรุ่งนี้ช่างเข้ากี่โมงคะ'), null);   // ไม่รู้ว่าควรถามอะไร ส่งช่างเลย
-  assert.equal(intakeAsk('ลูกค้า: ซื้อ user MS Team ใหม่ จำนวน 3 ตัว hr6@a.com hr7@a.com hr9@a.com และยกเลิกต่ออายุอีก 2 ตัว'), null);   // เล่ามายาวแล้ว ไม่ถามซ้ำ
-});
-
 test('humanize: คงตัวเลข/ID/อีเมล ไม่ยอมข้อความที่ยาวเกิน มี ** หรือขีดยาว', async () => {
   const { humanizeOk, humanizePrompt } = await import('./line.flow.ts');
   const o = 'ขอเลขเครื่อง หน่อยครับ เลขงาน T-12';
@@ -301,6 +277,5 @@ test('เรื่องเงินล้วน = ไม่ตอบ ไม่�
   assert.deepEqual(['{"kind":"money"}', '{"kind":"other"}', '{"kind":"unsure"}', '{}', '', undefined, 'พัง'].map(f.moneyKind), ['money', 'other', 'unsure', 'unsure', 'unsure', 'unsure', 'unsure']);
   // ข้อความตายตัวของเอไอต้องไม่ติดด่านเรื่องเงินเอง
   for (const t of [f.AI_GREET, f.AI_SECURITY]) assert.ok(!f.MONEY_RE.test(t) && !f.PRICE_RE.test(t), t);
-  for (const c of ['ลืมรหัส', 'เพิ่มอีเมลใหม่', 'ลบอีเมล', 'ตั้งค่าเมล', 'เซิร์ฟเวอร์ล่ม', 'สั่งซื้อ']) for (let s = 0; s < 4; s++) { const q = f.intakeAsk(`ลูกค้า: ${c}`, { seed: s })!; assert.ok(!f.MONEY_RE.test(q) && !f.PRICE_RE.test(q), q); }
   assert.ok(isMoneySkip('SKIP MONEY') && isSkipReply('SKIP MONEY') && !isMoneySkip('SKIP'));
 });

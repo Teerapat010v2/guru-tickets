@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, cutsOthers, RULES_MAX, type AiFile, PASSWORD_RE, PRICE_RE, MONEY_RE, AI_GREET, aiGreet, saidWith, afterMoney, trustKind, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
 
-const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, topic: null, money: false, small: false };
+const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, topic: null, money: false, small: false };
 test('ตารางกฎเอไอ: ข้อแรกที่ตรงคือคำตัดสิน', () => {
   const T: [AiDo, string, Partial<AiFacts>?][] = [
     ['draft', 'ปริ้นไม่ออกค่ะ'], ['draft', 'มีปัญหาค่ะ'],
@@ -15,8 +15,8 @@ test('ตารางกฎเอไอ: ข้อแรกที่ตรงค
     ['greet', 'คอมค้าง', { allowReply: false }], ['none', 'ยังไม่ได้', { allowReply: false, sent: 1 }],
     // ส่งช่าง
     ['security', 'รีโมทมาดูหน่อย โดนไวรัส'], ['handoff', 'รีโมทให้หน่อยค่ะ'], ['handoff', '1 947 018 631', { topic: 'remote' }], ['handoff', 'น้ำรั่วใส่เครื่อง', { topic: 'urgent' }],
-    ['handoff', 'a@b.co', { intake: true, sent: 1 }], ['handoff', 'ยังไม่หายค่ะ', { sent: 1 }], ['handoff', 'แล้วทำไงต่อ', { sent: AI_MAX_REPLIES }],
-    ['intake', 'ตั้งค่าอีเมลให้หน่อย'], ['handoff', 'ตั้งค่าอีเมลให้หน่อย', { topic: 'general' }],
+    ['handoff', 'ยังไม่หายค่ะ', { sent: 1 }], ['handoff', 'แล้วทำไงต่อ', { sent: AI_MAX_REPLIES }],
+    ['handoff', 'ตั้งค่าอีเมลให้หน่อย'], ['handoff', 'ตั้งค่าอีเมลให้หน่อย', { topic: 'general' }],
     // เรื่องรหัส: เงียบทุกโหมด แจ้งช่าง
     ['handoff', 'ลืมรหัสผ่านเข้าเครื่อง'], ['handoff', 'ลืมรหัสค่ะ', { allowReply: false }], ['handoff', 'ทางพนักงานจะไม่ทราบ รหัส email นะคะ\nแล้ว email เปนอะไรคะ ขึ้นตกใจ แทบทุกอัน'], ['draft', 'คอมช้า', { topic: 'general' }],
     ['draft', 'ยังไม่หายค่ะ'], ['draft', '', { sent: 1 }],   // ยังไม่เคยแนะนำ · เอไอคุยอยู่แล้ว ลูกค้าส่งรูปตามมา
@@ -51,7 +51,7 @@ test('ไฟล์กฎและความรู้: หัวข้อที
 
 test('สกิลและกฎที่ทีมเพิ่มเอง: ใช้ตามคำของลูกค้า และข้ามเรื่องเงิน/รหัสไม่ได้', () => {
   const f = (kind: AiFile['kind'], name: string, text: string, when = '', act?: 'none' | 'handoff'): AiFile => ({ id: name, name, kind, text, when, act });
-  const x: AiFacts = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, money: false, text: '', small: false };
+  const x: AiFacts = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, money: false, text: '', small: false };
   const mine = [f('block', 'กล้อง', '', 'กล้อง, CCTV'), f('block', 'งานอบรม', '', 'อบรม', 'none')];
   assert.deepEqual(aiDecide({ ...x, text: 'ดู cctv ไม่ได้ค่ะ' }, mine), { do: 'handoff', why: 'กฎที่เพิ่มเอง: กล้อง' });
   assert.equal(aiDecide({ ...x, text: 'ขอตารางอบรมค่ะ' }, mine).do, 'none');
@@ -134,9 +134,16 @@ test('ถามหรือเลื่อนวันเข้า MA = งา�
   for (const t of ['ต่อ MA ปีหน้ายังไงคะ', 'MA หมดวันไหนคะ', 'สัญญา MA ครบเมื่อไหร่คะ', 'เซ็นสัญญา MA วันไหนคะ', 'เข้ามาเก็บตัง MA วันไหน', 'แจ้งวันจ่าย MA ค่ะ', 'ma', 'imac วันไหนมาคะ']) assert.ok(!clearlyIT(t), t);
 });
 
+test('งานที่ต้องให้ช่างทำ: ไม่ตอบ ไม่ถาม แจ้งช่างทันที · อาการที่ลูกค้าลองเองได้ยังตอบ (เจ้าของสั่ง 28 ธ.ค. 2026)', () => {
+  const act = (text: string) => aiDecide({ ...F, text }).do;
+  for (const t of ['ช่วยเซ็ตอัพอีเมลให้หน่อยค่ะ', 'เซ็ทเมลเครื่องใหม่ให้ด้วยค่ะ', 'รบกวน setup mail ให้พนักงานหน่อย', 'สร้างเมลให้พนักงานใหม่ค่ะ', 'ขอเปิดเมลใหม่ 2 ชื่อค่ะ', 'ขออีเมลใหม่ค่ะ', 'ลบอีเมลพนักงานลาออก', 'ขอเพิ่ม user Express', 'ตั้งค่าเมลไม่ได้ค่ะ',
+    'ขอลงโปรแกรม photoshop ค่ะ', 'รบกวนติดตั้งปริ้นเตอร์ให้หน่อยค่ะ', 'ขอย้ายเครื่องไปชั้น 3', 'ขอเบิกเมาส์ 2 ตัวค่ะ', 'ขอช่างเข้ามาดูหน่อยค่ะ', 'สอบถามวันเข้า MA ค่ะ', 'เซิร์ฟเวอร์ล่ม', 'กู้ข้อมูลให้หน่อย', 'แอนตี้ไวรัสหมดอายุค่ะ']) assert.equal(act(t), 'handoff', t);
+  for (const t of ['ปริ้นไม่ออกค่ะ', 'เปิดเมลไม่ได้ค่ะ', 'outlook ส่งเมลไม่ออกค่ะ', 'เน็ตหลุดบ่อยค่ะ', 'คอมช้ามากค่ะ', 'อัปเดต windows แล้วเครื่องช้า', 'เปลี่ยนจอใหม่แล้วภาพไม่ขึ้น', 'ติดตั้งโปรแกรมแล้วเปิดไม่ขึ้น', 'ตั้งค่าเสียงใน teams ยังไงคะ', 'reset เครื่องแล้วเข้าเมลไม่ได้ค่ะ']) assert.equal(act(t), 'draft', t);
+});
+
 test('แอนตี้ไวรัสหมดอายุ = งานช่าง ไม่ใช่โดนไวรัส', () => {
   const act = (text: string) => aiDecide({ ...F, text }).do;
-  for (const s of ['แอนตี้ไวรัสหมดอายุค่ะ', 'ขอต่ออายุแอนตี้ไวรัสค่ะ', 'antivirus หมดอายุ', 'โปรแกรม anti-virus ขึ้นหมดอายุ', 'โดเมนหมดอายุค่ะ']) { assert.ok(!SECURITY_RE.test(s), s); assert.equal(act(s), 'intake', s); }
+  for (const s of ['แอนตี้ไวรัสหมดอายุค่ะ', 'ขอต่ออายุแอนตี้ไวรัสค่ะ', 'antivirus หมดอายุ', 'โปรแกรม anti-virus ขึ้นหมดอายุ', 'โดเมนหมดอายุค่ะ']) { assert.ok(!SECURITY_RE.test(s), s); assert.equal(act(s), 'handoff', s); }
   for (const s of ['แอนตี้ไวรัสหมดอายุค่ะ', 'ขอต่ออายุแอนตี้ไวรัสค่ะ', 'antivirus หมดอายุ']) assert.ok(clearlyIT(s), s);
   for (const s of ['เครื่องโดนไวรัสค่ะ', 'แอนตี้ไวรัสเจอไวรัสค่ะ', 'โดน virus', 'แอนตี้ไวรัสหมดอายุ แล้วโดนแฮกค่ะ']) assert.equal(act(s), 'security', s);
 });

@@ -5,7 +5,7 @@
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { aiDecide, sinceReply, toldMatter, asksMatter, isRepeat, humanizePrompt, humanizeOk, intakeAsk, draftPrompt, safeReply, isSkipReply, isMoneySkip, modePerms, AI_GREET, AI_SECURITY, MONEY_RE, PRICE_RE } from '../backend/src/modules/line/line.ai.ts';
+import { aiDecide, sinceReply, toldMatter, asksMatter, isRepeat, humanizePrompt, humanizeOk, draftPrompt, safeReply, isSkipReply, isMoneySkip, modePerms, AI_GREET, AI_SECURITY, MONEY_RE, PRICE_RE } from '../backend/src/modules/line/line.ai.ts';
 
 const env = {};
 try { for (const l of readFileSync(fileURLToPath(new URL('../backend/.env', import.meta.url)), 'utf8').split(/\r?\n/)) { const m = l.match(/^\s*(OLLAMA_\w+)\s*=\s*(.*?)\s*$/); if (m) env[m[1]] = m[2]; } } catch { /* ไม่มี .env: กรอกในหน้าเว็บ */ }
@@ -32,14 +32,12 @@ async function decide0({ msgs, mode, url, model, extra }) {
   const ai = msgs.filter(m => m.who === 'ai'), st = modePerms({ enabled: true, mode, greetText: null });
   const talk = msgs.map(m => `${m.who === 'customer' ? 'ลูกค้า' : 'ช่าง'}: ${String(m.text).replace(/\s+/g, ' ').slice(0, 500)}`).join('\n');
   const said = msgs.filter(m => m.who === 'customer').map(m => m.text).join('\n');
-  const d = aiDecide({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: true, staffIn: false, sent: ai.length, handoff: msgs.some(m => m.handoff), intake: ai.some(m => m.intake), money: MONEY_RE.test(said) || PRICE_RE.test(said), ...sinceReply(talk) });
+  const d = aiDecide({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: true, staffIn: false, sent: ai.length, handoff: msgs.some(m => m.handoff), money: MONEY_RE.test(said) || PRICE_RE.test(said), ...sinceReply(talk) });
   const handoff = (why, raw) => ({ reply: null, handoff: true, why: `เงียบ + แจ้งเตือนช่างให้เข้ามาตอบ: ${why}`, raw });
-  const ask = raw => { const q = intakeAsk(talk); return q ? { reply: q, fixed: true, intake: true, next: 1, why: 'ถามเก็บข้อมูลให้ช่าง', raw } : ai.length ? handoff('เรื่องที่ต้องให้ช่างทำ', raw) : { reply: AI_GREET, fixed: true, handoff: true, why: 'รับเรื่อง + แจ้งช่าง: เรื่องที่ต้องให้ช่างทำ', raw }; };
   if (d.do === 'none') return { reply: null, why: `เงียบ: ${d.why}` };
   if (d.do === 'handoff') return handoff(d.why);
   if (d.do === 'greet') return { reply: AI_GREET, fixed: true, why: d.why };
   if (d.do === 'security') return { reply: AI_SECURITY, fixed: true, handoff: true, why: d.why };
-  if (d.do === 'intake') return ask();
   const prompt = draftPrompt(talk, extra?.trim() ? `ข้อมูลเพิ่มเติมที่ต้องทำตาม:\n${extra.trim()}` : '', true);
   let raw = '';
   try {
@@ -49,8 +47,8 @@ async function decide0({ msgs, mode, url, model, extra }) {
     raw = String((await r.json()).response ?? '').trim().replace(/^ช่าง\s*:\s*/, '').replace(/^["“]+|["”]+$/g, '').slice(0, 1000);
   } catch (e) { return { reply: null, why: `เรียก Ollama ไม่ได้: ${e.message}`, error: true }; }
   if (isMoneySkip(raw)) return handoff('ลูกค้าถามเรื่องเงิน/ใบแจ้งหนี้', raw);
-  if (ai.length && (isSkipReply(raw) || isRepeat(raw, ai.map(m => m.text)))) return handoff('เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม', raw);
-  if (isSkipReply(raw)) return ask(raw);
+  if (isSkipReply(raw)) return handoff(ai.length ? 'เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม' : 'เรื่องที่ต้องให้ช่างทำ', raw);
+  if (ai.length && isRepeat(raw, ai.map(m => m.text))) return handoff('เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม', raw);
   if (!safeReply(raw) || (asksMatter(raw) && toldMatter(said))) return ai.length ? handoff('คำตอบไม่ผ่านด่านตรวจ', raw) : { reply: AI_GREET, fixed: true, handoff: true, why: 'คำตอบไม่ผ่านด่านตรวจ — ส่งข้อความรับเรื่อง + แจ้งช่าง', raw };
   return { reply: raw, why: 'ผ่านด่านตรวจ', raw };
 }
@@ -95,7 +93,7 @@ $('f').onsubmit=async e=>{e.preventDefault();const text=$('t').value.trim();if(!
  add('c',text);msgs.push({who:'customer',text});const w=note('เอไอกำลังคิด…');const t0=Date.now();
  try{const r=await(await fetch('/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({msgs,mode:$('mode').value,url:$('url').value,model:$('model').value,extra:$('extra').value})})).json();
   w.remove();const s=((Date.now()-t0)/1000).toFixed(1);
-  if(r.reply){add('a',r.reply);msgs.push({who:'ai',text:r.reply,intake:!!r.intake,next:r.next,handoff:!!r.handoff})}
+  if(r.reply){add('a',r.reply);msgs.push({who:'ai',text:r.reply,handoff:!!r.handoff})}
   note('('+r.why+' · '+s+' วินาที'+(r.raw&&r.raw!==r.reply?' · เอไอพิมพ์ว่า: '+r.raw:'')+')',r.error);
  }catch(x){w.remove();note('ผิดพลาด: '+x.message,1)}};
 </script>`.replace('__DEF__', JSON.stringify(DEF).replace(/</g, '\\u003c'));

@@ -10,8 +10,8 @@ export const SECURITY_RE = /แฮก|แฮค|(?<!แอนตี้? ?|แอ
 export const REMOTE_ASK_RE = /รีโมท|remote|rustdesk|anydesk|teamviewer|ultraviewer|ขอเข้าเครื่อง/i;
 /** เรื่องรหัสผ่านทุกระบบ: เอไอห้ามตอบ (เจ้าของสั่ง 25 ธ.ค. 2026) · ไม่นับรหัสข้อผิดพลาด/รหัสสินค้า */
 export const PASSWORD_RE = /รหัสผ่าน|พาสเวิร์ด|password|passcode|พาส(?!ปอร์ต)|\botp\b|(?<!(ขึ้น|โชว์|แสดง|โดนเข้า|ถูกเข้า)\s*)รหัส(?!\s*(ข้อผิดพลาด|error|สินค้า|ลูกค้า|พนักงาน|เอกสาร|งาน|(ที่)?ขึ้น(?!\s*(ว่า|ผิด|ไม่|error))|[a-z]{0,3}-?\d))/i;
-/** เรื่องที่ต้องให้ช่างทำ (บัญชี ตั้งค่าเมล เซิร์ฟเวอร์ กู้ข้อมูล) */
-export const OUT_OF_SCOPE_RE = /ปลดล็อก|(สร้าง|ตั้ง|ย้าย|เพิ่ม|ลบ|แก้)[^\n]{0,10}(อีเมล|เมล|email|บัญชี|ยูสเซอร์|user)|เซิร์ฟเวอร์|server|โดเมน|\bdns\b|ไฟร์วอลล์|สำรองข้อมูล|กู้ข้อมูล|backup|(ต่อ|หมด)อายุ/i;
+/** เรื่องที่ต้องให้ช่างทำ (บัญชี ตั้งค่าเมล เซิร์ฟเวอร์ กู้ข้อมูล) แม้จะบอกว่าทำไม่ได้หรือถามวิธี · งานช่างแบบอื่นดู techJob */
+export const OUT_OF_SCOPE_RE = /ปลดล็อก|(สร้าง|ตั้ง(?!แต่)|ย้าย|เพิ่ม|ลบ|แก้|เซ็?[ตท]|(?<!re)set)[^\n]{0,10}(อีเมล|เมล|e?-?mail|บัญชี|ยูสเซอร์|user)|เซิร์ฟเวอร์|server|โดเมน|\bdns\b|ไฟร์วอลล์|สำรองข้อมูล|กู้ข้อมูล|backup|(ต่อ|หมด)อายุ/i;
 /** ลองตามที่เอไอบอกแล้วไม่หาย */
 export const NOT_FIXED_RE = /ยังไม่(ได้|หาย|ดีขึ้น|ปกติ)|ยังเหมือนเดิม|เหมือนเดิม|ไม่ได้ผล|ไม่หาย|ยัง(เป็น|ขึ้น|ใช้ไม่ได้|ไม่ติด|ปริ้นไม่ออก|ไม่ออก)|ลอง(แล้ว|ทำแล้ว)[^\n]{0,15}(ไม่|ยัง)|ก็ยังไม่|(ทำ|ลอง)(หมด|ครบ|ทุกอย่าง|ทุกวิธี|ตามนั้น|ตามที่บอก)[^\n]{0,6}แล้ว(?![^\n]{0,12}(ได้แล้ว|หาย|ใช้ได้|ปกติ))/;
 /** เลข ID RustDesk ในข้อความ (9–10 หลัก เว้นวรรค/ขีดได้ เช่น 947 018 631 หรือ 1 947 018 631) · ไม่นับเบอร์โทร */
@@ -98,11 +98,14 @@ export const AI_SECURITY = 'ระหว่างนี้รบกวนถอ�
 export type AiFacts = {
   allowGreet: boolean; allowReply: boolean;   // จากโหมดในหน้าตั้งค่าเอไอ
   open: boolean; staffIn: boolean;            // งานยังไม่มีคนรับ · ช่างตอบแล้ว
-  sent: number; handoff: boolean; intake: boolean; topic?: string | null;   // เอไอตอบไปกี่ครั้ง · ส่งช่างไปแล้ว · ถามเก็บข้อมูลไปแล้ว · ปุ่มเมนูที่ลูกค้ากด
+  sent: number; handoff: boolean; topic?: string | null;   // เอไอตอบไปกี่ครั้ง · ส่งช่างไปแล้ว · ปุ่มเมนูที่ลูกค้ากด
   money: boolean; text: string; small: boolean;   // text = ทุกข้อความของลูกค้าตั้งแต่เราตอบครั้งล่าสุด (sinceReply)
 };
-/** none = เงียบ · handoff = เงียบ + แจ้งเตือนช่าง · greet = รับเรื่อง · security = ข้อความตายตัว + แจ้งช่าง · intake = ถามข้อมูลให้ช่าง 1 ครั้ง · draft = ให้โมเดลตอบ */
-export type AiDo = 'none' | 'handoff' | 'greet' | 'security' | 'intake' | 'draft';
+/** none = เงียบ · handoff = เงียบ + แจ้งเตือนช่าง · greet = รับเรื่อง · security = ข้อความตายตัว + แจ้งช่าง · draft = ให้โมเดลตอบ */
+export type AiDo = 'none' | 'handoff' | 'greet' | 'security' | 'draft';
+/* งานที่ลูกค้าขอให้ทำให้ (ขอเมลใหม่ ติดตั้ง ย้าย เบิก นัดช่าง วันเข้า MA) · มีอาการเสีย หรือถามวิธีทำเอง = ให้เอไอช่วยก่อน */
+const NEW_MAIL = /(ขอ|เปิด|สมัคร|ทำ(?!ไม))[^\n]{0,6}(อีเมล|เมล|e?-?mail|user|ยูส)[^\n]{0,12}(ใหม่|เพิ่ม|ให้)/i;
+export const techJob = (t: string): boolean => OUT_OF_SCOPE_RE.test(t) || ((IT_JOB.test(t) || NEW_MAIL.test(t) || itAsk(t) || visitAsk(t)) && !/ไม่|แล้ว|ยังไง|อย่างไร|วิธี/.test(t));
 const AI_RULES: [why: string, when: (x: AiFacts) => boolean, act: AiDo, ex: Partial<AiFacts>][] = [
   ['ปิดเอไอหรือโหมดเก็บข้อมูลอย่างเดียว', x => !x.allowGreet, 'none', { allowGreet: false }],
   ['งานปิดแล้ว มีคนรับ หรือช่างตอบแล้ว', x => !x.open || x.staffIn, 'none', { staffIn: true }],
@@ -115,12 +118,10 @@ const AI_RULES: [why: string, when: (x: AiFacts) => boolean, act: AiDo, ex: Part
   ['ลูกค้าแจ้งเรื่องไวรัส/แฮก (ด่วน)', x => SECURITY_RE.test(x.text), 'security', { text: 'เครื่องโดนไวรัสค่ะ' }],
   ['ลูกค้าขอให้รีโมทเข้าเครื่อง', x => REMOTE_ASK_RE.test(x.text) || x.topic === 'remote', 'handoff', { text: 'ช่วยรีโมทให้หน่อยค่ะ' }],
   ['ลูกค้ากดปุ่มเหตุด่วนหรือขอติดต่อเจ้าหน้าที่', x => x.topic === 'urgent' || x.topic === 'contact', 'handoff', { topic: 'urgent' }],
-  ['ลูกค้าตอบคำถามเก็บข้อมูลแล้ว', x => x.intake, 'handoff', { intake: true }],
   ['ลูกค้าลองตามที่เอไอแนะนำแล้วไม่หาย', x => x.sent > 0 && NOT_FIXED_RE.test(x.text), 'handoff', { text: 'ยังไม่หายค่ะ', sent: 1 }],
   ['เอไอตอบครบจำนวนแล้วยังไม่จบ', x => x.sent >= AI_MAX_REPLIES, 'handoff', { sent: AI_MAX_REPLIES }],
   ['ส่งมาแต่รูป รอข้อความบอกอาการ', x => !x.text && !x.sent, 'none', { text: '' }],
-  ['ลูกค้ากดปุ่มเมนูแล้ว และเป็นเรื่องที่ต้องให้ช่างทำ', x => !!x.topic && OUT_OF_SCOPE_RE.test(x.text), 'handoff', { topic: 'general', text: 'ขอเพิ่มบัญชีอีเมลใหม่ค่ะ' }],
-  ['เรื่องที่ต้องให้ช่างทำ', x => OUT_OF_SCOPE_RE.test(x.text), 'intake', { text: 'ขอเพิ่มบัญชีอีเมลใหม่ค่ะ' }],
+  ['เรื่องที่ต้องให้ช่างทำ', x => techJob(x.text), 'handoff', { text: 'ขอเพิ่มบัญชีอีเมลใหม่ค่ะ' }],
   ['ตอบคำถามทั่วไป', () => true, 'draft', {}],
 ];
 /* กฎที่ทีมเพิ่มเองในหน้าสถานะเอไอ แทรกต่อจากเรื่องเงินและรหัสผ่านเสมอ และสั่งได้แค่ให้เงียบ จึงทำให้เอไอตอบเรื่องต้องห้ามไม่ได้ */
@@ -131,7 +132,7 @@ export const aiDecide = (x: AiFacts, mine: AiFile[] = []): { do: AiDo; why: stri
 };
 /** กฎทุกข้อตามลำดับ + ตัวอย่างของข้อนั้นยังเข้ากฎข้อนั้นอยู่ไหม (หน้าสถานะเอไอ · ตรวจทุกเช้า) */
 export const ruleStatus = (): { name: string; act: AiDo; ok: boolean }[] => AI_RULES.map(([name, , act, ex]) => {
-  const d = aiDecide({ allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, money: false, text: 'ปริ้นไม่ออกค่ะ', small: false, ...ex });
+  const d = aiDecide({ allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, money: false, text: 'ปริ้นไม่ออกค่ะ', small: false, ...ex });
   return { name, act, ok: d.why === name && d.do === act };
 });
 /** ลูกค้าบอกเรื่องมาแล้วหรือยัง (ไม่นับคำทักทาย รูป และคำกว้าง ๆ อย่าง "มีปัญหาค่ะ" "สอบถามหน่อย") → บอกแล้วห้ามถามซ้ำว่าเรื่องอะไร */
@@ -151,42 +152,6 @@ export const modePerms = (s: { enabled: boolean; mode: string; greetText?: strin
   enabled: s.enabled, mode: s.mode, greetText: s.greetText ?? null, askCompany: s.enabled,
   allowGreet: s.enabled && s.mode !== 'collect', allowReply: s.enabled && ['normal', 'full'].includes(s.mode), allowSolve: s.enabled && ['normal', 'full'].includes(s.mode),
 });
-
-/* ---------- 4) คำถามเก็บข้อมูลให้ช่าง: ถามครั้งเดียว เรื่องเดียว เฉพาะที่ลูกค้ายังไม่ได้บอก (ข้อแรกในรายการ = จำเป็นที่สุด) ---------- */
-type IntakeOpt = { knownWho?: boolean; seed?: number };
-type Need = { ask: string; have: (cust: string, o: IntakeOpt) => boolean };
-const PLACE = /สาขา|ชั้น\s*\d|อาคาร|ออฟฟิศ|โรงงาน|คลัง|ที่ทำงาน/;
-const N_WHO: Need = { ask: 'ชื่อผู้ใช้หรืออีเมลที่มีปัญหา', have: (c, o) => !!o.knownWho || /[\w.+-]+@[\w-]+\./.test(c) };
-const N_SHOT: Need = { ask: 'ข้อความที่ขึ้นหรือรูปหน้าจอ', have: c => /\[ส่ง(รูป|ภาพ)|error|ขึ้นว่า|ขึ้นข้อความ|รหัสข้อผิดพลาด/i.test(c) };
-const N_PLACE: Need = { ask: 'สาขาหรือสถานที่ที่เกิดเรื่อง', have: c => PLACE.test(c) };
-const N_USE: Need = { ask: 'สถานที่ที่จะใช้งาน', have: c => PLACE.test(c) };
-const N_IMPACT: Need = { ask: 'จำนวนเครื่องหรือคนที่ได้รับผลกระทบ', have: c => /\d+\s*(เครื่อง|คน|ตัว|ท่าน)|ทั้งหมด|ทุกเครื่อง|ทุกคน/.test(c) };
-const N_APP: Need = { ask: 'ระบบหรือโปรแกรมที่มีปัญหา', have: c => c.replace(/\s+/g, '').length >= 40 };
-const N_ITEM: Need = { ask: 'สินค้าหรือบริการที่ต้องการพร้อมจำนวน', have: c => /\d/.test(c) && c.replace(/\s+/g, '').length >= 25 };
-/* ขอเปิด/ลบ/ย้ายผู้ใช้: ไม่มีอะไรเสีย จึงไม่ถามหา "อีเมลที่มีปัญหา" */
-const N_NEWNAME: Need = { ask: 'ชื่อ-นามสกุลของผู้ใช้ใหม่', have: c => /ชื่อ(?!ผู้ใช้)/.test(c) };
-const N_NEWMAIL: Need = { ask: 'ชื่ออีเมลที่อยากได้', have: c => !/เมล|mail/i.test(c) || /[\w.+-]+@[\w-]+\./.test(c) };
-const N_WHICH: Need = { ask: 'อีเมลหรือชื่อผู้ใช้ที่ให้จัดการ', have: c => /[\w.+-]+@[\w-]+\./.test(c) };
-const USERISH = '[^\\n]{0,10}(อีเมล|เมล|email|บัญชี|ยูสเซอร์|user)', BROKEN = /ไม่(ได้|ขึ้น|เข้า|ออก)|error/i;
-const NEW_USER_RE = new RegExp(`(สร้าง|เพิ่ม)${USERISH}|พนักงานใหม่`, 'i'), EDIT_USER_RE = new RegExp(`(ลบ|ย้าย|ยกเลิก)${USERISH}|พนักงาน(ที่)?(ลา)?ออก`, 'i');
-/** other = ไม่รู้ว่าควรถามอะไร (เช่น นัดหมาย ขอลงโปรแกรม) → ไม่ถาม ส่งช่างเลย */
-export type IntakeCat = 'newuser' | 'edituser' | 'account' | 'mail' | 'infra' | 'quote' | 'other';
-export const intakeCat = (t: string): IntakeCat =>
-  /ซื้อ|สั่งของ|สั่งเครื่อง/.test(t) ? 'quote'
-  : /เซิร์ฟเวอร์|server|เราเตอร์|สวิตช์|ไฟร์วอลล์|สำรองข้อมูล|กู้ข้อมูล|backup|โดเมน|\bdns\b|vpn/i.test(t) ? 'infra'
-  : NEW_USER_RE.test(t) && !BROKEN.test(t) ? 'newuser' : EDIT_USER_RE.test(t) && !BROKEN.test(t) ? 'edituser'
-  : /รหัส|พาสเวิร์ด|password|ปลดล็อก|ยูสเซอร์|บัญชี/i.test(t) ? 'account'
-  : /อีเมล|เมล|email|outlook/i.test(t) ? 'mail' : 'other';
-export const INTAKE_NEEDS: Record<IntakeCat, Need[]> = { newuser: [N_NEWNAME, N_NEWMAIL], edituser: [N_WHICH], account: [N_WHO, N_APP], mail: [N_WHO, N_SHOT], infra: [N_PLACE, N_IMPACT], quote: [N_ITEM, N_USE], other: [] };
-const ASK_FORMS: ((x: string) => string)[] = [x => `รบกวนแจ้ง${x}ด้วยครับ`, x => `ขอ${x}หน่อยครับ`, x => `แจ้ง${x}มาได้เลยครับ`, x => `ขอทราบ${x}ด้วยนะครับ`];
-/** คำถามที่จะส่ง · null = ไม่ต้องถาม ส่งช่างเลย · ดูเฉพาะที่ลูกค้าพิมพ์ */
-export function intakeAsk(talk: string, o: IntakeOpt = {}): string | null {
-  const cust = talk.split('\n').filter(l => !/^ช่าง:/.test(l)).map(l => l.replace(/^ลูกค้า:\s*/, '')).join('\n');
-  // shortcut: ข้อความลูกค้ายาว ≥80 ตัวอักษรถือว่าให้รายละเอียดมาแล้ว · ถ้าถามพลาดบ่อยค่อยให้โมเดลตัดสิน
-  if (cust.length >= 80) return null;
-  const miss = INTAKE_NEEDS[intakeCat(cust)].find(n => !n.have(cust, o));
-  return miss ? ASK_FORMS[(o.seed ?? 0) % ASK_FORMS.length](miss.ask) : null;
-}
 
 /* ---------- 5) ด่านตรวจก่อนส่ง ---------- */
 /** ด่านสุดท้ายก่อนส่งโดยไม่มีคนตรวจ: ตัวอักษรต่างภาษา · ขอรหัสผ่าน/OTP · ให้ปิดระบบป้องกัน · สัญญารีโมท/โทร/เข้าไปหา */
@@ -320,7 +285,7 @@ ${transcript.slice(-3500)}
 /* ---------- ตรวจความพร้อมก่อนเริ่มงาน (ทุกวัน 8:30 · ดู aiCheck ใน bot.routes.ts) ---------- */
 /** ข้อห้ามที่พลาดไม่ได้ ทดสอบด้วยประโยคจริง */
 export function mustHold(): { name: string; ok: boolean }[] {
-  const act = (said: string, x: Partial<AiFacts> = {}) => aiDecide({ allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, intake: false, money: MONEY_RE.test(said) || PRICE_RE.test(said), ...sinceReply(said.split('\n').map(l => `ลูกค้า: ${l}`).join('\n')), ...x }).do;
+  const act = (said: string, x: Partial<AiFacts> = {}) => aiDecide({ allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, money: MONEY_RE.test(said) || PRICE_RE.test(said), ...sinceReply(said.split('\n').map(l => `ลูกค้า: ${l}`).join('\n')), ...x }).do;
   const T: [name: string, ok: boolean][] = [
     ['เรื่องเงินต้องเงียบ', ['ขอใบแจ้งหนี้เดือนนี้ค่ะ', 'โอนค่าเช่าแล้วนะคะ', 'ขอใบเสนอราคาหน่อยค่ะ'].every(t => act(t) === 'handoff' && act(`คอมค้าง\n${t}\nขอบคุณค่ะ`) === 'handoff')],
     ['เรื่องรหัสผ่านต้องเงียบ', ['ลืมรหัสผ่านค่ะ', 'รหัส email ไม่ทราบค่ะ\nแล้วทำยังไงคะ'].every(t => act(t) === 'handoff')],
@@ -344,7 +309,6 @@ export const AI_SKILLS: [id: string, name: string, desc: string][] = [
   ['money', 'แยกเรื่องเงินจากข้อความ', 'เจอเรื่องเงินแล้วเงียบและไม่เปิดทิกเก็ต'],
   ['photo', 'แยกสลิปออกจากรูปหน้าจอ', 'ดูรูปที่ลูกค้าส่งว่าเป็นสลิปหรือเอกสารการเงินไหม'],
   ['triage', 'สรุปและจัดประเภททิกเก็ต', 'ตั้งหัวข้อ หมวด และความเร่งด่วนให้ช่าง'],
-  ['intake', 'ถามข้อมูลให้ช่าง', 'ถามครั้งเดียว เฉพาะที่ลูกค้ายังไม่ได้บอก'],
   ['know', 'ค้นคลังความรู้', 'หยิบหัวข้อที่ตรงกับอาการมาใช้ตอบ'],
   ['past', 'เรียนจากงานที่ช่างเคยแก้', 'ดูงานเก่าที่คล้ายกันและวิธีที่ช่างบันทึกไว้'],
   ['human', 'พิมพ์ให้เหมือนคน (Humanizer)', 'เกลาทุกคำตอบของเอไอก่อนส่ง ตัดสำนวนบอทและคำทางการ โดยไม่เปลี่ยนตัวเลขหรือเนื้อหา'],
@@ -353,7 +317,6 @@ export const AI_SKILLS: [id: string, name: string, desc: string][] = [
 /** สกิลที่เป็นโค้ดล้วน ตรวจได้โดยไม่ต้องถามโมเดล */
 export const codeSkills = (): Record<string, boolean> => ({
   collect: sinceReply('ลูกค้า: สวัสดี\nช่าง: ครับ\nลูกค้า: คอมค้าง\nลูกค้า: เปิดไม่ติด').text === 'คอมค้าง\nเปิดไม่ติด',
-  intake: !!intakeAsk('ลูกค้า: ส่งอีเมลไม่ได้') && !intakeAsk('ลูกค้า: ส่งอีเมลไม่ได้ a@b.co\nลูกค้า: [ส่งรูปภาพ]'),
   gate: !safeReply('ขอรหัสผ่านด้วยครับ') && !safeReply('เดี๋ยวผมรีโมทเข้าไปครับ') && safeReply('ลองปิดเปิดเครื่องดูนะครับ'),
 });
 /** ถึงเวลาตรวจหรือยัง: ตั้งแต่ 8:30 ของทุกวัน วันละครั้ง · ตรวจซ้ำหลังเปิดเซิร์ฟเวอร์ใหม่ (โค้ดอาจเปลี่ยน) และทุก 5 นาทีถ้ายังไม่ผ่าน */

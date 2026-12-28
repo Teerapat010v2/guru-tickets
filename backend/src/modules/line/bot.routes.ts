@@ -13,7 +13,7 @@ import { isLinkCode, handleLineEvent } from './line.service.ts';
 import { bumpRev } from '../../common/rev.ts';
 import { STATUS_TH } from '../../config.ts';
 import { richMenuState, setRichMenu, replyMessages, pushMessages, lineImage, lineImgSig, lineImgOk, lineQuota, quotaLow } from './line.ts';
-import { TOPICS, type TopicKey, topicReply, buttonAsk, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, cleanDays, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, goodStyle, SKIP_TEXT, sinceReply, aiDecide, toldMatter, asksMatter, mustHold, ruleStatus, codeSkills, AI_SKILLS, type AiFile, RULES_MAX, LEARNED_MAX, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, dropCloser, cutsOthers, checkDue, safeReply, aiGreet, AI_SECURITY, moneyOnly, moneyFollowUp, clearlyIT, saidWith, afterMoney, trustKind, moneyKind, moneyTextPrompt, type MoneyKind, PRICE_RE, MONEY_PHOTO_PROMPT, isMoneySkip, isSkipReply, draftPrompt, pickKnowledge, MONEY_RE, schedOpen, cleanSched, HOLIDAY_SCHED_DEF, type MenuSched, isRepeat, humanizePrompt, humanizeOk, intakeAsk, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
+import { TOPICS, type TopicKey, topicReply, buttonAsk, menuMessage, urgentMenuMessage, HOLIDAY_TEXT, cleanDays, remoteIdIn, type Cmd, officeHours, openTicketPrompt, ticketOpenedText, statusMessage, parsePostback, parseCommand, reminderText, reminderDue, bkkDay, isLive, redact, similarCases, goodStyle, SKIP_TEXT, sinceReply, aiDecide, toldMatter, asksMatter, mustHold, ruleStatus, codeSkills, AI_SKILLS, type AiFile, RULES_MAX, LEARNED_MAX, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, dropCloser, cutsOthers, checkDue, safeReply, aiGreet, AI_SECURITY, moneyOnly, moneyFollowUp, clearlyIT, saidWith, afterMoney, trustKind, moneyKind, moneyTextPrompt, type MoneyKind, PRICE_RE, MONEY_PHOTO_PROMPT, isMoneySkip, isSkipReply, draftPrompt, pickKnowledge, MONEY_RE, schedOpen, cleanSched, HOLIDAY_SCHED_DEF, type MenuSched, isRepeat, humanizePrompt, humanizeOk, modePerms, companyByDomain, coTokens, thaiShortName } from './line.flow.ts';
 
 /* บอท LINE (เซิร์ฟเวอร์ AI ภายนอก) ส่งเคสเข้าระบบ: ยืนยันตัวด้วย Bearer โทเคน (BOT_API_TOKEN ใน .env) · บอทส่งได้เฉพาะ "รายชื่อบริษัท" และ "เปิดเคส" เท่านั้น อ่านข้อมูลอื่นไม่ได้
    LINE ที่ทีมเคยยืนยันบริษัทแล้ว → เปิดงานทันที · ยังไม่เคย → เป็นเคส "รอยืนยันบริษัท" ให้หัวหน้าทีม/ผู้ดูแลเลือกบริษัท แล้วระบบจำไว้ครั้งต่อไป
@@ -388,7 +388,7 @@ async function alertTeam(ticketId: string, title: string, body: string, groupTex
   await notify(pool, to ?? await staffIds(), title, body.slice(0, 200), ticketId);
   for (const g of teamPushGroups()) await pushMessages(g, [{ type: 'text', text: groupText }]);
 }
-/* เอไอทำเองไม่ได้ (ลูกค้าบอกไม่หาย · ไม่มีวิธีใหม่ · ถามเก็บข้อมูลครบ · เรื่องไวรัส): เงียบ ไม่บอกลูกค้าว่าส่งต่อใคร · แจ้งเตือนช่างให้เข้ามาตอบในทิกเกตทันที · ครั้งเดียวต่องาน แล้วเอไอหยุดตอบงานนี้ */
+/* เอไอทำเองไม่ได้ (ลูกค้าบอกไม่หาย · ไม่มีวิธีใหม่ · งานที่ต้องให้ช่างทำ · เรื่องไวรัส): เงียบ ไม่บอกลูกค้าว่าส่งต่อใคร · แจ้งเตือนช่างให้เข้ามาตอบในทิกเกตทันที · ครั้งเดียวต่องาน แล้วเอไอหยุดตอบงานนี้ */
 async function handoffToTeam(caseId: string, s: any, why: string) {
   const { rowCount } = await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || '{\"handoff\": true, \"alerted\": true}'::jsonb where id = $1 and not coalesce(ai ? 'handoff', false)", [caseId]);
   if (!rowCount) return;   // แจ้งไปแล้ว
@@ -1006,9 +1006,9 @@ async function autoReply(caseId: string, e: any) {
   const mine = (await aiFiles()).filter(f => !f.del && !f.bad);   // กฎที่ทีมเพิ่มเองมีผลทันที ไม่ต้องรอโมเดลอ่าน
   const look = async () => {
     const s = await replyState(caseId); if (!s) return null;
-    const { rows: [c] } = await pool.query("select l.ai->>'topic' as topic, coalesce(l.ai ? 'handoff', false) as handoff, coalesce((l.ai->>'intake')::int, 0) > 0 as intake, t.customer_id <> 'C-LINE-UNKNOWN' as known from line_cases l join tickets t on t.id = l.ticket_id where l.id = $1", [caseId]);
+    const { rows: [c] } = await pool.query("select l.ai->>'topic' as topic, coalesce(l.ai ? 'handoff', false) as handoff from line_cases l where l.id = $1", [caseId]);
     const talk = await transcriptOf({ ticket_id: s.ticket_id }), now = sinceReply(talk, last);
-    return { s, c, talk, now, ...aiDecide({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: s.open, staffIn: s.staff_in, sent: s.sent, handoff: c.handoff, intake: c.intake, topic: c.topic, money: await moneyIn(caseId), ...now }, mine) };
+    return { s, c, talk, now, ...aiDecide({ allowGreet: st.allowGreet, allowReply: st.allowReply, open: s.open, staffIn: s.staff_in, sent: s.sent, handoff: c.handoff, topic: c.topic, money: await moneyIn(caseId), ...now }, mine) };
   };
   const d = await look(); if (!d) return;
   if (e.source?.type !== 'user' && !wantsHelp(e, d.now.text)) return;   // ในกลุ่ม ลูกค้าคุยกันเอง
@@ -1020,32 +1020,25 @@ async function autoReply(caseId: string, e: any) {
   const said = d.talk.split('\n').filter(l => l.startsWith('ลูกค้า: ')).map(l => l.slice(8)).join('\n');
   const usable = (t: string | null) => safeReply(t) && !(asksMatter(t) && toldMatter(said)) && !cutsOthers(t, said);   // ลูกค้าบอกเรื่องแล้ว ห้ามถามว่าเรื่องอะไร
   const seed = Number(String(tid).replace(/\D/g, '')) || 0, greet = (st.mode === 'greet' && set.greetText) || aiGreet(seed);
-  const ask = () => intakeAsk(d.talk, { knownWho: !!d.c.known, seed });
-  let out: string | null = null, asked = false, after = '';   // after = ส่งแล้วแจ้งช่างต่อด้วยเหตุผลนี้
+  let out: string | null = null, after = '';   // after = ส่งแล้วแจ้งช่างต่อด้วยเหตุผลนี้
   if (d.do === 'greet') out = greet;
   else if (d.do === 'security') { out = AI_SECURITY; after = d.why; }
-  else if (d.do === 'intake') { out = ask(); asked = true; }
   else {
     const learned = st.allowSolve ? [await knowledgeFor(d.talk), await learnedFor(tid, d.talk)].filter(Boolean).join('\n\n') : '';
     out = await aiDraft(d.talk, learned, true);
     if (out && !isSkipReply(out) && !usable(out)) { console.log(`line ai: ${tid} คำตอบไม่ผ่านด่านตรวจ ลองใหม่`); out = await aiDraft(d.talk, learned, true); }
     if (isMoneySkip(out) || (out && !isSkipReply(out) && (MONEY_RE.test(out) || PRICE_RE.test(out)))) { await markMoney(caseId); return void await handoff('ลูกค้าถามเรื่องเงิน/ใบแจ้งหนี้'); }
-    if (s.sent > 0 && out && (isSkipReply(out) || isRepeat(out, (await pool.query('select text from comments where ticket_id = $1 and by_user = $2', [tid, AI_USER])).rows.map(r => r.text)))) return void await handoff('เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม');
-    if (isSkipReply(out)) { out = ask(); asked = true; }
-    else if (usable(out)) out = dropCloser(await humanize(out!));
+    if (isSkipReply(out)) return void await handoff(s.sent > 0 ? 'เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม' : 'เรื่องที่ต้องให้ช่างทำ');   // งานช่าง: ไม่ตอบ แจ้งช่างอย่างเดียว (เจ้าของสั่ง 28 ธ.ค. 2026)
+    if (s.sent > 0 && out && isRepeat(out, (await pool.query('select text from comments where ticket_id = $1 and by_user = $2', [tid, AI_USER])).rows.map(r => r.text))) return void await handoff('เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม');
+    if (usable(out)) out = dropCloser(await humanize(out!));
     else if (s.sent > 0) return void await handoff('เอไอคิดคำตอบที่ส่งได้ไม่สำเร็จ');
     else { out = greet; after = 'เอไอคิดคำตอบที่ส่งได้ไม่สำเร็จ'; }
-  }
-  if (!out) {   // ไม่มีอะไรต้องถามเพิ่ม: รับเรื่องครั้งเดียว แล้วแจ้งช่าง
-    if (s.sent > 0) return void await handoff('เรื่องที่ต้องให้ช่างทำ');
-    out = greet; asked = false; after = 'เรื่องที่ต้องให้ช่างทำ';
   }
   const again = await look(); if (!again || again.do === 'none') return;   // ระหว่างรอเอไอ ช่างอาจรับงาน/ตอบไปแล้ว
   if (again.do === 'handoff') return void await handoff(again.why);
   if (!await aiSay(caseId, e, out)) return void await handoff(await moneyIn(caseId) ? 'ลูกค้าพูดถึงเรื่องเงิน/ราคา เอไอไม่ตอบ' : 'เอไอส่งข้อความเข้า LINE ไม่สำเร็จ');
   await pool.query("insert into comments (ticket_id, by_user, vis, text) values ($1,$2,'public',$3)", [tid, AI_USER, out]);
-  if (asked) await pool.query("update line_cases set ai = coalesce(ai, '{}'::jsonb) || '{\"intake\": 1}'::jsonb where id = $1", [caseId]);
-  console.log(`line ai: ${tid} ${asked ? 'ถามเก็บข้อมูล' : 'ตอบลูกค้า'}แล้ว (โหมด ${st.mode})`);
+  console.log(`line ai: ${tid} ตอบลูกค้าแล้ว (โหมด ${st.mode})`);
   if (after) await handoff(after);
   bumpRev();
 }
