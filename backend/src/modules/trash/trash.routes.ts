@@ -20,7 +20,11 @@ export async function trashRoutes(req: http.IncomingMessage, res: http.ServerRes
   if (!m[1]) {
     const [cs, ts] = await Promise.all([
       pool.query(`select id, name, deleted_at, ${left}, (select count(*)::int from tickets t where t.customer_id = customers.id) as tickets from customers where deleted_at is not null order by deleted_at desc`),
-      pool.query(`select t.id, t.subject, c.name as customer, t.deleted_at, ${left.replace(/deleted_at/g, 't.deleted_at')} from tickets t left join customers c on c.id = t.customer_id where t.deleted_at is not null and ($1::boolean or not exists (select 1 from line_cases lc where lc.ticket_id = t.id)) order by t.deleted_at desc`, [lineViewer(me)])]);
+      // type … checklist: ให้หน้าเว็บแยกประเภทด้วย typeOf ตัวเดียวกับหน้าอื่น
+      pool.query(`select t.id, t.subject, c.name as customer, t.type, to_jsonb(t)->>'job_kind' as "jobKind",
+          exists (select 1 from line_cases lc where lc.ticket_id = t.id) as line,
+          (select h.by_user from ticket_history h where h.ticket_id = t.id order by h.at, h.id limit 1) as by,
+          exists (select 1 from reports r where r.ticket_id = t.id and to_jsonb(r)->>'checklist' is not null) as checklist, t.deleted_at, ${left.replace(/deleted_at/g, 't.deleted_at')} from tickets t left join customers c on c.id = t.customer_id where t.deleted_at is not null and ($1::boolean or not exists (select 1 from line_cases lc where lc.ticket_id = t.id)) order by t.deleted_at desc`, [lineViewer(me)])]);
     return send(res, 200, { days: TRASH_DAYS, customers: cs.rows, tickets: ts.rows });
   }
   const [, kind, id, act] = m, tbl = kind;

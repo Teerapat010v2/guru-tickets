@@ -475,16 +475,28 @@ async function confirmCompanyDelete(id) {
   closeModal(); closeSheet(); toast(`ย้าย ${name} เข้าถังขยะแล้ว`); renderAll();
 }
 /* ถังขยะ: บริษัทและงานที่ลบ — กู้คืนได้ · ผู้ดูแลลบถาวรทันทีได้ (พิมพ์ชื่อยืนยัน) · ครบ 30 วันระบบลบเอง */
+let trashD: any = null, trashTab = 'all';
+/* ประเภทของในถังขยะ: ใช้ typeOf เดียวกับหน้างาน (งานพิเศษแยกออกมา · ร้องเรียนอยู่กับแจ้งเหตุ) */
+const trashKinds = (): [string, string][] => [['service', TYPE_LABEL.service], ['ma', TYPE_LABEL.ma], ['line', TYPE_LABEL.line], ['incident', 'แจ้งเหตุ / ร้องเรียน'], ['special', 'งานพิเศษ'], ['company', 'บริษัท']];
+const trashKind = x => x.jobKind === 'special' ? 'special' : typeGroup({ ...x, history: [{ by: x.by }], report: { checklist: x.checklist } });
+function setTrashTab(k: string) { trashTab = k; $('trBody').innerHTML = trashBody(); }
 async function openTrash() {
   if (!isManager(currentUser)) return;
-  let d;
-  try { d = await api('/trash'); } catch (e) { toast(e.message); return; }
+  try { trashD = await api('/trash'); } catch (e) { toast(e.message); return; }
+  openModal(`<div class="mh"><h3>ถังขยะ</h3>${xbtn()}</div>
+    <p class="hint" style="margin:0 0 8px">ของที่ลบจะอยู่ที่นี่ ${trashD.days} วัน แล้วระบบลบถาวรเอง</p>
+    <div class="err" id="trErr" role="alert"></div><div id="trBody">${trashBody()}</div>`);
+}
+function trashBody() {
   const item = (kind, x, title, sub) => `<div class="srow static trash-row"><span><b>${esc(title)}</b><small>${esc(sub)} · เหลือ ${x.days_left} วัน</small></span>
       <button class="btn sm" onclick="restoreTrash('${kind}','${esc(x.id)}')">กู้คืน</button>${currentUser.role === 'admin' ? `<button class="btn sm ghost-red" onclick="openTrashPurge('${kind}','${esc(x.id)}')">${ic('trash', 15, 2)}ลบถาวร</button>` : ''}</div>`;
-  const rows = d.customers.map(x => item('customers', x, x.name, `บริษัท · ${x.tickets} งาน`)).concat(d.tickets.map(x => item('tickets', x, `${x.id} ${x.subject}`, `งาน · ${x.customer}`)));
-  openModal(`<div class="mh"><h3>ถังขยะ</h3>${xbtn()}</div>
-    <p class="hint" style="margin:0 0 8px">ของที่ลบจะอยู่ที่นี่ ${d.days} วัน แล้วระบบลบถาวรเอง</p>
-    <div class="err" id="trErr" role="alert"></div>${rows.join('') || empty('ถังขยะว่าง', 'trash')}`);
+  const kinds = trashKinds(), label = Object.fromEntries(kinds);
+  const rows = trashD.customers.map(x => ['company', item('customers', x, x.name, `บริษัท · ${x.tickets} งาน`)])
+    .concat(trashD.tickets.map(x => { const k = trashKind(x); return [k, item('tickets', x, `${x.id} ${x.subject}`, `${label[k]} · ${x.customer}`)]; }));
+  if (!rows.length) return empty('ถังขยะว่าง', 'trash');
+  const tabs = kinds.map(([k, l]) => [k, l, rows.filter(r => r[0] === k).length]).filter(t => t[2]);
+  if (!tabs.some(t => t[0] === trashTab)) trashTab = 'all';   // ประเภทที่เลือกไว้หมดแล้ว (กู้คืน/ลบถาวรตัวสุดท้าย)
+  return `<div class="tbar tk-tabs">${textTabs([['all', 'ทั้งหมด', rows.length], ...tabs], trashTab, 'setTrashTab')}</div>` + rows.filter(r => trashTab === 'all' || r[0] === trashTab).map(r => r[1]).join('');
 }
 async function restoreTrash(kind, id) {
   if (!await call(`/trash/${kind}/${id}/restore`, {}, 'trErr')) return;

@@ -25,7 +25,10 @@ function getMock(p) {
   if (p.startsWith('/expenses')) return { claims: [] };
   if (p === '/dm') return { peers: [] };
   if (p.startsWith('/dm/')) return { messages: [], readAt: null };
-  if (p === '/trash') return { customers: [], tickets: [], days: 30 };
+  if (p === '/trash') return { days: 30, customers: [{ id: 'CU9', name: 'บริษัทเก่า จำกัด', tickets: 2, deleted_at: '2026-12-10T03:00:00.000Z', days_left: 20 }], tickets: [
+    { id: 'T-901', subject: 'ย้ายเครื่องพิมพ์', customer: 'ร้านทดสอบ', type: 'incident', jobKind: null, line: false, by: 'L1', checklist: false, deleted_at: '2026-12-10T03:00:00.000Z', days_left: 21 }, { id: 'T-902', subject: 'IT Maintenance Service · Test', customer: 'ร้านทดสอบ', type: 'incident', jobKind: null, line: false, by: 'L1', checklist: false, deleted_at: '2026-12-10T03:00:00.000Z', days_left: 15 },
+    { id: 'T-903', subject: 'เข้าอีเมลไม่ได้', customer: 'ร้านทดสอบ', type: 'incident', jobKind: null, line: false, by: 'L1', checklist: false, line: true, deleted_at: '2026-12-10T03:00:00.000Z', days_left: 9 }, { id: 'T-904', subject: 'คอมเปิดไม่ติด', customer: 'ร้านทดสอบ', type: 'incident', jobKind: null, line: false, by: 'L1', checklist: false, by: 'C1', deleted_at: '2026-12-10T03:00:00.000Z', days_left: 5 },
+    { id: 'T-905', subject: 'ขนของไปสาขา', customer: 'ร้านทดสอบ', type: 'incident', jobKind: null, line: false, by: 'L1', checklist: false, jobKind: 'special', deleted_at: '2026-12-10T03:00:00.000Z', days_left: 1 }] };
   if (p === '/push/key') return { publicKey: '' };
   if (p.startsWith('/audit')) return { rows: [{ at: '2026-12-17T03:00:00.000Z', actor: 'แอดมิน ทดสอบ', role: 'admin', action: 'แก้ไขบริษัท CU1', detail: '' }], more: false, actors: ['แอดมิน ทดสอบ'] };
   if (p === '/line-bot/ai') return { busy: false, model: 'gemma4:12b-it-qat', ruleMax: 1500, check: { at: Date.parse('2026-12-18T01:30:00.000Z'), ok: true, block: false, fails: [] },
