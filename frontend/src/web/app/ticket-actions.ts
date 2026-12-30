@@ -479,24 +479,40 @@ let trashD: any = null, trashTab = 'all';
 /* ประเภทของในถังขยะ: ใช้ typeOf เดียวกับหน้างาน (งานพิเศษแยกออกมา · ร้องเรียนอยู่กับแจ้งเหตุ) */
 const trashKinds = (): [string, string][] => [['service', TYPE_LABEL.service], ['ma', TYPE_LABEL.ma], ['line', TYPE_LABEL.line], ['incident', 'แจ้งเหตุ / ร้องเรียน'], ['special', 'งานพิเศษ'], ['company', 'บริษัท']];
 const trashKind = x => x.jobKind === 'special' ? 'special' : typeGroup({ ...x, history: [{ by: x.by }], report: { checklist: x.checklist } });
-function setTrashTab(k: string) { trashTab = k; $('trBody').innerHTML = trashBody(); }
+const trashF = { q: '', co: '', left: 0 };   // ตัวกรอง: คำค้น · บริษัท · เหลือไม่เกินกี่วัน
+const trashDraw = () => { $('trBody').innerHTML = trashBody(); $('trClear').hidden = !(trashF.q || trashF.co || trashF.left); };   // วาดเฉพาะตาราง ช่องค้นหาไม่เสียโฟกัสตอนพิมพ์
+function setTrashTab(k: string) { trashTab = k; trashDraw(); }
+function setTrashF(k: 'q' | 'co' | 'left', v: string) { (trashF as any)[k] = k === 'left' ? +v : v; trashDraw(); }
+function clearTrashF() { Object.assign(trashF, { q: '', co: '', left: 0 }); $('trQ').value = ''; $('trCo').value = ''; $('trLeft').value = '0'; trashDraw(); }
 async function openTrash() {
   if (!isManager(currentUser)) return;
   try { trashD = await api('/trash'); } catch (e) { toast(e.message); return; }
+  const cos = [...new Set<string>(trashD.tickets.map(x => x.customer).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'th'));
+  if (!cos.includes(trashF.co)) trashF.co = '';
+  const opt = (v, l, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(l)}</option>`;
   openModal(`<div class="mh"><h3>ถังขยะ</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 8px">ของที่ลบจะอยู่ที่นี่ ${trashD.days} วัน แล้วระบบลบถาวรเอง</p>
-    <div class="err" id="trErr" role="alert"></div><div id="trBody">${trashBody()}</div>`);
+    <div class="tr-f"><input id="trQ" type="search" value="${esc(trashF.q)}" maxlength="80" aria-label="ค้นหา" placeholder="ค้นหา รหัสงาน · หัวข้อ · บริษัท" oninput="setTrashF('q',this.value)">
+      <select id="trCo" aria-label="บริษัท" onchange="setTrashF('co',this.value)">${opt('', 'ทุกบริษัท', !trashF.co)}${cos.map(x => opt(x, x, trashF.co === x)).join('')}</select>
+      <select id="trLeft" aria-label="เวลาที่เหลือ" onchange="setTrashF('left',this.value)">${[[0, 'เหลือกี่วันก็ได้'], [3, 'เหลือไม่เกิน 3 วัน'], [7, 'เหลือไม่เกิน 7 วัน']].map(([v, l]) => opt(String(v), l, trashF.left === v)).join('')}</select>
+      <button class="btn sm" id="trClear" onclick="clearTrashF()" hidden>ล้างตัวกรอง</button></div>
+    <div class="err" id="trErr" role="alert"></div><div id="trBody"></div>`);
+  trashDraw();
 }
 function trashBody() {
-  const item = (kind, x, title, sub) => `<div class="srow static trash-row"><span><b>${esc(title)}</b><small>${esc(sub)} · เหลือ ${x.days_left} วัน</small></span>
-      <button class="btn sm" onclick="restoreTrash('${kind}','${esc(x.id)}')">กู้คืน</button>${currentUser.role === 'admin' ? `<button class="btn sm ghost-red" onclick="openTrashPurge('${kind}','${esc(x.id)}')">${ic('trash', 15, 2)}ลบถาวร</button>` : ''}</div>`;
-  const kinds = trashKinds(), label = Object.fromEntries(kinds);
-  const rows = trashD.customers.map(x => ['company', item('customers', x, x.name, `บริษัท · ${x.tickets} งาน`)])
-    .concat(trashD.tickets.map(x => { const k = trashKind(x); return [k, item('tickets', x, `${x.id} ${x.subject}`, `${label[k]} · ${x.customer}`)]; }));
-  if (!rows.length) return empty('ถังขยะว่าง', 'trash');
-  const tabs = kinds.map(([k, l]) => [k, l, rows.filter(r => r[0] === k).length]).filter(t => t[2]);
-  if (!tabs.some(t => t[0] === trashTab)) trashTab = 'all';   // ประเภทที่เลือกไว้หมดแล้ว (กู้คืน/ลบถาวรตัวสุดท้าย)
-  return `<div class="tbar tk-tabs">${textTabs([['all', 'ทั้งหมด', rows.length], ...tabs], trashTab, 'setTrashTab')}</div>` + rows.filter(r => trashTab === 'all' || r[0] === trashTab).map(r => r[1]).join('');
+  const all = trashD.customers.map(x => ({ x, api: 'customers', k: 'company', id: '', title: x.name, co: x.name, sub: `${x.tickets} งาน` }))
+    .concat(trashD.tickets.map(x => ({ x, api: 'tickets', k: trashKind(x), id: x.id, title: x.subject, co: x.customer || '', sub: x.customer || '-' })));
+  if (!all.length) return empty('ถังขยะว่าง', 'trash');
+  const q = trashF.q.trim().toLowerCase();
+  const rows = all.filter(r => (!q || `${r.id} ${r.title} ${r.co}`.toLowerCase().includes(q)) && (!trashF.co || r.co === trashF.co) && (!trashF.left || r.x.days_left <= trashF.left))
+    .sort((a, b) => a.x.days_left - b.x.days_left);   // ใกล้ลบถาวรขึ้นก่อน
+  const groups = trashKinds().map(([k, l]) => ({ k, l, rows: rows.filter(r => r.k === k) })).filter(g => g.rows.length || g.k === trashTab && all.some(r => r.k === g.k));
+  if (!groups.some(g => g.k === trashTab)) trashTab = 'all';   // ประเภทที่เลือกไว้หมดแล้ว (กู้คืน/ลบถาวรตัวสุดท้าย)
+  const row = r => `<tr class="trash-row"><td class="mono">${esc(r.id)}</td><td class="tr-t"><b>${esc(r.title)}</b></td><td class="tr-c">${esc(r.sub)}</td><td class="tr-d">${new Date(r.x.deleted_at).toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: '2-digit' })}</td><td class="tr-l${r.x.days_left <= 3 ? ' prio-urgent' : ''}">เหลือ ${r.x.days_left} วัน</td>
+    <td class="tr-a"><button class="btn sm" onclick="restoreTrash('${r.api}','${esc(r.x.id)}')">กู้คืน</button>${currentUser.role === 'admin' ? `<button class="btn sm ghost-red" onclick="openTrashPurge('${r.api}','${esc(r.x.id)}')">${ic('trash', 15, 2)}ลบถาวร</button>` : ''}</td></tr>`;
+  const shown = groups.filter(g => g.rows.length && (trashTab === 'all' || g.k === trashTab));
+  return `<div class="tbar tk-tabs">${textTabs([['all', 'ทั้งหมด', rows.length], ...groups.map(g => [g.k, g.l, g.rows.length])], trashTab, 'setTrashTab')}</div>`
+    + (shown.length ? `<table class="au-t trt"><thead><tr><th>รหัสงาน</th><th>หัวข้อ</th><th>บริษัท</th><th>วันที่ลบ</th><th>ลบถาวรใน</th><th></th></tr></thead>${shown.map(g => `<tbody><tr class="tr-g"><th colspan="6" scope="rowgroup"><span>${esc(g.l)}</span> <b>${g.rows.length}</b></th></tr>${g.rows.map(row).join('')}</tbody>`).join('')}</table>` : '<p class="hint" style="padding:14px 0">ไม่พบรายการที่ตรงกับตัวกรอง</p>');
 }
 async function restoreTrash(kind, id) {
   if (!await call(`/trash/${kind}/${id}/restore`, {}, 'trErr')) return;
