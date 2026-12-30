@@ -497,8 +497,7 @@ function trashList() {
   const cos = [...new Set<string>(trashD.tickets.map(x => x.customer).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'th')), none = trashD.tickets.some(x => !x.customer);
   if (trashF.co && !(trashF.co === '-' ? none : cos.includes(trashF.co))) trashF.co = '';
   const opt = (v, l, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(l)}</option>`;
-  openModal(`<div class="mh"><h3>ถังขยะ</h3>${xbtn()}</div>
-    <p class="hint" style="margin:0 0 8px">ของที่ลบจะอยู่ที่นี่ ${trashD.days} วัน แล้วระบบลบถาวรเอง</p>
+  openModal(`<div class="mh tr-h"><h3>ถังขยะ</h3><p class="hint">ของที่ลบจะอยู่ที่นี่ ${trashD.days} วัน แล้วระบบลบถาวรเอง</p>${xbtn()}</div>
     <div class="tr-f"><input id="trQ" type="search" value="${esc(trashF.q)}" maxlength="80" aria-label="ค้นหา" placeholder="ค้นหา รหัสงาน · หัวข้อ · บริษัท · ช่าง · ชื่อ LINE" oninput="setTrashF('q',this.value)">
       <select id="trCo" aria-label="บริษัท" onchange="setTrashF('co',this.value)">${opt('', 'ทุกบริษัท', !trashF.co)}${none ? opt('-', 'ไม่ระบุบริษัท', trashF.co === '-') : ''}${cos.map(x => opt(x, x, trashF.co === x)).join('')}</select>
       <select id="trLeft" aria-label="เวลาที่เหลือ" onchange="setTrashF('left',this.value)">${[[0, 'เหลือกี่วันก็ได้'], [3, 'เหลือไม่เกิน 3 วัน'], [7, 'เหลือไม่เกิน 7 วัน']].map(([v, l]) => opt(String(v), l, trashF.left === v)).join('')}</select>
@@ -517,19 +516,19 @@ function trashBody() {
   const groups = trashKinds().map(([k, l]) => ({ k, l, rows: rows.filter(r => r.k === k) })).filter(g => g.rows.length || g.k === trashTab && all.some(r => r.k === g.k));
   if (!groups.some(g => g.k === trashTab)) trashTab = 'all';   // ประเภทที่เลือกไว้หมดแล้ว (กู้คืน/ลบถาวรตัวสุดท้าย)
   const shown = trashTab === 'all' ? rows : groups.find(g => g.k === trashTab).rows;
-  const row = r => `<tr class="trash-row" onclick="openTrashItem('${r.api}','${esc(r.x.id)}')"><td class="mono tr-id">${esc(r.id)}</td><td class="tr-t"><button type="button">${esc(r.title)}</button></td><td class="tr-k">${trashTag(r.k)}</td><td class="tr-c">${esc(r.sub)}</td><td class="tr-w">${esc(techsOf(r.x).map(nickOf).join(', ') || '-')}</td><td class="tr-d">${trashDay(r.x.deleted_at)}</td><td class="tr-l${r.x.days_left <= 3 ? ' prio-urgent' : ''}">เหลือ ${r.x.days_left} วัน</td>
-    <td class="tr-a" onclick="event.stopPropagation()">${trashBtns(r.api, r.x.id)}</td></tr>`;
+  const row = r => `<tr class="trash-row" onclick="openTrashItem('${r.api}','${esc(r.x.id)}')"><td class="mono tr-id">${esc(r.id)}</td><td class="tr-t" title="${esc(r.title)}"><button type="button">${esc(r.title)}</button></td><td class="tr-k">${trashTag(r.k)}</td><td class="tr-c" title="${esc(r.sub)}">${esc(r.sub)}</td><td class="tr-w">${esc(techsOf(r.x).map(nickOf).join(', ') || '-')}</td><td class="tr-d">${trashDay(r.x.deleted_at)}</td><td class="tr-l"><span class="${r.x.days_left <= 3 ? 'hot' : r.x.days_left <= 7 ? 'soon' : ''}">เหลือ ${r.x.days_left} วัน</span></td>
+    <td class="tr-a" onclick="event.stopPropagation()">${trashBtns(r.api, r.x.id, true)}</td></tr>`;
   return `<div class="tbar tk-tabs">${textTabs([['all', 'ทั้งหมด', rows.length], ...groups.map(g => [g.k, g.l, g.rows.length])], trashTab, 'setTrashTab')}</div>
     <p class="hint tr-n" role="status">แสดง ${shown.length} จาก ${all.length} รายการ</p>`
     + (shown.length ? `<div id="trWrap"><table class="au-t trt"><thead><tr><th>รหัสงาน</th><th>หัวข้อ</th><th>ประเภท</th><th>บริษัท</th><th>ช่าง</th><th aria-sort="ascending">วันที่ลบ ↑</th><th>ลบถาวรใน</th><th></th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table></div>` : '<p class="hint" style="padding:14px 0">ไม่พบรายการที่ตรงกับตัวกรอง</p>');
 }
-const trashBtns = (kind, id) => `<button class="btn sm" onclick="restoreTrash('${kind}','${esc(id)}')">กู้คืน</button>${currentUser.role === 'admin' ? `<button class="btn sm ghost-red" onclick="openTrashPurge('${kind}','${esc(id)}')">${ic('trash', 15, 2)}ลบถาวร</button>` : ''}`;
+const trashBtns = (kind, id, row = false) => `<button class="btn sm" onclick="restoreTrash('${kind}','${esc(id)}')">กู้คืน</button>${currentUser.role === 'admin' ? `<button class="btn sm ghost-red" onclick="openTrashPurge('${kind}','${esc(id)}')" title="ลบถาวร" aria-label="ลบถาวร">${ic('trash', 15, 2)}${row ? '' : 'ลบถาวร'}</button>` : ''}`;
 /* กดแถวในถังขยะ: ดูรายละเอียดก่อนตัดสินใจกู้คืน (อ่านอย่างเดียว) */
 async function openTrashItem(kind, id) {
   let d; try { d = await api(`/trash/${kind}/${id}`); } catch (e) { toast(e.message); return; }
   trashTop = $('trBody') ? trashBox().scrollTop : 0;
   const fact = (l, v) => v ? `<dt>${l}</dt><dd>${v}</dd>` : '', tx = s => `<div class="tr-tx" data-notr>${esc(s)}</div>`, sec = (l, n, h) => h ? `<section><h4>${l}${n ? ` <small>${n}</small>` : ''}</h4>${h}</section>` : '';
-  const page = (name, a, b) => openModal(`<div class="mh"><button class="btn sm" id="trBack" onclick="trashList()">${ic('back', 16, 2)}กลับ</button><h3>${esc(name)}</h3>${xbtn()}</div><div class="tr-dt"><div>${a}</div><div>${b}</div></div><div class="err" id="trErr" role="alert"></div><div class="row end">${trashBtns(kind, id)}</div>`);
+  const page = (name, a, b) => openModal(`<div class="mh"><button class="btn sm" id="trBack" onclick="trashList()">${ic('back', 16, 2)}กลับ</button><h3>${esc(name)}</h3>${xbtn()}</div><div class="tr-dt"><div>${a}</div><div>${b}</div></div><div class="err" id="trErr" role="alert"></div><div class="row end tr-act">${trashBtns(kind, id)}</div>`);
   if (kind === 'customers') return page(d.name, `<dl class="facts">${fact('ผู้ติดต่อ', esc(d.contact))}${fact('โทร', esc(d.phone))}${fact('อีเมล', esc(d.email))}${fact('ลบเมื่อ', fmt(d.deleted))}</dl>${sec('สถานที่', d.sites.length, d.sites.map(s => `<div class="cmt"><b>${esc(s.name)}</b><div class="meta">${esc(s.address)}</div></div>`).join(''))}`,
     sec('งานของบริษัทนี้', d.tickets.length, d.tickets.map(t => `<div class="cmt"><div class="meta"><span class="mono">${esc(t.id)}</span> · ${fmt(t.created)} · ${STATUS_LABEL[t.status]}</div>${esc(t.subject)}</div>`).join('') || '<p class="hint">ยังไม่มีงาน</p>'));
   const ids = [d, d.report, ...d.comments, ...d.worklogs].flatMap(x => x?.photos ?? []); for (const p of ids) PHOTOS[p] ??= `/api/photos/${encodeURIComponent(p)}`;
