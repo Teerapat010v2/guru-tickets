@@ -5,17 +5,21 @@ import { send, readJson } from '../../common/http.ts';
 import { currentUser } from '../../common/session.ts';
 import { lineViewer } from '../../config.ts';
 import { schemaHas } from '../../common/schema.ts';
-import { purgeCustomer, purgeTicket, TRASH_DAYS } from './trash.service.ts';
+import { purgeCustomer, purgeTicket, trashCompany, trashDetail, trashedTicket, TRASH_DAYS } from './trash.service.ts';
 
 // ถังขยะ (หัวหน้าทีม/ผู้ดูแล): ดูรายการ · กู้คืน · ลบถาวรทันที (ผู้ดูแลเท่านั้น) · ครบ 30 วันระบบลบเอง (purgeExpired)
-// GET /api/trash · POST /api/trash/customers/:id/trash|restore|purge · POST /api/trash/tickets/:id/restore|purge
+// GET /api/trash · GET /api/trash/customers|tickets/:id (รายละเอียด) · POST /api/trash/customers/:id/trash|restore|purge · POST /api/trash/tickets/:id/restore|purge
 export async function trashRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
-  const m = req.url.match(/^\/api\/trash(?:\/(customers|tickets)\/([\w-]{1,40})\/(trash|restore|purge))?$/);
-  if (!m || !((req.method === 'GET' && !m[1]) || (req.method === 'POST' && m[1]))) return false;
+  const m = req.url.match(/^\/api\/trash(?:\/(customers|tickets)\/([\w-]{1,40})(?:\/(trash|restore|purge))?)?$/);
+  if (!m || !((req.method === 'GET' && !m[3]) || (req.method === 'POST' && m[3]))) return false;
   const me = await currentUser(req);
   if (!me) return send(res, 401, { error: 'not_signed_in' });
   if (!isManager(me)) return send(res, 403, { error: 'forbidden' });
   if (!(await schemaHas('tickets', 'deleted_at'))) return send(res, 400, { error: 'migration_needed' });
+  if (m[1] && !m[3]) {
+    const t = m[1] === 'tickets' ? await trashedTicket(me, m[2]) : null, d = m[1] === 'tickets' ? t && await trashDetail(t) : await trashCompany(m[2]);
+    return send(res, d ? 200 : 404, d ?? { error: 'not_found' });
+  }
   const left = `greatest(0, ceil(extract(epoch from (deleted_at + interval '${TRASH_DAYS} days' - now())) / 86400))::int as days_left`;
   if (!m[1]) {
     const [cs, ts] = await Promise.all([
@@ -24,7 +28,9 @@ export async function trashRoutes(req: http.IncomingMessage, res: http.ServerRes
       pool.query(`select t.id, t.subject, c.name as customer, t.type, to_jsonb(t)->>'job_kind' as "jobKind",
           exists (select 1 from line_cases lc where lc.ticket_id = t.id) as line,
           (select h.by_user from ticket_history h where h.ticket_id = t.id order by h.at, h.id limit 1) as by,
-          exists (select 1 from reports r where r.ticket_id = t.id and to_jsonb(r)->>'checklist' is not null) as checklist, t.deleted_at, ${left.replace(/deleted_at/g, 't.deleted_at')} from tickets t left join customers c on c.id = t.customer_id where t.deleted_at is not null and ($1::boolean or not exists (select 1 from line_cases lc where lc.ticket_id = t.id)) order by t.deleted_at desc`, [lineViewer(me)])]);
+          exists (select 1 from reports r where r.ticket_id = t.id and to_jsonb(r)->>'checklist' is not null) as checklist, t.created_at as created,
+          coalesce((select array_agg(x.user_id order by x.user_id) from ticket_techs x where x.ticket_id = t.id), array_remove(array[t.assignee_id], null)) as techs,
+          (select lc.display_name from line_cases lc where lc.ticket_id = t.id order by lc.created_at, lc.id limit 1) as "lineName", t.deleted_at, ${left.replace(/deleted_at/g, 't.deleted_at')} from tickets t left join customers c on c.id = t.customer_id and c.id <> 'C-LINE-UNKNOWN' where t.deleted_at is not null and ($1::boolean or not exists (select 1 from line_cases lc where lc.ticket_id = t.id)) order by t.deleted_at, t.id`, [lineViewer(me)])]);
     return send(res, 200, { days: TRASH_DAYS, customers: cs.rows, tickets: ts.rows });
   }
   const [, kind, id, act] = m, tbl = kind;

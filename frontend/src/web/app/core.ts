@@ -257,7 +257,7 @@ function closeTop() {
   if (navOpen) return toggleNav(false);
   if ($('lightbox').classList.contains('open')) return closeLightbox();
   if ($('doc').classList.contains('open')) return closeDoc();
-  if ($('modal').classList.contains('open')) return closeModal();
+  if ($('modal').classList.contains('open')) return $('trBack') ? trashList() : closeModal();   // รายละเอียดในถังขยะ: ถอยกลับไปตารางก่อน
   if (sheetStack.length) return backSheet();
 }
 

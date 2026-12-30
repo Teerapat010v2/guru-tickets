@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { purgeTicket, purgeCustomer } from './trash.service.ts';
+import { purgeTicket, purgeCustomer, trashedTicket } from './trash.service.ts';
 
 // ลบงานถาวรที่มีแชท LINE ผูกอยู่: ต้องปลดแชทก่อนลบงาน (ไม่งั้นฐานข้อมูลปฏิเสธ line_cases_ticket_id_fkey) และต้องไม่ลบแชททิ้ง
 test('purgeTicket ปลดแชท LINE ก่อนลบงาน และเก็บแชทไว้', async () => {
@@ -22,4 +22,9 @@ test('purgeCustomer จัดการ LINE ก่อนลบบริษัท
     assert.ok(i >= 0 && i < del, String(re));
   }
   assert.ok(!sql.some(s => /delete from line_cases/.test(s)));
+});
+
+// รายละเอียดและรูปของงานในถังขยะ: ช่างและลูกค้าเปิดไม่ได้ (ตอบก่อนถามฐานข้อมูล)
+test('trashedTicket เปิดได้เฉพาะหัวหน้าทีม/ผู้ดูแล', async () => {
+  for (const role of ['technician', 'customer']) assert.equal(await trashedTicket({ id: 'u1', role }, 'T-1'), null);
 });

@@ -478,8 +478,12 @@ async function confirmCompanyDelete(id) {
 let trashD: any = null, trashTab = 'all';
 /* ประเภทของในถังขยะ: ใช้ typeOf เดียวกับหน้างาน (งานพิเศษแยกออกมา · ร้องเรียนอยู่กับแจ้งเหตุ) */
 const trashKinds = (): [string, string][] => [['service', TYPE_LABEL.service], ['ma', TYPE_LABEL.ma], ['line', TYPE_LABEL.line], ['incident', 'แจ้งเหตุ / ร้องเรียน'], ['special', 'งานพิเศษ'], ['company', 'บริษัท']];
-const trashKind = x => x.jobKind === 'special' ? 'special' : typeGroup({ ...x, history: [{ by: x.by }], report: { checklist: x.checklist } });
-const trashF = { q: '', co: '', left: 0 };   // ตัวกรอง: คำค้น · บริษัท · เหลือไม่เกินกี่วัน
+const trashTk = x => ({ ...x, history: [{ by: x.by ?? x.history?.[0]?.by }], report: { checklist: x.checklist ?? x.report?.checklist } });   // รูปแบบที่ typeOf อ่านได้
+const trashKind = x => x.jobKind === 'special' ? 'special' : typeGroup(trashTk(x));
+const trashTag = (k: string) => `<span class="tag${k === 'ma' ? ' ma' : k === 'special' ? ' jk-tech' : ''}">${k === 'ma' ? 'MA' : trashKinds().find(x => x[0] === k)[1]}</span>`;   // ชื่อเดียวกับแท็บ (typeTag เรียกงานบริการว่าแจ้งเหตุ)
+const trashF = { q: '', co: '', left: 0 };   // ตัวกรอง: คำค้น · บริษัท ('-' = ไม่ระบุ) · เหลือไม่เกินกี่วัน
+let trashTop = 0;   // ตำแหน่งที่เลื่อนค้างไว้ก่อนเปิดรายละเอียด
+const trashBox = () => { const w = $('trWrap'); return w && getComputedStyle(w).overflowY === 'auto' ? w : $('modalCard'); };   // คอม = เลื่อนในตาราง · มือถือ = เลื่อนทั้งหน้าต่าง
 const trashDraw = () => { $('trBody').innerHTML = trashBody(); $('trClear').hidden = !(trashF.q || trashF.co || trashF.left); };   // วาดเฉพาะตาราง ช่องค้นหาไม่เสียโฟกัสตอนพิมพ์
 function setTrashTab(k: string) { trashTab = k; trashDraw(); }
 function setTrashF(k: 'q' | 'co' | 'left', v: string) { (trashF as any)[k] = k === 'left' ? +v : v; trashDraw(); }
@@ -487,32 +491,57 @@ function clearTrashF() { Object.assign(trashF, { q: '', co: '', left: 0 }); $('t
 async function openTrash() {
   if (!isManager(currentUser)) return;
   try { trashD = await api('/trash'); } catch (e) { toast(e.message); return; }
-  const cos = [...new Set<string>(trashD.tickets.map(x => x.customer).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'th'));
-  if (!cos.includes(trashF.co)) trashF.co = '';
+  trashList();
+}
+function trashList() {
+  const cos = [...new Set<string>(trashD.tickets.map(x => x.customer).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'th')), none = trashD.tickets.some(x => !x.customer);
+  if (trashF.co && !(trashF.co === '-' ? none : cos.includes(trashF.co))) trashF.co = '';
   const opt = (v, l, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(l)}</option>`;
   openModal(`<div class="mh"><h3>ถังขยะ</h3>${xbtn()}</div>
     <p class="hint" style="margin:0 0 8px">ของที่ลบจะอยู่ที่นี่ ${trashD.days} วัน แล้วระบบลบถาวรเอง</p>
-    <div class="tr-f"><input id="trQ" type="search" value="${esc(trashF.q)}" maxlength="80" aria-label="ค้นหา" placeholder="ค้นหา รหัสงาน · หัวข้อ · บริษัท" oninput="setTrashF('q',this.value)">
-      <select id="trCo" aria-label="บริษัท" onchange="setTrashF('co',this.value)">${opt('', 'ทุกบริษัท', !trashF.co)}${cos.map(x => opt(x, x, trashF.co === x)).join('')}</select>
+    <div class="tr-f"><input id="trQ" type="search" value="${esc(trashF.q)}" maxlength="80" aria-label="ค้นหา" placeholder="ค้นหา รหัสงาน · หัวข้อ · บริษัท · ช่าง · ชื่อ LINE" oninput="setTrashF('q',this.value)">
+      <select id="trCo" aria-label="บริษัท" onchange="setTrashF('co',this.value)">${opt('', 'ทุกบริษัท', !trashF.co)}${none ? opt('-', 'ไม่ระบุบริษัท', trashF.co === '-') : ''}${cos.map(x => opt(x, x, trashF.co === x)).join('')}</select>
       <select id="trLeft" aria-label="เวลาที่เหลือ" onchange="setTrashF('left',this.value)">${[[0, 'เหลือกี่วันก็ได้'], [3, 'เหลือไม่เกิน 3 วัน'], [7, 'เหลือไม่เกิน 7 วัน']].map(([v, l]) => opt(String(v), l, trashF.left === v)).join('')}</select>
       <button class="btn sm" id="trClear" onclick="clearTrashF()" hidden>ล้างตัวกรอง</button></div>
     <div class="err" id="trErr" role="alert"></div><div id="trBody"></div>`);
-  trashDraw();
+  trashDraw(); trashBox().scrollTop = trashTop; trashTop = 0;
 }
+const trashDay = d => new Date(d).toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: '2-digit' });
 function trashBody() {
   const all = trashD.customers.map(x => ({ x, api: 'customers', k: 'company', id: '', title: x.name, co: x.name, sub: `${x.tickets} งาน` }))
-    .concat(trashD.tickets.map(x => ({ x, api: 'tickets', k: trashKind(x), id: x.id, title: x.subject, co: x.customer || '', sub: x.customer || '-' })));
+    .concat(trashD.tickets.map(x => ({ x, api: 'tickets', k: trashKind(x), id: x.id, title: x.subject, co: x.customer || '-', sub: x.customer || (x.lineName ? `LINE: ${x.lineName}` : '-') })));
   if (!all.length) return empty('ถังขยะว่าง', 'trash');
-  const q = trashF.q.trim().toLowerCase();
-  const rows = all.filter(r => (!q || `${r.id} ${r.title} ${r.co}`.toLowerCase().includes(q)) && (!trashF.co || r.co === trashF.co) && (!trashF.left || r.x.days_left <= trashF.left))
-    .sort((a, b) => a.x.days_left - b.x.days_left);   // ใกล้ลบถาวรขึ้นก่อน
+  const q = trashF.q.trim().toLowerCase(), text = r => [r.id, r.title, r.co, r.x.lineName, ...techsOf(r.x).flatMap(t => [nameOf(t), nickOf(t)])].filter(Boolean).join(' ').toLowerCase();
+  const rows = all.filter(r => (!q || text(r).includes(q)) && (!trashF.co || r.co === trashF.co) && (!trashF.left || r.x.days_left <= trashF.left))
+    .sort((a, b) => +new Date(a.x.deleted_at) - +new Date(b.x.deleted_at));   // ลบก่อนขึ้นก่อน (= ใกล้ลบถาวรที่สุด)
   const groups = trashKinds().map(([k, l]) => ({ k, l, rows: rows.filter(r => r.k === k) })).filter(g => g.rows.length || g.k === trashTab && all.some(r => r.k === g.k));
   if (!groups.some(g => g.k === trashTab)) trashTab = 'all';   // ประเภทที่เลือกไว้หมดแล้ว (กู้คืน/ลบถาวรตัวสุดท้าย)
-  const row = r => `<tr class="trash-row"><td class="mono">${esc(r.id)}</td><td class="tr-t"><b>${esc(r.title)}</b></td><td class="tr-c">${esc(r.sub)}</td><td class="tr-d">${new Date(r.x.deleted_at).toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: '2-digit' })}</td><td class="tr-l${r.x.days_left <= 3 ? ' prio-urgent' : ''}">เหลือ ${r.x.days_left} วัน</td>
-    <td class="tr-a"><button class="btn sm" onclick="restoreTrash('${r.api}','${esc(r.x.id)}')">กู้คืน</button>${currentUser.role === 'admin' ? `<button class="btn sm ghost-red" onclick="openTrashPurge('${r.api}','${esc(r.x.id)}')">${ic('trash', 15, 2)}ลบถาวร</button>` : ''}</td></tr>`;
-  const shown = groups.filter(g => g.rows.length && (trashTab === 'all' || g.k === trashTab));
-  return `<div class="tbar tk-tabs">${textTabs([['all', 'ทั้งหมด', rows.length], ...groups.map(g => [g.k, g.l, g.rows.length])], trashTab, 'setTrashTab')}</div>`
-    + (shown.length ? `<table class="au-t trt"><thead><tr><th>รหัสงาน</th><th>หัวข้อ</th><th>บริษัท</th><th>วันที่ลบ</th><th>ลบถาวรใน</th><th></th></tr></thead>${shown.map(g => `<tbody><tr class="tr-g"><th colspan="6" scope="rowgroup"><span>${esc(g.l)}</span> <b>${g.rows.length}</b></th></tr>${g.rows.map(row).join('')}</tbody>`).join('')}</table>` : '<p class="hint" style="padding:14px 0">ไม่พบรายการที่ตรงกับตัวกรอง</p>');
+  const shown = trashTab === 'all' ? rows : groups.find(g => g.k === trashTab).rows;
+  const row = r => `<tr class="trash-row" onclick="openTrashItem('${r.api}','${esc(r.x.id)}')"><td class="mono tr-id">${esc(r.id)}</td><td class="tr-t"><button type="button">${esc(r.title)}</button></td><td class="tr-k">${trashTag(r.k)}</td><td class="tr-c">${esc(r.sub)}</td><td class="tr-w">${esc(techsOf(r.x).map(nickOf).join(', ') || '-')}</td><td class="tr-d">${trashDay(r.x.deleted_at)}</td><td class="tr-l${r.x.days_left <= 3 ? ' prio-urgent' : ''}">เหลือ ${r.x.days_left} วัน</td>
+    <td class="tr-a" onclick="event.stopPropagation()">${trashBtns(r.api, r.x.id)}</td></tr>`;
+  return `<div class="tbar tk-tabs">${textTabs([['all', 'ทั้งหมด', rows.length], ...groups.map(g => [g.k, g.l, g.rows.length])], trashTab, 'setTrashTab')}</div>
+    <p class="hint tr-n" role="status">แสดง ${shown.length} จาก ${all.length} รายการ</p>`
+    + (shown.length ? `<div id="trWrap"><table class="au-t trt"><thead><tr><th>รหัสงาน</th><th>หัวข้อ</th><th>ประเภท</th><th>บริษัท</th><th>ช่าง</th><th aria-sort="ascending">วันที่ลบ ↑</th><th>ลบถาวรใน</th><th></th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table></div>` : '<p class="hint" style="padding:14px 0">ไม่พบรายการที่ตรงกับตัวกรอง</p>');
+}
+const trashBtns = (kind, id) => `<button class="btn sm" onclick="restoreTrash('${kind}','${esc(id)}')">กู้คืน</button>${currentUser.role === 'admin' ? `<button class="btn sm ghost-red" onclick="openTrashPurge('${kind}','${esc(id)}')">${ic('trash', 15, 2)}ลบถาวร</button>` : ''}`;
+/* กดแถวในถังขยะ: ดูรายละเอียดก่อนตัดสินใจกู้คืน (อ่านอย่างเดียว) */
+async function openTrashItem(kind, id) {
+  let d; try { d = await api(`/trash/${kind}/${id}`); } catch (e) { toast(e.message); return; }
+  trashTop = $('trBody') ? trashBox().scrollTop : 0;
+  const fact = (l, v) => v ? `<dt>${l}</dt><dd>${v}</dd>` : '', tx = s => `<div class="tr-tx" data-notr>${esc(s)}</div>`, sec = (l, n, h) => h ? `<section><h4>${l}${n ? ` <small>${n}</small>` : ''}</h4>${h}</section>` : '';
+  const page = (name, a, b) => openModal(`<div class="mh"><button class="btn sm" id="trBack" onclick="trashList()">${ic('back', 16, 2)}กลับ</button><h3>${esc(name)}</h3>${xbtn()}</div><div class="tr-dt"><div>${a}</div><div>${b}</div></div><div class="err" id="trErr" role="alert"></div><div class="row end">${trashBtns(kind, id)}</div>`);
+  if (kind === 'customers') return page(d.name, `<dl class="facts">${fact('ผู้ติดต่อ', esc(d.contact))}${fact('โทร', esc(d.phone))}${fact('อีเมล', esc(d.email))}${fact('ลบเมื่อ', fmt(d.deleted))}</dl>${sec('สถานที่', d.sites.length, d.sites.map(s => `<div class="cmt"><b>${esc(s.name)}</b><div class="meta">${esc(s.address)}</div></div>`).join(''))}`,
+    sec('งานของบริษัทนี้', d.tickets.length, d.tickets.map(t => `<div class="cmt"><div class="meta"><span class="mono">${esc(t.id)}</span> · ${fmt(t.created)} · ${STATUS_LABEL[t.status]}</div>${esc(t.subject)}</div>`).join('') || '<p class="hint">ยังไม่มีงาน</p>'));
+  const ids = [d, d.report, ...d.comments, ...d.worklogs].flatMap(x => x?.photos ?? []); for (const p of ids) PHOTOS[p] ??= `/api/photos/${encodeURIComponent(p)}`;
+  const who = c => c.by === 'ubot-line' && c.vis !== 'internal' ? `${d.line?.name || 'ลูกค้า'} · LINE` : c.by === 'ubot-ai' ? 'เอไอ · LINE' : c.by === 'uline-team' ? (c.author ? `${c.author} · LINE` : 'ทีมงาน · ตอบใน LINE') : nameOf(c.by);
+  const note = (w, c) => `<div class="cmt"><div class="meta">${c.vis === 'internal' ? ic('lock', 12, 2.2) : ''}<span data-notr>${esc(w)}</span> · ${fmt(c.at)}</div>${gallery(c.photos)}${c.text ? tx(c.text) : ''}</div>`, r = d.report, tk = trashTk(d);
+  const pay = d.fee != null ? `<b>${num(d.fee)} บาท</b>${d.techs.length > 1 ? ' ต่อช่าง 1 คน' : ''}` : isMAJob(tk) ? 'ตามค่า On-site ของบริษัท' : 'ไม่มี';
+  page(d.id, `<div class="badges">${trashTag(trashKind(d))}<span class="pill p-${d.status}">${STATUS_LABEL[d.status]}</span>${['urgent', 'high'].includes(d.priority) ? `<span class="prio prio-${d.priority}">${PRIORITY_LABEL[d.priority]}</span>` : ''}</div><h3 class="tk-title">${esc(d.subject)}</h3>
+    <dl class="facts">${fact('บริษัท', esc(d.customer || 'ไม่ระบุบริษัท'))}${fact('ชื่อ LINE', esc(d.line?.name))}${fact('สถานที่', esc([d.site, d.location].filter(Boolean).join(' · ')))}${fact('ผู้รับผิดชอบ', esc(d.techs.map(nameOf).join(', ')) || 'ยังไม่มอบหมาย')}${fact('เบี้ยเลี้ยง', pay)}${fact('วันนัด', d.plan && `${thDate(d.plan.date)} · ${d.plan.from}–${d.plan.to}`)}${fact('แจ้งเมื่อ', fmt(d.created))}${fact('ลบเมื่อ', fmt(d.deleted))}${fact('ลบโดย', esc(d.deletedBy))}</dl>${gallery(d.photos)}
+    ${sec('ข้อความจากลูกค้า', 0, d.line?.msg && !d.comments.length ? tx(d.line.msg) : '')}${sec('การแก้ไขปัญหา', 0, d.resolution && tx(d.resolution))}
+    ${sec('ใบรายงาน', 0, r && `<dl class="facts">${fact('เลขที่', esc(r.no))}${fact('ผู้ทำ', esc(nameOf(r.by)))}${fact('เวลาทำงาน', r.hours ? hrs(r.hours) : '')}${fact('อะไหล่', esc(r.parts))}${fact('เซ็นรับ', r.signedAt ? `${esc(r.signed)} · ${fmt(r.signedAt)}` : 'ยังไม่ได้เซ็น')}</dl>${tx(r.summary)}${gallery(r.photos)}`)}`,
+  sec('ข้อความ', d.comments.length, d.comments.map(c => note(who(c), c)).join('') || '<p class="hint">ยังไม่มีข้อความ</p>') + sec('Work log', d.worklogs.length, d.worklogs.map(w => note(nameOf(w.by), w)).join(''))
+    + sec('ประวัติ', d.history.length, `<div class="timeline">${d.history.map(h => `<div><b>${h.from ? STATUS_LABEL[h.from] + ' → ' : ''}${STATUS_LABEL[h.to]}</b> <span>โดย ${esc(nameOf(h.by))}</span><br><span class="mono">${fmt(h.at)}</span>${h.reason ? `<div class="reason">${esc(h.reason)}</div>` : ''}</div>`).join('')}</div>`));
 }
 async function restoreTrash(kind, id) {
   if (!await call(`/trash/${kind}/${id}/restore`, {}, 'trErr')) return;

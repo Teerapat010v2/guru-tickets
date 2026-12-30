@@ -4,6 +4,7 @@ import { pool } from '../../database/pool.ts';
 import { send } from '../../common/http.ts';
 import { currentUser, visibleTicket } from '../../common/session.ts';
 import { PHOTO_ID } from './photo.service.ts';
+import { trashedTicket } from '../trash/trash.service.ts';
 
 export async function photoRoutes(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   // รูปแนบ: ตรวจสิทธิ์จากเจ้าของรูปทุกครั้ง (ลูกค้าไม่เห็นรูปใน work log และในบันทึกภายใน)
@@ -14,7 +15,7 @@ export async function photoRoutes(req: http.IncomingMessage, res: http.ServerRes
     const pid = decodeURIComponent(photoUrl[1]);
     const [, owner, kind, n] = PHOTO_ID.exec(pid) ?? [];
     let ok = false;
-    if ('tcwr'.includes(kind) && await visibleTicket(me, owner)) {
+    if ('tcwr'.includes(kind) && (await visibleTicket(me, owner) || await trashedTicket(me, owner))) {   // งานในถังขยะ: หัวหน้าทีม/ผู้ดูแลเปิดดูรายละเอียดได้
       ok = isStaff(me) || kind === 't' || kind === 'r'
         || (kind === 'c' && (await pool.query("select 1 from comments where id = $1 and ticket_id = $2 and vis = 'public'", [n || '0', owner])).rowCount > 0);
     } else if (kind === 'u') {

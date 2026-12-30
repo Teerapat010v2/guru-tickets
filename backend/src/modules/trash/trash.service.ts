@@ -1,5 +1,8 @@
 import { pool, inTx } from '../../database/pool.ts';
 import { schemaHas } from '../../common/schema.ts';
+import { isManager } from '../../common/rules.ts';
+import { lineViewer } from '../../config.ts';
+import { PHOTO_ID } from '../photo/photo.service.ts';
 
 export const TRASH_DAYS = 30;
 const TICKET_CHILDREN = ['ratings', 'signoffs', 'comments', 'worklogs', 'ticket_history', 'notifications', 'reports'];
@@ -43,4 +46,46 @@ export async function purgeExpired() {
     customers++;
   }
   return { tickets, customers };
+}
+
+// งานในถังขยะที่ผู้ใช้เปิดดูได้: หัวหน้าทีม/ผู้ดูแลเท่านั้น · งาน LINE เฉพาะ LINE_VIEWERS (กฎเดียวกับรายการ) · ไม่มีสิทธิ์/ไม่ได้อยู่ในถังขยะ = null
+export async function trashedTicket(me, id: string) {
+  if (!isManager(me)) return null;
+  const { rows: [t] } = await pool.query(
+    `select to_jsonb(t) as t from tickets t where t.id = $1 and to_jsonb(t)->>'deleted_at' is not null
+       and ($2::boolean or not exists (select 1 from line_cases lc where lc.ticket_id = t.id))`, [id, lineViewer(me)]);
+  return t?.t ?? null;
+}
+
+// รายละเอียดงานในถังขยะ (อ่านอย่างเดียว) — t = แถวจาก trashedTicket
+export async function trashDetail(t) {
+  const q = async (sql: string, args: any[] = [t.id]): Promise<any[]> => (await pool.query(sql, args)).rows;
+  const [[c], [s], techs, history, comments, worklogs, [report], line, phs, [del]] = await Promise.all([
+    q("select name from customers where id = $1 and id <> 'C-LINE-UNKNOWN'", [t.customer_id]), q('select name from sites where id = $1', [t.site_id]),
+    q('select user_id from ticket_techs where ticket_id = $1 order by user_id'),
+    q('select from_status as "from", to_status as "to", by_user as by, reason, at from ticket_history where ticket_id = $1 order by at, id'),
+    q("select id, by_user as by, vis, text, at, to_jsonb(comments)->>'author' as author from comments where ticket_id = $1 order by at, id"),
+    q('select by_user as by, text, photo_ids as photos, at from worklogs where ticket_id = $1 order by at, id'),
+    q("select r.no, r.summary, r.parts, r.hours::float as hours, r.by_user as by, r.at, to_jsonb(r)->'checklist' is not null and to_jsonb(r)->>'checklist' is not null as checklist, s.name as signed, s.at as \"signedAt\" from reports r left join signoffs s on s.ticket_id = r.ticket_id where r.ticket_id = $1"),
+    q('select display_name as name, detail from line_cases where ticket_id = $1 order by created_at, id'),
+    q('select id from photos where id like $1 order by id', [`${t.id}:%`]),
+    q('select actor_name as by from audit_log where action = $1 order by at desc limit 1', [`ลบงาน ${t.id} (ย้ายเข้าถังขยะ)`]),
+  ]);
+  const P: Record<string, string[]> = {};
+  for (const { id } of phs) { const [, , kind, n] = PHOTO_ID.exec(id) ?? []; if (kind) (P[kind + n] ??= []).push(id); }
+  return {
+    id: t.id, type: t.type, jobKind: t.job_kind ?? null, subject: t.subject, category: t.category, priority: t.priority, status: t.status, mode: t.work_mode, fee: t.fee ?? null, resolution: t.resolution ?? '',
+    customer: c?.name ?? '', site: s?.name ?? '', location: t.location ?? '', techs: techs.length ? techs.map(x => x.user_id) : t.assignee_id ? [t.assignee_id] : [],
+    plan: t.planned_on ? { date: t.planned_on, from: t.planned_from?.slice(0, 5) ?? '', to: t.planned_to?.slice(0, 5) ?? '' } : null,
+    created: t.created_at, deleted: t.deleted_at, deletedBy: del?.by ?? '', line: line.length ? { name: line[0].name, msg: line.map(x => x.detail).filter(Boolean).join('\n') } : null,
+    photos: P.t ?? [], history, comments: comments.map(x => ({ ...x, photos: P['c' + x.id] ?? [] })), worklogs: worklogs.map(w => ({ ...w, photos: w.photos ?? [] })), report: report ? { ...report, photos: P.r ?? [] } : null,
+  };
+}
+
+// รายละเอียดบริษัทในถังขยะ: ข้อมูลติดต่อ สถานที่ และงานของบริษัท
+export async function trashCompany(id: string) {
+  const { rows: [c] } = await pool.query('select id, name, contact, phone, email, deleted_at as deleted from customers where id = $1 and deleted_at is not null', [id]);
+  if (!c) return null;
+  const [s, t] = await Promise.all([pool.query('select name, address from sites where customer_id = $1 order by name', [id]), pool.query('select id, subject, status, created_at as created from tickets where customer_id = $1 order by created_at, id', [id])]);
+  return { ...c, sites: s.rows, tickets: t.rows };
 }

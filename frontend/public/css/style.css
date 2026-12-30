@@ -6199,34 +6199,52 @@ html:root body .pay-due>div{flex:1;min-width:0;display:flex;flex-direction:colum
 html:root body .pay-due b{font-weight:600}html:root body .pay-due span{font-size:.8125rem}html:root body .pay-due svg{flex:none}
 html:root body .pay-due .btn{flex:none;background:var(--danger);border-color:var(--danger);color:#fff}
 
-/* ถังขยะ: ตารางแบ่งหมวด + ตัวกรอง (คอม = ตาราง · มือถือ = แถวซ้อน) */
+/* ถังขยะ: ตาราง + ตัวกรอง + รายละเอียด (คอม = ตาราง หัวตารางค้าง · มือถือ = แถวซ้อน) · ความสูงคงที่ ตัวกรองจึงไม่ขยับตอนผลเหลือน้อย */
+#modalCard:has(#trBody){height:88vh}
 .tr-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 4px}
 .tr-f #trQ{grid-column:1/-1}
 .tr-f :is(input,select){width:100%;min-height:42px;padding:8px 12px;font-size:.9375rem}
 .tr-f #trClear{grid-column:1/-1;justify-self:start}
-.trt .tr-g th{padding:8px;font-weight:600;color:var(--text);background:var(--card-2)}
-.trt .tr-g b{font-weight:500;color:var(--text-2);margin-left:4px}
-.trt b{font-weight:500}
+#modalCard .tr-n{margin:6px 0 4px}
+.trt .trash-row{cursor:pointer}
 .trt td:nth-child(n){vertical-align:middle}
 .trt td.tr-t{white-space:normal;overflow-wrap:anywhere}
-.trt td.tr-c{white-space:normal;color:var(--text-2)}
-.trt :is(.tr-d,.tr-l,.mono){white-space:nowrap}
-.trt .tr-d{color:var(--text-2)}
+.tr-t button{all:unset;cursor:pointer;font-weight:500;color:var(--text)}
+.tr-t button:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:4px}
+.trt td:is(.tr-c,.tr-w){white-space:normal;color:var(--text-2)}
+.trt td:is(.tr-id,.tr-k,.tr-d,.tr-l){white-space:nowrap}
+.trt td.tr-d{color:var(--text-2)}
+#modalCard .mh:has(#trBack){justify-content:flex-start;gap:12px}
+.mh:has(#trBack) h3{flex:1;min-width:0;overflow-wrap:anywhere}
+.tr-dt{display:grid;gap:18px}
+.tr-dt>div{min-width:0}
+.tr-dt h4{margin:18px 0 6px;font-size:.9375rem;font-weight:600}.tr-dt h4 small{font-weight:500;color:var(--text-2)}
+.tr-dt>div>section:first-child h4{margin-top:0}
+.tr-tx{white-space:pre-wrap;overflow-wrap:anywhere}
+.tr-dt .cmt .meta svg{display:inline;vertical-align:-2px;margin-right:4px}
 @media (min-width:960px){
-  #modalCard:has(#trBody){width:min(1080px,calc(100vw - 64px))}
+  #modalCard:has(:is(#trBody,#trBack)){width:min(1180px,calc(100vw - 64px))}
+  #modalCard:has(#trBody){display:flex;flex-direction:column;overflow:hidden}
+  #trBody{flex:1;min-height:0;display:flex;flex-direction:column}
+  #trWrap{flex:1;min-height:0;overflow-y:auto}
   .tr-f{grid-template-columns:minmax(0,1fr) 220px 190px auto;align-items:center}
   .tr-f #trQ,.tr-f #trClear{grid-column:auto}
+  .trt th{position:sticky;top:0;z-index:1;background:var(--card-2);white-space:nowrap}
+  .trt .trash-row:hover td{background:var(--card-2)}
   .trt .tr-a{white-space:nowrap;text-align:right}
   .trt .tr-a .btn{margin-left:6px;vertical-align:middle}
+  .tr-dt{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:32px}
 }
 @media (max-width:959px){
-  .trt,.trt tbody{display:block}
-  .trt .trash-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;align-items:center}
-  .trt .tr-t{grid-column:2/-1}
-  .trt .mono:empty{display:none}.trt .mono:empty+.tr-t{grid-column:1/-1}
-  .trt .tr-c{grid-column:1/-1}
-  .trt .tr-d{display:none}
-  .trt .tr-l{grid-column:1/3}
-  .trt .tr-a{display:flex;gap:6px;justify-content:flex-end}
-  .trt .tr-g{display:block;padding:10px 0 0;border:0}.trt .tr-g th{display:block;border:0;border-radius:8px}
+  .trt,.trt tbody{display:block}.trt thead{display:none}
+  .trt .trash-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+  .trt td{padding:0;border:0}
+  .trt .tr-t{grid-column:1/-1;grid-row:2}
+  .trt .tr-id{grid-column:1;grid-row:1}.trt .tr-id:empty{display:none}
+  .trt .tr-k{grid-column:2;grid-row:1}
+  .trt .tr-l{grid-column:3;grid-row:1}
+  .trt .tr-c{grid-column:1/-1;grid-row:3}
+  .trt .tr-w{display:none}
+  .trt .tr-d{grid-column:1/3;grid-row:4}.trt .tr-d::before{content:'ลบ '}
+  .trt .tr-a{grid-column:3;grid-row:4;display:flex;gap:6px;justify-content:flex-end}
 }
