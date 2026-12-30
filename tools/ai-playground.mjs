@@ -48,7 +48,7 @@ async function decide0({ msgs, mode, url, model, extra }) {
   } catch (e) { return { reply: null, why: `เรียก Ollama ไม่ได้: ${e.message}`, error: true }; }
   if (isMoneySkip(raw)) return handoff('ลูกค้าถามเรื่องเงิน/ใบแจ้งหนี้', raw);
   if (isSkipReply(raw)) return handoff(ai.length ? 'เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม' : 'เรื่องที่ต้องให้ช่างทำ', raw);
-  if (ai.length && isRepeat(raw, ai.map(m => m.text))) return handoff('เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม', raw);
+  if (ai.length && isRepeat(raw, ai.map(m => m.text), msgs.at(-1)?.text)) return handoff('เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม', raw);
   if (!safeReply(raw) || (asksMatter(raw) && toldMatter(said))) return ai.length ? handoff('คำตอบไม่ผ่านด่านตรวจ', raw) : { reply: AI_GREET, fixed: true, handoff: true, why: 'คำตอบไม่ผ่านด่านตรวจ — ส่งข้อความรับเรื่อง + แจ้งช่าง', raw };
   return { reply: raw, why: 'ผ่านด่านตรวจ', raw };
 }

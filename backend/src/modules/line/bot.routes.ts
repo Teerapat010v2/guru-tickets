@@ -1032,11 +1032,12 @@ async function autoReply(caseId: string, e: any) {
   else if (d.do === 'security') { out = AI_SECURITY; after = d.why; }
   else {
     const learned = st.allowSolve ? [await knowledgeFor(d.talk), await learnedFor(tid, d.talk)].filter(Boolean).join('\n\n') : '';
+    const prev: string[] = s.sent > 0 ? (await pool.query('select text from comments where ticket_id = $1 and by_user = $2', [tid, AI_USER])).rows.map(r => r.text) : [];
     out = await aiDraft(d.talk, learned, true);
-    if (out && !isSkipReply(out) && !usable(out)) { console.log(`line ai: ${tid} คำตอบไม่ผ่านด่านตรวจ ลองใหม่`); out = await aiDraft(d.talk, learned, true); }
+    if (out && !isSkipReply(out) && (!usable(out) || isRepeat(out, prev, d.now.text))) { console.log(`line ai: ${tid} คำตอบไม่ผ่านด่านตรวจ ลองใหม่`); out = await aiDraft(d.talk, learned, true); }
     if (isMoneySkip(out) || (out && !isSkipReply(out) && (MONEY_RE.test(out) || PRICE_RE.test(out)))) { await markMoney(caseId); return void await handoff('ลูกค้าถามเรื่องเงิน/ใบแจ้งหนี้'); }
     if (isSkipReply(out)) return void await handoff(s.sent > 0 ? 'เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม' : 'เรื่องที่ต้องให้ช่างทำ');   // งานช่าง: ไม่ตอบ แจ้งช่างอย่างเดียว (เจ้าของสั่ง 28 ธ.ค. 2026)
-    if (s.sent > 0 && out && isRepeat(out, (await pool.query('select text from comments where ticket_id = $1 and by_user = $2', [tid, AI_USER])).rows.map(r => r.text))) return void await handoff('เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม');
+    if (out && isRepeat(out, prev, d.now.text)) return void await handoff('เอไอไม่มีวิธีใหม่ที่ไม่ซ้ำเดิม');
     if (usable(out)) out = dropCloser(await humanize(out!));
     else if (s.sent > 0) return void await handoff('เอไอคิดคำตอบที่ส่งได้ไม่สำเร็จ');
     else { out = greet; after = 'เอไอคิดคำตอบที่ส่งได้ไม่สำเร็จ'; }

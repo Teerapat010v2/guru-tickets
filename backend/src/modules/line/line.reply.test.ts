@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { techJob, ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, cutsOthers, RULES_MAX, type AiFile, PASSWORD_RE, PRICE_RE, MONEY_RE, AI_GREET, aiGreet, saidWith, afterMoney, trustKind, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
+import { isRepeat, draftPrompt, techJob, ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, cutsOthers, RULES_MAX, type AiFile, PASSWORD_RE, PRICE_RE, MONEY_RE, AI_GREET, aiGreet, saidWith, afterMoney, trustKind, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
 
 const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, topic: null, money: false, small: false };
 test('ตารางกฎเอไอ: ข้อแรกที่ตรงคือคำตัดสิน', () => {
@@ -213,6 +213,46 @@ test('ด่านตรวจ: ขอรหัสจอฟ้าท้ายจ
 test('ขออุปกรณ์ใหม่ = งานช่าง เงียบและแจ้งช่าง · อุปกรณ์ใหม่ที่เสียหรือถามวิธี เอไอยังตอบได้', () => {
   for (const t of ['อยากได้คอมใหม่ 1 เครื่องค่ะ', 'อยากได้โน้ตบุ๊กใหม่ค่ะ', 'อยากซื้อปริ้นเตอร์ค่ะ', 'ต้องการคีย์บอร์ดใหม่ค่ะ', 'ขอเมาส์ใหม่หน่อยค่ะ']) { assert.ok(techJob(t), t); assert.ok(clearlyIT(t), t); }
   for (const t of ['คอมใหม่เปิดไม่ติดค่ะ', 'คอมใหม่ช้ามากค่ะ', 'คอมเครื่องใหม่ต่อเน็ตยังไงคะ', 'ขอเปิดเครื่องใหม่ก่อนนะคะ', 'เพิ่งซื้อคอมมา ช้ามากค่ะ', 'อยากให้คอมเร็วขึ้นค่ะ']) assert.ok(!techJob(t), t);
+});
+
+test('เช็คธนาคาร = เรื่องเงิน เงียบ · เช็คที่แปลว่าตรวจดู ยังเป็นงาน', () => {
+  for (const t of ['เช็คออกวันศุกร์นะคะ', 'เช็คเซ็นแล้วค่ะ', 'เช็คเด้งค่ะ', 'เช็คยังไม่ออกค่ะ', 'เช็คงวดนี้เลื่อนนะคะ', 'เช็ค ออกให้แล้วนะคะ', 'เซ็นเช็คแล้วค่ะ', 'เช็คลงวันที่ 5 นะคะ']) assert.ok(moneyOnly(t), t);
+  for (const t of ['เช็คเครื่องให้หน่อยค่ะ', 'รบกวนเช็คกล้องออกอาการแปลกๆ ค่ะ', 'เช็คเน็ตให้หน่อยค่ะ', 'เช็คแล้วไฟไม่ติดค่ะ', 'ฝากเช็คเครื่องปริ้นด้วยค่ะ', 'เช็คแล้วยังไม่ออกค่ะ ปริ้นเตอร์', 'หน้าจอขึ้นเช็คดิสก์ค่ะ', 'เช็คแล้วโปรแกรมเด้งออกค่ะ', 'เช็คให้หน่อยค่ะ']) assert.ok(!MONEY_RE.test(t), t);
+  assert.ok(!moneyOnly('เช็คออกวันศุกร์นะคะ แล้วก็ปริ้นไม่ออกค่ะ'));
+});
+
+test('เผลอกดลิงก์หลอก = ความปลอดภัย บอกให้ถอดสายแลนและแจ้งช่าง · ลิงก์ประชุมหรือเผลอลบไฟล์ไม่นับ', () => {
+  const act = (text: string) => aiDecide({ ...F, text }).do;
+  for (const t of ['มีเมลแปลกๆ ให้กดลิงก์ เผลอกดไปแล้วค่ะ', 'มีเมลแปลกๆ ให้กดลิงก์\nเผลอกดไปแล้วค่ะ', 'เผลอกดลิงค์ในเมลปลอมค่ะ', 'เผลอเปิดไฟล์แนบแปลกๆ ค่ะ', 'กดลิงก์ในเมลแล้วเครื่องแปลกๆ ค่ะ', 'โดนฟิชชิ่งค่ะ', 'เผลอคลิก link ใน sms ค่ะ']) assert.equal(act(t), 'security', t);
+  for (const t of ['ขอลิงก์ประชุมหน่อยค่ะ', 'กดลิงก์ zoom แล้วไม่ขึ้นค่ะ', 'กดลิงก์ประชุมแล้วเสียงแปลกๆ ค่ะ', 'เผลอกดลบไฟล์ไปค่ะ', 'เผลอปิดโปรแกรมไปค่ะ', 'ได้เมลแปลกๆ ให้กดลิงก์ค่ะ ยังไม่ได้กดนะคะ', 'เผลอกดลบลิงก์บนหน้าจอค่ะ', 'กดลิงก์แล้วเข้าไม่ได้ค่ะ']) assert.notEqual(act(t), 'security', t);
+  assert.equal(act('เผลอกดลิงก์แล้วกรอกรหัสผ่านไปค่ะ'), 'handoff');   // เรื่องรหัสผ่านยังเงียบและแจ้งช่างเหมือนเดิม
+});
+
+test('ลองแล้วยังไม่ดี หรือทำเองไม่เป็น = ส่งช่าง ไม่แนะนำซ้ำ', () => {
+  const act = (text: string, sent = 1) => aiDecide({ ...F, text, sent }).do;
+  for (const t of ['รีสตาร์ทแล้วค่ะ ยังช้าอยู่', 'ยังค้างอยู่เลยค่ะ', 'เน็ตยังหลุดค่ะ', 'ทำไม่เป็นค่ะ', 'ดูไม่เป็นค่ะ', 'ไม่กล้าถอดค่ะ', 'ทำเองไม่ได้ค่ะ']) assert.equal(act(t), 'handoff', t);
+  for (const t of ['เครื่องเดียวค่ะ', 'มีไฟแดงค่ะ', 'ทุกโปรแกรมเลยค่ะ', 'กดตรงไหนคะ', 'ยังใช้ได้อยู่ค่ะ', 'กำลังลองค่ะ']) assert.equal(act(t), 'draft', t);
+  assert.equal(act('คอมยังช้าอยู่ค่ะ', 0), 'draft');   // ครั้งแรก เอไอยังไม่เคยแนะนำ
+});
+
+test('isRepeat: ถามหรือแนะนำเรื่องเดิมด้วยคำใหม่ก็นับว่าซ้ำ · วิธีใหม่ไม่นับ', () => {
+  const slow = ['ช้าทุกโปรแกรมหรือเฉพาะโปรแกรมเดียวครับ ลองปิดโปรแกรมที่ไม่ใช้แล้วรีสตาร์ทเครื่องดูนะครับ'], power = ['ลองเช็กปลั๊กกับสายไฟดูหน่อยครับว่าเสียบแน่นไหม แล้วไฟที่เครื่องติดหรือมีเสียงพัดลมทำงานไหมครับ'];
+  assert.ok(isRepeat('เป็นช้าทุกโปรแกรมเลยไหมครับ หรือว่าเป็นแค่บางโปรแกรมครับ', slow));
+  assert.ok(isRepeat('ลองปิดโปรแกรมที่ไม่ใช้แล้วรีสตาร์ทเครื่องดูนะครับ ถ้ายังไม่หายรบกวนเช็กว่าเพิ่งลงโปรแกรมอะไรเพิ่มมาไหมครับ', slow));
+  assert.ok(isRepeat('ลองเช็กสายไฟที่เสียบกับปลั๊กดูอีกทีนะครับ ว่ามีไฟติดที่เครื่องหรือมีเสียงพัดลมไหมครับ', power));
+  assert.ok(isRepeat('เป็นทั้งออฟฟิศหรือแค่เครื่องเดียวครับ', ['เป็นทั้งออฟฟิศหรือเครื่องเดียวครับ']));
+  for (const [t, p] of [['เพิ่งอัปเดตหรือลงโปรแกรมอะไรใหม่ไหมครับ', slow], ['ลองเปิดเว็บอื่นดูว่าเข้าได้ไหม เสียบสายแลนแน่นไหม หรือลองปิดเปิด Wi-Fi ใหม่ดูนะครับ', ['เป็นทั้งออฟฟิศหรือเครื่องเดียวครับ']], ['ลองเช็กว่าเลือกเครื่องพิมพ์ถูกตัวไหม แล้วลองลบงานที่ค้างในคิวดูนะครับ', ['ลองเช็กหน้าเครื่องว่ามีไฟแดงหรือมีข้อความอะไรขึ้นไหมครับ']], ['โอเคครับ', slow]] as const) assert.ok(!isRepeat(t, [...p]), t);
+  // ลูกค้าถามกลับเรื่องที่เพิ่งแนะนำ: อธิบายเรื่องเดิมได้ แต่ห้ามส่งข้อความเดิม
+  const why = 'พวกเบราว์เซอร์ที่เปิดหลายหน้าต่างครับ ลองปิดแล้วรีสตาร์ทเครื่องดูนะครับ';
+  for (const q of ['ต้องปิดโปรแกรมไหนคะ', 'รีสตาร์ทยังไงคะ', 'กดตรงไหนคะ']) assert.ok(!isRepeat(why, slow, q), q);
+  for (const q of ['ทุกโปรแกรมเลยค่ะ', 'แล้วต้องทำยังไงต่อคะ']) assert.ok(isRepeat(why, slow, q), q);
+  assert.ok(isRepeat(slow[0], slow, 'ต้องปิดโปรแกรมไหนคะ'));
+});
+
+test('draftPrompt: บอกโมเดลว่าช่างพูดอะไรไปแล้ว เฉพาะเมื่อเคยตอบ', () => {
+  const p = draftPrompt('ลูกค้า: คอมช้า\nช่าง: ลองรีสตาร์ทเครื่องดูนะครับ\nลูกค้า: ทุกโปรแกรมเลยค่ะ', '', true);
+  assert.match(p, /บอกไปแล้ว ห้ามถามหรือแนะนำซ้ำ[^\n]*\n- ลองรีสตาร์ทเครื่องดูนะครับ/);
+  assert.ok(!/บอกไปแล้ว ห้ามถามหรือแนะนำซ้ำ/.test(draftPrompt('ลูกค้า: คอมช้า', '', true)));
 });
 
 test('modePerms: แต่ละโหมดทำได้เท่าที่กำหนด', () => {
