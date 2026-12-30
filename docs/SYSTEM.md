@@ -73,7 +73,7 @@
 - **Backend**: Node.js ≥ 22.18 **รันไฟล์ `.ts` ตรง ๆ** (ไม่ build) ไม่มี framework ใช้ `node:http` + `pg` เท่านั้น (dependency จริงมี 3 ตัว: `pg`, `nodemailer` (ส่งเมล), `web-push` (แจ้งเตือนเข้าเครื่อง))
 - **Frontend**: "แอปเดิม" เป็น **สคริปต์ global ใน `frontend/src/web/*.ts`** (ไม่ใช่ React component) คอมไพล์ด้วย `tsc -p tsconfig.web.json` เป็น `frontend/public/js/*.js` (ไม่เก็บใน git) โหลดจาก `public/index.html` ด้วย `<script defer ... ?v=เลขเวอร์ชัน>` · **Next.js 16 (React 19) ใช้แค่เป็นตัวเปิดไฟล์ static + proxy `/api`** (`next.config.ts`, `app/layout.tsx`) ⚠️ `frontend/AGENTS.md` เตือนว่า Next.js เวอร์ชันนี้ API ต่างจากที่รู้จัก ให้อ่าน `node_modules/next/dist/docs/` ก่อนแตะ Next
 - **DB**: PostgreSQL (บนเซิร์ฟเวอร์พอร์ตปกติ · เครื่อง dev ของเจ้าของใช้ PG 18 พอร์ต 5434) ชื่อ DB `guru_desk` · ผู้ใช้แอป `guru_app` (อ่าน/เขียนข้อมูลได้ **แก้โครงสร้างไม่ได้**) · migration รันด้วยผู้ใช้ `postgres`
-- **เอไอ**: Ollama โมเดล `gemma4:12b-it-qat` (ต้องส่ง `think:false` ไม่งั้นโมเดลคิดจนโควตาหมด ตอบว่าง) ตัวแปร `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_REPLY_MODEL`
+- **เอไอ**: Ollama โมเดล `gemma4:12b-it-qat` (ต้องส่ง `think:false` ไม่งั้นโมเดลคิดจนโควตาหมด ตอบว่าง) ตัวแปร `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_REPLY_MODEL` · ระบบปลุกโมเดลทุก 5 นาทีให้ค้างในการ์ดจอ (`warmModel`) · การ์ดจอ 16 GB ใส่ได้ตัวเดียว: ถ้าตั้งทั้งสองตัวแปรต้องใช้ชื่อเดียวกัน · ผลทดสอบ 30 ธ.ค. 2026: `gemma4:26b-a4b-it-qat` แม่นกว่า 12b เล็กน้อย โหลดครั้งแรก 45 วิ
 - **ภาษา/ฟอนต์**: ไทยเป็นหลัก ฟอนต์ Prompt · ธีมสี `data-theme` light/dark (จำใน localStorage `gitsd-theme`)
 - **PWA**: `manifest.webmanifest`, `sw.js` (Service worker ใช้รับ Web Push เท่านั้น ไม่แคชหน้า), ไอคอน `img/icon-{180,192,512}.png` (โลโก้ใหม่ 11 ธ.ค. 2026)
 

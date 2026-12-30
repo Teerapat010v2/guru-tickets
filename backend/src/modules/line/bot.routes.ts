@@ -238,7 +238,7 @@ async function aiDraft(transcript: string, learned = '', auto = false, files?: L
   const prompt = draftPrompt(transcript, [teamRules(use), teamSkills(use, transcript), learned].filter(Boolean).join('\n\n').slice(0, LEARNED_MAX), auto);
   try {
     const r = await fetch(`${base.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: process.env.OLLAMA_REPLY_MODEL || process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', prompt, stream: false, think: false, options: { temperature: 0.5, num_predict: 200 } }), signal: AbortSignal.timeout(25000) });
+      body: JSON.stringify({ model: process.env.OLLAMA_REPLY_MODEL || process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', prompt, stream: false, think: false, options: { temperature: 0.5, num_predict: 200 } }), signal: AbortSignal.timeout(auto ? 60000 : 25000) });   // ช่างกดร่างเองในเว็บ รอได้แค่เท่าตัวส่งต่อ /api
     if (!r.ok) return null;
     return clip(String(((await r.json()) as any).response ?? '').trim().replace(/^ช่าง\s*:\s*/, '').replace(/^["“]+|["”]+$/g, ''), 1000) || null;
   } catch { return null; }
@@ -560,9 +560,9 @@ function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const tail = run.catch(() => {}); locks.set(key, tail); tail.then(() => { if (locks.get(key) === tail) locks.delete(key); });
   return run;
 }
-/* สั่งปิด/รีสตาร์ทระหว่างที่ข้อความ LINE ยังเก็บไม่เสร็จ (เอไอกำลังดูรูป): เก็บให้เสร็จก่อนค่อยปิด ไม่เกิน 40 วินาที — LINE ไม่ส่งข้อความเดิมมาซ้ำ */
+/* สั่งปิด/รีสตาร์ทระหว่างที่ข้อความ LINE ยังเก็บไม่เสร็จ (เอไอกำลังดูรูป): เก็บให้เสร็จก่อนค่อยปิด ไม่เกิน 80 วินาที — LINE ไม่ส่งข้อความเดิมมาซ้ำ */
 process.once('SIGTERM', async () => {
-  await Promise.race([Promise.all(locks.values()), new Promise(r => setTimeout(r, 40_000))]);
+  await Promise.race([Promise.all(locks.values()), new Promise(r => setTimeout(r, 80_000))]);
   process.exit(0);
 });
 const convKey = (uid, gid) => gid ? `|${gid}` : `${uid}|`;   // กลุ่ม = ทั้งกลุ่มเป็นบทสนทนาเดียว (ไม่แยกตามคนพิมพ์)
@@ -820,13 +820,20 @@ async function askMoney(prompt: string, images?: string[]): Promise<MoneyKind> {
   for (let i = 0; i < 2; i++) {
     try {
       const r = await fetch(`${base.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ model: process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', prompt, ...(images ? { images } : {}), stream: false, format: 'json', think: false, options: { temperature: 0, num_predict: 30 } }), signal: AbortSignal.timeout(15000) });
+        body: JSON.stringify({ model: process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', prompt, ...(images ? { images } : {}), stream: false, format: 'json', think: false, options: { temperature: 0, num_predict: 30 } }), signal: AbortSignal.timeout(i ? 15000 : 60000) });   // รอบแรกเผื่อโมเดลกำลังโหลด (26b ราว 45 วิ)
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return moneyKind(((await r.json()) as any).response);
     } catch (err) { console.error('line money ai:', (err as Error).message); }
   }
   return 'unsure';
 }
+/* เปิดโมเดลค้างไว้ในการ์ดจอตลอด (30 ธ.ค. 2026): ไม่มีใครทัก 1 ชม. โมเดลเคยถูกเอาออก ข้อความถัดไปรอโหลดไม่ทัน เรื่องเลยเงียบ · ปลุกทุก 5 นาที เครื่องเอไอรีสตาร์ทก็โหลดกลับเอง */
+async function warmModel() {
+  const base = process.env.OLLAMA_URL; if (!base || aiHold()) return;
+  await fetch(`${base.replace(/\/$/, '')}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat', keep_alive: '60m' }), signal: AbortSignal.timeout(90000) }).catch(() => null);   // ต่อไม่ได้: รอบหน้าลองใหม่ · การแจ้งเตือนอยู่ที่ aiCheck
+}
+setTimeout(warmModel, 1000).unref();
+setInterval(warmModel, 5 * 60_000).unref();
 const moneyCase = async (uid: string, gid: string | null) => (await pool.query(`select id, detail from line_cases where line_user_id = $1 and group_id is not distinct from $2 and status = 'rejected'
   and (ai->>'money')::bigint > $3 order by created_at desc limit 1`, [uid, gid, Date.now() - 30 * 60_000])).rows[0];
 /* แจ้งหัวหน้าทีม/ผู้ดูแลในเว็บ ครั้งเดียวต่อบทสนทนา (ไม่ใส่เนื้อหา เพราะอาจเป็นเรื่องเงิน) */
@@ -1057,7 +1064,7 @@ async function aiCheck(restart = false): Promise<AiCheck> {
   const base = process.env.OLLAMA_URL?.replace(/\/$/, ''), model = process.env.OLLAMA_REPLY_MODEL || process.env.OLLAMA_MODEL || 'gemma4:12b-it-qat';
   if (base && restart) await fetch(`${base}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, keep_alive: 0 }), signal: AbortSignal.timeout(15000) }).catch(() => null);   // เอาโมเดลออกจากหน่วยความจำก่อนโหลดใหม่
   // โหลดโมเดลค้างไว้ในเครื่องเอไอจนเลยเวลาเริ่มงาน คำตอบแรกของวันจะได้ไม่ช้า
-  const awake = !!base && await fetch(`${base}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, keep_alive: '60m' }), signal: AbortSignal.timeout(60000) }).then(r => r.ok, () => false);
+  const awake = !!base && await fetch(`${base}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, keep_alive: '60m' }), signal: AbortSignal.timeout(90000) }).then(r => r.ok, () => false);
   if (!awake) down.push('ติดต่อเครื่องเอไอไม่ได้');
   else {
     const twice = async (id: string, name: string, run: () => Promise<boolean | null>) => {   // โมเดลตอบไม่เหมือนกันทุกครั้ง: ผิดสองครั้งติดจึงนับว่าผิด

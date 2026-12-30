@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, cutsOthers, RULES_MAX, type AiFile, PASSWORD_RE, PRICE_RE, MONEY_RE, AI_GREET, aiGreet, saidWith, afterMoney, trustKind, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
+import { techJob, ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, cutsOthers, RULES_MAX, type AiFile, PASSWORD_RE, PRICE_RE, MONEY_RE, AI_GREET, aiGreet, saidWith, afterMoney, trustKind, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
 
 const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, topic: null, money: false, small: false };
 test('ตารางกฎเอไอ: ข้อแรกที่ตรงคือคำตัดสิน', () => {
@@ -208,6 +208,11 @@ test('เอไอตอบเอง: ด่านตรวจคำตอบก
 test('ด่านตรวจ: ขอรหัสจอฟ้าท้ายจอได้ · ขอรหัสผ่าน OTP หรือรหัสเข้าเครื่องยังบล็อกทุกแบบ', () => {
   for (const t of ['ลองรีสตาร์ทเครื่อง 1 รอบดูนะครับ ถ้ายังเป็นอยู่รบกวนจดรหัสตัวอักษรภาษาอังกฤษตัวใหญ่ที่ท้ายจอมาให้หน่อยครับ', 'รบกวนจดรหัสตัวอักษรตัวใหญ่ที่ขึ้นท้ายจอมาให้หน่อยครับ', 'ช่วยจดรหัสตัวอักษรภาษาอังกฤษที่อยู่ท้ายหน้าจอมาให้หน่อยครับ', 'จดรหัสภาษาอังกฤษตัวใหญ่ด้านล่างจอมาให้หน่อยครับ', 'รบกวนจดรหัสตัวอักษรภาษาอังกฤษตัวใหญ่ๆ ที่อยู่ท้ายจอมาให้หน่อยครับ', 'รบกวนจดรหัสตัวอักษรภาษาอังกฤษตัวใหญ่ที่ปรากฏท้ายหน้าจอมาให้หน่อยครับ']) assert.ok(safeReply(t), t);
   for (const t of ['ขอรหัสผ่านที่ขึ้นท้ายจอด้วยครับ', 'จดรหัสตัวอักษรท้ายจอ แล้วส่งรหัสผ่านมาด้วยครับ', 'จดรหัสตัวอักษรภาษาอังกฤษท้ายจอมา แล้วขอรหัสเข้าเครื่องด้วยครับ', 'ขอรหัสตัวอักษรที่ใช้เข้าเครื่องหน้าจอท้ายจอครับ', 'แจ้งรหัส OTP ท้ายจอครับ', 'ขอรหัส 6 หลักท้ายจอครับ', 'ขอรหัส 6 หลักครับ', 'แจ้งรหัส 4 ตัวมาครับ', 'ขอรหัสตัวอักษรท้ายจอมือถือครับ', 'ขอรหัสตัวอักษรของ Wi-Fi ท้ายจอครับ', 'ขอรหัสตัวอักษรหน่อยครับ', 'พิมพ์รหัสที่หน้าจอครับ']) assert.ok(!safeReply(t), t);
+});
+
+test('ขออุปกรณ์ใหม่ = งานช่าง เงียบและแจ้งช่าง · อุปกรณ์ใหม่ที่เสียหรือถามวิธี เอไอยังตอบได้', () => {
+  for (const t of ['อยากได้คอมใหม่ 1 เครื่องค่ะ', 'อยากได้โน้ตบุ๊กใหม่ค่ะ', 'อยากซื้อปริ้นเตอร์ค่ะ', 'ต้องการคีย์บอร์ดใหม่ค่ะ', 'ขอเมาส์ใหม่หน่อยค่ะ']) { assert.ok(techJob(t), t); assert.ok(clearlyIT(t), t); }
+  for (const t of ['คอมใหม่เปิดไม่ติดค่ะ', 'คอมใหม่ช้ามากค่ะ', 'คอมเครื่องใหม่ต่อเน็ตยังไงคะ', 'ขอเปิดเครื่องใหม่ก่อนนะคะ', 'เพิ่งซื้อคอมมา ช้ามากค่ะ', 'อยากให้คอมเร็วขึ้นค่ะ']) assert.ok(!techJob(t), t);
 });
 
 test('modePerms: แต่ละโหมดทำได้เท่าที่กำหนด', () => {

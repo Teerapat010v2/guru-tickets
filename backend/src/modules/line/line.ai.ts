@@ -59,7 +59,8 @@ export const moneyOnly = (text: string): boolean => {
 export const saidWith = (before: string, said: string): string => { const last = before.trim().split('\n').pop() ?? '', both = `${last}\n${said}`; return !MONEY_RE.test(said) && !MONEY_RE.test(last) && MONEY_RE.test(both) ? both : said; };
 /* ขอให้ทำงานไอทีโดยไม่มีอะไรเสีย (เพิ่มผู้ใช้ ย้ายเครื่อง เบิกของ ลืมรหัส) · ใช้เฉพาะข้อความที่ไม่มีเรื่องเงินหรือเอกสารปน */
 const IT_ASK = /(เพิ่ม|สร้าง|ย้าย|ลบ|เปลี่ยน|เบิก|ยืม)[^\n]{0,12}(ผู้ใช้|user|ยูสเซอร์|อีเมล|เมล|email|เครื่อง|คอม|โน้ตบุ๊?ก|ปริ้น|จอ|เมาส์|คีย์บอร์ด|หูฟัง|สายแลน|กล้อง|โฟลเดอร์|สิทธิ์)|(ลืม|รีเซ็ต|reset|เปลี่ยน|จำ)[^\n]{0,8}(รหัส|พาส|password)/i;
-const itAsk = (t: string) => IT_ASK.test(t) && !MONEY_RE.test(t) && !/เอกสาร|ที่อยู่|ผู้เสียภาษี/.test(t);
+const BUY = /(อยากได้|ต้องการ|ขอ|(?<!เพิ่ง|พึ่ง)ซื้อ|สั่ง) ?(คอม|เครื่อง|โน้ตบุ๊?ก|ปริ้น|จอ|เมาส์|คีย์บอร์ด|หูฟัง|กล้อง)[^\n]{0,12}ใหม่|(อยาก|ต้องการ|จะ|ขอ)(สั่ง)?ซื้อ ?(คอม|เครื่อง|โน้ตบุ๊?ก|ปริ้น|จอ|เมาส์|คีย์บอร์ด|หูฟัง|กล้อง)/i;   // ขออุปกรณ์ใหม่ (โมเดลเคยถามสเปกกลับ ทั้งที่ต้องเงียบแล้วแจ้งช่าง)
+const itAsk = (t: string) => (IT_ASK.test(t) || BUY.test(t)) && !MONEY_RE.test(t) && !/เอกสาร|ที่อยู่|ผู้เสียภาษี/.test(t);
 /** มีคำเรื่องไอทีหรือช่างอยู่ในข้อความไหม (หลังตัดคำเรื่องเงินออกแล้ว) */
 const itHint = (text: string): boolean => { const t = noMoney(text); return /ช่าง/.test(t) || [SECURITY_RE, IT_JOB, IT_THING, IT_FAULT, OUT_OF_SCOPE_RE].some(r => r.test(t)) || itAsk(text); };
 const STILL_MONEY = /ตรวจสอบ|เช็คให้|เดือน|เอกสาร|ยอด|งวด|บริษัท|ที่อยู่|แนบ|เรียบร้อย|วันที่/;
