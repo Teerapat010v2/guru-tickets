@@ -42,7 +42,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeTop();
   const tg = e.target as HTMLElement;
   if (e.key === 'Enter' && (tg.classList?.contains('tcard') || tg.classList?.contains('trow'))) tg.click();
-  else if ((e.key === 'Enter' || e.key === ' ') && tg.getAttribute?.('role') === 'button' && tg.tagName !== 'BUTTON') { e.preventDefault(); tg.click(); }
+  else if ((e.key === 'Enter' || e.key === ' ') && tg.getAttribute?.('role') === 'button' && tg.tagName !== 'BUTTON') { e.preventDefault(); tg.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); }   // ไม่ใช้ .click(): แท่งกราฟเป็น SVG ไม่มีคำสั่งนี้
   // กด Tab ในหน้าต่างป๊อปอัป: วนอยู่ภายในหน้าต่าง ไม่หลุดไปหน้าด้านหลัง
   if (e.key === 'Tab' && $('modal').classList.contains('open')) {
     const card = $('modalCard'), f = ([...card.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')] as HTMLElement[]).filter(x => x.offsetParent !== null), a = document.activeElement;

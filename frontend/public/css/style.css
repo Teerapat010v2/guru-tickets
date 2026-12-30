@@ -5199,6 +5199,7 @@ html:root body .dsh-co .dsh-bar u{display:block;height:100%;border-radius:99px;b
 html:root body .dsh-svg .dsh-c1{fill:var(--c1)} html:root body .dsh-svg .dsh-c2{fill:var(--c2)} html:root body .dsh-svg .dsh-c3{fill:var(--c3)} html:root body .dsh-svg .dsh-c4{fill:var(--c4)}
 html:root body .dsh-leg .dsh-c1{background:var(--c1)} html:root body .dsh-leg .dsh-c2{background:var(--c2)} html:root body .dsh-leg .dsh-c3{background:var(--c3)} html:root body .dsh-leg .dsh-c4{background:var(--c4)}
 html:root body .dsh-hit:hover rect[class]{opacity:.85}
+html:root body .dsh-hit[onclick]{cursor:pointer;outline:none}html:root body .dsh-hit[onclick]:is(:hover,:focus-visible)>rect:first-of-type{fill:var(--primary);fill-opacity:.1}
 html:root body .dsh-leg{flex-wrap:wrap}
 
 /* ปุ่มช่วงเวลา: จอแคบเลื่อนข้างได้ ไม่ล้นจอ */

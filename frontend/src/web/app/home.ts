@@ -189,13 +189,14 @@ const DASH_KL = { line: 'ทิกเก็ต', incident: 'แจ้งเห�
 /* กดตัวเลขในตารางบริษัท: 1 งาน = เปิดเลย (MA ที่ยังไม่มอบหมาย = การ์ดมอบหมาย) · หลายงาน = รายการให้เลือก */
 function dashCell(i: number) {
   const d = dashList[i]; if (!d) return;
+  const kind = x => d.k !== 'day' ? '' : `<span>${x.pj ? 'โปรเจกต์' : x.jobKind === 'special' ? 'งานพิเศษ' : TYPE_LABEL[typeGroup(x)]}</span> · `;   // รายการของแท่งกราฟมีหลายประเภทปนกัน
   const one = (x: any) => x.pj ? openProject(x.pj.id) : x.c ? newMaFor(x.c.id) : d.k === 'maU' && canAssign(currentUser, x) ? openAssign(x.id) : openTicket(x.id);
   if (d.items.length === 1) return one(d.items[0]);
   openModal(`<div class="mh"><h3>${esc(d.title)}</h3>${xbtn()}</div><div class="dc-l">${d.items.map((x, j) => x.pj
-    ? `<div class="dc-r"><button onclick="dashCellGo(${i},${j})"><b>${esc(x.pj.name)}</b><small>ความคืบหน้า ${pct(x.pj)}%${pjDay(x.pj) ? ' · กำหนด ' + fmtD(new Date(pjDay(x.pj) + 'T00:00')) : ''}</small></button></div>`
+    ? `<div class="dc-r"><button onclick="dashCellGo(${i},${j})"><b>${esc(x.pj.name)}</b><small>${kind(x)}ความคืบหน้า ${pct(x.pj)}%${pjDay(x.pj) ? ' · กำหนด ' + fmtD(new Date(pjDay(x.pj) + 'T00:00')) : ''}</small></button></div>`
     : x.c
     ? `<div class="dc-r"><button onclick="dashCellGo(${i},${j})"><b>${esc(x.c.name)}</b><small>ยังไม่มีงาน MA เดือนนี้</small></button></div>`
-    : `<div class="dc-r"><button onclick="dashCellGo(${i},${j},1)"><b>${esc(x.subject)}</b><small>${x.id} · ${STATUS_LABEL[x.status]}${x.plan?.date ? ' · นัด ' + fmtD(new Date(x.plan.date + 'T00:00')) : ''}${techsOf(x).length ? ' · ' + esc(nicksOf(x)) : ''}</small></button>${d.k === 'maU' && canAssign(currentUser, x) ? `<button class="btn sm primary" onclick="dashCellGo(${i},${j})">มอบหมาย</button>` : ''}</div>`).join('')}</div>`);
+    : `<div class="dc-r"><button onclick="dashCellGo(${i},${j},1)"><b>${esc(x.subject)}</b><small>${kind(x)}${x.id} · ${STATUS_LABEL[x.status]}${d.k === 'day' && x.customer ? ' · ' + esc(custName(x.customer)) : ''}${x.plan?.date ? ' · นัด ' + fmtD(new Date(x.plan.date + 'T00:00')) : ''}${techsOf(x).length ? ' · ' + esc(nicksOf(x)) : ''}</small></button>${d.k === 'maU' && canAssign(currentUser, x) ? `<button class="btn sm primary" onclick="dashCellGo(${i},${j})">มอบหมาย</button>` : ''}</div>`).join('')}</div>`);
 }
 function newMaFor(cid: string) { openCreate(); pickCustId(cid); }   // บริษัท MA ที่ยังไม่มีงานเดือนนี้ → ฟอร์มสร้างงาน MA ใส่บริษัทให้แล้ว
 function dashCellGo(i: number, j: number, view = 0) {
@@ -208,7 +209,7 @@ function homeDash(u, base) {
   const day = (t: number) => new Date(t).toLocaleDateString('sv'), today = day(Date.now()), ym = today.slice(0, 7);
   const all = visibleTickets(u), open = all.filter(isOpen);
   const waiting = open.filter(t => t.status === 'new' && !t.assignee).length, signWait = all.filter(t => t.status === 'resolved').length;
-  const rg = dashRange();
+  const rg = dashRange(); dashList = [];
   const doneIn = (a: string, b: string) => all.filter(t => !isOpen(t) && !isNaN(tkDoneT(t)) && day(tkDoneT(t)) >= a && day(tkDoneT(t)) <= b).length;
   const doneM = doneIn(rg.from, rg.to), doneP = doneIn(rg.pf, rg.pt), delta = doneP ? Math.round((doneM - doneP) / doneP * 100) : null;
   const kpi = (icon: string, label: string, val: string, sub: string, fn: string, hot = false) =>
@@ -247,7 +248,8 @@ function homeDash(u, base) {
   const hourly = rg.n === 1, nd = hourly ? 24 : Math.min(rg.n, 31);   // วันเดียว = รายชั่วโมง
   const days = hourly ? Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0')) : Array.from({ length: nd }, (_, i) => addDays(rg.to, -(nd - 1) + i));
   const keyOf = (ms: number) => hourly ? (day(ms) === rg.from ? String(new Date(ms).getHours()).padStart(2, '0') : '') : day(ms);
-  const perK = kc.map(x => days.map(d => x.k === 'other' ? spJobs.filter(t => keyOf(spMs(t)) === d).length + pjAll.filter(p => keyOf(pjMs(p)) === d).length : all.filter(t => grp(t) === x.k && keyOf(at(t)) === d).length));   // งานที่เปิดในแต่ละช่วง แยกตามประเภท
+  const inBar: any[][][] = kc.map(x => days.map(d => x.k === 'other' ? [...spJobs.filter(t => keyOf(spMs(t)) === d), ...pjAll.filter(p => keyOf(pjMs(p)) === d).map(pj => ({ pj }))] : all.filter(t => grp(t) === x.k && keyOf(at(t)) === d)));
+  const perK = inBar.map(r => r.map(a => a.length));   // งานที่เปิดในแต่ละช่วง แยกตามประเภท
   const tots = days.map((_, i) => perK.reduce((a, r) => a + r[i], 0));
   const max = Math.max(4, ...tots), wide = window.innerWidth >= 960, W = wide ? 960 : 560, H = wide ? 220 : 240, L = 28, B = 26, T = 22, cw = (W - L) / nd, bw = Math.min(wide ? 46 : 30, cw / 1.6);   // คอม: กราฟแบนกว้าง (ไม่สูงเกินจอ)
   const y = (v: number) => T + (H - T - B) * (1 - v / max), step = Math.max(1, Math.ceil(max / 4));
@@ -262,10 +264,11 @@ function homeDash(u, base) {
     const col = kc.map((x, k) => { const n = perK[k][i]; if (!n) return ''; const top = y(base + n), h = y(base) - top; base += n;
       return `<rect x="${cx - bw / 2}" y="${top}" width="${bw}" height="${Math.max(1, h - 1.5)}" rx="3" class="dsh-seg ${x.c}"/>${h >= 12 ? `<text x="${cx}" y="${top + h / 2 + 4}" class="dsh-sn" text-anchor="middle">${n}</text>` : ''}`; }).join('')
       + (tots[i] ? `<text x="${cx}" y="${y(tots[i]) - 5}" class="dsh-peak" text-anchor="middle">${nd <= 10 && !hourly ? `${tots[i]} งาน` : tots[i]}</text>` : '');
-    return `<g class="dsh-hit"><title>${tip}</title><rect x="${cx - cw / 2}" y="${T}" width="${cw}" height="${H - B - T}" fill="transparent"/>${col}</g><text x="${cx}" y="${H - 8}" class="dsh-ax" text-anchor="middle">${axl(d, i)}</text>`; }).join('');
+    const reg = tots[i] ? dashList.push({ title: `งานเข้าใหม่ · ${hourly ? `${d}:00` : new Date(d + 'T12:00').toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'short', year: '2-digit' })} · ${tots[i]} งาน`, k: 'day', items: inBar.flatMap(r => r[i]) }) - 1 : -1;   // กดแท่ง = รายชื่องานชุดเดียวกับที่นับในแท่ง
+    return `<g class="dsh-hit"${reg < 0 ? '' : ` role="button" tabindex="0" aria-label="${tip}" onclick="dashCell(${reg})"`}><title>${tip}</title><rect x="${cx - cw / 2}" y="${T}" width="${cw}" height="${H - B - T}" fill="transparent"/>${col}</g><text x="${cx}" y="${H - 8}" class="dsh-ax" text-anchor="middle">${axl(d, i)}</text>`; }).join('');
   const legend = `<div class="dsh-leg dsh-kl">${kc.map((x, k) => `<span><i class="${x.c}"></i>${esc(x.l)} <b>${perK[k].reduce((a, n) => a + n, 0)}</b></span>`).join('')}</div>`;
   const chart = `<section class="card dsh-card dsh-chart"><div class="dsh-h"><h3>งานเข้าใหม่</h3><small>${hourly ? 'รายชั่วโมง · ' : ''}${esc(rg.label)} · รวม ${sum} งาน</small></div>${legend}
-    <svg viewBox="0 0 ${W} ${H}" class="dsh-svg" role="img" aria-label="กราฟงานเข้าใหม่ ${esc(rg.label)} รวม ${sum} งาน">${grid}${bars}</svg></section>`;
+    <svg viewBox="0 0 ${W} ${H}" class="dsh-svg" role="group" aria-label="กราฟงานเข้าใหม่ ${esc(rg.label)} รวม ${sum} งาน">${grid}${bars}</svg></section>`;
   // โดนัท: งานที่ยังไม่เสร็จ แยกตามประเภท (สีตามประเภท ไม่ตามอันดับ)
   const tot = kc.reduce((a, x) => a + x.i, 0);
   const R = 52, C = 2 * Math.PI * R; let acc = 0;
@@ -278,7 +281,7 @@ function homeDash(u, base) {
      MA นับตามวันนัดไป (ไม่มีวันนัด = วันเปิดงาน) · ช่วงที่คลุมเดือนนี้: บริษัท MA ที่ยังไม่มีงานเลย นับเป็น "ยังไม่มอบหมาย" */
   type CoRow = { syn: number; project: number; line: number; incident: number; service: number; maA: number; maU: number; maD: number };
   const coItems = new Map<string, any[]>(), pushIt = (n: string, k: string, x: any) => { const key = n + '|' + k; (coItems.get(key) ?? coItems.set(key, []).get(key)!).push(x); };
-  dashList = [];
+  
   const byCo = new Map<string, CoRow>(), rowOf = k => byCo.get(k) ?? (byCo.set(k, { syn: 0, project: 0, line: 0, incident: 0, service: 0, maA: 0, maU: 0, maD: 0 }), byCo.get(k)!);
   const rgAt = t => (typeGroup(t) === 'ma' && t.plan?.date ? new Date(t.plan.date + 'T00:00').getTime() : t.history[0].at.getTime());
   const maTo = rg.label === 'เดือนนี้' ? new Date(+rg.to.slice(0, 4), +rg.to.slice(5, 7), 0).toLocaleDateString('sv') : rg.to;   // งาน MA ที่นัดไว้ช่วงหลังวันนี้ของเดือนนี้ ก็นับเข้าเดือนนี้

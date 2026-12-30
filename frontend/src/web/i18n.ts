@@ -1910,6 +1910,7 @@ const EN_PAT: [string, string][] = [
   ["(ทั้งมือถือและคอมพิวเตอร์){}", "(phone and computer){}"],
   ["แก้เวลาเสร็จของขั้นตอนที่ {}", "Edit finish time of step {}"],
   ["{}เปิดใน Outlook (ไฟล์ .eml)", "{}Open in Outlook (.eml file)"],
+  ["งานเข้าใหม่ · {} · {} งาน", "New jobs · {} · {} jobs"],
   ["กราฟงานเข้าใหม่ {} รวม {} งาน", "New jobs chart {} total {} jobs"],
   ["{} เปิดแจ้งเตือนเข้าเครื่อง", "{} Enable push notifications"],
   ["ลบการมาทำงานของ {} วันที่ {}?", "Delete attendance of {} on {}?"],
