@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { losesWork, SKIP_TEXT, LEARNED_MAX, isRepeat, draftPrompt, techJob, ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, cutsOthers, RULES_MAX, type AiFile, PASSWORD_RE, PRICE_RE, MONEY_RE, AI_GREET, aiGreet, saidWith, afterMoney, trustKind, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
+import { AI_HAZARD, losesWork, SKIP_TEXT, LEARNED_MAX, isRepeat, draftPrompt, techJob, ruleFails, checkDue, codeSkills, fileSections, fileProblem, teamRules, teamSkills, alwaysChars, moneyOnly, clearlyIT, dropCloser, cutsOthers, RULES_MAX, type AiFile, PASSWORD_RE, PRICE_RE, MONEY_RE, AI_GREET, aiGreet, saidWith, afterMoney, trustKind, toldMatter, asksMatter, humanizeOk, aiDecide, sinceReply, goodStyle, pickKnowledge, remoteIdIn, modePerms, safeReply, AI_MAX_REPLIES, SECURITY_RE, type AiDo, type AiFacts } from './line.ai.ts';
 
 const F = { allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, topic: null, money: false, small: false };
 test('ตารางกฎเอไอ: ข้อแรกที่ตรงคือคำตัดสิน', () => {
@@ -295,6 +295,15 @@ test('ฮาร์ดดิสก์เสียงดังหรือใก�
   const act = (text: string) => aiDecide({ allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, topic: null, money: false, small: false, text }).do;
   for (const t of ['ฮาร์ดดิสก์มีเสียงดังแก๊กๆ ค่ะ', 'ฮาร์ดดิสเสียค่ะ', 'harddisk เสียงดังมาก', 'HDD พังครับ', 'ขึ้นว่าฮาร์ดดิสก์ใกล้เสีย']) assert.equal(act(t), 'handoff', t);
   for (const t of ['ฮาร์ดดิสก์เต็มค่ะ', 'เสียงคอมไม่ดังค่ะ', 'คอมร้อนมากพัดลมดังค่ะ', 'เสียบฮาร์ดดิสก์แล้วไม่ขึ้นค่ะ']) assert.equal(act(t), 'draft', t);
+});
+
+test('กลิ่นไหม้ ควัน ไฟดูด น้ำหกใส่เครื่อง = บอกให้ตัดไฟและแจ้งช่าง ไม่ให้ลูกค้าหาสาเหตุเอง', () => {
+  const act = (text: string, over = {}) => aiDecide({ allowGreet: true, allowReply: true, open: true, staffIn: false, sent: 0, handoff: false, topic: null, money: false, small: false, text, ...over }).do;
+  for (const t of ['ได้กลิ่นไหม้จากเครื่องค่ะ', 'เหม็นไหม้ตรงปลั๊กคอม', 'มีควันออกจากเครื่องปริ้นค่ะ', 'จับเคสคอมแล้วโดนไฟดูดค่ะ', 'น้ำหกใส่โน้ตบุ๊กค่ะ', 'กาแฟหกใส่คีย์บอร์ดค่ะ', 'แบตโน้ตบุ๊กบวมค่ะ', 'ปลั๊กมีประกายไฟค่ะ']) { assert.equal(act(t), 'hazard', t); assert.ok(clearlyIT(t), t); }
+  for (const t of ['หมึกเลอะกระดาษค่ะ', 'น้ำหมึกหมดค่ะ', 'คอมร้อนมากค่ะ', 'ไฟแดงขึ้นที่ปริ้นเตอร์ค่ะ', 'แบตหมดเร็วค่ะ', 'ไฟดับ คอมเปิดไม่ติดค่ะ']) assert.notEqual(act(t), 'hazard', t);
+  assert.equal(act('มีควันออกจากเครื่องค่ะ', { allowReply: false, allowGreet: false }), 'none');
+  assert.equal(act('มีควันออกจากเครื่องค่ะ', { handoff: true }), 'none');
+  assert.ok(safeReply(AI_HAZARD) && !MONEY_RE.test(AI_HAZARD) && !PRICE_RE.test(AI_HAZARD) && !PASSWORD_RE.test(AI_HAZARD));
 });
 
 test('modePerms: แต่ละโหมดทำได้เท่าที่กำหนด', () => {

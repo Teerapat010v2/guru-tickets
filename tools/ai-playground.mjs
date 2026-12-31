@@ -5,7 +5,7 @@
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { aiDecide, sinceReply, toldMatter, asksMatter, isRepeat, humanizePrompt, humanizeOk, draftPrompt, safeReply, isSkipReply, isMoneySkip, modePerms, AI_GREET, AI_SECURITY, MONEY_RE, PRICE_RE } from '../backend/src/modules/line/line.ai.ts';
+import { aiDecide, sinceReply, toldMatter, asksMatter, isRepeat, humanizePrompt, humanizeOk, draftPrompt, safeReply, isSkipReply, isMoneySkip, modePerms, AI_GREET, AI_SECURITY, AI_HAZARD, MONEY_RE, PRICE_RE } from '../backend/src/modules/line/line.ai.ts';
 
 const env = {};
 try { for (const l of readFileSync(fileURLToPath(new URL('../backend/.env', import.meta.url)), 'utf8').split(/\r?\n/)) { const m = l.match(/^\s*(OLLAMA_\w+)\s*=\s*(.*?)\s*$/); if (m) env[m[1]] = m[2]; } } catch { /* ไม่มี .env: กรอกในหน้าเว็บ */ }
@@ -37,7 +37,7 @@ async function decide0({ msgs, mode, url, model, extra }) {
   if (d.do === 'none') return { reply: null, why: `เงียบ: ${d.why}` };
   if (d.do === 'handoff') return handoff(d.why);
   if (d.do === 'greet') return { reply: AI_GREET, fixed: true, why: d.why };
-  if (d.do === 'security') return { reply: AI_SECURITY, fixed: true, handoff: true, why: d.why };
+  if (d.do === 'security' || d.do === 'hazard') return { reply: d.do === 'hazard' ? AI_HAZARD : AI_SECURITY, fixed: true, handoff: true, why: d.why };
   const prompt = draftPrompt(talk, extra?.trim() ? `ข้อมูลเพิ่มเติมที่ต้องทำตาม:\n${extra.trim()}` : '', true);
   let raw = '';
   try {

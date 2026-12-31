@@ -78,7 +78,7 @@ export const PRICE_RE = /ราคา|เสนอราคา|กี่บา�
 /** ขอราคา/ใบเสนอราคาล้วน ๆ = งานขาย ต้องเปิดทิกเก็ต (โมเดลชอบจัดเป็นเรื่องเงิน งานจึงเคยหาย) · พูดถึงการจ่ายด้วย = ให้ด่านเรื่องเงินตัดสิน */
 export const isQuote = (text: string): boolean => /ราคา|quotation/i.test(text) && !MONEY_RE.test(text) && !/โอน|จ่าย|เครดิต/.test(text);
 /** ข้อความนี้ชัดว่าเป็นงาน (มีอาการเสีย ขอให้ทำงานไอที หรือขอราคา) ไม่ต้องถามเอไอซ้ำ */
-export const clearlyIT = (text: string): boolean => { const t = noMoney(text); return isQuote(text) || SECURITY_RE.test(t) || IT_JOB.test(t) || (IT_THING.test(t) && IT_FAULT.test(t)) || itAsk(text) || visitAsk(text); };
+export const clearlyIT = (text: string): boolean => { const t = noMoney(text); return isQuote(text) || SECURITY_RE.test(t) || HAZARD_RE.test(t) || IT_JOB.test(t) || (IT_THING.test(t) && IT_FAULT.test(t)) || itAsk(text) || visitAsk(text); };
 export type MoneyKind = 'money' | 'other' | 'unsure';
 /** ผลจากเอไอ → money/other · ตอบแปลก ๆ หรือเอไอไม่ตอบ = unsure (ไม่แน่ใจ = เงียบไว้ก่อน) */
 export const moneyKind = (response: unknown): MoneyKind => { try { const k = JSON.parse(String(response)).kind; return k === 'money' || k === 'other' ? k : 'unsure'; } catch { return 'unsure'; } };
@@ -98,6 +98,9 @@ export const AI_MAX_REPLIES = 6;   // ต่อ 1 งาน · ครบแล�
 export const AI_GREET = 'รับเรื่องแล้วครับ กำลังดำเนินการให้ครับ';
 /** สลับสำนวนตามเลขทิกเก็ต ไม่ให้ลูกค้าเห็นประโยคเดิมทุกครั้ง */
 export const aiGreet = (seed: number): string => [AI_GREET, 'รับทราบครับ กำลังดูให้ครับ', 'ได้รับเรื่องแล้วครับ กำลังตรวจสอบให้ครับ', 'ครับผม รับเรื่องไว้แล้วครับ'][Math.abs(seed) % 4];
+/* อันตรายกับคนหรือไฟไหม้: ให้ตัดไฟก่อน ห้ามให้ลูกค้าหาสาเหตุเอง */
+export const HAZARD_RE = /(กลิ่น|เหม็น) ?ไหม้|ควัน|ประกายไฟ|ไฟ(ดูด|รั่ว|ช็อ?[ตก]|ลุก|ไหม้)|แบต[^\n]{0,14}บวม|(น้ำ(?!หมึก|ยา)|กาแฟ|ชา|นม)[^\n]{0,6}(หก|รั่ว|หยด|ท่วม|เข้าเครื่อง)/;
+export const AI_HAZARD = 'อย่าเพิ่งใช้เครื่องนั้นนะครับ ถ้าถอดปลั๊กหรือปิดเบรกเกอร์ได้อย่างปลอดภัย รบกวนตัดไฟไว้ก่อนครับ';
 export const AI_SECURITY = 'ระหว่างนี้รบกวนถอดสายแลนและปิด Wi-Fi ของเครื่องนั้นไว้ก่อนนะครับ';
 export type AiFacts = {
   allowGreet: boolean; allowReply: boolean;   // จากโหมดในหน้าตั้งค่าเอไอ
@@ -105,8 +108,8 @@ export type AiFacts = {
   sent: number; handoff: boolean; topic?: string | null;   // เอไอตอบไปกี่ครั้ง · ส่งช่างไปแล้ว · ปุ่มเมนูที่ลูกค้ากด
   money: boolean; text: string; small: boolean;   // text = ทุกข้อความของลูกค้าตั้งแต่เราตอบครั้งล่าสุด (sinceReply)
 };
-/** none = เงียบ · handoff = เงียบ + แจ้งเตือนช่าง · greet = รับเรื่อง · security = ข้อความตายตัว + แจ้งช่าง · draft = ให้โมเดลตอบ */
-export type AiDo = 'none' | 'handoff' | 'greet' | 'security' | 'draft';
+/** none = เงียบ · handoff = เงียบ + แจ้งเตือนช่าง · greet = รับเรื่อง · security/hazard = ข้อความตายตัว + แจ้งช่าง · draft = ให้โมเดลตอบ */
+export type AiDo = 'none' | 'handoff' | 'greet' | 'security' | 'hazard' | 'draft';
 /* ลูกค้าทำตามเองไม่ได้: แนะนำต่อก็วนเรื่องเดิม ให้ช่างช่วย */
 const CANT_RE = /(ดู|กด|แก้|ลอง|เช็[คก])ไม่เป็น|ทำ(เอง)?ไม่(เป็น|ได้|ถูก)|ไม่กล้า ?(ทำ|กด|ถอด|แกะ|แตะ|ยุ่ง|ลอง)/;
 /* งานที่ลูกค้าขอให้ทำให้ (ขอเมลใหม่ ติดตั้ง ย้าย เบิก นัดช่าง วันเข้า MA) · มีอาการเสีย หรือถามวิธีทำเอง = ให้เอไอช่วยก่อน */
@@ -124,6 +127,7 @@ const AI_RULES: [why: string, when: (x: AiFacts) => boolean, act: AiDo, ex: Part
   ['ลูกค้าแจ้งเรื่องไวรัส/แฮก (ด่วน)', x => SECURITY_RE.test(x.text), 'security', { text: 'เครื่องโดนไวรัสค่ะ' }],
   ['ลูกค้าขอให้รีโมทเข้าเครื่อง', x => REMOTE_ASK_RE.test(x.text) || x.topic === 'remote', 'handoff', { text: 'ช่วยรีโมทให้หน่อยค่ะ' }],
   ['ลูกค้ากดปุ่มเหตุด่วนหรือขอติดต่อเจ้าหน้าที่', x => x.topic === 'urgent' || x.topic === 'contact', 'handoff', { topic: 'urgent' }],
+  ['ลูกค้าแจ้งเรื่องอันตราย กลิ่นไหม้/ควัน/ไฟดูด/น้ำหก (ด่วน)', x => HAZARD_RE.test(x.text), 'hazard', { text: 'ได้กลิ่นไหม้จากเครื่องค่ะ' }],
   ['ลูกค้าลองตามที่เอไอแนะนำแล้วไม่หาย', x => x.sent > 0 && NOT_FIXED_RE.test(x.text), 'handoff', { text: 'ยังไม่หายค่ะ', sent: 1 }],
   ['ลูกค้าทำตามคำแนะนำเองไม่ได้', x => x.sent > 0 && CANT_RE.test(x.text), 'handoff', { text: 'ทำไม่เป็นค่ะ', sent: 1 }],
   ['เอไอตอบครบจำนวนแล้วยังไม่จบ', x => x.sent >= AI_MAX_REPLIES, 'handoff', { sent: AI_MAX_REPLIES }],
