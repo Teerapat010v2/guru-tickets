@@ -306,6 +306,11 @@ test('กลิ่นไหม้ ควัน ไฟดูด น้ำหก�
   assert.ok(safeReply(AI_HAZARD) && !MONEY_RE.test(AI_HAZARD) && !PRICE_RE.test(AI_HAZARD) && !PASSWORD_RE.test(AI_HAZARD));
 });
 
+test('ด่านตรวจ: ห้ามบอกให้กดข้ามคำเตือนความปลอดภัยของเว็บ', () => {
+  for (const t of ['ลองกดรูปแม่กุญแจแล้วเลือกยอมรับความเสี่ยงดูนะครับ', 'กดขั้นสูงแล้วไปที่เว็บไซต์ (ไม่ปลอดภัย) ได้เลยครับ', 'กด Advanced แล้ว Proceed ได้เลยครับ', 'กดข้ามคำเตือนไปได้เลยครับ', 'กดดำเนินการต่อเข้าเว็บได้เลยครับ']) assert.ok(!safeReply(t), t);
+  for (const t of ['อย่าเพิ่งเข้าเว็บนั้นนะครับ เช็กว่าพิมพ์ชื่อเว็บถูกไหม', 'อย่าเพิ่งกดยอมรับความเสี่ยงนะครับ เช็กวันที่ในเครื่องก่อนครับ', 'ลองเปิดเว็บอื่นดูนะครับ']) assert.ok(safeReply(t), t);
+});
+
 test('modePerms: แต่ละโหมดทำได้เท่าที่กำหนด', () => {
   const p = (mode: string, enabled = true) => modePerms({ enabled, mode });
   assert.deepEqual([p('collect').allowGreet, p('collect').allowReply, p('collect').allowSolve], [false, false, false]);
