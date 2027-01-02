@@ -6258,3 +6258,13 @@ html:root body .pay-due .btn{flex:none;background:var(--danger);border-color:var
   .trt .tr-a{grid-column:3;grid-row:4;display:flex;gap:6px;justify-content:flex-end}
 }
 @media (min-width:1200px){#modalCard .tr-n{align-self:flex-end;margin:-38px 0 14px}}
+
+/* ฟอร์มสร้างงาน/งานพิเศษ/โปรเจกต์: พื้นเข้มกว่าช่องกรอก + ขอบช่องหนา ให้เห็นชัดว่าช่องไหนกรอกได้ (การจัดวางเดิม) */
+#modalCard:has(.create-grid){--cg-bg:#E3E9F1;--cg-line:#7C8AA0;background:var(--cg-bg)}
+:root[data-theme=dark] #modalCard:has(.create-grid){--cg-bg:#1B1F26;--cg-line:#7C8798}
+#modalCard:has(.create-grid)>.row.end{background:var(--cg-bg);border-top-color:var(--cg-line)}
+html:root body #modalCard:has(.create-grid) :is(.fl input:not([type=checkbox],[type=radio],[type=date]),.fl select,textarea,.techsel,.catpick span,.dpick .btn,.tool-btn){border:2px solid var(--cg-line);background-color:var(--surface)}
+html:root body #modalCard:has(.create-grid) :is(.fl input,.fl select,textarea):focus{border-color:var(--primary)}
+html:root body #modalCard:has(.create-grid) .catpick input:checked+span{border-color:var(--primary);background-color:color-mix(in srgb,var(--primary) 20%,var(--surface))}
+html:root body #modalCard:has(.create-grid) .tool-btn.mic.on{background-color:var(--danger);border-color:var(--danger)}
+@media (min-width:900px){html:root body #modalCard:has(.create-grid) .techsel summary{padding-block:8px}html:root body #modalCard:has(.create-grid)>.row.end{margin-top:2px}}
